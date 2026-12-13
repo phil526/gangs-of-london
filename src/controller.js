@@ -232,7 +232,7 @@ export function pollController(state,t,actions){
  direction=dir
  if(state==='drive'){
    const pressure=i=>Math.max(pad.buttons?.[i]?.value||0,down(i)&&!pad.buttons?.[i]?.value?1:0)
-   actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6))
+   actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6),y,rx,ry)
    return
  }
  if(edges||move)menu(state,move?dir:'',hit,actions)

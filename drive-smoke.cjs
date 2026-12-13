@@ -3,8 +3,22 @@
 const {chromium}=require('playwright'),esbuild=require('esbuild'),fs=require('node:fs'),assert=require('node:assert/strict')
 const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
  name:'drive-test',setup(build){
-   build.onLoad({filter:/[/]drive\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('const hud=drivingHUD',`
+   build.onLoad({filter:/[/]drive\.js$/},args=>({contents:"import {focusHit,shoulderOffset} from './on-foot.js';"+fs.readFileSync(args.path,'utf8').replace('const hud=drivingHUD',`
      window.driver=()=>({model,mode,camera,wet,speed:s.p.speed,alert:s.alert,done:s.done,selected:s.selected,earned:s.earned})
+     window.street=()=>({foot:!!s.foot,x:s.focus.x,z:s.focus.z,yaw:s.focus.yaw,car:[s.p.x,s.p.z],ammo:s.ammo,
+       reload:s.foot?.reload,zoom:s.foot?.zoom,down:s.people.filter(q=>q.down>=0).length,flee:s.people.filter(q=>q.flee).length})
+     window.framePerson=()=>{
+       const f=s.foot
+       const pool=s.people.filter(q=>q.x>11&&q.x<14&&q.z<f.z-3&&q.z>f.z-16).sort((a,b)=>b.z-a.z)
+       for(const p of pool){
+         const d=Math.hypot(p.x-f.x,p.z-f.z)
+         f.yaw=f.facing=Math.atan2(p.x-f.x,f.z-p.z)-Math.asin(shoulderOffset(s)/d)
+         f.pitch=Math.atan2(p.y+p.height*.59-f.y-1.44,d)
+         if(focusHit(s).hit===p)return
+       }
+       throw Error('No pedestrian visible for test')
+     }
+     window.walkView=(x,z,yaw,pitch)=>Object.assign(s.foot,{x,z,yaw,facing:yaw,pitch})
      window.park=()=>Object.assign(s.p,{...s.jobs[s.selected],speed:0,yaw:0})
      window.cruise=(seconds,throttle=0)=>{for(let i=0;i<seconds/step;i++)tick(step,{throttle,reverse:0,steer:0},carSpecs[model])}
      const hud=drivingHUD`)}))
@@ -34,6 +48,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/drive-'+name+(mobile?'-phone':'')+'.jpg',quality:95})
      }
      const click=s=>mobile?page.tap(s):page.click(s)
+     const street=()=>page.evaluate(()=>street())
      const status=()=>page.evaluate(()=>driver())
      await page.route('**/index.html',r=>r.fulfill({body:html,contentType:'text/html'}))
      await page.goto('https://phil526.github.io/gangs-of-london/index.html')
@@ -62,6 +77,31 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await tick()
      assert.equal((await status()).mode,'drive')
      await shot('chase')
+     if(mobile)await click('#vehicle-toggle')
+     else await press(4)
+     await tick()
+     const parked=await street()
+     assert.ok(parked.foot)
+     assert.ok(await page.locator('#on-foot').isVisible())
+     assert.ok(await page.locator('#dial').isHidden())
+     await shot('walk')
+     if(mobile){
+       await click('#walk-aim');await tick()
+       assert.ok((await street()).zoom>.3)
+       const stick=await page.locator('#walk-stick').boundingBox()
+       await page.mouse.move(stick.x+stick.width/2,stick.y+6);await page.mouse.down();await tick()
+       await page.mouse.up()
+       assert.ok((await street()).z<parked.z)
+       await click('#walk-aim')
+       await click('#vehicle-toggle')
+     }else{
+       await press(6)
+       assert.ok((await street()).zoom>0)
+       await press(4)
+     }
+     assert.deepEqual((await street()).car,parked.car)
+     assert.equal((await street()).foot,false)
+     await tick()
      if(mobile){
        const b=await page.locator('[data-drive=KeyW]').boundingBox()
        await page.mouse.move(b.x+15,b.y+15);await page.mouse.down();await tick()
@@ -112,6 +152,52 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        await page.keyboard.press('r')
        assert.equal((await status()).alert,false)
      }
+     if(mobile){
+       await click('#drive-pause');await click('#drive-reset');await click('#vehicle-toggle')
+     }else{
+       await page.keyboard.press('f')
+       await page.keyboard.down('w');await tick();await page.keyboard.up('w')
+       assert.ok((await street()).z<parked.z)
+       await page.keyboard.press('m')
+       assert.equal((await status()).mode,'map')
+       assert.ok(await page.locator('#garage-link').isDisabled())
+       await click('#resume-drive')
+     }
+     // Use the live walkers. Select a clear view through the centre of the
+     // screen, then trigger a real input and check both animation states.
+     await page.evaluate(()=>{
+       walkView(8.4,57,.18,-.074)
+       cruise(.28);step()
+     })
+     await shot('pavement')
+     if(mobile)await click('#walk-aim')
+     else await page.mouse.down({button:'right'})
+     await tick()
+     await page.evaluate(()=>{
+       window.framePerson();step()
+     })
+     await shot('aim')
+     if(mobile)await click('#walk-fire')
+     else {await page.mouse.down();await page.mouse.up()}
+     await tick()
+     const reaction=await street()
+     assert.equal(reaction.ammo,11)
+     assert.ok(reaction.down===1&&reaction.flee>0,JSON.stringify(reaction))
+     assert.equal((await status()).alert,true)
+     await shot('reaction')
+     if(mobile)await click('#walk-load')
+     else {await page.mouse.up({button:'right'});await page.keyboard.press('r')}
+     assert.ok((await street()).reload>1)
+     await page.evaluate(()=>{cruise(.55);step()})
+     await shot('fall')
+     await page.evaluate(()=>{cruise(1);step()})
+     assert.equal((await street()).ammo,12)
+     if(mobile)await click('#drive-pause')
+     else await page.keyboard.press('m')
+     await click('#drive-reset');await tick()
+     assert.equal((await street()).foot,false)
+     assert.equal((await status()).alert,false)
+     console.log('On-foot inputs, parked car, re-entry, aim, hit, crowd flight, police response, reload and reset passed')
      await click('#drive-pause');await click('#drive-quit')
      assert.equal(await page.locator('#drive').count(),0)
      await click('#armoury')

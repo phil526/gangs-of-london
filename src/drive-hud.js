@@ -1,15 +1,16 @@
+import {seatsNear,magazine} from './on-foot.js'
 import {carSpecs} from './motorcars.js'
 import {cash,money} from './progression.js'
 import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
 
 const {PI,cos,sin,abs}=Math,rad=PI/180
 export const driveMarkup=`
- <canvas id="driveScene" aria-label="West End driving view"></canvas>
+ <canvas id="driveScene" aria-label="West End open world"></canvas>
  <section id="drive-load" class="full"><div class="kicker">Gangs of London</div><div class="dh">Loading West End…</div></section>
  <section id="garage" hidden class="full">
    <div id="garage-panel">
      <div id="garage-intro"><div class="kicker">Open world &nbsp; / &nbsp; London W1</div>
-     <h2><i class="slash"></i>WEST END</h2><p>Stop in the ring to deliver to rival crews, or explore in Free Drive. Watch for police patrols.</p></div>
+     <h2><i class="slash"></i>WEST END</h2><p>Drive or explore on foot. Stop in the ring to deliver to rival crews. Watch for police patrols.</p></div>
      <div id="drive-cars"></div>
      <div class="drive-actions"><button id="drive-back">Back</button><button id="depart-drive" class="drive-primary">Drive <span>❯❯</span></button></div>
    </div>
@@ -21,13 +22,23 @@ export const driveMarkup=`
      <button class="mission" id="job"><span id="mission-crew"></span><b id="mission-name"></b><span id="mission-fee"></span></button>
    </div>
    <div id="drive-nav"><b>↑</b><span></span></div>
-   <div class="hud-tools"><div class="tools"><span id="drive-cash"></span><button id="view-car">Cam</button><button id="drive-pause" aria-label="Pause drive"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M6 3V15M12 3V15" style="stroke-width:3"/></svg></button></div>
+   <div class="hud-tools"><div class="tools"><span id="drive-cash"></span><button id="vehicle-toggle"><b></b><span id="vehicle-label">Get out</span></button><button id="view-car">Cam</button><button id="drive-pause" aria-label="Pause drive"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M6 3V15M12 3V15" style="stroke-width:3"/></svg></button></div>
    <div class="thin" id="drive-count"></div></div>
    <div id="drive-event" role="status" hidden><b></b><small></small></div>
    <div id="drive-status" hidden><span></span><i></i></div>
    <button id="mini" aria-label="Open route map"><canvas width="420" height="420"></canvas></button>
    <div id="dial"><canvas width="400" height="400"></canvas><span id="gear"></span><b id="drive-speed">0</b><span class="thin">MPH</span><span id="drive-model"></span></div>
    <div id="drive-help"></div>
+   <div id="on-foot" hidden>
+     <div id="walk-cross" aria-hidden="true"><i></i><svg viewBox="-20 -20 40 40"><path d="M0 -14V-8M0 8V14M-14 0H-8M8 0H14"/></svg></div>
+     <div id="walk-kit"><span class="thin">Sidearm</span><div><b id="walk-ammo"></b><span id="walk-mag"></span></div><i></i></div>
+     <div id="walk-pad" hidden>
+       <button id="walk-stick" aria-label="Move on foot"><i></i></button>
+       <button id="walk-aim" aria-pressed="false">Aim</button>
+       <button id="walk-fire">Fire</button>
+       <button id="walk-load">Load</button>
+     </div>
+   </div>
    <div id="pedals" hidden>
      <div><button data-drive="KeyA" aria-label="Left">◀︎</button><button data-drive="KeyD" aria-label="Right">▶︎</button><button class="minor" data-drive="Space">Slide</button></div>
      <div><button class="minor" data-drive="KeyC">Rear</button><button data-drive="KeyS" aria-label="Brake and reverse">▼</button><button data-drive="KeyW" class="go" aria-label="Accelerate">▲</button></div>
@@ -44,7 +55,7 @@ export const driveMarkup=`
  </section>`
 
 function map(canvas,s,full){
- const g=canvas.getContext('2d'),p=s.p,job=s.jobs[s.selected],size=canvas.width
+ const g=canvas.getContext('2d'),p=s.focus,job=s.jobs[s.selected],size=canvas.width
  const sc=full?.74:1.38,half=size/2
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,size,size)
  g.translate(half,half)
@@ -85,6 +96,15 @@ function map(canvas,s,full){
    g.beginPath();g.arc(x,z,full?18:q===job?9:5,0,PI*2);g.fill();g.stroke()
    if(full){g.fillStyle='#071122';g.font='26px D';g.fillText(i+1,x,z+9)}
  }
+ if(s.foot){
+   const a=Math.atan2(s.p.z-p.z,s.p.x-p.x),r=clamp(distance(p,s.p),full?25:21,full?Infinity:132)
+   g.save();g.translate(p.x+cos(a)*r,p.z+sin(a)*r)
+   g.rotate(full?0:p.yaw)
+   g.fillStyle='#65efff';g.strokeStyle='#07182f';g.lineWidth=3
+   g.beginPath();g.arc(0,0,full?16:11,0,PI*2);g.fill();g.stroke()
+   g.fillStyle='#0a263c';g.fillRect(-6,-1,12,5);g.fillRect(-4,-4,8,3)
+   g.fillRect(-5,4,2,2);g.fillRect(3,4,2,2);g.restore()
+ }
  g.translate(p.x,p.z);g.rotate(p.yaw)
  g.fillStyle='white';g.strokeStyle='#0b1b33';g.lineWidth=2.6
  g.beginPath();g.moveTo(0,-15);g.lineTo(10,11);g.lineTo(0,7);g.lineTo(-10,11);g.closePath();g.fill();g.stroke()
@@ -121,8 +141,8 @@ export function drivingHUD(root,s,touch){
  const elements=Object.fromEntries([...root.querySelectorAll('[id]')].map(o=>[o.id,o]))
  function set(id,text){if(elements[id].textContent!==text)elements[id].textContent=text}
  $('drive-cars').innerHTML=carSpecs.map((spec,i)=>'<button data-car="'+i+'" style="--paint:#'+spec.color.toString(16).padStart(6,'0')+'"><i></i><span><b>'+spec.name+'</b><small>'+spec.description+'</small></span><em>'+spec.mph+' <small>MPH</small></em></button>').join('')
- $('pedals').hidden=!touch
- let timeout=0,oldSpeed=-1,oldCar=-1,oldPad
+ $('walk-pad').hidden=!touch
+ let timeout=0,oldSpeed=-1,oldCar=-1,oldPad,oldFoot
  function notice(title,subtitle='',duration=2.5){
    timeout=s.time+duration
    const el=$('drive-event');el.hidden=false
@@ -140,17 +160,35 @@ export function drivingHUD(root,s,touch){
    set('drive-summary','Circuit '+(s.lap+1)+'   /   '+s.done+' delivered   /   '+money(s.earned)+' earned')
    $('routes').innerHTML=s.jobs.map((j,i)=>'<button style="--team:'+j.color+'" data-route="'+i+'" aria-pressed="'+(s.selected===i)+'" '+(j.done?'disabled':'')+'><span><small>'+(i+1)+'   '+j.crew+'</small>'+j.name+'</span>'+(j.done?'PAID':money(deliveryFee(s,j)))+'</button>').join('')+
    '<button style="--team:#9db5ca" data-route="-1" aria-pressed="'+(s.selected<0)+'">Free drive <span>No route</span></button>'
-   set('drive-guide',(touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop.':pad?'RT to drive, LT to brake or reverse, A to slide, Y for camera.':'WASD or arrows to drive. Space to slide, V for camera, M for map.')+' Stop in the ring to deliver. Crashes or speeds over 40 mph can start a pursuit. A police stop ends your streak.')
-   $('garage-link').disabled=s.alert
-   set('drive-reset',s.alert?'Pull over':'Reset car')
+   const walkGuide=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':pad?'Sticks to move and look, A to sprint, LT to aim, RT to fire, X to reload. Press LB next to the car to get in.':'WASD to move, Shift to sprint. Use the mouse to look, right click to aim, left click to fire and R to reload. Press F by the car to get in.'
+   set('drive-guide',s.foot?walkGuide+' The blue marker shows your car.':(touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop.':pad?'RT to drive, LT to brake or reverse, A to slide, Y for camera.':'WASD or arrows to drive. Space to slide, V for camera, M for map.')+(touch?' Tap Get out':pad?' Press LB':' Press F')+' when stopped to explore on foot. Stop in the ring to deliver. A police stop ends your streak.')
+   $('garage-link').disabled=s.alert||!!s.foot
+   set('drive-reset',s.alert?(s.foot?'Surrender':'Pull over'):'Reset car')
    map($('route-map'),s,true)
  }
  function draw(index,pad){
-   const p=s.p,job=s.jobs[s.selected],n=$('drive-nav'),status=$('drive-status')
-   if(oldPad!==pad){
-     oldPad=pad
-     const hints=pad?['RT Drive','LT Brake','A Slide','Y Camera','View Map']:['WASD Drive','Space Slide','V Camera','M Map','Esc Pause']
+   const p=s.focus,walking=!!s.foot,job=s.jobs[s.selected],n=$('drive-nav'),status=$('drive-status')
+   const toggle=$('vehicle-toggle'),near=!walking||seatsNear(p,s.p)
+   if(oldPad!==pad||oldFoot!==walking){
+     oldPad=pad;oldFoot=walking
+     $('on-foot').hidden=!walking
+     $('dial').hidden=$('view-car').hidden=walking
+     $('pedals').hidden=walking||!touch
+     toggle.firstElementChild.textContent=touch?'':pad?'LB':'F'
+     $('drive-hud').classList.toggle('walking',walking)
+     const hints=walking?(pad?['LS Move','RS Look','A Sprint','LT Aim','RT Fire','X Reload']:['WASD Move','Shift Sprint','RMB Aim','LMB Fire','R Reload','M Map']):pad?['RT Drive','LT Brake','A Slide','Y Camera','View Map']:['WASD Drive','Space Slide','V Camera','M Map','Esc Pause']
      $('drive-help').innerHTML=hints.map(h=>'<span><b>'+h.split(' ')[0].toUpperCase()+'</b>'+h.split(' ')[1].toUpperCase()+'</span>').join('')
+   }
+   set('vehicle-label',near?(walking?'Get in':'Get out'):'Car · '+Math.round(distance(p,s.p))+' m')
+   toggle.firstElementChild.hidden=touch||!near
+   toggle.classList.toggle('distant',!near)
+   if(walking){
+     const sight=$('walk-cross'),kit=$('walk-kit')
+     sight.classList.toggle('marked',!!p.shot?.hit&&s.time-p.shot.time<.23)
+     sight.style.setProperty('--spread',.91+p.kick*.42-p.zoom*.21)
+     set('walk-ammo',String(s.ammo).padStart(2,'0'))
+     set('walk-mag',p.reload?'Loading':'/ '+magazine)
+     kit.lastElementChild.style.width=(100*(p.reload?1-p.reload/1.45:s.ammo/magazine))+'%'
    }
    set('street-name',district(p.x,p.z))
    set('drive-cash',money(cash()));set('drive-count',s.jobs.filter(j=>j.done).length+' / 5 DROPS   ·   ×'+s.streak+' STREAK')
@@ -172,10 +210,12 @@ export function drivingHUD(root,s,touch){
    status.hidden=!s.alert&&d>30
    if(!status.hidden){
      status.style.setProperty('--status',s.alert?'#ff5362':'#ffd320')
-     status.firstElementChild.textContent=s.alert?(s.stop>0?'PULLING OVER':s.escape?'LOSING POLICE':'POLICE PURSUIT'):
-       s.hold?'HANDING OVER':d>6.8?'STOP IN THE RING':'BRAKE TO DELIVER'
+     status.firstElementChild.textContent=s.alert?(s.stop>0?(walking?'BEING ARRESTED':'PULLING OVER'):s.escape?'LOSING POLICE':'POLICE PURSUIT'):
+       s.hold?'HANDING OVER':d>6.8?'STOP IN THE RING':walking?'STOP TO DELIVER':'BRAKE TO DELIVER'
      status.lastElementChild.style.width=(100*clamp(s.alert?(s.escape?s.escape/4:s.stop/2.4):s.hold/1.05,0,1))+'%'
    }
+   map($('mini').firstElementChild,s,false)
+   if(walking)return
    const speed=Math.round(abs(p.speed)*2.237),car=carSpecs[index]
    set('drive-speed',String(speed).padStart(3,'0'))
    $('drive-speed').style.color=abs(p.speed)>18?'#ffbe42':''
@@ -183,7 +223,6 @@ export function drivingHUD(root,s,touch){
    set('drive-model',car.name)
    if(speed!==oldSpeed||oldCar!==index)gauge($('dial').firstElementChild,speed,car.mph)
    oldSpeed=speed;oldCar=index
-   map($('mini').firstElementChild,s,false)
  }
  return {notice,showCar,plan,draw}
 }

@@ -3,11 +3,12 @@
 const assert=require('node:assert/strict'),esbuild=require('esbuild')
 const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
   export * from './src/drive-sim.js'
+  export {focusHit,shoulderView} from './src/on-foot.js'
   export {carSpecs} from './src/motorcars.js'
 `},format:'esm',bundle:true,write:false})
 
 ;(async()=>{
- const {cityRun,route,roads,distance,newDriver,carSpecs,deliveryFee}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+ const {focusHit,shoulderView,cityRun,route,roads,distance,newDriver,carSpecs,deliveryFee}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
  const dt=1/120,idle={throttle:0,reverse:0,steer:0,handbrake:false}
  function street({x,z}){
    assert.ok(Math.max(Math.abs(x),Math.abs(z))<=roads.at(-1)+11,'Outside city')
@@ -24,7 +25,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  }
  function session(spec=carSpecs[0]){
    const events=[]
-   const {s,tick,select,reset}=cityRun((name,data)=>events.push({name,data}))
+   const {s,tick,select,reset,vehicle,reload,fire}=cityRun((name,data)=>events.push({name,data}))
    const count=name=>events.filter(e=>e.name===name).length
    function run(seconds,controls={}){
      for(let i=0;i<Math.round(seconds/dt);i++){
@@ -32,7 +33,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
        street(s.p)
      }
    }
-   return {s,events,run,select,reset,count}
+   return {s,events,run,select,reset,count,vehicle,reload,fire}
  }
 
  // Drive the first job from spawn with the actual surrounding traffic.
@@ -168,4 +169,88 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    assert.equal(s.earned,0)
  }
  console.log('Police chase, pull-over, escape, pursuit reset and city bounds passed')
+
+ // Vehicle handoff, parked state and camera clearance on foot.
+ const walk=session()
+ const van=walk.s.cars.find(c=>c.kind==='van')
+ walk.s.cars.splice(0,walk.s.cars.length,van)
+ walk.s.p.speed=8
+ assert.equal(walk.vehicle(),'moving')
+ walk.s.p.speed=0
+ Object.assign(van,{x:-1.24,z:60,yaw:0})
+ assert.equal(walk.vehicle(),'exit')
+ assert.ok(walk.s.foot.x<walk.s.p.x,'Occupied pavement side')
+ assert.equal(walk.vehicle(),'enter')
+ walk.s.cars.length=0
+ walk.vehicle()
+ const f=walk.s.foot
+ assert.ok(f.x>walk.s.p.x)
+ f.yaw=0
+ walk.run(1,{strafe:-1})
+ assert.ok(f.x>walk.s.p.x+1.32,'Walked into parked car')
+ walk.run(2,{forward:1,run:true})
+ assert.ok(f.z<50&&f.steps>3)
+ assert.equal(walk.vehicle(),'far')
+ assert.deepEqual(walk.s.p,newDriver())
+ Object.assign(f,{x:12,z:50,yaw:Math.PI/2})
+ walk.run(.6,{forward:1})
+ assert.ok(f.x>13&&f.x<13.8)
+ f.yaw=-Math.PI/2
+ assert.ok(shoulderView(walk.s).x<14.01,'Camera inside shop')
+ const target=walk.s.jobs[0]
+ Object.assign(f,{x:target.x,z:target.z})
+ walk.run(1.4)
+ assert.equal(walk.s.earned,target.fee)
+ walk.reset()
+ assert.equal(walk.s.foot,null)
+ assert.equal(walk.s.done,1)
+ console.log('Stop, exit, alternate door, sprint, car and shop collisions, on-foot handoff and reset passed')
+
+ // Use an isolated line of sight with a bus parked between two characters.
+ const play=session()
+ play.vehicle()
+ const actor=play.s.foot
+ Object.assign(actor,{yaw:0,pitch:0})
+ const bystander=play.s.people[0]
+ Object.assign(bystander,{x:actor.x+.57,z:actor.z-14})
+ assert.equal(focusHit(play.s).hit,bystander)
+ const blocker=play.s.cars.find(c=>c.kind==='bus')
+ Object.assign(blocker,{x:actor.x,z:actor.z-8,yaw:0})
+ assert.equal(focusHit(play.s).hit,null)
+ blocker.x=103
+ play.fire();play.fire()
+ assert.equal(play.count('fire'),1)
+ assert.equal(play.count('hit'),1)
+ assert.ok(play.s.people.some(q=>q.flee>0)&&bystander.down===0)
+ assert.ok(play.s.alert&&play.s.cars.some(c=>c.pursuing))
+ // A click arrives before a slow renderer processes the queued release.
+ play.run(.25,{fire:true})
+ assert.equal(play.count('fire'),1,'Repeated tap on a single slow frame')
+ play.run(.15)
+ assert.ok(bystander.down>.3)
+ play.reload();play.fire()
+ assert.equal(play.s.ammo,11)
+ play.run(1.5)
+ assert.equal(play.s.ammo,12)
+ assert.equal(play.vehicle(),'enter')
+ assert.ok(play.s.alert)
+ play.reset()
+ assert.equal(play.count('bust'),1)
+ assert.equal(play.s.alert,false)
+ const capture=session()
+ capture.vehicle();capture.fire()
+ capture.run(12)
+ assert.equal(capture.count('bust'),1)
+ assert.equal(capture.s.foot,null)
+ assert.deepEqual(capture.s.p,newDriver())
+ const empty=session()
+ empty.vehicle()
+ empty.s.cars.length=0
+ empty.run(3.35,{fire:true})
+ assert.equal(empty.count('fire'),12)
+ assert.equal(empty.count('reload'),1)
+ assert.ok(empty.s.foot.reload>0)
+ empty.run(1.5)
+ assert.equal(empty.s.ammo,12)
+ console.log('Vehicle occlusion, hit, crowd flight, reload, pursuit on re-entry and arrest on foot passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

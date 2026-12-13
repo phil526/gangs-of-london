@@ -6,6 +6,9 @@ import {fleetVehicle,pedestrians} from './fleet.js'
 import {boulevard} from './boulevard.js'
 import {westEnd} from './westend.js'
 import {roads,distance,clamp,newDriver} from './drive-sim.js'
+import {streetPlayer} from './street-player.js'
+import {streetFX} from './street-fx.js'
+import {shoulderView} from './on-foot.js'
 import {character} from './cast.js'
 import {box,shadow,paint} from './world.js'
 
@@ -37,7 +40,7 @@ function contact(scene){
  return (s,garage)=>{
    for(const {m} of clients.values())m.a.visible=false
    const job=!garage&&s.jobs[s.selected]
-   const d=job?distance(s.p,job):Infinity
+   const d=job?distance(s.focus,job):Infinity
    marker.visible=d<110
    if(!marker.visible)return
    marker.position.set(job.x,.055,job.z)
@@ -53,7 +56,7 @@ function contact(scene){
    const dx=job.x-Math.round(job.x/100)*100,dz=job.z-Math.round(job.z/100)*100
    const x=job.x+(abs(dx)<10?Math.sign(dx)*5.1:0),z=job.z+(abs(dz)<10?Math.sign(dz)*5.1:0)
    m.a.visible=true;m.a.position.set(x,.15,z)
-   m.a.rotation.y=Math.atan2(s.p.x-x,s.p.z-z)
+   m.a.rotation.y=Math.atan2(s.focus.x-x,s.focus.z-z)
    const wave=sin(s.time*5),lift=Math.min(1,s.hold*2)
    hands[1].position.set(.31+.13*wave,1.62+.07*wave,.26)
    hands[0].position.set(-.26,.956+.25*lift,.33)
@@ -133,14 +136,14 @@ export function drivingScene(canvas,s,settings){
  const software=!!(ext&&/swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)))
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.075,500)
  scene.add(cam)
- const city=westEnd(scene,roads),lamps=boulevard(scene,roads),walk=pedestrians(scene,roads)
+ const city=westEnd(scene,roads),lamps=boulevard(scene,roads),walk=pedestrians(scene),effects=streetFX(scene,settings)
  const light=cityLight(scene,renderer,lamps,software)
  const person=contact(scene),tail=tailLights(scene),spray=tyreSpray(scene),showroom=newDriver()
  const others=s.cars.map(({kind},i)=>{
    const m=fleetVehicle(kind,trafficColours[i%trafficColours.length]);scene.add(m.root);return m
  })
  const models=[],look=new T.Vector3()
- let cabin,lastMode='',lastCamera=-1,viewYaw=0,quality=1,avg=.016,lastWidth=0,lastHeight=0,frames=0
+ let cabin,player,lastMode='',lastCamera=-1,viewYaw=0,quality=1,avg=.016,lastWidth=0,lastHeight=0,frames=0
  const roofLimit=(x,z)=>Math.min(abs(x-Math.round(x/100)*100),abs(z-Math.round(z/100)*100))>12.7
  function draw(dt,mode,index,camera,rain,clock,orbit){
    const garage=mode==='garage',p=garage?showroom:s.p
@@ -148,7 +151,8 @@ export function drivingScene(canvas,s,settings){
      const model=motorcar(index);models[index]=model;scene.add(model.root)
    }
    const model=models[index]
-   const inside=!garage&&camera===3
+   const foot=!garage&&s.foot,focus=foot||p
+   const inside=!garage&&!foot&&camera===3
    for(const car of models)if(car)car.root.visible=car===model&&!inside
    model.root.position.set(p.x,0,p.z)
    model.root.rotation.set(p.pitch,-p.yaw,p.roll,'YXZ')
@@ -160,7 +164,18 @@ export function drivingScene(canvas,s,settings){
      cabin.update(p,carSpecs[index],index,ratio,clock)
    }
    if(cabin)cabin.root.visible=inside
-   if(inside||!garage&&camera===2){
+   if(player)player.root.visible=false
+   let near=false
+   if(foot){
+     player??=streetPlayer(scene)
+     const view=shoulderView(s)
+     cam.position.set(view.x,view.y,view.z)
+     look.set(view.x+view.dx,view.y+view.dy,view.z+view.dz)
+     cam.fov=view.fov
+     near=view.near
+     player.root.visible=!near
+     player.update(foot,dt,s.time)
+   }else if(inside||!garage&&camera===2){
      const [x,y,z]=inside?[.34,index===3?1.25:1.12,-.08]:model.bonnet
      cam.position.set(p.x+x*cos(p.yaw)-z*sin(p.yaw),inside?y:y+.12,p.z+x*sin(p.yaw)+z*cos(p.yaw))
      look.set(cam.position.x+12*sin(p.yaw),cam.position.y-.61,cam.position.z-12*cos(p.yaw))
@@ -183,7 +198,7 @@ export function drivingScene(canvas,s,settings){
    if(garage)cam.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.134,portrait?innerHeight*.10:0,innerWidth,innerHeight)
    else if(cam.view?.enabled)cam.clearViewOffset()
    cam.aspect=ratio;cam.updateProjectionMatrix()
-   lastMode=mode;lastCamera=camera
+   lastMode=foot?'foot':mode;lastCamera=camera
    if(!software&&frames++>25){
      avg+=.05*(Math.min(.13,dt)-avg)
      if(frames%30===0)quality=clamp(quality+(avg>.036?-.09:avg<.021?.05:0),.68,1)
@@ -195,12 +210,13 @@ export function drivingScene(canvas,s,settings){
    const maxDistance=software?125:220
    others.forEach(({root,update},i)=>{
      const c=s.cars[i]
-     root.visible=distance(p,c)<maxDistance&&(!garage||distance(p,c)>12)
+     root.visible=distance(focus,c)<maxDistance&&(!garage||distance(p,c)>12)
      if(!root.visible)return
      root.position.set(c.x,0,c.z);root.rotation.y=-c.yaw
      update(s.time,c.speed,c.brake,c.pursuing&&settings.flicker)
    })
-   city(clock,cam);lamps.cull?.(cam);walk(clock,p.x,p.z,cam)
+   city(clock,cam);lamps.cull?.(cam);walk(s.time,focus.x,focus.z,cam,s.people,rain)
+   effects(foot,player?.muzzle,s.time,near)
    person(s,garage)
    spray(p,cam,clock,rain,garage)
    light.render(cam,p,clock,rain)
@@ -210,6 +226,7 @@ export function drivingScene(canvas,s,settings){
    const resources=new Set()
    scene.traverse(o=>{
      if(o.geometry)resources.add(o.geometry)
+     if(o.skeleton)resources.add(o.skeleton)
      if(o.isInstancedMesh)resources.add(o)
      if(o.material)for(const m of [o.material].flat()){
        resources.add(m)

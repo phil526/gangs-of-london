@@ -2,10 +2,8 @@
 // blocks. Geometry is always built along the west kerb, then rotated in pairs.
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {streetRandom as random,streetLayout,kerb,oppositeKerb} from './street-props.js'
 const {PI,sin,cos}=Math
-function random(seed){
- return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-}
 const WHITE=0,STONE=1,LEAVES=2,MARK=3,PHONE=4,RAIL=5,FLAG=6,TUBE=7,AD=8,
  TIMETABLE=9,BUS=10,DRAIN=11,TACTILE=12,CROSS=13,LIMIT=14,SLATS=15
 function streetAtlas(){
@@ -215,8 +213,8 @@ function block(){
  return {quad,flat,panel,box,rod,post,lights,finish}
 }
 const metal=0x344556,black=0x172332,brass=0xb38952,silver=0x93a3ac,red=0xe41e3d
-function lamp(b,z,accent,far){
- const {post,box,flat,panel,rod}=b,x=-11.53
+function lamp(b,x,z,accent,far){
+ const {post,box,flat,panel,rod}=b
  // Past the next junction the base trim is subpixel. Keep the same
  // silhouette and bright light strip on a pair of crossed planes.
  if(far){
@@ -242,8 +240,7 @@ function lamp(b,z,accent,far){
  for(const s of [-1,1])panel(x+1.87,6.675,z+s*.237,.97,.056,0,0xffedc8,WHITE,2.9)
  b.lights.push([x+1.87,6.57,z])
 }
-function railing(b,z,length){
- const x=-11.28
+function railing(b,x,z,length){
  b.panel(x,.69,z,length,.86,PI/2,0xffffff,RAIL)
  b.box(x,1.106,z,.08,.075,length,metal)
  b.panel(x+.044,1.109,z,length,.03,PI/2,0x7ce6e8,WHITE,1.4)
@@ -254,8 +251,8 @@ function railing(b,z,length){
    b.box(x+.048,1.01,v,.022,.084,.085,0xfadb97)
  }
 }
-function tree(b,rand,z,pink){
- const {rod,box,flat,quad}=b,x=-11.97
+function tree(b,rand,x,z,pink){
+ const {rod,box,flat,quad}=b
  const size=.78+rand()*.25
  box(x,.366,z,1.51,.422,2.37,0x23313c)
  box(x,.554,z,1.58,.086,2.44,0x526670)
@@ -285,8 +282,7 @@ function tree(b,rand,z,pink){
  }
  for(let j=-2;j<=2;j++)b.panel(x+.43,.83,z+j*.38,.69,.57,PI/2,0x60a878,LEAVES,.62)
 }
-function phone(b,z){
- const x=-11.93
+function phone(b,x,z){
  b.box(x,.23,z,1.18,.16,1.18,black)
  b.box(x,1.325,z,1.09,2.08,1.09,0xff6356)
  for(let j=0;j<4;j++){
@@ -300,8 +296,7 @@ function phone(b,z){
  b.box(x+.58,1.28,z+.41,.052,.3,.048,brass)
  b.panel(x+.578,2.48,z,.19,.085,PI/2,0xffdb86)
 }
-function bench(b,z){
- const x=-12.05
+function bench(b,x,z){
  for(const s of [-1,1]){
    b.box(x-.22,.63,z+s*.76,.075,.91,.099,black)
    b.box(x+.2,.365,z+s*.76,.068,.43,.099,black)
@@ -312,8 +307,7 @@ function bench(b,z){
  for(const y of [.35,.86,1.016])b.post(x,z+1.61,y,.034,.282,brass)
  b.flat(x,1.055,z+1.61,.4,.38,0x141b29)
 }
-function shelter(b,z){
- const x=-12.04
+function shelter(b,x,z){
  b.box(x,2.67,z,1.72,.128,4.71,red)
  b.flat(x,2.59,z,1.61,4.53,0xffefcd)
  b.box(x-.59,1.44,z,.076,2.45,4.36,0x2a3f55)
@@ -335,8 +329,7 @@ function unionJack(b,z){
  const a=edge(0),d=edge(1)
  b.quad([a[0],a[1]-1.84,z],[d[0],d[1]-1.84,z+.3],d,a,0xffffff,FLAG,1.14,.73)
 }
-function tube(b,z){
- const x=-11.56
+function tube(b,x,z){
  b.post(x,z,.15,3.25,.079,metal)
  b.post(x,z,.15,1.02,.14,black)
  for(const y of [1.17,3.26])b.post(x,z,y,.077,.122,brass)
@@ -384,45 +377,34 @@ function halfStreet(b,horizontal,far){
  // Reflective studs straddle the lane dividers.
  for(let j=-4;j<=4;j++)flat(-5.5,.019,j*7.4+2.15,.141,.114,0xfffaed)
 }
-function signal(b){
- b.post(-11.43,-34.34,.15,3.73,.062,metal)
- b.box(-11.43,3.39,-34.34,.44,1.22,.22,black)
- b.panel(-11.43,3.39,-34.22,.44,1.21,-.097,0xffffff,CROSS,1.56)
- // Belisha beacon and banded post on the far pavement.
- for(let i=0;i<7;i++)b.post(-11.41,34.36,.15+i*.349,.35,.059,i%2?0xafb9bc:black)
- b.post(-11.41,34.36,2.56,.391,.181,0xffad27)
- b.flat(-11.41,2.95,34.36,.28,.28,0xffb63e)
+function signal(b,x,z){
+ b.post(x,z,.15,3.73,.062,metal)
+ b.box(x,3.39,z,.44,1.22,.22,black)
+ b.panel(x,3.39,z+.12,.44,1.21,-.097,0xffffff,CROSS,1.56)
 }
+function beacon(b,x,z){
+ // Belisha beacon and banded post on the far pavement.
+ for(let i=0;i<7;i++)b.post(x,z,.15+i*.349,.35,.059,i%2?0xafb9bc:black)
+ b.post(x,z,2.56,.391,.181,0xffad27)
+ b.flat(x,2.95,z,.28,.28,0xffb63e)
+}
+function speedLimit(b,x,z){
+ b.post(x,z,.15,2.84,.049,silver)
+ b.panel(x,2.82,z+.07,.73,.73,-.22,0xffffff,LIMIT)
+}
+const props={railing,signal,beacon,tube,bench,speedLimit,shelter,phone}
 function furniture(b,kind,far){
- const rand=random(92+kind*379)
- for(const z of [-30,-7,7,30])lamp(b,z,kind%2?0x51dfdb:0x59becc,far)
- for(const s of [-1,1]){
-   const pink=kind===0&&s<0||(kind===4||kind===6)&&s>0
-   if(!far)tree(b,rand,s*(18+rand()*2),pink)
-   else{
-     for(let i=0;i<3;i++){
-       b.panel(-12,2.2,s*19,.3,4.1,i*PI/3,0x614035)
-       b.panel(-12,4.99,s*19,6.18,5.39,i*PI/3,pink?0xed819b:0x51aa79,LEAVES,.95,.43)
+ kerb(kind,(type,x,z,param,rand)=>{
+   if(type==='lamp')lamp(b,x,z,kind%2?0x51dfdb:0x59becc,far)
+   else if(type==='tree'){
+     if(!far)tree(b,rand,x,z,param)
+     else for(let i=0;i<3;i++){
+       b.panel(-12,2.2,Math.sign(z)*19,.3,4.1,i*PI/3,0x614035)
+       b.panel(-12,4.99,Math.sign(z)*19,6.18,5.39,i*PI/3,param?0xed819b:0x51aa79,LEAVES,.95,.43)
      }
-   }
- }
- if(far)return
- for(const s of [-1,1])railing(b,s*26.23,5.95)
- if(kind!==1&&kind!==4&&kind!==7)railing(b,-10.64,5.47)
- if(kind!==2&&kind!==5)railing(b,10.64,5.47)
- signal(b)
- if(kind===0||kind===5)tube(b,-12)
- else if(kind===3||kind===7)bench(b,-22.71)
- else{
-   b.post(-11.46,-14,.15,2.84,.049,silver)
-   b.panel(-11.46,2.82,-13.93,.73,.73,-.22,0xffffff,LIMIT)
- }
- if(kind===2||kind===5)shelter(b,13.26)
- else if(kind===0||kind===3||kind===6)phone(b,13.1)
- else bench(b,12)
- if(kind%2===0||kind===1||kind===5)unionJack(b,kind===0?-22:kind===5?11:24)
- if(kind===0||kind===4)phone(b,-23.1)
- if(kind===1||kind===4||kind===7)shelter(b,-10.94)
+   }else if(!far)props[type](b,x,z,param)
+ })
+ if(!far&&(kind%2===0||kind===1||kind===5))unionJack(b,kind===0?-22:kind===5?11:24)
 }
 function makeSegment(horizontal,index,far){
  const b=block()
@@ -431,7 +413,7 @@ function makeSegment(horizontal,index,far){
  const side=b.finish()
  const c=block()
  halfStreet(c,horizontal,far)
- furniture(c,(index+5)%8,far)
+ furniture(c,oppositeKerb(index),far)
  const opposite=c.finish()
  opposite.geometry.rotateY(PI)
  // Only one shared material is needed across both carriageways.
@@ -459,7 +441,7 @@ function endCap(){
  b.box(-12.765,.06,0,3.53,.18,29.04,0x657383)
  for(let i=-3;i<=3;i++)b.flat(-12.762,.154,i*4.14,3.49,4.14,0xfafaff,STONE)
  for(const z of [-8,-4,0,4,8]){
-   railing(b,z,3.96)
+   railing(b,-11.28,z,3.96)
    for(const s of [-1,1])b.box(-11.19,.732,z+s*1.72,.065,.092,.28,0xffcc51)
  }
  return b.finish().geometry
@@ -487,25 +469,15 @@ export function boulevard(scene,roads){
    m.updateMatrix();m.matrixAutoUpdate=false;scene.add(m)
    return m
  }
- const last=roads.length-1
- for(const [i,x] of roads.entries())for(const [j,z] of roads.entries()){
-   if(i>0&&j>0&&i<last&&j<last&&(i+j)%3===2)add(junctions,x,z,0)
-   if(i===0||i===last)add(edges,x,z,i?PI:0)
-   if(j===0||j===last)add(edges,x,z,j?PI/2:-PI/2)
-   for(let axis=0;axis<2;axis++){
-     if((axis?i:j)===last)continue
-     const tx=x+(axis?50:0),tz=z+(axis?0:50),yaw=axis*PI/2
-     // A roundel, phone box and blossom frame the Piccadilly approach.
-     const pattern=tx===0&&tz===50?0:(i*3+j*5+axis*2)%8
-     const tile=near[pattern+axis*8]??=makeSegment(!!axis,pattern,false)
-     const mesh=add(tile.geometry,tx,tz,yaw)
-     segments.push({mesh,detail:tile.geometry,distant:far[axis].geometry})
-     for(const [lx,y,lz] of tile.lights){
-       const x=tx+(axis?lz:lx),z=tz+(axis?-lx:lz)
-       points.push(x,y,z);lamps.push({x,z})
-     }
+ streetLayout(roads,(tx,tz,axis,pattern)=>{
+   const tile=near[pattern+axis*8]??=makeSegment(!!axis,pattern,false)
+   const mesh=add(tile.geometry,tx,tz,axis*PI/2)
+   segments.push({mesh,detail:tile.geometry,distant:far[axis].geometry})
+   for(const [lx,y,lz] of tile.lights){
+     const x=tx+(axis?lz:lx),z=tz+(axis?-lx:lz)
+     points.push(x,y,z);lamps.push({x,z})
    }
- }
+ },(x,z,turn)=>add(edges,x,z,turn*PI/2),(x,z)=>add(junctions,x,z,0))
  halos(scene,points)
  lamps.cull=camera=>{
    const range=(scene.fog?.far??243)+42

@@ -178,3 +178,49 @@
  #drive #routes button{min-height:30px;padding-block:4px}
  #drive .drive-menu button{min-height:31px}
 }
+
+/* On foot */
+#on-foot{position:absolute;inset:0;pointer-events:none}
+#drive #vehicle-toggle{gap:.55em;color:var(--cyan);border-color:#87efff94;white-space:nowrap}
+#vehicle-toggle b{color:#142237;background:var(--cyan);padding:1px 4px;border-radius:2px;line-height:1.2}
+#drive #vehicle-toggle.distant{border-color:transparent;background:#061428c9}
+#drive-hud.walking #drive-help{gap:1.16em}
+#walk-cross{position:absolute;top:50%;left:50%;width:40px;height:40px;display:grid;place-items:center;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #000)}
+#walk-cross i{width:4px;height:4px;background:white;border-radius:50%;box-shadow:0 0 0 1px #0007}
+#walk-cross svg{position:absolute;width:100%;height:100%;stroke-width:2.3;transform:scale(var(--spread))}
+#walk-cross.marked svg{transform:rotate(45deg) scale(1.14);color:#ff6444;stroke-width:3.2}
+#walk-kit{position:absolute;right:var(--edge);bottom:var(--edge);padding:10px 18px 12px 26px;background:linear-gradient(105deg,#08142432,#051127e0 44%);text-align:right;min-width:147px;text-transform:uppercase;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
+#walk-kit .thin{color:var(--cyan);font-size:12px;letter-spacing:.2em}
+#walk-kit div{display:flex;align-items:baseline;gap:7px;justify-content:end}
+#walk-ammo{font:italic 52px/1 D}
+#walk-mag{font:italic 17px D;color:#ccdaed}
+#walk-kit i{position:absolute;right:0;bottom:0;height:3px;background:var(--y)}
+#drive #walk-pad button{padding:0;position:absolute;aspect-ratio:1;border-radius:50%;width:54px;font:italic 14px D;box-shadow:inset 0 0 0 3px #0717294f;background:#0c1e37a8;border:1.5px solid #e1f8ff86}
+#drive #walk-pad #walk-stick{bottom:max(var(--edge),20px);left:var(--edge);width:105px}
+#walk-stick i{width:44%;height:44%;background:#ffffff85;border-radius:50%;pointer-events:none}
+#drive #walk-pad #walk-fire{bottom:max(var(--edge),22px);right:var(--edge);width:77px;color:#11182b;background:#ffd633ec;font-size:19px}
+#drive #walk-pad #walk-aim{right:calc(var(--edge) + 87px);bottom:max(var(--edge),29px)}
+#drive #walk-pad #walk-load{right:var(--edge);bottom:calc(max(var(--edge),22px) + 86px)}
+#drive #walk-pad #walk-aim[aria-pressed=true]{background:var(--cyan);color:#11182b}
+@media(pointer:coarse){
+ #drive .walking #mini{bottom:144px;width:103px}
+ .walking #walk-kit{bottom:175px;min-width:105px;padding:6px 11px 7px 16px}
+ #walk-kit .thin{font-size:9px}
+ #walk-ammo{font-size:33px}
+ #walk-mag{font-size:13px}
+ .walking #drive-status{bottom:19%}
+}
+@media(max-aspect-ratio:86/100){
+ #drive .hud-tools .tools{justify-content:flex-end;flex-wrap:wrap;max-width:46vw;row-gap:6px}
+ #drive-cash{order:3;flex-basis:100%;margin-right:0}
+ #drive-count{margin-top:3px}
+ #drive .walking #drive-status{bottom:32%;max-width:50%;min-width:135px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #drive .walking #mini{width:75px;bottom:128px}
+ #drive .walking #walk-kit{bottom:167px;min-width:86px;padding:4px 9px 6px 16px}
+ .walking #walk-ammo{font-size:24px}
+ .walking #walk-mag{font-size:11px}
+ #drive .walking #walk-kit .thin{display:none}
+ .walking #drive-status{bottom:7%}
+}

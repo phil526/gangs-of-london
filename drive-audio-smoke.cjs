@@ -1,4 +1,4 @@
-// Render all four engines into a buffer, then test the real-time mixer lifecycle.
+// Render all four engines and the street mix, then test the real-time mixer lifecycle.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs')
 ;(async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
@@ -9,13 +9,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.setContent('<button>START</button>')
  await p.addScriptTag({content:fs.readFileSync('src/motorsound.js','utf8').replace('export function motorSound','function motorSound')+'\nwindow.engine=motorSound'})
  const data=await p.evaluate(async()=>{
-   const seconds=16,sampleRate=44100
+   const seconds=23,sampleRate=44100
    const ac=new OfflineAudioContext(2,sampleRate*seconds,sampleRate)
    const Old=window.AudioContext
    window.AudioContext=function(){return ac}
    const settings={volume:60,effectsVolume:85}
    const s=engine(settings)
+   const cues=new Map([[16,'exit'],[18.7,'fire'],[19.2,'hit'],[19.7,'reload'],[20.7,'fire'],[21.2,'fire'],[21.7,'enter']])
    function step(t){
+     if(t>=16){
+       if(t===20.5)s.pause(true)
+       if(t===21)s.pause(false)
+       settings.effectsVolume=t>=21&&t<21.5?0:85
+       if(cues.has(t))s.event(cues.get(t))
+       // Keep the car inputs active even when walking to catch engine bleed.
+       const steps=+(t>=17.2)+(t>=18.2)+(t>=21.2)
+       const foot=t<22?{speed:3.3,steps}:null
+       s.update(.05,{model:0,speed:28,throttle:1,slip:.6,foot,rain:t>=17.5&&t<18.5})
+       return
+     }
      const model=Math.min(3,Math.floor(t/3))
      const speed=Math.min(56,Math.max(0,(t%3-.55)*28))
      const throttle=speed?1:0,slip=t>6&&t<6.8?.52:0
@@ -30,27 +42,54 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    step(0)
    for(let i=1;i<seconds*20;i++)ac.suspend(i/20).then(()=>{step(i/20);ac.resume()})
-   const buf=await ac.startRendering(),samples=buf.getChannelData(0)
+   const buf=await ac.startRendering(),samples=buf.getChannelData(0),right=buf.getChannelData(1)
+   // A single raindrop can be louder than a step. Check the low heel
+   // thud and the higher splash separately around each ground contact.
+   function contact(t){
+     let low=0,high=0
+     for(const channel of [samples,right]){
+       let smooth=0
+       for(let i=Math.round(t*sampleRate);i<(t+.05)*sampleRate;i++){
+         const x=channel[i]
+         smooth+=.05*(x-smooth)
+         low+=smooth*smooth
+         high+=(x-channel[i-1])**2
+       }
+     }
+     return {low,high}
+   }
    const segments=[]
-   for(let k=0;k<32;k++){
+   for(let k=0;k<seconds*2;k++){
      const part=samples.subarray(k*sampleRate/2+6600,(k+1)*sampleRate/2)
      const val=part.reduce((p,x)=>p+x*x,0)
-     segments.push([k/2,Math.round(10*Math.log10(val/part.length)),Math.round(20*Math.log10(Math.max(...part)))])
+     let peak=0
+     for(let i=k*sampleRate/2;i<(k+1)*sampleRate/2;i++)peak=Math.max(peak,Math.abs(samples[i]),Math.abs(right[i]))
+     segments.push([k/2,Math.round(10*Math.log10(val/part.length)),20*Math.log10(peak)])
    }
    window.AudioContext=Old
-   return segments
+   return {segments,dry:contact(17.2),wet:contact(18.2),street:contact(16.7),rain:contact(17.7)}
  })
- for(const [start,mean,peak] of data){
+ const {segments,dry,wet,street,rain}=data
+ for(const [start,mean,peak] of segments){
    assert.ok(peak<0,'Audio clipped at '+start)
-   if(start===12||start===13.5||start===14.5)assert.ok(mean < -70,'Master, pause or effects did not mute at '+start)
+   if([12,13.5,14.5,20.5,21].includes(start))assert.ok(mean < -70,'Master, pause or effects did not mute at '+start)
    else if(start<12)assert.ok(mean > -65,'Silent engine at '+start)
+ }
+ const mean=t=>segments[2*t][1],peak=t=>segments[2*t][2]
+ assert.ok(mean(16.5)>-65&&mean(16.5)<mean(22.5)-12,'Street ambience or car fade failed')
+ assert.ok(dry.low>street.low*3,'Missing dry step')
+ assert.ok(wet.low>rain.low*3,'Missing wet step')
+ assert.ok(wet.high>rain.high*2&&wet.high>dry.high*2,'Missing splash')
+ assert.ok(mean(16)>mean(16.5)+5,'Missing door sound after car fade')
+ for(const [t,cue] of [[18.5,'fire'],[19,'hit'],[19.5,'reload'],[21.5,'enter']]){
+   assert.ok(peak(t)>peak(16.5)+5,'Missing cue '+cue)
  }
  await p.evaluate(()=>{
   document.querySelector('button').onclick=()=>{
     const settings={volume:60,effectsVolume:90}
     window.live=engine(settings)
     for(let i=0;i<4;i++)live.update(.1,{model:i,speed:14,throttle:.75,slip:.18,siren:0,rain:true})
-    for(const name of ['horn','start','drop','impact','escape','bust','select'])live.event(name)
+    for(const name of ['horn','start','drop','impact','escape','bust','select','exit','fire','hit','reload','enter'])live.event(name)
     live.pause(true)
   }
  })
@@ -61,6 +100,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.evaluate(()=>{ live.dispose();live.dispose() })
 
  assert.deepEqual(errors,[])
- console.log("Four engine sounds, effects, mute, pause, resume and disposal passed")
+ console.log("Four engines, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
  } finally{await b.close()}
 })()

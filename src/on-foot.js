@@ -1,0 +1,151 @@
+// The orbit and centre-screen selection share one view, including any
+// shortening of the camera boom next to a shop or a passing bus.
+import {pushProps,propDistance} from './street-props.js'
+
+const {sin,cos,abs,hypot,min,max,sign}=Math
+const clamp=(v,low,high)=>min(high,max(low,v))
+const offset=v=>v-100*Math.round(v/100)
+const kerb=(x,z)=>min(abs(offset(x)),abs(offset(z)))
+const floor=(x,z)=>(kerb(x,z)>11||max(abs(x),abs(z))>411) ? .156 : .018
+export const seatsNear=(f,p)=>hypot(f.x-p.x,f.z-p.z)<3.65
+export const magazine=12
+const length=c=>c.kind==='bus'?5.25:c.kind==='van'?2.75:2.38
+const width=c=>c.kind==='bus'?1.24:1.04
+const height=c=>c.kind==='bus'?4.28:c.kind==='van'?2.55:c.kind==='cab'?1.91:c.kind?1.58:1.48
+function body(f,c){
+ const x=f.x-c.x,z=f.z-c.z
+ if(abs(x)>7||abs(z)>7)return
+ const a=cos(c.yaw),b=sin(c.yaw)
+ const right=x*a+z*b,front=x*b-z*a
+ const u=width(c)+.32-abs(right),v=length(c)+.28-abs(front)
+ if(u<=0||v<=0)return
+ const dr=u<v?(sign(right)||1)*u:0,df=u<v?0:(sign(front)||1)*v
+ f.x+=dr*a+df*b;f.z+=dr*b-df*a
+}
+function street(f){
+ f.x=clamp(f.x,-413.55,413.55);f.z=clamp(f.z,-413.55,413.55)
+ const dx=offset(f.x),dz=offset(f.z),edge=13.62
+ if(min(abs(dx),abs(dz))>edge){
+   if(abs(dx)<abs(dz))f.x+=sign(dx)*edge-dx
+   else f.z+=sign(dz)*edge-dz
+ }
+}
+function constrain(f,s){
+ body(f,s.p)
+ for(const car of s.cars)body(f,car)
+ pushProps(f)
+ street(f)
+}
+export function nextToCar(s){
+ const p=s.p,a=cos(p.yaw),b=sin(p.yaw)
+ // Prefer the right-hand door. A passing bus can occupy that space.
+ for(const [side,along] of [[1.76,.26],[-1.76,.26],[0,-3.08],[0,3.08]]){
+   const x=p.x+a*side+b*along,z=p.z+b*side-a*along
+   const f={x,z}
+   constrain(f,s)
+   if(hypot(f.x-x,f.z-z)>.29)continue
+   const yaw=p.yaw+sign(side)*.48
+   return {...f,y:floor(f.x,f.z),yaw,pitch:-.052,facing:yaw,strafe:0,forward:0,speed:0,
+     stride:0,steps:0,aim:0,zoom:0,kick:0,reload:0,delay:0,raised:0,shot:null}
+ }
+ return null
+}
+export function walk(s,input,dt){
+ const f=s.foot
+ f.yaw+=(input.turn||0)*dt
+ f.pitch=clamp(f.pitch+(input.tilt||0)*dt,-1.03,.71)
+ f.kick=max(0,f.kick-dt*6.3)
+ f.raised=max(0,f.raised-dt)
+ f.delay=max(0,f.delay-dt)
+ if(f.reload){
+   f.reload=max(0,f.reload-dt)
+   if(!f.reload)s.ammo=magazine
+ }
+ const aiming=!f.reload&&(input.aim||input.fire||f.raised>0)
+ f.aim+=(+aiming-f.aim)*(1-Math.exp(-dt*18))
+ f.zoom+=(+!!(input.aim&&!f.reload)-f.zoom)*(1-Math.exp(-dt*12))
+ const x=input.strafe||0,z=input.forward||0,norm=max(1,hypot(x,z))
+ const accel=1-Math.exp(-dt*16)
+ f.strafe+=(x/norm-f.strafe)*accel
+ f.forward+=(z/norm-f.forward)*accel
+ const a=cos(f.yaw),b=sin(f.yaw)
+ const dx=f.strafe*a+f.forward*b,dz=f.strafe*b-f.forward*a
+ const speed=aiming?2.16:input.run?6.4:3.3
+ const x0=f.x,z0=f.z
+ f.x+=dx*speed*dt;f.z+=dz*speed*dt
+ constrain(f,s)
+ f.y=floor(f.x,f.z)
+ const step=min(hypot(dx,dz)*speed*dt,hypot(f.x-x0,f.z-z0))
+ f.speed=step/dt
+ f.stride+=step
+ const t=clamp((f.speed-3.3)/3.1,0,1)
+ f.steps+=step/(1.05+.65*t*t*(3-2*t))
+ const yaw=aiming?f.yaw:f.speed>.16?Math.atan2(dx,-dz):f.facing
+ f.facing+=Math.atan2(sin(yaw-f.facing),cos(yaw-f.facing))*accel
+}
+
+// Transform a ray into vehicle space. The same bounds keep the view out of
+// traffic and stop the reticle selecting people hidden by a vehicle.
+function carDistance(c,x,y,z,dx,dy,dz,limit){
+ x-=c.x;z-=c.z
+ if(abs(x)>limit+7||abs(z)>limit+7)return limit
+ const a=cos(c.yaw),b=sin(c.yaw)
+ let near=0,far=limit
+ for(const [v,d,half] of [[x*a+z*b,dx*a+dz*b,width(c)],[x*b-z*a,dx*b-dz*a,length(c)],[y-height(c)*.5,dy,height(c)*.5]]){
+   if(abs(d)<1e-6){if(abs(v)>half)return limit;continue}
+   const m=(-half-v)/d,n=(half-v)/d
+   near=max(near,min(m,n));far=min(far,max(m,n))
+   if(near>far)return limit
+ }
+ return near
+}
+function clearance(s,x,y,z,dx,dy,dz,limit){
+ let d=carDistance(s.p,x,y,z,dx,dy,dz,limit)
+ for(const car of s.cars)d=carDistance(car,x,y,z,dx,dy,dz,d)
+ d=propDistance(x,y,z,dx,dy,dz,d)
+ for(let t=.08;t<=d;t+=.16){
+   const u=x+t*dx,v=z+t*dz
+   if(kerb(u,v)>14||max(abs(u),abs(v))>414||y+t*dy<floor(u,v))return t
+ }
+ return d
+}
+// Portrait screens need extra vertical room to fit both shoulders beside
+// the reticle. Use the same offset in the camera and the selection ray.
+export function shoulderOffset(s){
+ return .57-.11*s.foot.zoom-(s.portrait?.17:0)
+}
+export function shoulderView(s){
+ const f=s.foot,a=cos(f.yaw),b=sin(f.yaw),pitch=f.pitch+.013*f.kick
+ const dx=b*cos(pitch),dy=sin(pitch),dz=-a*cos(pitch)
+ const distance=3.46-1.91*f.zoom+(s.portrait?.68:0),side=shoulderOffset(s)
+ const u=side*a-distance*dx,v=-distance*dy,w=side*b-distance*dz
+ const len=hypot(u,v,w),y=f.y+1.44
+ const space=clearance(s,f.x,y,f.z,u/len,v/len,w/len,len+.24)
+ const k=clamp((space-.22)/len,0,1)
+ return {x:f.x+u*k,y:y+v*k,z:f.z+w*k,dx,dy,dz,near:distance*k<.82,fov:55-14*f.zoom+(s.portrait?7:0)}
+}
+export function focusHit(s){
+ const cam=shoulderView(s)
+ const {x,y,z,dx,dy,dz}=cam
+ let d=clearance(s,x,y,z,dx,dy,dz,76),hit=null
+ const flat=dx*dx+dz*dz
+ for(const p of s.people){
+   if(p.down>=0)continue
+   if((p.x-s.foot.x)*dx+(p.z-s.foot.z)*dz<=0)continue
+   const t=((p.x-x)*dx+(p.z-z)*dz)/flat
+   if(t<=.15||t>=d)continue
+   const h=y+t*dy-p.y,r=.335+min(.17,t*.0055)
+   if(h<0||h>p.height+.035||(x+dx*t-p.x)**2+(z+dz*t-p.z)**2>r*r)continue
+   hit=p;d=t
+ }
+ const point={x:x+dx*d,y:y+dy*d,z:z+dz*d}
+ // Check the short, offset part too. A clear camera alone shouldn't let
+ // interactions go through the corner between the actor and the cursor.
+ const f=s.foot,ox=f.x,oy=f.y+1.41,oz=f.z
+ const a=point.x-ox,b=point.y-oy,c=point.z-oz,len=hypot(a,b,c)
+ if(len>.15){
+   const wall=clearance(s,ox,oy,oz,a/len,b/len,c/len,len)
+   if(wall<len-.1)return {hit:null,x:ox+a*wall/len,y:oy+b*wall/len,z:oz+c*wall/len}
+ }
+ return {hit,...point}
+}

@@ -1,3 +1,4 @@
+import {footInput} from './foot-input.js'
 import {cityRun,clamp} from './drive-sim.js'
 import {driveMarkup,drivingHUD} from './drive-hud.js'
 import {drivingScene} from './drive-scene.js'
@@ -13,21 +14,25 @@ export function openDrive(settings,touch,usingPad,leave){
  document.body.appendChild(root)
  const $=id=>root.querySelector('#'+id),keys=new Set(),audio=motorSound(settings)
  let mode='loading',view,started=false,camera=0,orbit=0,clock=0,elapsed=0,dirty=true,lastSize=''
- let model=preferred,pad={},padMode=usingPad,focus=0
- const {s,tick,select,reset}=cityRun((type,data)=>{
+ let model=preferred,pad={},padMode=usingPad,focus=0,waitTrigger=false
+ const {s,tick,select,reset,vehicle,reload,fire}=cityRun((type,data)=>{
    audio.event(type)
-   if(type==='chase')hud.notice('Patrol alerted','Lose the pursuit before handing over')
+   if(type==='chase')hud.notice('Patrol alerted',s.selected<0?'':'Lose the pursuit before handing over',s.foot?1.65:2.5)
    if(type==='escape')hud.notice('All clear','Back on route')
-   if(type==='bust')hud.notice('Pulled over','Streak lost   ·   Cash kept')
+   if(type==='bust'){
+     clear()
+     hud.notice(data.onFoot?'Busted':'Pulled over','Streak lost   ·   Cash kept')
+   }
    if(type==='drop'){
      payDelivery(data.amount)
      hud.notice((data.complete?'Circuit complete':'Delivered')+'  +'+money(data.amount),data.job.contact+'   /   '+data.job.crew+(data.complete?'   ·   New routes':''))
    }
  })
  const hud=drivingHUD(root,s,touch)
+ const foot=footInput(root,s,settings,touch,fire,reload,pause)
  const screens={loading:'drive-load',garage:'garage',drive:'drive-hud',map:'roadbook'}
  function clear(){
-   keys.clear();pad={}
+   keys.clear();pad={};foot.clear()
    root.querySelectorAll('.pushed').forEach(b=>b.classList.remove('pushed'))
  }
  function change(next){
@@ -39,6 +44,7 @@ export function openDrive(settings,touch,usingPad,leave){
    if(mode==='map')hud.plan(padMode)
    if(mode==='garage')hud.showCar(model,wet)
    if(mode==='drive'){
+     if(s.foot&&!padMode)foot.capture()
      document.activeElement?.blur()
      if(!started){
        audio.event('start');started=true
@@ -49,7 +55,7 @@ export function openDrive(settings,touch,usingPad,leave){
  }
  function close(){
    if(mode==='closed')return
-   mode='closed';audio.dispose();view?.dispose();root.remove();leave()
+   mode='closed';foot.dispose();audio.dispose();view?.dispose();root.remove();leave()
  }
  function toggle(){
    if(mode==='map')change('drive')
@@ -64,6 +70,16 @@ export function openDrive(settings,touch,usingPad,leave){
    if(model!==next)Object.assign(s.p,{speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0})
    preferred=model=next
    hud.showCar(model,wet);dirty=true;audio.event('select')
+ }
+ function getInOrOut(){
+   if(mode!=='drive')return
+   const action=vehicle()
+   if(action==='moving')return hud.notice('Slow down','Stop the car to get out',1.5)
+   if(action==='blocked')return hud.notice('No room','Move the car and try again',1.5)
+   if(action==='far')return hud.notice('Car out of reach','Follow the blue marker',1.5)
+   clear();waitTrigger=true
+   if(s.foot&&!padMode)foot.capture()
+   hud.draw(model,padMode)
  }
  function switchView(){
    camera=(camera+1)%4
@@ -86,13 +102,19 @@ export function openDrive(settings,touch,usingPad,leave){
    if(!b)return
    b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})
  }
- function controller(dir,hit,down,stick,gas,brake){
+ function controller(dir,hit,down,stick,gas,brake,y,rx,ry){
    padMode=true
    if(mode==='drive'){
      if(hit(8)||hit(9)||hit(1)){pause();return}
-     if(hit(3))switchView()
-     if(hit(10))audio.event('horn')
-     pad={steer:stick,gas,brake,slide:down(0),rear:down(2)}
+     if(hit(4)){getInOrOut();return}
+     if(gas<.15&&brake<.15)waitTrigger=false
+     if(s.foot){
+       if(hit(2))reload()
+     }else{
+       if(hit(3))switchView()
+       if(hit(10))audio.event('horn')
+     }
+     pad={steer:stick,gas:waitTrigger?0:gas,brake:waitTrigger?0:brake,y,rx,ry,slide:down(0),rear:!s.foot&&down(2)}
      return
    }
    if(hit(1)){toggle();return}
@@ -119,6 +141,12 @@ export function openDrive(settings,touch,usingPad,leave){
    if(k==='KeyM'||k==='Tab'&&mode==='drive'){e.preventDefault();toggle();return}
    if(mode!=='drive')return
    e.preventDefault()
+   if(k==='KeyF'){getInOrOut();return}
+   if(s.foot){
+     if(k==='KeyR')reload()
+     if(k==='Space')fire()
+     keys.add(k);return
+   }
    if(k==='KeyR'){restore();return}
    if(k==='KeyV')switchView()
    if(k==='KeyH')audio.event('horn')
@@ -133,6 +161,7 @@ export function openDrive(settings,touch,usingPad,leave){
  $('drive-reset').onclick=restore
  $('weather').onclick=weather;$('spin').onclick=rotate
  $('drive-pause').onclick=$('mini').onclick=$('job').onclick=pause
+ $('vehicle-toggle').onclick=getInOrOut
  $('view-car').onclick=switchView
  $('drive-cars').onclick=e=>{
    const b=e.target.closest('[data-car]')
@@ -162,15 +191,19 @@ export function openDrive(settings,touch,usingPad,leave){
  function frame(dt){
    if(!view||mode==='closed'||document.hidden)return
    const size=innerWidth+'x'+innerHeight
-   if(size!==lastSize){dirty=true;lastSize=size}
+   if(size!==lastSize){dirty=true;lastSize=size;s.portrait=innerWidth/innerHeight<.86}
    if(mode==='map'||mode==='garage'&&(view.software||!settings.flicker)&&!dirty)return
    clock+=dt;dirty=false
    if(mode==='drive'){
-     const input={throttle:has('KeyW','ArrowUp')?1:pad.gas||0,reverse:has('KeyS','ArrowDown')?1:pad.brake||0,
+     const input=s.foot?foot.controls(has,pad):{throttle:has('KeyW','ArrowUp')?1:pad.gas||0,reverse:has('KeyS','ArrowDown')?1:pad.brake||0,
        steer:clamp(+has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+(pad.steer||0),-1,1),handbrake:keys.has('Space')||pad.slide}
      elapsed+=dt
-     while(elapsed>=step){tick(step,input,carSpecs[model]);elapsed-=step}
-     audio.update(dt,{speed:s.p.speed,slip:s.p.slip,throttle:input.throttle,siren:s.siren,model,rain:wet})
+     while(elapsed>=step){
+       const walking=!!s.foot
+       tick(step,input,carSpecs[model]);elapsed-=step
+       if(walking&&!s.foot){elapsed=0;break}
+     }
+     audio.update(dt,{speed:s.p.speed,slip:s.p.slip,throttle:input.throttle||0,foot:s.foot,siren:s.siren,model,rain:wet})
      hud.draw(model,padMode)
    }
    view.draw(dt,mode,model,keys.has('KeyC')||pad.rear?4:camera,wet,clock,orbit)

@@ -1,5 +1,5 @@
-// Synthesised West End driving audio. Initialise on the click that enters
-// the mode, feed signed m/s and normalised controls to update each frame,
+// Synthesised West End street audio. Initialise on the click that enters
+// the mode, feed car controls or the player's gait to update each frame,
 // pause with the game, and dispose on exit. No match audio nodes are shared.
 const clamp=x=>Math.min(1,Math.max(0,x))
 const shiftSpeeds=[16,26,38,52,68,84,103] // m/s
@@ -92,10 +92,7 @@ export function motorSound(settings){
    delay.delayTime.value=seconds;send.gain.value=amount
    street.connect(delay).connect(send).connect(mix)
  }
- function layer(source,band,pan=0,reflect=false){
-   const gain=ac.createGain()
-   gain.gain.value=0
-   const out=band?source.connect(band):source
+ function route(out,gain,pan,reflect){
    if(pan&&ac.createStereoPanner){
      const stereo=ac.createStereoPanner()
      stereo.pan.value=pan
@@ -103,10 +100,16 @@ export function motorSound(settings){
    }else out.connect(gain)
    gain.connect(mix)
    if(reflect)gain.connect(street)
+ }
+ function layer(source,band,pan=0,reflect=false){
+   const gain=ac.createGain()
+   gain.gain.value=0
+   route(band?source.connect(band):source,gain,pan,reflect)
    if(source.buffer){source.loop=true;source.start(0,Math.random()*3)}
    else source.start()
-   return (hz,amount)=>{
+   return (hz,amount=0)=>{
      target(gain.gain,amount)
+     if(hz===undefined)return
      if(source.frequency)target(source.frequency,hz,.027)
      else target(band.frequency,hz)
    }
@@ -133,14 +136,16 @@ export function motorSound(settings){
  alternator.connect(depth).connect(sirenSource.frequency);alternator.start()
 
  // One-shots are scheduled on the audio clock, including on slow frames.
- function hit(type,from,to,amount,duration,offset=0){
+ function hit(type,from,to,amount,duration,offset=0,pan=0,reflect=false){
    const start=ac.currentTime+offset,stop=start+duration
-   const node=type==='noise'?ac.createBufferSource():ac.createOscillator()
+   const grain=type==='grit'
+   const node=type==='noise'||grain?ac.createBufferSource():ac.createOscillator()
    const env=ac.createGain()
    let pitch,output=node
-   if(type==='noise'){
+   if(type==='noise'||grain){
      node.buffer=noise
-     output=node.connect(filter('lowpass',from,0));pitch=output.frequency
+     output=node.connect(grain?filter('bandpass',from,1.2):filter('lowpass',from,0))
+     pitch=output.frequency
    }else{
      node.type=type;pitch=node.frequency
      if(type==='sawtooth')output=node.connect(filter('lowpass',1750,-1))
@@ -151,9 +156,23 @@ export function motorSound(settings){
    env.gain.linearRampToValueAtTime(amount,start+.006)
    if(type==='sawtooth')env.gain.setValueAtTime(amount,stop-.048)
    env.gain.exponentialRampToValueAtTime(.0001,stop)
-   output.connect(env).connect(mix)
+   route(output,env,pan,reflect)
    node.onended=()=>env.disconnect()
-   node.start(start);node.stop(stop)
+   if(grain)node.start(start,Math.random()*(noise.duration-duration))
+   else node.start(start)
+   node.stop(stop)
+ }
+ function footfall(step,speed,wet){
+   const pan=step%2?.18:-.18,run=clamp(speed/6.4)
+   const pitch=.92+Math.random()*.16
+   // Weight on the heel, then the rub of the sole and a lighter toe sound.
+   hit('sine',126*pitch,53,.085+.088*run,.137,0,pan)
+   hit('grit',690*pitch,245,.24+.17*run,.16,0,pan)
+   hit('grit',1950*pitch,800,.075+.095*run,.119,.052-.022*run,pan)
+   if(wet){
+     hit('grit',5100*pitch,1550,.19+.13*run,.211,.014,pan)
+     hit('grit',2840*pitch,4850,.10,.114,.076,pan)
+   }
  }
  const cues={start:[330,494],drop:[659,831,988,1319],bust:[220,196,147],chase:[494,370],escape:[392,587,784],select:[784]}
  let lastImpact=-1,lastHorn=-1
@@ -170,6 +189,28 @@ export function motorSound(settings){
      lastHorn=ac.currentTime
      hit('sawtooth',393,391,.11,.27)
      hit('sawtooth',468,466,.09,.254,.009)
+   }else if(name==='exit'||name==='enter'){
+     const outside=name==='exit',pan=outside?-.32:.22
+     const slam=outside?.25:.12
+     hit('grit',3600,740,.31,.089,0,pan)
+     hit('triangle',552,354,.075,.083,.031,pan)
+     hit('sine',138,46,.345,.296,slam,pan,outside)
+     hit('grit',860,210,.66,.28,slam,pan,outside)
+     hit('grit',2670,980,.22,.083,slam+.022,pan)
+   }else if(name==='fire'){
+     const pitch=.96+Math.random()*.08
+     hit('grit',5600*pitch,680,.68,.155,0,0,true)
+     hit('triangle',211*pitch,44,.44,.255,0,0,true)
+     hit('grit',1320,260,.39,.46,.018,0,true)
+   }else if(name==='hit'){
+     hit('sine',1320,1175,.14,.112,.042)
+     hit('sine',1976,1976,.092,.135,.076)
+   }else if(name==='reload'){
+     hit('grit',3520,890,.22,.159,0,.19)
+     hit('triangle',680,433,.08,.113,.024,.19)
+     hit('grit',1270,4650,.32,.133,.34,.19)
+     hit('grit',3800,680,.38,.165,.415,.19)
+     hit('triangle',375,182,.135,.12,.415,.19)
    }else if(cues[name]){
      const short=name==='select'
      cues[name].forEach((note,i)=>{
@@ -180,12 +221,30 @@ export function motorSound(settings){
    }
  }
 
- let model=-1,gear=0,shift=0,rpm=900,previousLoad=0
- function update(dt,{speed:signed=0,throttle=0,slip:slide=0,model:index=0,rain:wet=false,siren=0}){
+ let model=-1,gear=0,shift=0,rpm=900,previousLoad=0,lastStep=null
+ function update(dt,{speed:signed=0,throttle=0,slip:slide=0,model:index=0,rain:wet=false,siren=0,foot=null}){
    if(closed||paused||document.hidden)return
    volume()
    const speed=Math.abs(signed),roll=clamp(speed/42)
    const load=clamp(throttle),slip=clamp(slide),rain=wet?1:0
+   const t=ac.currentTime
+   drops(6300,.18*rain)
+   sirenVoice(596+Math.sin(7*t)*7,.149*clamp(siren))
+   if(foot){
+     if(lastStep===null){
+       // Fade all car-specific sources without losing the street ambience.
+       bankA();bankB();hum();whine();spray();skid()
+       model=-1
+     }
+     road(370,.068)
+     wind(295,.092+.043*clamp(foot.speed/6.4))
+     // The avatar and sound share the same distance-based contact phase.
+     const step=Math.floor(foot.steps)
+     if(level&&lastStep!==null&&step>lastStep&&foot.speed>0)footfall(step,foot.speed,wet)
+     lastStep=step
+     return
+   }
+   lastStep=null
    if(model!==index){
      model=index
      if(waves[model]){
@@ -193,7 +252,7 @@ export function motorSound(settings){
      }
      gear=0;shift=0;rpm=900;previousLoad=0
    }
-   const electric=model===3,t=ac.currentTime
+   const electric=model===3
    if(!electric){
      const prev=gear
      while(gear<shiftSpeeds.length-1&&speed>shiftSpeeds[gear])gear++
@@ -225,9 +284,7 @@ export function motorSound(settings){
    road(530+roll*390,.062+roll*.37)
    wind(280+roll*510,.08+.22*roll**2)
    spray(2400+1100*roll,.026*rain+roll*(.048+rain*.125)+load*.033)
-   drops(6300,.18*rain)
    skid(740+slip*310+22*Math.sin(29*t),slip*clamp(speed/5)*1.13)
-   sirenVoice(596+Math.sin(7*t)*7,.149*clamp(siren))
  }
  return {
    update,event,

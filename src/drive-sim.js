@@ -1,6 +1,9 @@
 import {factions} from './factions.js'
+import {roads} from './street-props.js'
+import {makePeople,updatePeople,scatter} from './foot-traffic.js'
+import {focusHit,magazine,nextToCar,seatsNear,walk} from './on-foot.js'
 
-export const roads=Array.from({length:9},(_,i)=>(i-4)*100)
+export {roads}
 const abs=Math.abs,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,pi=Math.PI
 export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
@@ -148,7 +151,7 @@ function navigate(car,target,dt){
  car.z-=cos(car.yaw)*car.speed*dt
  constrain(car,1.15)
 }
-function follow(car,p,dt,cars){
+function follow(car,p,dt,cars,foot){
  const next=(car.index+1)%car.path.length,q=car.path[next]
  if(car.returning){
    navigate(car,q,dt)
@@ -163,6 +166,11 @@ function follow(car,p,dt,cars){
  const half=car.kind==='bus'?5:2.55
  if(ahead>0&&abs((p.x-car.x)*dz-(p.z-car.z)*dx)<2.4)
    limit=clamp((ahead-half-3)*1.35,0,limit)
+ if(foot){
+   const gap=(foot.x-car.x)*dx+(foot.z-car.z)*dz
+   if(gap>0&&abs((foot.x-car.x)*dz-(foot.z-car.z)*dx)<1.85)
+     limit=clamp((gap-half-1.5)*1.35,0,limit)
+ }
  // Match slower traffic and leave space for a vehicle turning through
  // the same junction. The closest vehicle enters first.
  const cx=street(car.x),cz=street(car.z)
@@ -194,10 +202,52 @@ function follow(car,p,dt,cars){
 
 export function cityRun(event=()=>{}){
  const p=newDriver(),cars=traffic()
- const s={p,cars,jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,
+ const s={p,cars,foot:null,people:makePeople(roads),ammo:magazine,get focus(){return this.foot||p},
+   jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,incident:0,
    stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
+ function vehicle(){
+   if(s.foot){
+     if(!seatsNear(s.foot,p))return 'far'
+     s.foot=null
+     event('enter')
+     return 'enter'
+   }
+   if(abs(p.speed)>2.5)return 'moving'
+   const f=nextToCar(s)
+   if(!f)return 'blocked'
+   Object.assign(p,{speed:0,steer:0,slip:0,slide:0,roll:0,pitch:0,brake:false})
+   s.foot=f
+   event('exit')
+   return 'exit'
+ }
+ function reload(){
+   const f=s.foot
+   if(!f||f.reload||s.ammo===magazine)return
+   f.reload=1.45;f.raised=0
+   event('reload')
+ }
+ function fire(){
+   const f=s.foot
+   if(!f||f.delay||f.reload)return
+   if(!s.ammo){reload();return}
+   const shot=focusHit(s)
+   f.shot={...shot,time:s.time}
+   // A tap is applied immediately. Keep the repeat interval longer than
+   // the largest frame (250 ms) so its catch-up ticks cannot fire it twice.
+   f.kick=1;f.raised=.83;f.aim=1;f.delay=.27
+   s.ammo--
+   scatter(s.people,f,shot.hit)
+   event('fire')
+   if(shot.hit)event('hit')
+   const patrol=cars.filter(c=>c.kind==='police').sort((a,b)=>distance(a,f)-distance(b,f))[0]
+   if(patrol){
+     if(!s.alert)event('chase')
+     patrol.pursuing=s.alert=true
+     s.incident=8;s.immunity=s.escape=s.hold=0
+   }
+ }
  function release(){
-   s.alert=false;s.stop=0;s.escape=0;s.siren=0
+   s.alert=false;s.stop=0;s.escape=0;s.siren=0;s.incident=0
    for(const c of cars)if(c.pursuing){
      c.pursuing=false;c.returning=true
      let best=Infinity
@@ -205,12 +255,15 @@ export function cityRun(event=()=>{}){
    }
  }
  function pullOver(){
+   const onFoot=!!s.foot
+   s.foot=null;s.ammo=magazine
    release();s.busts++;s.streak=0;s.hold=0;s.immunity=8
    Object.assign(p,newDriver())
-   event('bust')
+   event('bust',{onFoot})
  }
  function reset(){
    if(s.alert){pullOver();return}
+   s.foot=null;s.ammo=magazine
    Object.assign(p,newDriver());s.hold=0
  }
  function select(index){
@@ -218,8 +271,8 @@ export function cityRun(event=()=>{}){
  }
  function handoff(dt){
    if(s.selected<0)return
-   const job=s.jobs[s.selected]
-   if(s.alert||distance(p,job)>6.8||abs(p.speed)>2.6){s.hold=0;return}
+   const job=s.jobs[s.selected],actor=s.focus
+   if(s.alert||distance(actor,job)>6.8||abs(actor.speed)>2.6){s.hold=0;return}
    s.hold+=dt
    if(s.hold<1.05)return
    const amount=deliveryFee(s,job)
@@ -229,7 +282,7 @@ export function cityRun(event=()=>{}){
    s.earned+=amount
    if(complete){s.lap++;s.jobs=jobs(s.lap)}
    let nearest=Infinity
-   s.jobs.forEach((j,i)=>{if(!j.done&&distance(j,p)<nearest){nearest=distance(j,p);s.selected=i}})
+   s.jobs.forEach((j,i)=>{if(!j.done&&distance(j,actor)<nearest){nearest=distance(j,actor);s.selected=i}})
    event('drop',{amount,job,complete})
  }
  function impact(){
@@ -240,14 +293,23 @@ export function cityRun(event=()=>{}){
  }
  function tick(dt,input,spec){
    s.time+=dt;s.immunity=Math.max(0,s.immunity-dt);s.impact=Math.max(0,s.impact-dt)
-   if(drive(p,input,spec,dt)>4)impact()
+   s.incident=Math.max(0,s.incident-dt)
+   if(s.foot){
+     walk(s,input,dt)
+     if(input.fire)fire()
+     if(!s.ammo&&!s.foot.delay)reload()
+   }else if(drive(p,input,spec,dt)>4)impact()
+   const actor=s.focus
+   updatePeople(s.people,actor,dt)
    let nearest=Infinity
    for(const car of cars){
      const police=car.kind==='police'
-     if(car.pursuing)navigate(car,p,dt)
-     else follow(car,p,dt,cars)
-     const d=distance(p,car)
-     if(d<9){
+     if(car.pursuing){
+       if(s.foot&&distance(car,actor)<5)car.speed=0
+       else navigate(car,actor,dt)
+     }else follow(car,p,dt,cars,s.foot)
+     const d=distance(actor,car)
+     if(!s.foot&&d<9){
        const half=car.kind==='bus'?4.1:1.18
        const axis=clamp((p.x-car.x)*sin(car.yaw)-(p.z-car.z)*cos(car.yaw),-half,half)
        const dx=p.x-(car.x+axis*sin(car.yaw)),dz=p.z-(car.z-axis*cos(car.yaw))
@@ -271,12 +333,13 @@ export function cityRun(event=()=>{}){
    }
    if(s.alert){
      s.siren=clamp(1-nearest/115,.08,1)
-     s.stop=clamp(s.stop+(nearest<12&&abs(p.speed)<4.5?dt:-dt*1.5),0,2.4)
-     s.escape=nearest>60?s.escape+dt:0
+     const caught=s.foot?nearest<7:nearest<12&&abs(p.speed)<4.5
+     s.stop=clamp(s.stop+(caught?dt:-dt*1.5),0,2.4)
+     s.escape=nearest>60&&!s.incident?s.escape+dt:0
      if(s.stop>=2.4)pullOver()
      else if(s.escape>=4){release();s.immunity=5;event('escape')}
    }
    handoff(dt)
  }
- return {s,tick,select,reset}
+ return {s,tick,select,reset,vehicle,reload,fire}
 }
