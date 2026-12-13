@@ -413,7 +413,7 @@ function resetKit(){
 export function equip(i){
  if(!player||player.dead||!Number.isInteger(i)||!kit[i]||i===slot)return
  if(!owns(i)){
-   message(pending(i)?'COLLECT '+kit[i].name+' AT BUSMAN’S':kit[i].name+' LOCKED · '+money(kit[i].price)+'\nPAUSE FOR BUSMAN’S',1.35)
+   message(pending(i)?'COLLECT '+kit[i].name+' AT BOSSMAN’S':kit[i].name+' LOCKED · '+money(kit[i].price)+'\nPAUSE FOR BOSSMAN’S',1.35)
    return
  }
  ammo[slot]=rounds

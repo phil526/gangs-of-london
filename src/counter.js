@@ -13,7 +13,7 @@ export function shopHint(p,button,usingPad){
  if(button.hidden)return
  button.disabled=!near
  const count=orderCount()
- const label=(near?(usingPad?'[ X ]  ':'[ F ]  '):'£  ')+(count?'COLLECT ORDER':'BUSMAN’S')+(near?'':'  ·  '+Math.ceil(d)+' m')
+ const label=(near?(usingPad?'[ X ]  ':'[ F ]  '):'£  ')+(count?'COLLECT ORDER':'BOSSMAN’S')+(near?'':'  ·  '+Math.ceil(d)+' m')
  if(button.textContent!==label)button.textContent=label
 }
 export function markShops(c){
@@ -112,7 +112,7 @@ export function counters(stage,height){
  }
  display(.83,2.39,-.18,.7,.34,'OPEN','#821428','#fffadb')
  box(body,0,3.36,-.04,width+.15,.74,.45,cream)
- display(-.88,3.37,.202,3.45,.62,'BUSMAN’S','#0b503a')
+ display(-.88,3.37,.202,3.45,.62,'BOSSMAN’S','#0b503a')
  display(1.71,3.37,.202,1.66,.62,'OFF LICENCE','#ab1b25')
  box(body,0,3.764,-.57,5.52,.095,1.84,ink)
  for(let i=-10;i<=10;i++){

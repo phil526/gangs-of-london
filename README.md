@@ -83,7 +83,7 @@ The replay uses a short in-memory recording of player positions and poses. It re
 
 Connect an Xbox controller by USB or Bluetooth and open the [game](https://phil526.github.io/gangs-of-london/) in a browser that supports the standard Gamepad API. Keep the game tab in focus and press **A**. If the browser blocks audio, click once or press a keyboard key. The game also works with keyboard, mouse and touch.
 
-Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** goes back. **Y** opens Busman’s from the title screen. On the Tube map, move to a stop, use **X** to switch between Raid and Defend at Grahame Rise and press **A** to start. In Settings, use up and down to choose a row, left and right to adjust sliders and **A** to toggle checkboxes.
+Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** goes back. **Y** opens Bossman’s from the title screen. On the Tube map, move to a stop, use **X** to switch between Raid and Defend at Grahame Rise and press **A** to start. In Settings, use up and down to choose a row, left and right to adjust sliders and **A** to toggle checkboxes.
 
 | Xbox input | In a match |
 | --- | --- |
@@ -91,7 +91,7 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | Right stick | Look. Click to select the crew melee slot. |
 | LT / RT | Aim / attack |
 | A / B | Jump or skip Kill Cam / slide while moving |
-| X | Reload, or open Busman’s when at the counter |
+| X | Reload, or open Bossman’s when at the counter |
 | Y or RB / LB | Next / previous unlocked slot |
 | D-pad left / right | Previous / next unlocked slot |
 | D-pad up | Answer Rush Hour |
@@ -114,7 +114,7 @@ Both Team Deathmatch and Stash Run now have five players per side. Two new membe
 
 ## Trafalgar Square, Kill Cam and scoreboard in 1.21
 
-After choosing both crews, select **Trafalgar Square** on the map. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Busman’s has a counter at each end.
+After choosing both crews, select **Trafalgar Square** on the map. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Bossman’s has a counter at each end.
 
 Press **View** on Xbox (Back or Select on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
@@ -126,11 +126,11 @@ The HUD above the pulse monitor shows your current killstreak and your best stre
 
 Finish the match to receive a single bonus based on your best streak. Three consecutive kills earn £50, five earn £100 and ten earn £200. Only the highest tier pays. Both modes use the same bonuses. In Stash Run only the objective decides the winner. In Team Deathmatch, Rush Hour doubles team points while each kill still adds one to your streak.
 
-## Match cash and Busman’s Off Licence
+## Match cash and Bossman’s Off Licence
 
 Every player starts with the SW9, their crew's melee item and £0. Finish a Team Deathmatch or Stash Run to earn £300 plus £150 for a win or £75 for a draw. Leaving early earns nothing. The results screen shows the payout and current balance.
 
-Order at **Busman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. All cash is earned in the game.
+Order at **Bossman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. All cash is earned in the game.
 
 Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked number or tapping its padlock shows the price or a collection reminder.
 

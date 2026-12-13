@@ -2,7 +2,7 @@ import {kit} from './kit.js'
 import {money,cash,owns,order,pending,collect,orderCount,completion,drawBonus,winBonus,sessionOnly} from './progression.js'
 
 export function shopButton(){
- return '<button class="shopLink" id="openShop">BUSMAN’S · '+(orderCount()?'PICKUP':'SHOP')+' <strong>'+money(cash())+'</strong> ›</button>'
+ return '<button class="shopLink" id="openShop">BOSSMAN’S · '+(orderCount()?'PICKUP':'SHOP')+' <strong>'+money(cash())+'</strong> ›</button>'
 }
 
 export function receipt({total,bonus,streakPay}){

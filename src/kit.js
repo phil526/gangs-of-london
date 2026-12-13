@@ -35,7 +35,7 @@ export function kitBar(element,onPick,owns,pending){
      const locked=!owns(i)
      el.setAttribute('aria-pressed',i===slot)
      el.setAttribute('aria-disabled',locked)
-     el.title=locked?label+(pending(i)?' · Collect at Busman’s':' · Locked · £'+kit[i].price):label
+     el.title=locked?label+(pending(i)?' · Collect at Bossman’s':' · Locked · £'+kit[i].price):label
      el.setAttribute('aria-label',el.title)
    })
    document.querySelector('#stock path').setAttribute('d',item.icon)
