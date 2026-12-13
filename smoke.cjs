@@ -335,6 +335,41 @@ window.sim=()=>{
    resetKeys()
  }
  console.log('Pistol framing, wrist movement, recovery, sprint, swaps and SW9 turn verified for all crews')
+ // Compare the whole first-person pose so a stable local wrist cannot hide
+ // drift from its parent. Include high pulse after stopping a sprint.
+ for(const rifle of [SW9,SNIPER]){
+   start([0,1],0)
+   for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
+   equip(rifle)
+   const advance=n=>{for(let i=0;i<n;i++)simulate(.01)}
+   function sample(){
+     gun.root.updateMatrixWorld(true)
+     return [gun.root,gun.hand,...(gun.sleeves?Object.values(gun.sleeves):[])].flatMap(o=>o.matrixWorld.elements)
+   }
+   function steady(label){
+     advance(120)
+     const rest=sample()
+     let drift=0
+     for(let i=0;i<200;i++){
+       simulate(.01)
+       sample().forEach((x,j)=>{drift=Math.max(drift,Math.abs(x-rest[j]))})
+     }
+     if(!(drift<1e-6))throw Error(item.name+' '+label+' idle drift '+drift)
+   }
+   steady('standing')
+   keys.aim=true
+   steady('raised')
+   keys.aim=false
+   advance(110)
+   keys.KeyW=keys.ShiftLeft=true
+   advance(75)
+   if(run<.1||vitals.rate<95)throw Error('Missing sprint motion')
+   resetKeys()
+   steady('after sprint')
+   shoot()
+   steady('after shot')
+   console.log(item.name+' steady at rest, raised and after sprint and shot')
+ }
  // Sample the actual rendered transforms over a burst and a full recovery.
  function measureShake(venue,zoom,dt){
    start([0,1],venue)

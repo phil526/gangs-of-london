@@ -707,8 +707,9 @@ function human(dt){
    if(steps<0&&travel>.001){steps+=1;if(!footsteps(run))tone(87+run*21,36,.104,.08+run*.037,'triangle')}
  }
  bob=pace*2
- let wave=Math.sin(bob)*walk*(.012+.008*run)+Math.sin(time*2.6)*.002,side=Math.cos(pace)*walk*.014
- cam.position.set(player.x,1.59+player.y+altitude-low*.61+wave-.091*drop,player.z)
+ const bobY=Math.sin(bob)*walk*(.012+.008*run),side=Math.cos(pace)*walk*.014
+ const idleY=Math.sin(time*2.6)*.002
+ cam.position.set(player.x,1.59+player.y+altitude-low*.61+bobY+idleY-.091*drop,player.z)
  cam.rotation.set(pitch-drop*.024,yaw,-tilt*.019+side*.29+low*.052)
  cam.rotation.z+=vitals.tilt*.058
  cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
@@ -723,7 +724,10 @@ function human(dt){
  const load=custom?0:loading
  const handOut=Math.sin(pi*clamp((cycle-.06)/.81,0,1))**2
  const dip=Math.sin(pi*cycle*2)*load
- const breath=vitals.sway
+ // Fade breathing out of the rifle rig as the stride settles. The world
+ // camera and pulse monitor keep their own breathing cycle.
+ const handActivity=slot===SW9||slot===SNIPER?T.MathUtils.smoothstep(walk,.01,.55):1
+ const breath=vitals.sway*handActivity,wave=bobY+idleY*handActivity
  const pendulum=Math.cos(pace+.42)*run
  const heel=Math.sin(bob-.75)*run
  const throwAnim=Math.max(0,(cooldown-11.42)/.58)
@@ -765,7 +769,7 @@ function human(dt){
  foregroundTint.setRGB(bounce+.22*amber+warmth*.59,bounce+warmth*.27,bounce-.09*amber+warmth*.075)
  lamps.intensity=key+warmth
  lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
- viewMotion.pose(dt,time,gun,cam,aim,loading,vitals)
+ viewMotion.pose(dt,time,gun,cam,aim,loading,vitals,handActivity)
  gun.root.rotation.z+=vitals.tilt*.124
  gun.root.position.y-=.049*Math.abs(vitals.tilt)
  lamps.position.set(-2*Math.cos(yaw)+Math.sin(yaw),3,Math.cos(yaw)+2*Math.sin(yaw))

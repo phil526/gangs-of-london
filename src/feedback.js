@@ -198,7 +198,7 @@ export function handMotion(){
    stress=Math.min(1,stress+.36)
    last=now
  }
- function pose(dt,now,gun,cam,aim,load,vitals){
+ function pose(dt,now,gun,cam,aim,load,vitals,handActivity){
    const t=now-last
    stress*=Math.exp(-dt*3.9)
    const strain=clamp((vitals.rate-80)/68,0,1)+Math.abs(vitals.tilt)*.6
@@ -208,8 +208,10 @@ export function handMotion(){
    const roll=twist*follow
    const steady=1-.63*aim
    const pulse=stress*.85+strain
-   // Continuous overlapping frequencies avoid frame-by-frame random jitter.
-   const tremor=(.0015+.008*pulse)*steady*(1-.75*load)
+   // A shot or hit briefly overrides a steady pose. Elevated pulse alone
+   // shouldn't keep the wrist shaking after the player stops moving.
+   const activity=Math.max(handActivity,1-T.MathUtils.smoothstep(t,.25,.6),Math.abs(vitals.tilt))
+   const tremor=(.0015+.008*pulse)*steady*(1-.75*load)*activity
    const x=tremor*(Math.sin(now*41)+.55*Math.sin(now*57.3))
    const y=tremor*(Math.cos(now*47.3)+.48*Math.sin(now*32))
    const lift=strength*steady*(snap+.25*follow)
