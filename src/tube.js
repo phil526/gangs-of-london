@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {box,cyl,round,group,batch,blockers,pi} from './world.js'
+import {box,cyl,round,group,batch,blockers,pi,paint} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
 import {stationName,stationArt,stationLighting,tileDamage} from './tube-art.js'
 
@@ -32,7 +32,7 @@ export function tubeLimit(x,z,y,dx,dz,dy){
  return nearest
 }
 const sides=[-1,1],lanes=[-10,0,10],r=3.1,spring=1.64
-const iron=0x243138,steel=0xa4adb0,navy=0x092958,ink=0x111920,brass=0xe2b55e,red=0xc42326
+const iron=0x243138,steel=0xa4adb0,navy=0x092958,ink=0x111920,brass=0x987d52,red=0xc42326
 const lit=color=>new T.MeshBasicMaterial({color})
 const white=lit(0xfffff5),aqua=lit(0x7bffea),green=lit(0x48ff97),amber=lit(0xffbe3c)
 function block(x,z,w,d,h=11){
@@ -66,9 +66,9 @@ export function tube(stage){
  const root=at(stage,0,0,0),art=stationArt()
  const {tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile}=art
  stage.background=new T.Color(0x101821)
- stage.fog=new T.FogExp2(0x415263,.025)
- stage.add(new T.HemisphereLight(0xfffcf2,0x96acc5,2.22))
- const key=new T.DirectionalLight(0xfff5df,1.18);key.position.set(-2,6,1);stage.add(key)
+ stage.fog=new T.FogExp2(0x222026,.032)
+ stage.add(new T.HemisphereLight(0xfffaf2,0x9f9aa4,1.92))
+ const key=new T.DirectionalLight(0xfff5df,1.03);key.position.set(-2,6,1);stage.add(key)
  stage.userData.debrisHeight=p=>tubeHeight(p.z)
  function trim(p,x,y,z,w,yaw=0){
    const m=at(p,x,y,z,yaw)
@@ -87,7 +87,7 @@ export function tube(stage){
      else for(let i=0;i<15;i++){
        const y=h+.15*(i+.5),z=a+.4*i
        box(p,0,y-.105,z+.2,6.2,.21,.4,stone)
-       box(p,0,y-.02,z+.033,6.2,.04,.075,i===0||i===14?0xffcd39:0xd2d2c2)
+       box(p,0,y-.02,z+.033,6.2,.04,.075,i===0||i===14?0xeabf4d:0xa19d91)
        box(p,0,y+.001,z+.092,6.2,.006,.022,iron)
      }
      for(const k of sides){
@@ -180,13 +180,26 @@ export function tube(stage){
      }
    }
  }
+ const glow=new T.MeshBasicMaterial({
+   map:paint(128,128,c=>{
+     const g=c.createLinearGradient(0,0,0,128)
+     g.addColorStop(0,'#47ffea00');g.addColorStop(.5,'#47ffea69');g.addColorStop(1,'#47ffea00')
+     c.fillStyle=g;c.fillRect(0,0,128,128)
+     c.globalCompositeOperation='destination-in'
+     const ends=c.createLinearGradient(0,0,128,0)
+     for(const t of [0,.08,.92,1])ends.addColorStop(t,t===0||t===1?'#fff0':'#fff')
+     c.fillStyle=ends;c.fillRect(0,0,128,128)
+   }),transparent:true,depthWrite:false,blending:T.AdditiveBlending
+ })
  function ticketBank(x,s){
    const p=at(root,x,rise,33*s,x<0?pi/2:-pi/2)
    block(x-Math.sign(x)*.23,33*s,2.95,8.4)
    box(p,0,2.55,0,8.4,5.1,2.4,tile)
    box(p,0,1.64,1.21,8.4,3.28,.08,navy)
    box(p,0,3.45,1.32,8.6,.46,.36,aqua)
-   panel(p,0,3.45,1.51,4.1,.43,'Tickets  &  top up','#71ffed','#082b3b')
+   panel(p,0,3.45,1.51,4.1,.43,'Tickets  &  top up','#71ffed','#082b3b').material.color.setScalar(.95)
+   const halo=new T.Mesh(new T.PlaneGeometry(9.56,1.75),glow)
+   halo.position.set(0,3.45,1.535);p.add(halo)
    for(let i=-2;i<=2;i++){
      const m=at(p,i*1.62,0,1.32)
      box(m,0,1.42,0,1.45,2.84,.51,steel)
@@ -322,13 +335,19 @@ export function tube(stage){
      box(root,x,4.85,18*s,w,9.7,14,tile)
      block(x,18*s,w,14)
      trim(root,x,0,s*10.98,w);trim(root,x,rise,s*25.02,w)
+     if(w>2){
+       light(root,x,3.48,s*10.68,2.55,pi/2)
+       light(root,x,rise+3.48,s*25.32,2.55,pi/2)
+     }
    }
    hall(s)
  }
  platform()
  collectProps(stage,root)
  batch(root,true)
- stationLighting(root,blockers)
+ const lights={burst:new T.Vector4(0,0,0,0),impact:new T.Vector4(0,0,0,0)}
+ stationLighting(root,blockers,lights)
+ stage.userData.lights=lights
  // Keep moving stock separate from the static station batches.
  const train=group();train.name=stationName+' train'
  for(let j=-2;j<=2;j++){

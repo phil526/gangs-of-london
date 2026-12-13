@@ -1,4 +1,4 @@
-# Gangs of London 1.10
+# Gangs of London 1.11.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
@@ -17,6 +17,10 @@ Take a side street to either service lane or cut through the dining rooms on eit
 Two ticket halls sit 4.5 metres above the platform at the fictional Camden Vale station. Follow the blue signs down one of three tiled stairways from either hall. The centre route has a divider. The outer routes lead towards the train and the opposite wall. The yellow Way out signs lead back upstairs.
 
 The train arrives and leaves on a 36-second cycle. It is scenery and the tracks are outside the play area. Glass windscreens shatter, wooden benches break apart and tile hits leave chips and a puff of dust. The glass and benches return during play. The station has its own lighting, original travel posters, route diagrams and a rail loop mixing an ElevenLabs sound effect with synthesized tunnel air, wheel noise, brake tones and door chimes.
+
+In 1.11, bright fluorescent ticket halls lead into shadowed stairwells. The curved tile glaze catches the strip lights and warm flashes. Impacts throw sparks and leave dust hanging in the air. Hits make teammates and rivals recoil in the direction of the impact.
+
+The lower-left monitor shows health and a simulated pulse. Sprinting and taking damage increase the pulse and breathing rate. A double heartbeat becomes audible as the pulse rises. The Effects slider controls its volume. A red tint at the edge of the screen indicates the direction of a hit. Getting tagged out rolls the camera to floor level until respawn. These changes apply only to Camden Vale.
 
 ## Other maps
 
@@ -79,6 +83,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/chinatown-art.js draws the gate, signs, lanterns, lights and wet paving.
 - fonts/han.woff contains the Chinese characters used on signs, subset from Noto Serif CJK TC Bold under the SIL Open Font License in fonts/LICENSE.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
+- src/underground.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and tile damage.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
 - src/finish.js contains the enamel shader, London bus charm and first-person surface details.
@@ -99,9 +104,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, Tube flash decay, pulse response and knockdown recovery, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, the Tube sprint heartbeat, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. No networked matchmaking or third-party game assets are included.
 

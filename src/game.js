@@ -9,6 +9,8 @@ import {optics,sunlight} from './light.js'
 let resolveScene
 import {bakeStage} from './static.js'
 import {chinatown} from './chinatown.js'
+import {foregroundTint} from './finish.js'
+import {stationEffects,monitor} from './underground.js'
 import {tube,tubeHeight,tubeLimit} from './tube.js'
 import {arcade} from './arcade.js'
 import {factions} from './factions.js'
@@ -168,7 +170,7 @@ function actorBadge(a){
 function spawn(a){
  resetCover(a);resetPose(a)
  const sign=a.team?-1:1
- Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?30.15:34.8)*sign,avx:0,avz:0,flinch:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,stun:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
+ Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?30.15:34.8)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,stun:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
  if(time>0){
  const places=[]
  for(const z of [18.9,26.9,34.7])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
@@ -199,11 +201,13 @@ function spawn(a){
  a.marker.visible=true
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
+ vitals.reset()
  slide=slideLock=low=shock=rebound=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;rounds=30;drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
  }
 }
 const maps=[]
-let active=-1,props
+let active=-1,props,station
+const vitals=monitor()
 function setMap(index){
  if(active===index)return
  if(active>=0)scene.remove(maps[active].stage)
@@ -215,12 +219,20 @@ function setMap(index){
    bakeStage(stage)
    if(index<2)sunlight(renderer,stage,!index)
    stage.userData.afterBake?.()
+   if(index===2)stage.userData.effects=stationEffects(stage,stage.userData.lights)
    const destructibles=breakables(stage)
    maps[index]={stage,destructibles,walls:[...blockers]}
  }else blockers.push(...maps[index].walls)
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
+ station=stage.userData.effects
+ $('hud').classList.toggle('underground',!!station)
+ $('scene').classList.toggle('underground',!!station)
+ foregroundTint.setScalar(1)
+ hands.children[0].intensity=station ? .31 : 1.55
+ hands.children[1].color.setHex(0xffedd5)
+ hands.children[1].intensity=station ? .66 : 2.24
  props=maps[index].destructibles
 }
 function navigation(){
@@ -233,6 +245,7 @@ function navigation(){
 export function start(match,map=0){
  setMap(map)
  props.reset();navigation()
+ station?.clear()
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
@@ -268,10 +281,16 @@ export function press(){if(!reload&&rounds<30&&!player.dead){reload=1.36;if(!rel
 function damage(a,b,value){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
- if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;hurt=.38;tone(119,40,.23,.17,'triangle')}
+ if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;if(station)vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(a===player){hit=.15;tone(b.hp?550:880,b.hp?320:1490,.16,.16)}
  if(b!==player){
    b.pressure=a
+   if(station){
+     const angle=Math.atan2(b.x-a.x,b.z-a.z)-b.char.a.rotation.y
+     b.reactionX=Math.sin(angle);b.reactionZ=Math.cos(angle)
+     b.avx+=(b.x-a.x)*1.18/Math.max(.1,dist(a,b))
+     b.avz+=(b.z-a.z)*1.18/Math.max(.1,dist(a,b))
+   }
    if(!b.cover&&!b.riding&&!b.flank)b.startle=.42
  }
  if(b.hp)return
@@ -349,14 +368,19 @@ function shoot(){
  }
  const prop=propHit(player,eyeHeight(player),dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
- if(closest>1.3){
+ if(closest>1.3||station){
  let from=new T.Vector3(player.x+dx*1.3-dz*.17*(1-aim),1.43+player.y+altitude-low*.61+dy*1.3,player.z+dz*1.3+dx*.17*(1-aim))
  let to=new T.Vector3(player.x+dx*closest,1.59+player.y+altitude-low*.61+dy*closest,player.z+dz*closest)
- if(!prop&&!victim&&active===2){
+ if(station){
+   station.flash(from,to,time,true)
+   if(!victim&&closest<42)station.strike(from,to,time)
+ }
+ if(!prop&&!victim&&station){
    const eye=new T.Vector3(player.x,eyeHeight(player),player.z)
    maps[active].stage.userData.damage.hit(eye,to,time)
  }
- trail(from.lerp(to,.38),to);if(!prop&&closest<59)impact(to,victim?12:7)
+ if(closest>1.3)trail(from.lerp(to,.38),to)
+ if(!station&&!prop&&closest<59)impact(to,victim?12:7)
  }
  if(victim)damage(player,victim,36)
  if(!rounds)press()
@@ -430,7 +454,15 @@ function bot(a,dt){
  const prop=propHit(a,eyeHeight(a),ax,ay,az,reach)
  if(prop){to=prop.hit;good=false}
  else if(!good||limit<range){good=false;to.set(a.x+ax*reach,eyeHeight(a)+ay*reach,a.z+az*reach)}
- trail(new T.Vector3(a.x+x*.73,eyeHeight(a)-.16,a.z+z*.73),to)
+ const origin=new T.Vector3(a.x+x*.73,eyeHeight(a)-.16,a.z+z*.73)
+ if(station){
+   station.flash(origin,to,time,false)
+   if(!good&&(prop||limit<=range+6)){
+     station.strike(origin,to,time)
+     if(!prop)maps[active].stage.userData.damage.hit(origin,to,time)
+   }
+ }
+ trail(origin,to)
  if(!fireSound(a))pop(.115/(1+dist(a,player)*.11))
  if(good)damage(a,target,target===player?13:21)
  }}
@@ -504,6 +536,15 @@ function bot(a,dt){
  p.rotation.y=-.246+step*(.185+.088*sprint)*power*(1-.59*a.focus)+a.pulse*.05
  p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank+step*.056*sprint,-.31,.31)
  if(a.stun)p.rotation.z+=Math.sin(time*14)*.185
+ p.position.x=0
+ if(station&&a.flinch>0){
+   const jolt=Math.sin(pi*a.flinch/.19)
+   p.rotation.z-=a.reactionX*.32*jolt
+   p.rotation.y+=a.reactionX*.21*jolt
+   p.rotation.x+=a.reactionZ*.225*jolt
+   p.position.x=a.reactionX*.089*jolt
+   p.position.z+=a.reactionZ*.112*jolt
+ }
  a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,a.stun)
 }
 function fall(a){
@@ -567,12 +608,17 @@ function human(dt){
  let wave=Math.sin(bob)*walk*(.012+.008*run)+Math.sin(time*2.6)*.002,side=Math.cos(pace)*walk*.014
  cam.position.set(player.x,1.59+player.y+altitude-low*.61+wave-.091*drop,player.z)
  cam.rotation.set(pitch+shock*.012-drop*.024,yaw,-tilt*.019+side*.29+low*.052)
+ if(station){
+   cam.rotation.z+=vitals.tilt*.058
+   cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
+   cam.position.y+=vitals.sway*.61
+ }
  cam.fov=68-aim*24+run*6+low*8;cam.updateProjectionMatrix()
  const hip=1-aim,cycle=1-reload/1.36
  const load=Math.pow(Math.sin(pi*cycle),1.32),sway=hip*(1-.7*load)
  const handOut=Math.sin(pi*clamp((cycle-.06)/.81,0,1))**2
  const dip=Math.sin(pi*cycle*2)*load
- const breath=Math.sin(time*1.97)*.006
+ const breath=station?vitals.sway:Math.sin(time*1.97)*.006
  const pendulum=Math.cos(pace+.42)*run
  const heel=Math.sin(bob-.75)*run
  const throwAnim=Math.max(0,(cooldown-11.42)/.58)
@@ -592,6 +638,18 @@ function human(dt){
  const lamps=hands.children[1]
  const daylight=active>=2?false:active?player.x> -5:Math.abs(player.x)<7&&Math.abs(player.z)>2
  lamps.intensity+=((daylight?2.44:1.12)-lamps.intensity)*(1-Math.exp(-9*dt))
+ if(station){
+   const z=Math.abs(player.z)
+   const spill=station.lights.burst
+   const warmth=spill.w/(1+.29*((spill.x-player.x)**2+(spill.z-player.z)**2))
+   const well=T.MathUtils.smoothstep(z,10.5,13)*(1-T.MathUtils.smoothstep(z,23,25.5))
+   const bounce=.59-.385*well+.049*Math.cos(z*2.09)
+   foregroundTint.setRGB(bounce+warmth*.59,bounce+warmth*.27,bounce+warmth*.075)
+   lamps.intensity=.71-.47*well+warmth
+   lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
+   gun.root.rotation.z+=vitals.tilt*.124
+   gun.root.position.y-=.049*Math.abs(vitals.tilt)
+ }
  lamps.position.set(-2*Math.cos(yaw)+Math.sin(yaw),3,Math.cos(yaw)+2*Math.sin(yaw))
  gun.flash.visible=kick>.61
  gun.flash.material.rotation=time*53
@@ -623,7 +681,11 @@ function updateHud(){
  $('rollFill').style.width=(boost>0?boost*10:(streak%3)/3*100)+'%'
  $('roll').firstChild.textContent=boost>0?'SPEED BOOST':'SAUSAGE ROLL'
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
- $('hud').style.boxShadow=hurt>0?'inset 0 0 20vmin rgba(250,12,0,'+hurt*2+')':''
+ if(station){
+   vitals.display(player.hp,player.dead)
+   $('hud').classList.toggle('out',player.dead>0)
+ }
+ $('hud').style.boxShadow=station?'none':hurt>0?'inset 0 0 20vmin rgba(250,12,0,'+hurt*2+')':''
  if(player.dead)message('TAGGED OUT\nBACK IN '+Math.ceil(player.dead),.15)
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
@@ -675,6 +737,7 @@ export function tick(dt){
  mixMatch(yaw,time)
  const environment=maps[active].stage.userData
  environment.animate?.(time)
+ station?.update(time)
  for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1,a.dead,a.upper)
  for(const o of environment.fine){
    const b=o.geometry.boundingSphere
@@ -687,6 +750,10 @@ export function tick(dt){
  if(clock<=0||Math.max(...scores)>=20)finish(scores,tags,deaths)
 }
 function simulate(dt){
+ if(station){
+   station.advance(time+dt,dt)
+   vitals.tick(dt,player.hp,walk,run,player.dead)
+ }
  time+=dt;clock=Math.max(0,clock-dt)
  if(props.tick(dt,actors)){navigation();for(const a of actors)a.route=null}
  ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;boost-=dt;kick=Math.max(0,kick-dt*9)
@@ -699,7 +766,10 @@ function simulate(dt){
    else{
      const t=T.MathUtils.smoothstep(2.6-a.dead,0,.76)
      cam.position.y=player.y+.245+(1-t)*(eyeHeight(player)-player.y-.245)
-     cam.rotation.set(pitch*(1-t)+.12*t,yaw,.42*t)
+     if(station){
+       const settle=Math.sin(pi*t)*Math.sin(6*t)
+       cam.rotation.set(pitch*(1-t)+.135*t-.13*settle,yaw+vitals.side*.13*t,vitals.side*(.87*t+.176*settle))
+     }else cam.rotation.set(pitch*(1-t)+.12*t,yaw,.42*t)
    }
    if(a.dead<=0)spawn(a)
    continue

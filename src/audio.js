@@ -193,3 +193,21 @@ export function mixMatch(yaw,time){
    exchange=null;lead=1-side;next=ac.currentTime+1.2
  }
 }
+
+// Render a soft double beat once. Using the existing effects bus respects
+// mute, voice ducking and the immediate stop on pause or map change.
+let pulseBuffer
+export function heartbeat(strength){
+ if(!ac||!playing||venue!==2||!settings.volume||!settings.effectsVolume)return
+ if(!pulseBuffer){
+   pulseBuffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*.34),ac.sampleRate)
+   const wave=pulseBuffer.getChannelData(0)
+   for(let i=0;i<wave.length;i++){
+     const t=i/ac.sampleRate
+     const beat=(x,hz)=>x<0?0:Math.sin(2*Math.PI*(hz-60*x)*x)*Math.min(1,x*230)*Math.exp(-x*25)
+     wave[i]=beat(t,71)+.7*beat(t-.137,84)
+   }
+   buffers.set('pulse',pulseBuffer)
+ }
+ sound('pulse',.26*strength,1+strength*.13)
+}

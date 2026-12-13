@@ -1,6 +1,9 @@
 import * as T from 'three'
 import {batch,group,box,round,cyl,orb,paint,pi} from './world.js'
 
+// Shared between the first-person materials, neutral outside Camden Vale.
+export const foregroundTint=new T.Color(1,1,1)
+
 // Studio strip lights and a brushed enamel finish, all in the first-person pass.
 export function lacquer(parent,coat=1){
  batch(parent)
@@ -9,7 +12,8 @@ export function lacquer(parent,coat=1){
  mat.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec3 enamel;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nenamel=position;')
  shader.uniforms.coat={value:coat}
- shader.fragmentShader='varying vec3 enamel; uniform float coat;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.uniforms.foregroundTint={value:foregroundTint}
+ shader.fragmentShader='varying vec3 enamel; uniform float coat; uniform vec3 foregroundTint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  vec3 V=normalize(vViewPosition);
  vec3 R=reflect(-V,normal);
  float edge=pow(1.-max(0.,dot(V,normal)),2.8);
@@ -29,6 +33,7 @@ export function lacquer(parent,coat=1){
  outgoingLight=outgoingLight*(.67+.48*sky+.123*scratch+.19*etch+.094*(1.-coat)*stitching-contact)+coat*glint*(.38+sqrt(base))+.085*base;
  outgoingLight+=vec3(.8,.91,1.)*coat*(window*.22+.09*edge)+base*.15*coat*bands;
  outgoingLight*=1.-.26*exp(-abs(enamel.z-.076)*15.)*(1.-smoothstep(.01,.076,abs(enamel.y+.025)));
+ outgoingLight*=foregroundTint;
  #include <opaque_fragment>`)
  }
  mesh.material=mat

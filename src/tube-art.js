@@ -14,6 +14,7 @@ function disc(c,x,y,r,color){
 }
 function plane(p,x,y,z,w,h,map,yaw=0,pitch=0){
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
+ m.material.color.setScalar(.53)
  m.rotation.set(pitch,yaw,0,'YXZ');m.position.set(x,y,z);p.add(m);return m
 }
 function panel(p,x,y,z,w,h,label,bg,fg,yaw=0,pitch=0){
@@ -123,7 +124,7 @@ export function stationArt(){
  function poster(p,x,y,z,angle,id,w){
    const frame=box(p,x,y,z,w+.085,w*1.396+.09,.074,steel)
    frame.rotation.y=angle
-   plane(p,x+.04*Math.sin(angle),y,z+.04*Math.cos(angle),w,w*1.396,posters[id],angle)
+   plane(p,x+.04*Math.sin(angle),y,z+.04*Math.cos(angle),w,w*1.396,posters[id],angle).material.color.setScalar(y===0 ? .215 : .49)
  }
  const face=paint(512,512,c=>{
    disc(c,256,256,256,'#10131a');disc(c,256,256,243,ivory)
@@ -170,7 +171,7 @@ export function stationArt(){
    })
  })
  function line(p){plane(p,0,1.88,0,1.08,2.16,map)}
- const white=new T.MeshBasicMaterial({color:0xf7fffe})
+ const white=new T.MeshBasicMaterial({color:0xf7fffe,fog:false})
  function light(p,x,y,z,d,yaw=0){
    box(p,x,y,z,.34,.15,d,steel).rotation.y=yaw
    for(const s of [-1,1])box(p,x+s*.085*Math.cos(yaw),y-.078,z-s*.085*Math.sin(yaw),.113,.074,d-.083,white).rotation.y=yaw
@@ -193,7 +194,7 @@ export function stationArt(){
 
 // The ceiling strips are regularly spaced. Sample the closest fixture and
 // its reflection in the floor instead of rendering dozens of dynamic lights.
-export function stationLighting(root,walls){
+export function stationLighting(root,walls,lights){
  const shade=paint(384,1024,c=>{
    c.fillStyle='white';c.fillRect(0,0,384,1024)
    c.fillStyle='#333';c.shadowColor='#111';c.shadowBlur=15
@@ -206,8 +207,10 @@ export function stationLighting(root,walls){
    m.side=T.DoubleSide
    m.onBeforeCompile=shader=>{
      shader.uniforms.contact={value:shade}
+     shader.uniforms.burst={value:lights.burst}
+     shader.uniforms.impactGlow={value:lights.impact}
      shader.vertexShader='varying vec3 room;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n room=position;')
-     shader.fragmentShader='varying vec3 room; uniform sampler2D contact;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     shader.fragmentShader='varying vec3 room; uniform sampler2D contact; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
        float z=abs(room.z);
        float base=.375*(clamp(z-11.,0.,6.)+clamp(z-19.,0.,6.));
        float h=room.y-base;
@@ -219,33 +222,81 @@ export function stationLighting(root,walls){
        if(stairs&&abs(lane)<3.13&&h>1.63&&abs(N.y)>.01)
          uv=vec2(room.z,3.1*atan(lane,h-1.64));
        ${type==='tile'?'diffuseColor*=texture2D(map,uv/2.7);':type==='stone'?'diffuseColor*=texture2D(map,room.xz/2.8);':'#include <map_fragment>'}
-       vec2 cel=mod(room.xz+vec2(3.,0.),6.)-3.;
-       if(stairs)cel=vec2(lane,mod(z-2.,3.)-1.5);
-       float well=exp(-.17*dot(cel,cel));
+       // The stepped vault follows the local landing height. A shorter
+       // spill on the stairs keeps the hall visible through the dark arches.
+       float flight=z<18.?z-11.:z-19.;
+       float centre=clamp(floor(flight/3.),0.,1.)*3.+1.5;
+       float axial=(z>17.&&z<19.)?z-18.:flight-centre;
+       vec2 cell=stairs?vec2(lane,sign(room.z)*axial):mod(room.xz+vec2(3.,0.),6.)-3.;
+       float well=exp(-dot(cell,cell)*(stairs?.235:.31));
        float ao=texture2D(contact,vec2(.5)+room.xz/vec2(30.,-80.)).r;
-       vec3 tint=mix(vec3(.66,.8,1.),vec3(1.15,1.01,.85),smoothstep(-9.,9.,room.x));
-       float body=stairs?.204:.307;
        float grime=.5+.25*sin(room.x*7.+room.z*4.)+.25*sin(room.z*9.-room.x*8.);
-       float wallFalloff=smoothstep(.0,1.65,abs(h-4.98));
-       float tunnel=stairs?.66+.48*smoothstep(.45,1.4,abs(z-18.)):1.;
-       float rim=stairs?1.:.76+.24*wallFalloff;
-       diffuseColor.rgb*=tint*tunnel*rim*(body+well*1.12)*mix(.11+ao*.89,1.,smoothstep(0.,1.45,h));
-       if(z>26.&&z<39.)diffuseColor.rgb+=vec3(.014,.38,.34)*exp(-.4*pow(abs(abs(room.x)-10.7),2.)-.78*abs(h-3.45));
+       float entrance=exp(-.54*min(abs(z-11.),abs(z-25.)));
+       float landing=exp(-1.35*abs(z-18.));
+       float pool=stairs?.123+.11*well+.20*entrance+.064*landing:.23+.89*well;
+       float lampHeight=stairs?4.34:4.66;
+       float gap=abs(h-lampHeight);
+       float strip=stairs?abs(cell.x):abs(cell.y);
+       float along=stairs?abs(cell.y):abs(cell.x);
+       float edge=max(0.,along-(stairs?1.14:1.91));
+       float halo=exp(-1.8*length(vec3(strip,edge,gap)));
+       vec3 tint=mix(vec3(.68,.81,.94),vec3(1.12,.94,.74),.5+.47*sin(room.z*.268+room.x*.44));
+       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*1.65+.025);
+       if(stairs){
+         // Indirect light on the lower curved tiles, shadow at each arch.
+         float rib=min(min(abs(z-17.),abs(z-19.)),min(abs(z-11.),abs(z-25.)));
+         ambient*=.4+.6*smoothstep(0.,.66,rib);
+         ambient*=.7+.3*smoothstep(.2,2.9,h);
+       }
+       float wallLamp=exp(-1.13*min(abs(z-25.),abs(z-11.))-.62*abs(h-3.14));
+       float corridor=1.-smoothstep(1.2,2.2,abs(abs(lane)-5.));
+       ambient+=vec3(1.,.91,.75)*wallLamp*corridor;
+       float kiosk=exp(-.57*pow(abs(abs(room.x)-11.8),2.)-.9*abs(h-3.36));
+       if(z>26.&&z<39.)ambient+=vec3(.02,1.07,1.)*kiosk;
+       float shade=mix(.13+.87*ao,1.,smoothstep(0.,1.75,h));
+       diffuseColor.rgb*=ambient*shade;
        ${type==='tile'?`
-         vec3 L=normalize(vec3(-cel.x,4.5-h,-cel.y));
-         float sheen=pow(max(0.,dot(normalize(L+V),N)),26.);
-         diffuseColor.rgb+=vec3(.34,.37,.39)*sheen;
-         diffuseColor.rgb*=.43+.57*smoothstep(.08,.86+grime*.37,h);
-         float glint=pow(max(0.,1.-abs(dot(reflect(-V,N),normalize(vec3(-cel.x,4.6-h,-cel.y)))-1.)),18.);
-         diffuseColor.rgb+=vec3(.28,.32,.37)*glint*grime;`:''}
+         // A shallow bevel and streaks of worn glaze break up reflections.
+         vec2 tiles=uv*vec2(8.,16.)/2.7;
+         tiles.x+=mod(floor(tiles.y),2.)*.5;
+         vec2 border=fract(tiles)-.5;
+         vec2 bevel=sign(border)*smoothstep(vec2(.39),vec2(.49),abs(border));
+         vec3 tangent=normalize(abs(N.z)>.7?vec3(1.,0.,0.):vec3(0.,0.,1.));
+         vec3 enamel=normalize(N+.139*(tangent*bevel.x+cross(N,tangent)*bevel.y));
+         vec3 reflected=reflect(-V,enamel);
+         vec3 ray=vec3(-cell.x,lampHeight-h,-cell.y);
+         vec3 lineAxis=stairs?vec3(0.,0.,1.):vec3(1.,0.,0.);
+         ray+=lineAxis*clamp(dot(reflected*length(ray)-ray,lineAxis),-1.32,1.32);
+         float glint=max(0.,dot(reflected,normalize(ray)));
+         float polish=pow(glint,92.)*.69+pow(glint,13.)*.128;
+         // Pick up the light from the landing on the lips of the tiles.
+         if(stairs){
+           vec3 end=normalize(vec3(-lane,3.2-h,sign(room.z)*((z<18.?11.:25.)-z)));
+           polish+=pow(max(dot(reflected,end),0.),26.)*.34;
+         }
+         diffuseColor.rgb+=vec3(.89,.99,1.)*polish*(.54+grime*.62);
+         diffuseColor.rgb*=.38+.62*smoothstep(.08,.86+grime*.37,h);
+       `:''}
        ${type==='stone'?`
          float speckle=texture2D(map,room.xz/1.74).r;
-         vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.1,.52)*(grime+speckle*3.);
-         diffuseColor.rgb*=.82;
+         vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.15,.62)*(grime+speckle*3.);
+         diffuseColor.rgb*=.68;
          vec2 off=abs(mod(refl+vec2(3.,0.),6.)-3.);
-         float streak=exp(-max(0.,off.x-1.56)*2.-off.y*off.y*1.05);
-         diffuseColor.rgb+=vec3(.53,.69,.74)*streak*(.29-V.y*.25)*ao*grime*(stairs?.08:1.);
+         float streak=exp(-max(0.,off.x-1.56)*1.7-off.y*off.y*.82);
+         diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.147-V.y*.12)*ao*grime*(stairs?.04:1.);
+         if(z>26.)diffuseColor.rgb+=vec3(.003,.069,.059)*exp(-.52*abs(abs(refl.x)-11.))*ao;
        `:''}
+       // Inlaid diamond band on the sloping walls.
+       if(stairs&&abs(abs(lane)-3.06)<.012&&abs(h-1.22)<.064){
+         float diamond=abs(fract(room.z*6.)-.5)+abs(h-1.22)*6.8;
+         float gilding=1.-smoothstep(.026,.075,abs(diamond-.314));
+         diffuseColor.rgb=mix(vec3(.032,.122,.15),vec3(.95,.75,.46),gilding)*ambient;
+       }
+       vec3 df=burst.xyz-room;
+       vec3 di=impactGlow.xyz-room;
+       float fire=burst.w*max(0.,dot(N,normalize(df))+.24)/(1.+dot(df,df));
+       float sparks=impactGlow.w/(1.+6.*dot(di,di));
+       diffuseColor.rgb+=(vec3(1.,.42,.085)*fire+vec3(1.,.64,.29)*sparks)*(.29+diffuseColor.rgb);
      `)
    }
  }

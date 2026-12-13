@@ -267,8 +267,8 @@ export function arcade(scene){
     float occlusion=1.-.46*exp(-max(0.,showroom.y)*2.1);
     float wallshade=smoothstep(13.75,17.8,abs(showroom.x)) + smoothstep(38.9,42.3,abs(showroom.z));
     float under=exp(-abs(4.18-showroom.y)*2.5)*lobby;
-    
-    
+
+
     vec3 tint=mix(vec3(1.02,1.,.98),vec3(.68,.73,.84),min(1.,lobby*.53+wallshade*.4));
     outgoingLight*=tint*occlusion*(1.-under*.45);
     outgoingLight+=vec3(.014,.01,.005)*sin(showroom.y*2.);
