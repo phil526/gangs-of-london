@@ -224,3 +224,6 @@
  #drive .walking #walk-kit .thin{display:none}
  .walking #drive-status{bottom:7%}
 }
+
+/* Leave the door and both feet in view, with pause and pursuit still available. */
+#drive-hud.boarding :is(#drive-help,#vehicle-toggle,#view-car,#dial,#mini,#pedals,#district-tag,#drive-nav,#drive-count,#drive-cash){display:none}

@@ -8,7 +8,7 @@ import {westEnd} from './westend.js'
 import {roads,distance,clamp,newDriver} from './drive-sim.js'
 import {streetPlayer} from './street-player.js'
 import {streetFX} from './street-fx.js'
-import {shoulderView} from './on-foot.js'
+import {clearance,shoulderView} from './on-foot.js'
 import {character} from './cast.js'
 import {box,shadow,paint} from './world.js'
 
@@ -130,6 +130,47 @@ function tyreSpray(scene){
  }
 }
 
+// Frame the open doorway from the rear quarter. Check progressively
+// shallower angles on narrow streets before shortening the camera boom.
+function doorCamera(cam,look,s,portrait){
+ const {p,foot:f,transfer:t}=s
+ const {phase,side,enter,walking}=t
+ const {lerp,smoothstep}=T.MathUtils
+ const weight=enter?smoothstep(t.elapsed,0,.42)*smoothstep(phase,0,.27):
+   smoothstep(phase,0,.27)*(1-smoothstep(phase,.76,1))
+ const a=cos(p.yaw),b=sin(p.yaw)
+ const step=smoothstep(phase,.22,.82)
+ const centre=side*(.76+.47*step),aft=.06+.21*step
+ const target=new T.Vector3(p.x+a*centre-b*aft,.83+.13*step,p.z+b*centre+a*aft)
+ if(walking){
+   target.x=lerp(target.x,f.x,.56);target.z=lerp(target.z,f.z,.56)
+ }
+ const radius=portrait?5.22:4.06
+ const rise=(portrait?1.22:.82)+.3*step
+ const len=Math.hypot(radius,rise)
+ const boom=new T.Vector3(),best=new T.Vector3()
+ let room=0
+ for(const factor of [1,.72,.43,.16]){
+   const angle=side*(1.04-.17*step)*factor
+   boom.set(radius*sin(angle-p.yaw),rise,radius*cos(angle-p.yaw)).normalize()
+   const space=clearance(s,target.x,target.y,target.z,boom.x,boom.y,boom.z,len+.26,true)-.25
+   if(space>room){best.copy(boom);room=space}
+   if(room>=len)break
+ }
+ const reach=clamp(room,1.35,len)
+ const framed=target.clone().addScaledVector(best,reach)
+ // Interpolate around the focal point so the lens can't pass through
+ // the roof if the player looked back at the car from the opposite angle.
+ const start=cam.position.clone().sub(target)
+ const yaw=Math.atan2(start.x,start.z)
+ const diff=Math.atan2(best.x,best.z)-yaw
+ const azimuth=yaw+weight*Math.atan2(sin(diff),cos(diff))
+ const r=lerp(Math.hypot(start.x,start.z),reach*radius/len,weight)
+ look.sub(cam.position).setLength(len).add(cam.position).lerp(target,weight)
+ cam.position.set(target.x+r*sin(azimuth),lerp(cam.position.y,framed.y,weight),target.z+r*cos(azimuth))
+ cam.fov=lerp(cam.fov,(portrait?56:43)+Math.min(25,(len-reach)*10),weight)
+}
+
 export function drivingScene(canvas,s,settings){
  const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'})
  const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
@@ -152,7 +193,9 @@ export function drivingScene(canvas,s,settings){
    }
    const model=models[index]
    const foot=!garage&&s.foot,focus=foot||p
+   const transfer=!garage&&s.transfer
    const inside=!garage&&!foot&&camera===3
+   model.setDoor(transfer?.side,transfer?.open||0)
    for(const car of models)if(car)car.root.visible=car===model&&!inside
    model.root.position.set(p.x,0,p.z)
    model.root.rotation.set(p.pitch,-p.yaw,p.roll,'YXZ')
@@ -166,16 +209,18 @@ export function drivingScene(canvas,s,settings){
    if(cabin)cabin.root.visible=inside
    if(player)player.root.visible=false
    let near=false
-   if(foot){
-     player??=streetPlayer(scene)
+   if(foot)player??=streetPlayer(scene)
+   if(foot&&(!transfer||transfer.phase>.5)){
      const view=shoulderView(s)
      cam.position.set(view.x,view.y,view.z)
      look.set(view.x+view.dx,view.y+view.dy,view.z+view.dz)
      cam.fov=view.fov
      near=view.near
-     player.root.visible=!near
-     player.update(foot,dt,s.time)
-   }else if(inside||!garage&&camera===2){
+     if(!transfer){
+       player.root.visible=!near
+       player.update(foot,dt,s.time)
+     }
+   }else if(inside||!garage&&!transfer&&camera===2){
      const [x,y,z]=inside?[.34,index===3?1.25:1.12,-.08]:model.bonnet
      cam.position.set(p.x+x*cos(p.yaw)-z*sin(p.yaw),inside?y:y+.12,p.z+x*sin(p.yaw)+z*cos(p.yaw))
      look.set(cam.position.x+12*sin(p.yaw),cam.position.y-.61,cam.position.z-12*cos(p.yaw))
@@ -193,6 +238,16 @@ export function drivingScene(canvas,s,settings){
      const ahead=garage?0:wide?5.1:3.6
      look.set(p.x+sin(viewYaw)*ahead,garage?.81:.72,p.z-cos(viewYaw)*ahead)
      cam.fov=garage?(portrait?44:35):(wide?61:55)+speed*9
+   }
+   if(transfer){
+     const {side,phase,open,walking}=transfer
+     player.root.visible=true
+     if(walking)player.update(foot,dt,s.time)
+     else{
+       player.seat(p,side,phase,index,s.time,open)
+       player.root.position.y+=(foot.y-.018)*T.MathUtils.smoothstep(phase,.39,.76)
+     }
+     doorCamera(cam,look,s,portrait)
    }
    cam.lookAt(look)
    if(garage)cam.setViewOffset(innerWidth,innerHeight,portrait?0:-innerWidth*.134,portrait?innerHeight*.10:0,innerWidth,innerHeight)

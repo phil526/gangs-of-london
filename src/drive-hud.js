@@ -168,10 +168,12 @@ export function drivingHUD(root,s,touch){
  }
  function draw(index,pad){
    const p=s.focus,walking=!!s.foot,job=s.jobs[s.selected],n=$('drive-nav'),status=$('drive-status')
+   $('drive-hud').classList.toggle('boarding',!!s.transfer)
+   $('on-foot').hidden=!walking||!!s.transfer
+   $('vehicle-toggle').disabled=!!s.transfer
    const toggle=$('vehicle-toggle'),near=!walking||seatsNear(p,s.p)
    if(oldPad!==pad||oldFoot!==walking){
      oldPad=pad;oldFoot=walking
-     $('on-foot').hidden=!walking
      $('dial').hidden=$('view-car').hidden=walking
      $('pedals').hidden=walking||!touch
      toggle.firstElementChild.textContent=touch?'':pad?'LB':'F'

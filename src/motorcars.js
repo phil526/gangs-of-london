@@ -189,14 +189,27 @@ export function motorcar(i){
  // Horizontal slices use the same edge as the side skins and both bumpers.
  // Pull the shoulders back towards the wheel to round each corner.
  const long=(a,b,n)=>Array.from({length:n+1},(_,k)=>lerp(a,b,k/n))
- function hull(s,u,v){
-   const z=lerp(-length,length,v)
+ // The front door occupies a complete section of the body. Split the
+ // horizontal decking too, leaving the footwell open down to the floor.
+ const hinge=-.84,shelf=.56,latch=electric?.125:shelf,sill=.254
+ const doorZ=u=>lerp(hinge,latch,u)
+ const card=(s,u,v)=>[s*.77,lerp(sill+.02,waist-.017,v),lerp(hinge+.045,latch-.034,u)]
+ const leaves=new Map(sides.map(s=>[s,parts()])),doors=[]
+ const mix=(a,b,t)=>a.map((x,k)=>lerp(x,b[k],t))
+ function hull(s,u,z){
    const x=s*u*sideX(z,shoulder(z))
    return [x,top(x,z),z+Math.sign(z)*(abs(bumper(x,top(x,z),1))-length)*(abs(z)/length)**9]
  }
  box(trim,black,[0,.179,0],track*1.35,.168,length*1.87,.056)
  for(const s of sides){
-   grid(paint,color,28,88,(u,v)=>hull(s,u,v))
+   const door=leaves.get(s)
+   for(const [a,b] of [[-length,hinge],[shelf,length]])
+     grid(paint,color,28,Math.ceil(20*(b-a)),(u,v)=>hull(s,u,lerp(a,b,v)))
+   if(electric){
+     // The saloon's fixed rear door continues alongside the front seat.
+     grid(paint,color,6,12,(u,v)=>hull(s,lerp(.77,1,u),lerp(latch,shelf,v)))
+     box(trim,charcoal,[s*.762,.57,(shelf+latch)/2],.1,.74,shelf-latch)
+   }
    const zs=long(-length,length,98)
    for(const e of sides)for(let k=-24;k<=24;k++){
      const a=k*PI/48
@@ -210,7 +223,51 @@ export function motorcar(i){
      const end=Math.sign(z),level=y+v**3*(high-shoulder(z))
      return [x,level,z+end*(abs(bumper(x,level,end))-length)*(abs(z)/length)**9]
    }
-   grid(paint,color,zs.length-1,13,(u,v)=>skin(zs[Math.round(u*(zs.length-1))],v))
+   for(const band of [zs.filter(z=>z<hinge).concat(hinge),[latch,...zs.filter(z=>z>latch)]])
+     grid(paint,color,band.length-1,13,(u,v)=>skin(band[Math.round(u*(band.length-1))],v))
+   // Match the outer shut lines on the movable skin and fixed door frame.
+   const edge=(u,v)=>{
+     const z=doorZ(u),low=(sill-bottom(z))/(shoulder(z)-bottom(z))
+     return skin(z,lerp(low,1,v))
+   }
+   grid(paint,color,28,2,(u,v)=>skin(doorZ(u),v*(sill-.154)/(shoulder(doorZ(u))-.154)))
+   door.grid(paint,color,28,12,edge)
+   const inner=(u,v)=>card(s,u,v)
+   door.grid(trim,charcoal,1,1,inner)
+   for(const [side,steps] of [[0,12],[1,12],[2,28]]){
+     const bound=(fn,t)=>side===2?fn(t,0):fn(side,t)
+     const jamb=t=>{
+       const [,y,z]=bound(edge,t)
+       return [s*.71,y,z]
+     }
+     // A return on the door skin and a recessed, rubber-lined jamb.
+     door.grid(paint,color,steps,1,(u,v)=>mix(bound(edge,u),bound(inner,u),v))
+     grid(trim,black,steps,1,(u,v)=>mix(bound(edge,u),jamb(u),v))
+     line(trim,black,.006,long(0,1,steps).map(t=>bound(edge,t)))
+     line(trim,lip,.014,long(0,1,steps).map(jamb))
+   }
+   for(const z of [hinge,shelf]){
+     grid(trim,black,12,1,(u,v)=>{
+       const x=s*u*.73
+       return [x,lerp(.205,top(x,z),v),z]
+     })
+   }
+   box(trim,black,[s*.729,.212,doorZ(.5)],.206,.078,latch-hinge)
+   box(metal,steel,[s*.78,.255,doorZ(.5)],.065,.006,.657)
+   box(trim,lip,[s*.78,.259,doorZ(.5)],.023,.002,.41)
+   box(metal,chrome,[s*.80,.573,latch],.044,.057,.012)
+   for(const y of [.38,.709])box(metal,steel,[s*.88,y,hinge],.052,.093,.05)
+   // Padded armrest, pull, bright latch, accent stitching and speaker.
+   door.box(trim,lip,[s*.759,.539,-.24],.082,.071,.581,.026)
+   door.line(trim,black,.026,[[s*.77,.535,-.024],[s*.718,.595,-.112],[s*.715,.63,-.19],[s*.77,.703,-.332]])
+   door.line(metal,chrome,.012,[[s*.752,.68,-.385],[s*.738,.706,-.48],[s*.765,.706,-.524]])
+   door.line(trim,color,.006,[[s*.764,waist-.074,hinge+.089],[s*.764,waist-.097,-.314],[s*.764,waist-.075,latch-.089]])
+   door.add(trim,black,new T.CylinderGeometry(.083,.083,.023,20),[s*.766,.413,-.593],[0,0,PI/2])
+   door.add(metal,steel,new T.TorusGeometry(.083,.004,4,24),[s*.754,.413,-.593],[0,PI/2,0])
+   door.box(trim,black,[s*.827,.573,latch-.021],.052,.074,.041,.009)
+   door.box(metal,steel,[s*.827,.573,latch],.032,.015,.005)
+   door.box(trim,black,[s*.757,.393,-.183],.043,.092,.441,.02)
+   door.box(trim,lip,[s*.738,.427,-.183],.023,.023,.427,.009)
    grid(trim,black,zs.length-1,1,(u,v)=>{
      const [x,y,z]=skin(zs[Math.round(u*(zs.length-1))],0)
      return [x-s*v*.38,y-v*.058,z]
@@ -223,30 +280,37 @@ export function motorcar(i){
    box(trim,black,[s*(track-.105),.155,0],.19,.095,2*axle-.805,.029)
    box(paint,color,[s*(track-.061),.198,0],.088,.041,2*axle-.91,.018)
    const flank=(z,y,off=.005)=>[s*(sideX(z,y)+off),y,z]
-   const seamLine=p=>{
-     const curve=new T.CatmullRomCurve3(p.map(([z,y])=>new T.Vector3(0,y,z)))
-     line(trim,charcoal,.004,curve.getPoints(44).map(({z,y})=>flank(z,y)),48)
+   if(electric){
+     const seam=new T.CatmullRomCurve3([[latch,sill],[.77,.26],[.935,.533],[1.084,waist]].map(([z,y])=>new T.Vector3(0,y,z)))
+     line(trim,charcoal,.005,seam.getPoints(32).map(({z,y})=>flank(z,y)))
    }
-   seamLine(electric?[[-.883,waist],[-.952,.556],[-.844,.277],[-.27,.249],[.81,.261],[.935,.533],[1.084,waist]]:
-     [[-.818,waist],[-.891,.556],[-.753,.277],[-.27,.249],[.417,.269],[.544,.505],[.621,waist]])
-   if(electric)seamLine([[.02,waist],[.047,.611],[.052,.253]])
-   for(const z of electric?[-.084,.853]:[.479]){
-     const y=waist-.122
-     box(metal,steel,flank(z,y),.021,.032,.153,.011)
-     box(trim,black,flank(z,y,.017),.005,.015,.115,.002)
+   for(const z of electric?[-.015,.853]:[.435]){
+     const y=waist-.122,panel=z>latch?body:door
+     panel.box(metal,steel,flank(z,y),.021,.032,.153,.011)
+     panel.box(trim,black,flank(z,y,.017),.005,.015,.115,.002)
    }
    if(!electric){
+     // The intake straddles the shut line. Split its lip and each
+     // horizontal vane at the same plane as the door's trailing edge.
+     const start=red?.361:blue?.167:.501,rise=red?.413:blue?.399:.128
+     const lipZ=v=>start+rise*(blue?v*v:v)
+     const split=v=>Math.max(0,(latch-lipZ(v))/(.917-lipZ(v)))
+     const cut=((latch-start)/rise)**(blue?.5:1)
      const intake=(u,v)=>{
        const y=lerp(.285,.669+.069*u,v)
-       const edge=red?.361+.413*v:blue?.167+.399*v*v:.501+.128*v
-       const z=lerp(edge,.917,u)
-       return flank(z,y,.014)
+       return flank(lerp(lipZ(v),.917,u),y,.014)
      }
-     grid(trim,black,6,12,intake)
-     for(const v of [.12,.3,.48,.66,.84])line(metal,lip,.006,long(.04,.94,4).map(u=>intake(u,v)))
-     line(red?trim:paint,red?black:color,.019,long(0,1,8).map(v=>intake(.02,v)))
+     grid(trim,black,6,12,(u,v)=>intake(lerp(split(v),1,u),v))
+     door.grid(trim,black,6,10,(u,v)=>intake(u*split(v*cut),v*cut))
+     for(const v of [.12,.3,.48,.66,.84]){
+       const t=Math.max(.04,split(v))
+       line(metal,lip,.006,long(t,.94,4).map(u=>intake(u,v)))
+       if(t>.04)door.line(metal,lip,.006,long(.04,t,4).map(u=>intake(u,v)))
+     }
+     for(const [batch,a,b] of [[door,0,cut],[body,cut,1]])
+       batch.line(red?trim:paint,red?black:color,.019,long(a,b,8).map(v=>intake(0,v)))
      if(blue)line(metal,chrome,.017,[intake(.01,.99),intake(.79,.99),flank(1.06,.874,.013),[s*.851,.945,1.128],[s*.735,1.089,.856],[s*.612,1.171,.529]])
-     if(red)line(trim,black,.012,[intake(.01,.01),flank(-.285,.249,.012),flank(-.78,.261,.016)])
+     if(red)door.line(trim,black,.012,[intake(.01,.01),flank(-.285,.249,.012),flank(-.78,.261,.016)])
 
      line(trim,black,.004,long(-2.19,-1.132,14).map(z=>{
        const x=s*width(z)*(.489-.1*(z+1.8))
@@ -376,11 +440,10 @@ export function motorcar(i){
    const y=lerp(top(x,z)+.013,roof-.041*u*u,v)+(red?.017:electric?.083:.042)*sin(v*PI)
    return [x,y,z]
  }
- // The dashboard, door cards and parcel shelf meet the inside of the
- // glass. This keeps the exterior paint out of the tinted window reflections.
- grid(trim,black,28,32,(u,v)=>{
+ // Black cowl and parcel shelf terminate at the cabin bulkheads.
+ for(const end of sides)grid(trim,black,28,14,(u,v)=>{
    const a=u*2-1
-   const z=lerp(seam(-1,a,0)[2],seam(1,a,0)[2],v)
+   const z=lerp(seam(end,a,0)[2],end<0?hinge:shelf,v)
    const x=a*((electric?.809:.794)+.052*sin(v*PI))
    return [x,top(x,z)+.012,z]
  })
@@ -401,24 +464,65 @@ export function motorcar(i){
      return [lerp(x1,x2,u)+s*.068*w*(1-v),
        lerp(lerp(y1,y2,u),(1-v)*(top(.803,z)+.013)+v*(roof-.041)+.035*sin(v*PI),w)+.032*w*v,z]
    }
-   grid(glass,tint,20,12,sideWindow)
-   line(paint,color,.039,long(0,1,16).map(v=>roofline(s,v)))
-   line(metal,electric?chrome:charcoal,.014,long(0,1,20).map(u=>sideWindow(u,.025)))
-   line(trim,black,.024,long(0,1,14).map(v=>sideWindow(electric?.485:.686,v)))
-   // Mirror stalk, painted cowl, mirror glass and indicator.
-   line(trim,black,.024,[[s*.824,waist+.038,-.706],[s*.963,waist+.115,-.692],[s*1.032,waist+.137,-.668]])
-   oval(paint,color,[s*1.079,waist+.153,-.651],.259,.108,.157,[0,s*.28,0])
-   oval(metal,steel,[s*1.086,waist+.152,-.609],.217,.088,.107,[0,s*.28,0])
-   box(light,0xffb459,[s*1.147,waist+.136,-.708],.077,.009,.018,.004,[0,s*.24,0])
-   oval(trim,charcoal,[s*.377,roof-.329,.19],.478,.411,.171,[.27,0,0])
-   oval(trim,black,[s*.377,roof-.145,.236],.265,.189,.135,[.12,0,0])
-   for(const k of sides){
-     line(trim,lip,.011,[[s*.377+k*.213,roof-.344,.137],[s*.377+k*.157,roof-.23,.178],[s*.377+k*.082,roof-.17,.218]])
+   // A small fixed triangle ahead of the mirror and the rear quarter
+   // stay on the car. The frameless centre glass swings with the door.
+   const door=leaves.get(s)
+   const split=(z,v)=>{
+     const a=seam(-1,s,v)[2],b=seam(1,s,v)[2]
+     return (lerp(z,z===hinge?railF+.087:Math.min(latch,railR-.086),v)-a)/(b-a)
    }
-   if(!electric)for(const k of sides)oval(trim,lip,[s*.377+.174*k,roof-.317,.105],.061,.24,.131,[.279,0,0])
+   const pane=(u,v)=>sideWindow(lerp(split(hinge,v),split(latch,v),u),v)
+   for(const [batch,panel,n] of [
+     [body,(u,v)=>sideWindow(u*split(hinge,v),v),4],
+     [door,pane,16],
+     [body,(u,v)=>sideWindow(lerp(split(latch,v),1,u),v),10]
+   ]){
+     batch.grid(glass,tint,n,12,panel)
+     batch.line(metal,electric?chrome:charcoal,.014,long(0,1,n).map(u=>panel(u,0)))
+   }
+   line(paint,color,.039,long(0,1,16).map(v=>roofline(s,v)))
+   for(const u of [0,1]){
+     line(trim,black,u?.024:.013,long(0,1,14).map(v=>pane(u,v)))
+     door.line(trim,lip,.007,long(0,1,12).map(v=>pane(u,v)))
+     const outer=hull(s,1,doorZ(u))
+     door.grid(paint,color,1,1,(t,v)=>mix(mix(outer,card(s,u,1),t),pane(u,0),v))
+     line(trim,black,.005,[outer,pane(u,0)])
+   }
+   door.line(trim,charcoal,.009,long(0,1,16).map(u=>pane(u,1)))
+   door.grid(paint,color,28,4,(u,v)=>mix(hull(s,1,doorZ(u)),pane(u,0),v))
+   door.grid(trim,black,28,1,(u,v)=>mix(card(s,u,1),pane(u,0),v))
+   // Mirror stalk, painted cowl, mirror glass and indicator.
+   door.line(trim,black,.024,[[s*.824,waist+.038,-.706],[s*.963,waist+.115,-.692],[s*1.032,waist+.137,-.668]])
+   door.oval(paint,color,[s*1.079,waist+.153,-.651],.259,.108,.157,[0,s*.28,0])
+   door.oval(metal,steel,[s*1.086,waist+.152,-.609],.217,.088,.107,[0,s*.28,0])
+   door.box(light,0xffb459,[s*1.147,waist+.136,-.708],.077,.009,.018,.004,[0,s*.24,0])
+   const pivot=new T.Group(),leaf=door.finish()
+   pivot.position.set(s*.88,0,hinge)
+   leaf.position.copy(pivot.position).negate()
+   pivot.add(leaf);root.add(pivot);doors.push({s,pivot})
+
+   const x=s*.41,z=electric?-.08:0
+   box(trim,charcoal,[x,.265,-.514],.468,.012,.449)
+   box(trim,charcoal,[x,.327,z-.106],.493,.128,.52,.055)
+   box(trim,charcoal,[x,.677,z+.239],.453,.603,.139,.068,[.2,0,0])
+   box(trim,black,[x,roof-.17,z+.32],.265,.189,.135,.054,[.12,0,0])
+   for(const k of sides){
+     box(trim,lip,[x+k*.185,.378,z-.111],.106,.108,.463,.048)
+     line(metal,steel,.014,[[x+k*.063,.922,z+.287],[x+k*.063,roof-.17,z+.319]])
+     oval(trim,lip,[x+k*.192,.668,z+.175],.091,.526,.186,[.2,0,0])
+     line(trim,color,.006,[[x+k*.165,.429,z+.064],[x+k*.156,.748,z+.11],[x+k*.117,.923,z+.217]])
+   }
  }
- box(trim,black,[0,waist+.057,-.762],1.42,.094,.291,.035)
- add(trim,black,new T.TorusGeometry(.146,.018,8,24),[.41,waist+.103,-.477],[-.37,0,0])
+ box(trim,black,[0,.419,-.052],.25,.328,.714,.052)
+ box(trim,lip,[0,.576,-.133],.211,.033,.429,.015)
+ box(trim,black,[0,.587,-.222],.134,.023,.195,.011)
+ box(trim,black,[0,waist-.098,-.762],1.46,.269,.317,.045)
+ box(trim,lip,[0,waist-.057,-.593],.308,.162,.035,.015)
+ box(trim,tint,[0,waist-.057,-.573],.285,.139,.012)
+ for(const s of sides)box(metal,steel,[s*.546,waist-.111,-.601],.312,.01,.011)
+ add(trim,black,new T.TorusGeometry(.146,.018,8,24),[.41,waist-.036,-.477],[-.37,0,0])
+ line(trim,lip,.046,[[.41,waist-.066,-.472],[.41,waist-.122,-.663]])
+ for(const k of sides)line(metal,steel,.016,[[.41,waist-.066,-.472],[.41+k*.137,waist-.04,-.477]])
  // Vented deck and active-looking aero foil. The electric fastback has
  // a flush lip to keep the liftback's continuous profile.
  const spoiler=electric?rear+.013:red?rear+.109:blue?rear+.214:rear+.227
@@ -455,7 +559,11 @@ export function motorcar(i){
    line(tail,0xff1520,.009,long(-.255,.255,6).map(u=>blade(u,-.039)))
  }
  root.add(body.finish())
- return {root,bonnet:[0,waist+.238,baseF-.032],update(speed,steer,brake,dt){
+ return {root,bonnet:[0,waist+.238,baseF-.032],
+ setDoor(side,open){
+   for(const {s,pivot} of doors)pivot.rotation.y=side===s?s*1.2*T.MathUtils.clamp(open,0,1):0
+ },
+ update(speed,steer,brake,dt){
    for(const {hub,tyre,front} of wheels){
      if(front)hub.rotation.y=-steer*.477
      tyre.rotation.x-=speed*dt/radius

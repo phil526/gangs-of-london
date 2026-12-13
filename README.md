@@ -1,6 +1,14 @@
-# Gangs of London 1.34.0
+# Gangs of London 1.35.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Getting in and out of cars in 1.35
+
+[Watch the driver step out of the Vesper GTR and get back in](docs/car-doors.mp4)
+
+In **Open World → Drive**, stop and press **F** on a keyboard, **LB** on Xbox or **Get out** on a touchscreen. The camera moves beside the car as the driver opens the door, turns in the seat, steps over the sill and pulls the door shut. The glass, mirror and trim move with the door. You can hear the latch, the shift in the seat and the door closing.
+
+The driver normally gets out on the right. If that side is blocked, the driver tries the other door. Come back beside the car and use the same button to get in. From the front or back, the driver walks around the car first. The game restores your driving camera once you are seated. Pausing freezes the animation. The street and any pursuit continue while the doors move during play.
 
 ## On foot in the West End in 1.34
 
@@ -390,6 +398,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/motion.js handles fall direction, impact, settling and recovery on respawn.
 - src/landmarks.js builds the viaduct, train, station clocks, posters, café and street trees.
 - src/drive.js manages the driving session and inputs. src/drive-sim.js runs the fixed-step vehicle simulation, traffic, routes, police and deliveries. src/drive-hud.js and src/drive.css provide the garage, map and dashboard.
+- src/boarding.js checks the path to the door and synchronises the hinges, the camera and the audio cues. src/seat-pose.js poses the driver as they move between the seat and the road.
 - src/foot-input.js handles on-foot controls. src/on-foot.js handles the shoulder view, movement and visibility. src/street-props.js shares the pavement layout between collision and rendering.
 - src/street-player.js builds and animates the playable character. src/foot-traffic.js simulates pedestrians and reactions. src/street-crowd.js animates and renders the crowd in batches. src/street-fx.js draws on-foot action effects.
 - src/drive-scene.js handles the shoulder, chase and interior views. src/drive-light.js renders the wet road, reflections and night lighting. src/westend.js, src/westend-art.js and src/boulevard.js build the city.
@@ -409,7 +418,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node drive-sim-smoke.cjs` to check all four cars, traffic spacing, 15 destinations, circuit and streak pay, police pursuits, resets, street boundaries, exiting, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering the garage, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, mixer controls, on-foot cues, wet and dry steps, pause and shutdown.
+Run `node drive-sim-smoke.cjs` to check all four cars, traffic spacing, 15 destinations, circuit and streak pay, police pursuits, resets, street boundaries, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering the garage, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
+
+Run `node door-smoke.cjs` with the same browser setup to render both directions on all four cars and check the return to each driving camera. Set `SNAPSHOTS` to an existing folder to save frames. With `MOTION=1` and `SNAPSHOTS` set, it records the Vesper sequence at 24 fps as numbered JPEGs with a sound cue log.
 
 Run `node faces-smoke.cjs` to check all 30 portraits, blinking, gaze, celebration smiles, face reset, zoom, rotation, crew selection, mobile framing and direct portrait links in Cast.html. Set `SNAPSHOTS` to a folder to save one close-up per character.
 

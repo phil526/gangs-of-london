@@ -189,14 +189,22 @@ export function motorSound(settings){
      lastHorn=ac.currentTime
      hit('sawtooth',393,391,.11,.27)
      hit('sawtooth',468,466,.09,.254,.009)
-   }else if(name==='exit'||name==='enter'){
-     const outside=name==='exit',pan=outside?-.32:.22
-     const slam=outside?.25:.12
-     hit('grit',3600,740,.31,.089,0,pan)
-     hit('triangle',552,354,.075,.083,.031,pan)
-     hit('sine',138,46,.345,.296,slam,pan,outside)
-     hit('grit',860,210,.66,.28,slam,pan,outside)
-     hit('grit',2670,980,.22,.083,slam+.022,pan)
+   }else if(name==='doorOpen'){
+     // The simulation triggers each contact independently as the door swings.
+     hit('grit',3600,740,.31,.089,0,.16)
+     hit('triangle',552,354,.075,.083,.031,.16)
+     hit('grit',720,360,.27,.34,.052,.21)
+     hit('grit',1180,1730,.072,.21,.114,.23)
+   }else if(name==='seat'){
+     // A soft shift of weight against the cushion and a brush of fabric.
+     hit('sine',106,57,.128,.204)
+     hit('grit',1980,690,.149,.267,0,.07)
+     hit('grit',820,2140,.113,.215,.053,-.06)
+   }else if(name==='doorClose'){
+     hit('sine',138,46,.345,.296,0,.18,true)
+     hit('grit',860,210,.66,.28,0,.18,true)
+     hit('grit',2670,980,.25,.083,.022,.18)
+     hit('triangle',481,292,.066,.089,.026,.18)
    }else if(name==='fire'){
      const pitch=.96+Math.random()*.08
      hit('grit',5600*pitch,680,.68,.155,0,0,true)

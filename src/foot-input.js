@@ -2,7 +2,8 @@
 // players can drag the view from the scene or from the fire button itself.
 export function footInput(root,s,settings,touch,fire,reload,pause){
  const $=id=>root.querySelector('#'+id),canvas=$('driveScene'),stick=$('walk-stick')
- const enabled=()=>!!s.foot&&root.dataset.mode==='drive'
+ const canCapture=()=>s.foot&&!s.transfer?.enter&&root.dataset.mode==='drive'
+ const enabled=()=>canCapture()&&!s.transfer
  let lookId=null,lastX,lastY,x=0,y=0,held=false,aim=false,locked=false
  const release=()=>{
    locked=false
@@ -16,13 +17,13 @@ export function footInput(root,s,settings,touch,fire,reload,pause){
  }
  function change(){
    if(document.pointerLockElement===canvas){
-     if(enabled())locked=true
+     if(canCapture())locked=true
      else release()
    }else if(locked){locked=false;pause()}
  }
  document.addEventListener('pointerlockchange',change)
  function capture(){
-   if(!touch&&enabled()&&!document.pointerLockElement){
+   if(!touch&&canCapture()&&!document.pointerLockElement){
      try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
    }
  }

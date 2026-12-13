@@ -170,6 +170,73 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  }
  console.log('Police chase, pull-over, escape, pursuit reset and city bounds passed')
 
+ // Both ends of the animation should be closed. The same pose and sound
+ // contacts play in either direction. Check across several car headings.
+ for(const [i,spec] of carSpecs.entries()){
+   const sim=session(spec),{s,run,vehicle,events,count}=sim
+   s.cars.length=0
+   const yaw=s.p.yaw=.19+i*1.55
+   const parked={...s.p}
+   assert.equal(vehicle(),'exit')
+   assert.equal(s.transfer.open,0)
+   assert.equal(s.transfer.side,1)
+   run(.22,{throttle:1,fire:true,aim:true,run:true})
+   assert.equal(vehicle(),'busy')
+   assert.ok(s.transfer.open>0&&s.transfer.open<1)
+   run(.67,{steer:1,forward:1,turn:2,fire:true})
+   assert.equal(s.transfer.open,1)
+   assert.ok(Math.abs(s.transfer.phase-.5)<.01)
+   assert.ok(!s.alert&&s.ammo===12&&count('fire')===0)
+   assert.deepEqual(s.p,parked)
+   run(.8)
+   assert.ok(s.transfer.open>0&&s.transfer.open<1)
+   run(.12)
+   assert.equal(s.transfer,null)
+   assert.ok(s.foot)
+   assert.deepEqual(events.map(e=>e.name),['doorOpen','seat','doorClose','exit'])
+   assert.equal(vehicle(),'enter')
+   run(.89)
+   assert.equal(s.transfer.open,1)
+   assert.equal(vehicle(),'busy')
+   run(.95)
+   assert.equal(s.transfer,null)
+   assert.equal(s.foot,null)
+   assert.deepEqual(events.slice(4).map(e=>e.name),['doorOpen','seat','doorClose','enter'])
+   assert.deepEqual(s.p,parked)
+   // Return from the bonnet or boot. The approach must go around the car.
+   vehicle();run(1.8)
+   const start=i%2?3:-3
+   Object.assign(s.foot,{x:s.p.x-start*Math.sin(yaw),z:s.p.z+start*Math.cos(yaw)})
+   assert.equal(vehicle(),'enter')
+   assert.ok(s.transfer.walking)
+   while(s.transfer?.walking){
+     run(.025)
+     const dx=s.foot.x-s.p.x,dz=s.foot.z-s.p.z
+     assert.ok(Math.abs(dx*Math.cos(yaw)+dz*Math.sin(yaw))>1.34||
+       Math.abs(dz*Math.cos(yaw)-dx*Math.sin(yaw))>2.64)
+   }
+   run(2)
+   assert.equal(s.foot,null)
+   vehicle();run(.67);sim.reset()
+   assert.ok(!s.transfer&&!s.foot)
+ }
+ // Pressing up against the car puts the actor exactly on the collision
+ // boundary. World-to-local round-off must not block the nearest door.
+ const tight=session()
+ tight.s.cars.length=0
+ for(let i=0;i<64;i++){
+   const yaw=i*Math.PI/32,a=Math.cos(yaw),b=Math.sin(yaw)
+   for(const side of [-1,1])for(const d of [-1,0,1]){
+     const p=tight.s.p
+     p.yaw=yaw
+     tight.s.foot={x:p.x+side*1.36*a-d*b,z:p.z+side*1.36*b+d*a,facing:yaw,yaw,pitch:0,zoom:0}
+     assert.equal(tight.vehicle(),'enter')
+     assert.equal(tight.s.transfer.side,side)
+     tight.reset()
+   }
+ }
+ console.log('Door travel, 384 close contacts, approach, busy controls and reset passed on all four cars')
+
  // Vehicle handoff, parked state and camera clearance on foot.
  const walk=session()
  const van=walk.s.cars.find(c=>c.kind==='van')
@@ -180,9 +247,14 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  Object.assign(van,{x:-1.24,z:60,yaw:0})
  assert.equal(walk.vehicle(),'exit')
  assert.ok(walk.s.foot.x<walk.s.p.x,'Occupied pavement side')
- assert.equal(walk.vehicle(),'enter')
+ assert.equal(walk.s.transfer.side,-1)
+ assert.equal(walk.vehicle(),'busy')
  walk.s.cars.length=0
- walk.vehicle()
+ walk.run(1.8)
+ assert.equal(walk.vehicle(),'enter')
+ walk.run(1.8)
+ assert.equal(walk.s.foot,null)
+ walk.vehicle();walk.run(1.8)
  const f=walk.s.foot
  assert.ok(f.x>walk.s.p.x)
  f.yaw=0
@@ -208,7 +280,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
 
  // Use an isolated line of sight with a bus parked between two characters.
  const play=session()
- play.vehicle()
+ play.vehicle();play.run(1.8)
  const actor=play.s.foot
  Object.assign(actor,{yaw:0,pitch:0})
  const bystander=play.s.people[0]
@@ -236,15 +308,16 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  assert.ok(play.s.alert)
  play.reset()
  assert.equal(play.count('bust'),1)
+ assert.equal(play.s.transfer,null)
  assert.equal(play.s.alert,false)
  const capture=session()
- capture.vehicle();capture.fire()
+ capture.vehicle();capture.run(1.8);capture.fire()
  capture.run(12)
  assert.equal(capture.count('bust'),1)
  assert.equal(capture.s.foot,null)
  assert.deepEqual(capture.s.p,newDriver())
  const empty=session()
- empty.vehicle()
+ empty.vehicle();empty.run(1.8)
  empty.s.cars.length=0
  empty.run(3.35,{fire:true})
  assert.equal(empty.count('fire'),12)

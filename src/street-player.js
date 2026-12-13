@@ -3,6 +3,7 @@ import {group,orb,round,batch,shadow} from './world.js'
 import {portrait} from './portraits.js'
 import {hairstyle} from './hair.js'
 import {trainer} from './tailoring.js'
+import {seatPose} from './seat-pose.js'
 
 const {sin,cos,abs,PI,sqrt}=Math
 const {clamp,lerp,smoothstep}=T.MathUtils
@@ -173,7 +174,7 @@ function accessories(rig,root){
  }
  batch(trim)
 
- shadow(root,0,.036,1.01,.85)
+ const shade=shadow(root,0,.036,1.01,.85)
  for(const leg of legs){
    const shoe=group()
    trainer(shoe,-leg.side,1)
@@ -185,7 +186,7 @@ function accessories(rig,root){
    leg.shade=shadow(root,0,0,.274,.493)
  }
 
- const muzzle=group()
+ const muzzle=group(),prop=group()
  for(const arm of arms){
    const hand=group(),s=arm.side
    root.add(hand);arm.hand=hand
@@ -198,19 +199,21 @@ function accessories(rig,root){
      orb(hand,-s*.029,y-.001,z+.014,.023,.02,.042,0xc38363)
    }
    orb(hand,-s*.026,.028,-.044,.033,.033,.082,skin).rotation.y=s*.35
+   batch(hand)
    if(s===1){
      // The arcade prop and flash anchor travel with the same wrist.
-     round(hand,-.019,.057,-.119,.044,.055,.221,0x242937,.007)
-     round(hand,-.019,.079,-.123,.045,.019,.22,0x3d4654,.005)
-     round(hand,-.019,.03,-.121,.038,.019,.192,0x111524,.004)
-     round(hand,-.019,-.007,-.067,.041,.129,.056,0x191d29,.007).rotation.x=-.24
-     round(hand,-.019,.088,-.218,.008,.009,.014,0xedbc71,.002)
+     round(prop,-.019,.057,-.119,.044,.055,.221,0x242937,.007)
+     round(prop,-.019,.079,-.123,.045,.019,.22,0x3d4654,.005)
+     round(prop,-.019,.03,-.121,.038,.019,.192,0x111524,.004)
+     round(prop,-.019,-.007,-.067,.041,.129,.056,0x191d29,.007).rotation.x=-.24
+     round(prop,-.019,.088,-.218,.008,.009,.014,0xedbc71,.002)
      muzzle.position.set(-.019,.065,-.244)
-     hand.add(muzzle)
+     prop.add(muzzle)
+     batch(prop)
+     hand.add(prop)
    }
-   batch(hand)
  }
- return {neck,head,muzzle}
+ return {neck,head,muzzle,prop,shade}
 }
 
 // Two-bone reach in player space. The pole picks the direction of the knee
@@ -292,11 +295,13 @@ const axis=new T.Vector3(1,0,0),turn=new T.Euler()
 export function streetPlayer(scene){
  const root=group()
  const rig=tracksuit(root)
- const {neck,head,muzzle}=accessories(rig,root)
+ const {neck,head,muzzle,prop,shade}=accessories(rig,root)
  const {chest,pelvis,legs}=rig
  scene.add(root)
  let dx=0,dz=1,move=0,runner
  function update(f,dt,time){
+   prop.visible=!f.stowed
+   shade.scale.setScalar(1)
    const {speed,steps,aim,kick,reload,pitch}=f
    const run=smoothstep(speed,3.3,6.4),k=runner===f?1-Math.exp(-dt*18):1
    runner=f
@@ -325,5 +330,11 @@ export function streetPlayer(scene){
    for(const leg of legs)stepLeg(leg,steps,move,run,dx,dz,aim)
    poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload)
  }
- return {root,update,muzzle}
+ const driver={root,rig,shade,neck,head,reach,poseArms}
+ function seat(car,side,phase,model,time,open){
+   runner=null
+   prop.visible=false
+   seatPose(driver,car,side,phase,model,time,open)
+ }
+ return {root,update,seat,muzzle}
 }

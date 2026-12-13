@@ -9,13 +9,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.setContent('<button>START</button>')
  await p.addScriptTag({content:fs.readFileSync('src/motorsound.js','utf8').replace('export function motorSound','function motorSound')+'\nwindow.engine=motorSound'})
  const data=await p.evaluate(async()=>{
-   const seconds=23,sampleRate=44100
+   const seconds=24,sampleRate=44100
    const ac=new OfflineAudioContext(2,sampleRate*seconds,sampleRate)
    const Old=window.AudioContext
    window.AudioContext=function(){return ac}
    const settings={volume:60,effectsVolume:85}
    const s=engine(settings)
-   const cues=new Map([[16,'exit'],[18.7,'fire'],[19.2,'hit'],[19.7,'reload'],[20.7,'fire'],[21.2,'fire'],[21.7,'enter']])
+   const cues=new Map([[18.7,'fire'],[19.2,'hit'],[19.7,'reload'],[20.7,'fire'],[21.2,'fire'],
+     [21.7,'doorOpen'],[22.15,'seat'],[22.65,'doorClose']])
    function step(t){
      if(t>=16){
        if(t===20.5)s.pause(true)
@@ -24,7 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
        if(cues.has(t))s.event(cues.get(t))
        // Keep the car inputs active even when walking to catch engine bleed.
        const steps=+(t>=17.2)+(t>=18.2)+(t>=21.2)
-       const foot=t<22?{speed:3.3,steps}:null
+       const foot=t<23?{speed:3.3,steps}:null
        s.update(.05,{model:0,speed:28,throttle:1,slip:.6,foot,rain:t>=17.5&&t<18.5})
        return
      }
@@ -67,7 +68,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      segments.push([k/2,Math.round(10*Math.log10(val/part.length)),20*Math.log10(peak)])
    }
    window.AudioContext=Old
-   return {segments,dry:contact(17.2),wet:contact(18.2),street:contact(16.7),rain:contact(17.7)}
+   return {segments,dry:contact(17.2),wet:contact(18.2),street:contact(16.7),rain:contact(17.7),
+     open:contact(21.7),swing:contact(21.95),seat:contact(22.15),slam:contact(22.65)}
  })
  const {segments,dry,wet,street,rain}=data
  for(const [start,mean,peak] of segments){
@@ -76,12 +78,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    else if(start<12)assert.ok(mean > -65,'Silent engine at '+start)
  }
  const mean=t=>segments[2*t][1],peak=t=>segments[2*t][2]
- assert.ok(mean(16.5)>-65&&mean(16.5)<mean(22.5)-12,'Street ambience or car fade failed')
+ assert.ok(mean(16.5)>-65&&mean(16.5)<mean(23.5)-12,'Street ambience or car fade failed')
  assert.ok(dry.low>street.low*3,'Missing dry step')
  assert.ok(wet.low>rain.low*3,'Missing wet step')
  assert.ok(wet.high>rain.high*2&&wet.high>dry.high*2,'Missing splash')
- assert.ok(mean(16)>mean(16.5)+5,'Missing door sound after car fade')
- for(const [t,cue] of [[18.5,'fire'],[19,'hit'],[19.5,'reload'],[21.5,'enter']]){
+ assert.ok(data.open.high>street.high*3,'Missing door release')
+ assert.ok(data.swing.low<street.low*3,'Door slammed before the close event')
+ assert.ok(data.seat.low>street.low*3,'Missing seat movement')
+ assert.ok(data.slam.low>data.seat.low*2&&data.slam.high>street.high*3,'Missing door slam or latch at contact')
+ for(const [t,cue] of [[18.5,'fire'],[19,'hit'],[19.5,'reload']]){
    assert.ok(peak(t)>peak(16.5)+5,'Missing cue '+cue)
  }
  await p.evaluate(()=>{
@@ -89,7 +94,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const settings={volume:60,effectsVolume:90}
     window.live=engine(settings)
     for(let i=0;i<4;i++)live.update(.1,{model:i,speed:14,throttle:.75,slip:.18,siren:0,rain:true})
-    for(const name of ['horn','start','drop','impact','escape','bust','select','exit','fire','hit','reload','enter'])live.event(name)
+    for(const name of ['horn','start','drop','impact','escape','bust','select','doorOpen','seat','doorClose','fire','hit','reload'])live.event(name)
     live.pause(true)
   }
  })
@@ -100,6 +105,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.evaluate(()=>{ live.dispose();live.dispose() })
 
  assert.deepEqual(errors,[])
- console.log("Four engines, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
+ console.log("Four engines, door and seat timing, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
  } finally{await b.close()}
 })()

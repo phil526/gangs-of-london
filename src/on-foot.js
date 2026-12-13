@@ -6,7 +6,7 @@ const {sin,cos,abs,hypot,min,max,sign}=Math
 const clamp=(v,low,high)=>min(high,max(low,v))
 const offset=v=>v-100*Math.round(v/100)
 const kerb=(x,z)=>min(abs(offset(x)),abs(offset(z)))
-const floor=(x,z)=>(kerb(x,z)>11||max(abs(x),abs(z))>411) ? .156 : .018
+export const floor=(x,z)=>(kerb(x,z)>11||max(abs(x),abs(z))>411) ? .156 : .018
 export const seatsNear=(f,p)=>hypot(f.x-p.x,f.z-p.z)<3.65
 export const magazine=12
 const length=c=>c.kind==='bus'?5.25:c.kind==='van'?2.75:2.38
@@ -36,19 +36,20 @@ function constrain(f,s){
  pushProps(f)
  street(f)
 }
-export function nextToCar(s){
+export function footClear(s,x,z){
+ const q={x,z}
+ constrain(q,s)
+ return hypot(q.x-x,q.z-z)<.025
+}
+export function nextToCar(s,side){
  const p=s.p,a=cos(p.yaw),b=sin(p.yaw)
- // Prefer the right-hand door. A passing bus can occupy that space.
- for(const [side,along] of [[1.76,.26],[-1.76,.26],[0,-3.08],[0,3.08]]){
-   const x=p.x+a*side+b*along,z=p.z+b*side-a*along
-   const f={x,z}
-   constrain(f,s)
-   if(hypot(f.x-x,f.z-z)>.29)continue
-   const yaw=p.yaw+sign(side)*.48
-   return {...f,y:floor(f.x,f.z),yaw,pitch:-.052,facing:yaw,strafe:0,forward:0,speed:0,
-     stride:0,steps:0,aim:0,zoom:0,kick:0,reload:0,delay:0,raised:0,shot:null}
+ // Reserve the landing spot and sweep of the door, not just the footwell.
+ for(const [out,back] of [[1.76,.55],[1.54,-.12],[2.12,-.34]]){
+   if(!footClear(s,p.x+a*side*out-b*back,p.z+b*side*out+a*back))return null
  }
- return null
+ const x=p.x+a*side*1.76-b*.55,z=p.z+b*side*1.76+a*.55,yaw=p.yaw+side*.48
+ return {x,z,y:floor(x,z),yaw,pitch:-.052,facing:yaw,strafe:0,forward:0,speed:0,
+   stride:0,steps:0,aim:0,zoom:0,kick:0,reload:0,delay:0,raised:0,shot:null}
 }
 export function walk(s,input,dt){
  const f=s.foot
@@ -99,8 +100,8 @@ function carDistance(c,x,y,z,dx,dy,dz,limit){
  }
  return near
 }
-function clearance(s,x,y,z,dx,dy,dz,limit){
- let d=carDistance(s.p,x,y,z,dx,dy,dz,limit)
+export function clearance(s,x,y,z,dx,dy,dz,limit,ignoreParked=false){
+ let d=ignoreParked?limit:carDistance(s.p,x,y,z,dx,dy,dz,limit)
  for(const car of s.cars)d=carDistance(car,x,y,z,dx,dy,dz,d)
  d=propDistance(x,y,z,dx,dy,dz,d)
  for(let t=.08;t<=d;t+=.16){

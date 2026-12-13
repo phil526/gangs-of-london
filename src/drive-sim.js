@@ -1,7 +1,8 @@
 import {factions} from './factions.js'
 import {roads} from './street-props.js'
 import {makePeople,updatePeople,scatter} from './foot-traffic.js'
-import {focusHit,magazine,nextToCar,seatsNear,walk} from './on-foot.js'
+import {startBoarding,animateBoarding} from './boarding.js'
+import {focusHit,magazine,walk} from './on-foot.js'
 
 export {roads}
 const abs=Math.abs,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,pi=Math.PI
@@ -202,33 +203,19 @@ function follow(car,p,dt,cars,foot){
 
 export function cityRun(event=()=>{}){
  const p=newDriver(),cars=traffic()
- const s={p,cars,foot:null,people:makePeople(roads),ammo:magazine,get focus(){return this.foot||p},
+ const s={p,cars,foot:null,transfer:null,people:makePeople(roads),ammo:magazine,get focus(){return this.foot||p},
    jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,incident:0,
    stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
- function vehicle(){
-   if(s.foot){
-     if(!seatsNear(s.foot,p))return 'far'
-     s.foot=null
-     event('enter')
-     return 'enter'
-   }
-   if(abs(p.speed)>2.5)return 'moving'
-   const f=nextToCar(s)
-   if(!f)return 'blocked'
-   Object.assign(p,{speed:0,steer:0,slip:0,slide:0,roll:0,pitch:0,brake:false})
-   s.foot=f
-   event('exit')
-   return 'exit'
- }
+ const vehicle=()=>startBoarding(s)
  function reload(){
    const f=s.foot
-   if(!f||f.reload||s.ammo===magazine)return
+   if(s.transfer||!f||f.reload||s.ammo===magazine)return
    f.reload=1.45;f.raised=0
    event('reload')
  }
  function fire(){
    const f=s.foot
-   if(!f||f.delay||f.reload)return
+   if(s.transfer||!f||f.delay||f.reload)return
    if(!s.ammo){reload();return}
    const shot=focusHit(s)
    f.shot={...shot,time:s.time}
@@ -256,14 +243,14 @@ export function cityRun(event=()=>{}){
  }
  function pullOver(){
    const onFoot=!!s.foot
-   s.foot=null;s.ammo=magazine
+   s.transfer=null;s.foot=null;s.ammo=magazine
    release();s.busts++;s.streak=0;s.hold=0;s.immunity=8
    Object.assign(p,newDriver())
    event('bust',{onFoot})
  }
  function reset(){
    if(s.alert){pullOver();return}
-   s.foot=null;s.ammo=magazine
+   s.transfer=null;s.foot=null;s.ammo=magazine
    Object.assign(p,newDriver());s.hold=0
  }
  function select(index){
@@ -294,7 +281,8 @@ export function cityRun(event=()=>{}){
  function tick(dt,input,spec){
    s.time+=dt;s.immunity=Math.max(0,s.immunity-dt);s.impact=Math.max(0,s.impact-dt)
    s.incident=Math.max(0,s.incident-dt)
-   if(s.foot){
+   if(s.transfer)animateBoarding(s,dt,event)
+   else if(s.foot){
      walk(s,input,dt)
      if(input.fire)fire()
      if(!s.ammo&&!s.foot.delay)reload()
@@ -339,7 +327,7 @@ export function cityRun(event=()=>{}){
      if(s.stop>=2.4)pullOver()
      else if(s.escape>=4){release();s.immunity=5;event('escape')}
    }
-   handoff(dt)
+   if(!s.transfer)handoff(dt)
  }
  return {s,tick,select,reset,vehicle,reload,fire}
 }
