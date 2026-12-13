@@ -1,4 +1,5 @@
 import {factions,teamSize} from './factions.js'
+import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
 
 // The same index selects both the recording and its optional caption.
 const lines=[
@@ -135,13 +136,14 @@ function startMusic(){
  source.addEventListener('ended',()=>{if(track===source)track=null})
 }
 
-let breath,exertion=0,reaction,nextGrunt=0,alternate=false
+let breath,exertion=0,reaction,nextGrunt=0,alternate=false,reload
 function release(node,seconds){
  if(!node)return
  node.level.setTargetAtTime(0,ac.currentTime,seconds/5)
  node.stop(ac.currentTime+seconds)
 }
 export function resetPlayerAudio(){
+ cancelReload()
  release(breath,.08);release(reaction,.035)
  breath=reaction=null;exertion=nextGrunt=0
 }
@@ -196,15 +198,85 @@ function city(time){
 function bearing(a){
  return ((a.x-listener.x)*Math.cos(angle)-(a.z-listener.z)*Math.sin(angle))/Math.max(1,dist(a,listener))
 }
+// Render each arcade cue once. A single buffer lets the mixer cut an entire
+// sequence on a pause or item switch without leaving timers running.
+function stockCue(slot,loading=false){
+ if(slot!==SKORPION&&slot!==SAWN_OFF&&slot!==CROSSBOW)return
+ const key=(loading?'ready':'play')+slot
+ if(buffers.has(key))return key
+ const rate=24000,length=loading?1.36:slot===SKORPION?.116:slot===SAWN_OFF?.53:.39
+ const buffer=ac.createBuffer(1,Math.round(rate*length),rate)
+ const wave=buffer.getChannelData(0)
+ // A pitch glide or a moving band of noise, with a soft attack and decay.
+ function layer(start,seconds,from,to,level,air=false,rise=.002){
+   const first=Math.round(start*rate),count=Math.round(seconds*rate)
+   let phase=0,fast=0,slow=0
+   for(let i=0;i<count&&first+i<wave.length;i++){
+     const t=i/rate,hz=to+(from-to)*(1-i/count)**3
+     const env=t<rise?t/rise:((seconds-t)/(seconds-rise))**3
+     const step=2*Math.PI*hz/rate
+     if(air){
+       const a=1-Math.exp(-step)
+       fast+=a*(Math.random()*2-1-fast)
+       slow+=a*.23*(fast-slow)
+     }else phase+=step
+     wave[first+i]+=level*env*(air?fast-slow:Math.sin(phase))
+   }
+ }
+ function click(at,hz){
+   layer(at,.092,5600,810,.98,true)
+   layer(at,.12,hz,hz*.72,.38)
+   layer(at+.012,.059,hz*2.7,hz*1.8,.17)
+ }
+ if(!loading){
+   if(slot===SKORPION){
+     // Bright, clipped syncopation leaves space between consecutive notes.
+     layer(0,.075,372,105,.66)
+     layer(0,.091,6300,1020,1.1,true)
+     layer(.027,.089,1130,543,.19)
+   }else if(slot===SAWN_OFF){
+     // A low synth kick with a ragged second accent and a rolling tail.
+     layer(0,.45,142,39,.8)
+     layer(0,.19,5100,620,1.3,true)
+     layer(.024,.32,244,85,.36)
+     layer(.034,.496,1330,195,.85,true)
+   }else{
+     // Inharmonic string overtones over a short rush of air.
+     layer(0,.05,6800,830,1.18,true)
+     layer(0,.332,319,211,.42)
+     layer(.002,.205,649,442,.25)
+     layer(.004,.114,1328,960,.14)
+     layer(.012,.378,3800,340,.88,true,.048)
+   }
+ }else if(slot===SKORPION){
+   click(.11,710);click(.18,905)
+   layer(.41,.51,980,3260,.59,true,.17)
+   click(.96,523)
+ }else if(slot===SAWN_OFF){
+   layer(.14,.38,1590,270,.8,true)
+   click(.36,321);click(.66,276)
+   layer(.99,.33,167,68,.44)
+   click(1,415)
+ }else{
+   // This cue begins on the same frame as the pluck. Leave its attack clear.
+   layer(.255,.78,520,2710,.52,true,.48)
+   layer(.38,.71,124,325,.11,false,.41)
+   click(1.08,588)
+   layer(1.12,.24,882,882,.17)
+ }
+ for(let i=0;i<wave.length;i++)wave[i]=Math.tanh(1.28*wave[i])
+ buffers.set(key,buffer)
+ return key
+}
 export function fireSound(a,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
- const pitch=[1,1.27,.71,.85][slot]*[1.03,1.13,.92,.99,.96,1.06][a.faction]*(.948+Math.random()*.105)
+ const pitch=([1,1.27,.71,.85][slot]??1)*([1.03,1.13,.92,.99,.96,1.06][a.faction]??1)*(.948+Math.random()*.105)
  const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
- const key=slot===1?'snap':slot>=2||heavy?'crack':'snap'
- const v=volume*(key==='crack'?.69:1)
+ const key=stockCue(slot)||(slot===1?'snap':slot>=2||heavy?'crack':'snap')
+ const v=volume*(key==='crack'?.69:slot===SAWN_OFF?.84:1)
  if(slot===2)sound('snap',.26,.86)
  if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
  const s=sound(key,v,pitch,pan,fx,false,close?0:14000/(1+.09*d))
@@ -229,7 +301,17 @@ export function breakSound(hit){
 export function footsteps(run){
  return !!sound('step'+(++step%2),.12+run*.055,.97+run*.13+Math.random()*.1,step%2 ? .16 : -.16)
 }
-export function reloadSound(speed=1){return !!sound('reload',.39,.89*speed)}
+export function cancelReload(){
+ if(active.has(reload))release(reload,.03)
+ reload=null
+}
+export function reloadSound(speed=1,slot=0){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
+ cancelReload()
+ const key=stockCue(slot,true)
+ reload=key?sound(key,.39,speed):sound('reload',.39,.89*speed)
+ return !!reload
+}
 // A short band of moving air under each swing, routed via the effects slider.
 export function swish(team){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
@@ -251,6 +333,7 @@ export function stopAudio(roundEnd=false){
  // Let a final death reaction trail off as the round screen comes up.
  const tail=roundEnd&&listener?.dead?reaction:null
  playing=false
+ reload=null
  breath=reaction=null;exertion=nextGrunt=0
  for(const node of active){
    if(node===tail)release(node,.95)

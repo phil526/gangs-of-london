@@ -1,4 +1,62 @@
-const {chromium}=require('playwright')
+const {chromium}=require('playwright'),esbuild=require('esbuild')
+
+// Render the real mixer with no recordings loaded. The new cues should be
+// audible even before the first asynchronous MP3 decode has completed.
+async function stockAudio(p){
+ const bundle=await esbuild.build({stdin:{resolveDir:process.cwd(),contents:`
+   export * from './src/audio.js'
+   export * from './src/kit.js'
+ `},bundle:true,globalName:'audio',write:false})
+ await p.setContent('<div id="banter"></div><script type="application/json" id="samples">{}</script>')
+ await p.addScriptTag({content:bundle.outputFiles[0].text})
+ await p.evaluate(async()=>{
+   const rate=44100,ac=new OfflineAudioContext(2,rate*10,rate)
+   const settings={volume:100,effectsVolume:100,voices:0,music:0}
+   await audio.loadAudio(ac,settings)
+   const player={faction:0,x:0,z:0},buffers=new Set(),events=[],checks=[]
+   audio.beginAudio([player],2)
+   const start=AudioBufferSourceNode.prototype.start
+   AudioBufferSourceNode.prototype.start=function(...args){
+     if(!(this.playbackRate.value>0&&Number.isFinite(this.playbackRate.value)))throw Error('Invalid cue pitch')
+     buffers.add(this.buffer)
+     return start.apply(this,args)
+   }
+   function at(time,fn){
+     events.push(ac.suspend(time).then(()=>{try{fn()}finally{ac.resume()}}))
+   }
+   const {SKORPION,SAWN_OFF,CROSSBOW,kit}=audio
+   for(const [slot,t] of [[SKORPION,.15],[SAWN_OFF,3.4],[CROSSBOW,5.6]]){
+     const item=kit[slot]
+     for(let n=0;n<item.capacity;n++){
+       const when=t+n*item.delay
+       checks.push([when,when+.07,item.name])
+       at(when,()=>{
+         player.faction=n%6
+         if(!audio.fireSound(player,slot))throw Error('Missing sound for '+item.name)
+         if(n===item.capacity-1&&!audio.reloadSound(1.36/item.load,slot))throw Error('Missing reload')
+       })
+     }
+     const refill=t+(item.capacity-1)*item.delay
+     checks.push([refill+item.load*.65,refill+item.load,item.name+' reload'])
+   }
+   at(7.3,()=>audio.reloadSound(1,CROSSBOW))
+   at(7.95,()=>audio.cancelReload())
+   at(8.1,()=>{
+     settings.effectsVolume=0
+     if(audio.fireSound(player,SKORPION)||audio.reloadSound(1,SAWN_OFF))throw Error('Muted cue started')
+     settings.effectsVolume=100
+   })
+   at(9,()=>audio.reloadSound(1,SAWN_OFF))
+   at(9.25,()=>audio.stopAudio())
+   const [render]=await Promise.all([ac.startRendering(),...events])
+   if(buffers.size!==6)throw Error('Expected exactly six cached arcade cues')
+   const peak=(from,to)=>render.getChannelData(0).subarray(from*rate,to*rate).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
+   if(!(peak(0,10)<1))throw Error('Arcade cue clipped or produced invalid samples')
+   for(const [from,to,name] of checks)if(peak(from,to)<.015)throw Error('Silent cue '+name)
+   if(peak(8.05,8.9)>.0001||peak(9.4,10)>.0001)throw Error('Interrupted reload continued playing')
+ })
+ console.log('Six arcade cues, playback rates, mute, reload cancellation and pause verified')
+}
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
  try{
@@ -7,9 +65,11 @@ const {chromium}=require('playwright')
  const errs=[]
  p.on('pageerror',e=>{errs.push(e.message);console.log(e.message)})
  p.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,100))})
+ await stockAudio(p)
  await p.addInitScript(()=>{
  // This suite exercises every sound. The gameplay suite earns these slots.
- localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:0,owned:['PISTOL','SHOTGUN','SNIPER']}))
+ localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:0,
+   owned:['PISTOL','SHOTGUN','SNIPER','SKORPION','SAWN-OFF','CROSSBOW']}))
  const start=AudioBufferSourceNode.prototype.start
  const decode=AudioContext.prototype.decodeAudioData
  window.decoded=0;window.sources=[];window.caps=[]
@@ -88,6 +148,18 @@ const {chromium}=require('playwright')
    await p.waitForFunction(i=>i===3?window.sources.some(a=>Math.abs(a.len-.25)<.0002):+document.querySelector('#rounds').textContent<=[11,5,4][i],venue)
    await p.mouse.up()
    console.log('Selected and played '+selected)
+   if(venue<3){
+     const [key,name,length,load]=[['z','SKORPION',.116,1.25],['x','SAWN-OFF',.53,1.51],['b','CROSSBOW',.39,1.4]][venue]
+     await p.keyboard.press(key)
+     await p.waitForSelector('#kit button[aria-pressed=true][aria-label="'+name+'"]')
+     await p.evaluate(()=>window.sources.length=0)
+     await p.mouse.down()
+     await p.waitForFunction(len=>window.sources.some(a=>Math.abs(a.len-len)<.0001),length)
+     await p.mouse.up()
+     if(name!=='CROSSBOW')await p.keyboard.press('r')
+     await p.waitForFunction(load=>window.sources.some(a=>Math.abs(a.len-1.36)<.0001&&Math.abs(a.len/a.rate-load)<.001),load)
+     console.log('Verified action and reload audio for '+name)
+   }
    await p.keyboard.press('Digit1')
    await p.evaluate(()=>window.sources.length=0)
    await p.keyboard.down('Shift');await p.keyboard.down('w')

@@ -1,4 +1,4 @@
-import {kit,PISTOL,SHOTGUN,SNIPER,STUN_GRENADE,GRENADE,SMOKE_GRENADE,STUN_GUN,TASER} from './kit.js'
+import {kit,PISTOL,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,STUN_GRENADE,GRENADE,SMOKE_GRENADE,STUN_GUN,TASER} from './kit.js'
 import {money,cash,owns,order,pending,collect,orderCount,completion,drawBonus,winBonus,sessionOnly} from './progression.js'
 
 export function shopButton(){
@@ -19,6 +19,9 @@ const effects={
  [PISTOL]:kit[PISTOL].points+' base damage',
  [SHOTGUN]:'Spread damage',
  [SNIPER]:'High zoom',
+ [SKORPION]:'Rapid fire',
+ [SAWN_OFF]:'Wide spread',
+ [CROSSBOW]:'One glowing bolt',
  [STUN_GRENADE]:'Briefly freezes rivals',
  [GRENADE]:'Area damage',
  [SMOKE_GRENADE]:'Hides you from bots',
@@ -30,8 +33,9 @@ const effects={
 function shelfCard(slot){
  const {name,capacity,icon,throwable,gadget}=kit[slot]
  const kind=throwable?'single':gadget?'electric':'standard'
+ const featured=[SKORPION,SAWN_OFF,CROSSBOW].includes(slot)
  const allocation=throwable?capacity+' PER LIFE':slot===STUN_GUN?'UNLIMITED':slot===TASER?'1 CHARGE':capacity+' PER LOAD'
- return `<article class="${kind}">
+ return `<article class="${kind}${featured?' featured':''}">
    <div class="illustration">
      <span aria-hidden="true">${String(slot+1).padStart(2,'0')}</span>
      <svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="${icon}"/></svg>
@@ -47,7 +51,9 @@ function shelfCard(slot){
 }
 
 export function shop(dialog,atCounter,onPurchase){
- const offers=kit.map((item,i)=>item.price?i:null).filter(i=>i!==null)
+ // Group the shelves without changing slot numbers or the order of the kit bar.
+ const stock=kit.flatMap((item,i)=>item.price?[i]:[])
+ const offers=[...stock.filter(i=>!kit[i].gadget),...stock.filter(i=>kit[i].gadget)]
  dialog.insertAdjacentHTML('beforeend',`
    <div class="striped"></div>
    <div class="wallet"><div><small>AVAILABLE CASH</small><strong id="funds"></strong></div>

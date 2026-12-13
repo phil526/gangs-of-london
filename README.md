@@ -1,6 +1,19 @@
-# Gangs of London 1.36.0
+# Gangs of London 1.37.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Three new unlocks at Bossman’s in 1.37
+
+[Watch all three first-person animations with sound](docs/bossmans-137.mp4)
+
+| [Skorpion · Z · £900](docs/skorpion.jpg) | [Sawn-off · X · £1,050](docs/sawn-off.jpg) | [Crossbow · B · £1,350](docs/crossbow.jpg) |
+| --- | --- | --- |
+| ![Roadmen gold Skorpion in Chinatown](docs/skorpion.jpg) | ![Old Boys claret sawn-off in Chinatown](docs/sawn-off.jpg) | ![Spice Boys amethyst crossbow in Chinatown](docs/crossbow.jpg) |
+| Rapid fire with 24 rounds. The light below the scorpion emblem shows how much is left. | Two shots with a wider spread. Two lights track the ammo and the gold crest spins during the reload. | A single glowing bolt travels through the scene. The wings fold and the gloved hand sweeps across as the next bolt appears. |
+
+Earn cash in **Team Deathmatch** or **Stash Run**. Order through **Bossman’s** and collect at the **£** counter behind your starting point, or buy there directly. Each purchase unlocks all six crew finishes. Your saved cash, orders and existing shortcuts carry over.
+
+Use **Z**, **X** or **B** on the keyboard, scroll the mouse wheel, tap the item or use **LB** and **RB** on Xbox. On the shop screen the right stick scrolls through stock, including items you can’t afford yet. Open World keeps its separate on-foot equipment.
 
 ## London Bridge and Monument Underpass in 1.36
 
@@ -217,9 +230,9 @@ Finish the match to receive a single bonus based on your best streak. Three cons
 
 Every player starts with the SW9, their crew's melee item and £0. Finish a Team Deathmatch or Stash Run to earn £300 plus £150 for a win or £75 for a draw. Leaving early earns nothing. The results screen shows the payout and current balance.
 
-Order at **Bossman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. The five new items cost £350–£1,000. All cash is earned in the game.
+Order at **Bossman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. The five gadgets cost £350–£1,000. The Skorpion costs £900, the sawn-off £1,050 and the crossbow £1,350. All cash is earned in the game.
 
-Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked number or tapping its padlock shows the price or a collection reminder.
+Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked shortcut or tapping its padlock shows the price or a collection reminder.
 
 Cash, uncollected orders and unlocked items are saved in this browser for the current site. Clearing site data resets progress. If browser storage is unavailable, progress lasts until you reload or close the page.
 
@@ -259,7 +272,7 @@ Move with WASD, sprint with Shift, jump with Space, slide while moving with C, l
 
 ## Equipment
 
-Switch with **1–9** and **0**, scroll the mouse wheel or tap an icon at the bottom of the screen. **V** jumps to your crew’s melee slot. Every map starts with the SW9 selected. The five extra slots are listed under [New stock at Bossman’s](#new-stock-at-bossmans-in-133). Bots keep their previous equipment.
+Switch with **1–9**, **0**, **Z**, **X** or **B**, scroll the mouse wheel or tap an icon at the bottom of the screen. **V** jumps to your crew’s melee slot. Every map starts with the SW9 selected. The five gadgets are listed under [New stock at Bossman’s](#new-stock-at-bossmans-in-133). Bots keep their previous equipment.
 
 | Slot | Item | In game |
 | --- | --- | --- |
@@ -268,6 +281,9 @@ Switch with **1–9** and **0**, scroll the mouse wheel or tap an icon at the bo
 | 3 | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one kill. |
 | 4 | Sniper | 5 rounds and a magnified view with a circular scope |
 | 5 | Crew melee | Unlimited uses. The bar shows when the next strike is ready. |
+| Z | Skorpion | 24 rounds and a live meter |
+| X | Sawn-off | 2 rounds and an amber spread indicator |
+| B | Crossbow | 1 travelling bolt with an automatic reload |
 
 Police carry a baton, Roadmen a zombie knife, Old Boys a cricket bat, Triads a folding fan and Spice Boys a gold cane. The Travellers wear boxing gloves and alternate hands. On touchscreens FIRE changes to STRIKE and the AIM and LOAD buttons disappear when you select melee.
 
@@ -424,6 +440,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
 - src/gadgets.js manages the five new arcade items. src/gadget-models.js draws the held items and animations. src/gadget-fx.js and src/gadget-audio.js handle visual effects and sound cues.
 - src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
+- src/skorpion.js, src/sawn-off.js and src/crossbow.js build and animate the new equipment. src/bolt-flight.js handles the travelling bolt and impact effect.
 - src/models.js builds the SW9 and the wristwatch.
 - src/sidearm.js builds the pistol, gloves and shared sleeve geometry. src/poses.js animates the pistol and SW9 using the match clock.
 - src/districts.js contains the station and market extensions.
@@ -452,6 +469,8 @@ Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all fiv
 
 Run `node features-smoke.cjs` to check crew selection, all six stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 
+Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all six crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
+
 Run `node gadget-smoke.cjs` to check the extra equipment slots, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
 
 Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all six maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
@@ -460,7 +479,7 @@ Run `node series-smoke.cjs` to check configurable targets, scoring modes, contro
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all six maps, and dialogue spacing with frequent kills and a round change.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 51 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, Grahame Rise ambience and role selection, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 51 built-in recordings, the six new synthesised action and reload cues, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, Grahame Rise ambience and role selection, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. There is no networked matchmaking. See [surface credits](materials/README.md) for the Poly Haven assets.
 

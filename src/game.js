@@ -8,7 +8,11 @@ import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
 import {owns,money,pending,streakBonus} from './progression.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
-import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,STUN_GUN} from './kit.js'
+import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,STUN_GUN,TASER,SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
+import {skorpion} from './skorpion.js'
+import {sawnOff} from './sawn-off.js'
+import {crossbow} from './crossbow.js'
+import {boltFlight} from './bolt-flight.js'
 import {createGadgets} from './gadgets.js'
 import {gadgetModel,gadgetPose} from './gadget-models.js'
 import {gadgetSound} from './gadget-audio.js'
@@ -16,7 +20,7 @@ import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
 import {stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
-import {breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
+import {breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
@@ -177,6 +181,7 @@ export function init(end){
  resolveScene=optics(renderer,software)
  scene=new T.Scene();cam=new T.PerspectiveCamera(68,1,.045,180);cam.rotation.order='YXZ'
  effects=matchEffects(scene)
+ bolt=boltFlight(scene,sampleHit,target=>damage(player,target,kit[CROSSBOW].points))
  gadgets=createGadgets(scene,settings,{wall,eyeHeight,tone,damage,message,ended:matchOver,
    floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
  blood=bloodEffects(scene)
@@ -268,7 +273,7 @@ function spawn(a){
  }
 }
 const maps=[]
-let active=-1,props,effects,blood,gadgets
+let active=-1,props,effects,blood,gadgets,bolt
 export function setBlood(enabled){
  settings.blood=enabled
  if(!enabled)blood?.clear()
@@ -327,7 +332,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  if(!continuing)series=newSeries(rules)
  setMap(map)
  props.reset();navigation()
- effects.clear();blood.clear();gadgets.clear()
+ effects.clear();blood.clear();gadgets.clear();bolt.clear()
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
@@ -380,6 +385,7 @@ export function look(dx,dy){
 }
 function message(t,d=1){$('msg').innerText=t;notice=d}
 const cached=new Map(),ammo=[],readyAt=[]
+const featured={[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow}
 let previousSlot=SW9,actionStart=-Infinity,releaseRequired=false
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
 const showSlot=kitBar($('kit'),equip,owns,pending)
@@ -403,7 +409,7 @@ function selectModel(){
        support=new T.Group()
        for(const part of hand.children)if(part!==sleeves.left)support.add(part.clone())
      }
-     const m=item.gadget?gadgetModel(team,slot):extraModel(team,slot,support)
+     const m=featured[slot]?.(team)??(item.gadget?gadgetModel(team,slot):extraModel(team,slot,support))
      m.display=models[team].display
      hands.add(m.root);cached.set(key,m)
    }
@@ -430,6 +436,7 @@ export function equip(i){
    return
  }
  if(!item.gadget)previousSlot=slot
+ if(reload)cancelReload()
  ammo[slot]=rounds
  slot=i;item=kit[i];rounds=ammo[i]
  draw=.235;player.cd=Math.max(draw,readyAt[i]-time)
@@ -450,7 +457,7 @@ export function cycleSlot(step){
 export function press(){
  if(!item.gadget&&!reload&&rounds<item.capacity&&!player.dead){
    reload=item.load
-   if(!reloadSound(1.36/item.load))tone(260,70,.14,.18,'triangle')
+   if(!reloadSound(1.36/item.load,slot))tone(260,70,.14,.18,'triangle')
  }
 }
 export function skipReplay(){
@@ -493,6 +500,7 @@ function damage(a,b,value){
  feed.length=Math.min(3,feed.length)
  if(b===player){
    deaths++;streak=0;ribbonTime=0
+   bolt.clear();cancelReload()
    reload=contactAt=0;keys.fire=keys.aim=0;delete keys.pad
  }
  if(a===player){
@@ -544,21 +552,26 @@ function propHit(source,eye,dx,dy,dz,limit){
 }
 // Resolve one sample of an arcade attack. The first obstacle wins, including
 // destructible panels. A single swing can tag just one opponent.
-function trace(angle,elevation,primary,melee=false){
- const dx=-Math.sin(angle),dz=-Math.cos(angle),dy=Math.tan(elevation)
- const height=eyeHeight(player)
- const limit=melee?2.15/Math.hypot(1,dy):95
- let closest=Math.min(limit,wall(player,dx,dz,dy,height,true),dy<0?-height/dy:95),victim
+function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0){
+ let closest=Math.min(limit,wall(source,dx,dz,dy,height,true),dy<0?-height/dy:95),victim
  for(const a of actors){
    if(a.team===player.team||a.dead)continue
-   const x=a.x-player.x,z=a.z-player.z,d=dx*x+dz*z,y=height+dy*d-a.y
-   const width=melee?.63:(y>1.52-.535*a.duck?.25:.414)+d*((keys.aim||keys.pad?.aim)?.004:.008)
+   const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z,y=height+dy*d-a.y
+   const width=melee?.63:(y>1.52-.535*a.duck?.25:.414)+(travel+d)*accuracy
    if(d<=0||d>=closest||y<-.06||y>=a.char.height-.535*a.duck||Math.abs(x*dz-z*dx)>=width)continue
    if(melee&&(dist(a,player)>limit||!sight(player,a)))continue
    closest=d;victim=a
  }
- const prop=propHit(player,height,dx,dy,dz,closest)
+ const prop=propHit(source,height,dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
+ return {victim,prop,closest,contact:closest<limit}
+}
+function trace(angle,elevation,primary,melee=false){
+ const dx=-Math.sin(angle),dz=-Math.cos(angle),dy=Math.tan(elevation)
+ const height=eyeHeight(player)
+ const limit=melee?2.15/Math.hypot(1,dy):95
+ const result=sampleHit(player,height,dx,dy,dz,limit,melee,(keys.aim||keys.pad?.aim) ? .004 : .008)
+ const {closest,victim,prop}=result
  const offset=melee?0:1.3,side=melee?0:.17*(1-aim)
  const from=new T.Vector3(player.x+dx*offset-dz*side,height+(melee?0:-.16)+dy*offset,player.z+dz*offset+dx*side)
  const to=new T.Vector3(player.x+dx*closest,height+dy*closest,player.z+dz*closest)
@@ -568,7 +581,7 @@ function trace(angle,elevation,primary,melee=false){
    maps[active].stage.userData.damage.hit(new T.Vector3(player.x,height,player.z),to,time,primary)
  }
  if(!melee&&closest>1.3)trail(from.lerp(to,.38),to)
- return {victim,prop,contact:closest<limit}
+ return result
 }
 function strike(){
  contactAt=0
@@ -593,16 +606,22 @@ function shoot(){
    swish(player.faction)
    return
  }
- rounds--;kick=1
+ rounds--;kick=1;actionStart=time
  viewMotion.kick(time,item.lift)
- if(!fireSound(player,slot))pop(.53)
+ if(!fireSound(player,slot)&&slot!==CROSSBOW)pop(.53)
+ if(slot===CROSSBOW){
+   bolt.launch(player,eyeHeight(player),yaw,pitch,keys.aim||keys.pad?.aim)
+   press()
+   return
+ }
  const centre=trace(yaw,pitch,true)
- if(slot===SHOTGUN&&!centre.prop){
+ if((slot===SHOTGUN||slot===SAWN_OFF)&&!centre.prop){
    // Combine the fan of game hits before scoring or triggering a fall.
-   const hits=new Map(),spread=keys.aim?.044:.069
+   const wide=slot===SAWN_OFF,count=wide?8:6
+   const hits=new Map(),spread=((keys.aim||keys.pad?.aim) ? .044 : .069)*(wide?1.46:1)
    if(centre.victim)hits.set(centre.victim,1)
-   for(let j=0;j<6;j++){
-     const a=j*pi/3
+   for(let j=0;j<count;j++){
+     const a=j*2*pi/count
      const {victim}=trace(yaw+spread*Math.cos(a),pitch+spread*Math.sin(a),false)
      if(victim)hits.set(victim,1+(hits.get(victim)||0))
    }
@@ -767,7 +786,7 @@ function human(dt){
  if(pad&&(pad.rx||pad.ry))look(pad.rx*1580*dt,pad.ry*1130*dt)
  if(!keys.fire&&!pad?.fire)releaseRequired=false
  if(item.throwable&&!rounds&&time>=readyAt[slot])equip(previousSlot)
- for(let i=STUN_GUN;i<kit.length;i++){
+ for(let i=STUN_GUN;i<=TASER;i++){
    if(!ammo[i]&&time>=readyAt[i]){
      ammo[i]=1
      if(i===slot){rounds=1;gadgetSound(i,'ready',tone)}
@@ -777,7 +796,14 @@ function human(dt){
  const aiming=!item.gadget&&slot!==MELEE&&(keys.aim||pad?.aim)
  draw=Math.max(0,draw-dt)
  if(contactAt&&time>=contactAt)strike()
- if(reload>0){if(reload>.62&&reload-dt<=.62)tone(590,170,.1,.13,'triangle');reload=Math.max(0,reload-dt);if(!reload){rounds=item.capacity;tone(135,360,.13,.21,'triangle')}}
+ if(reload>0){
+   if(slot!==CROSSBOW&&reload>.62&&reload-dt<=.62)tone(590,170,.1,.13,'triangle')
+   reload=Math.max(0,reload-dt)
+   if(!reload){
+     rounds=ammo[slot]=item.capacity
+     if(slot!==CROSSBOW)tone(135,360,.13,.21,'triangle')
+   }
+ }
  const sprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
  aim+=((aiming&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
@@ -838,7 +864,7 @@ function human(dt){
  cam.position.y+=vitals.sway*.61
  cam.fov=68-aim*item.zoom+run*6+low*8;cam.updateProjectionMatrix()
  const hip=1-aim,cycle=1-reload/item.load
- const custom=slot===PISTOL||slot===SW9
+ const custom=slot===PISTOL||slot===SW9||!!gun.pose
  const hipX=Math.min(.327,.224*cam.aspect)
  const fit=Math.min(1,cam.aspect*1.17)
  const entry=draw/.235
@@ -848,7 +874,7 @@ function human(dt){
  const dip=Math.sin(pi*cycle*2)*load
  // Fade breathing out of the rifle rig as the stride settles. The world
  // camera and pulse monitor keep their own breathing cycle.
- const handActivity=slot===SW9||slot===SNIPER?T.MathUtils.smoothstep(walk,.01,.55):1
+ const handActivity=slot===SW9||slot===SNIPER||gun.pose?T.MathUtils.smoothstep(walk,.01,.55):1
  const breath=vitals.sway*handActivity,wave=bobY+idleY*handActivity
  const pendulum=Math.cos(pace+.42)*run
  const heel=Math.sin(bob-.75)*run
@@ -863,6 +889,7 @@ function human(dt){
  (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*low)*hip+load*.86)
  if(slot===PISTOL)pistolPose(gun,aim,cycle,entry,run,pendulum,hipX,fit,kick)
  if(slot===SW9)riflePose(gun,aim,cycle,entry,run,heel,pendulum)
+ gun.pose?.({aim,cycle,entry,run,heel,pendulum,hipX,fit,kick,rounds,elapsed:time-actionStart})
  velocitySwing+=(-swing*82-velocitySwing*7+drift*170+side*420+kick*20+loading*48)*dt
  swing+=velocitySwing*dt
  gun.charm.rotation.set(.11*Math.sin(bob*.85)+kick*.23,.33*Math.cos(time*2.3)+swing,-.22+Math.min(.11,swing)-loading*.76)
@@ -951,7 +978,7 @@ function human(dt){
    gun.root.position.y-=.062*hip
    gun.root.position.z-=.08
  }
- if(!item.gadget)gun.flash.visible=kick>.61
+ if(!item.gadget)gun.flash.visible=slot!==CROSSBOW&&kick>.61
  gun.flash.material.rotation=time*53
 
 }
@@ -980,9 +1007,10 @@ function updateHud(){
  number('rounds',melee?'∞':charging?left.toFixed(1)+'s':rounds)
  number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
- $('ticks').firstElementChild.style.width=100*(charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):rounds/item.capacity)+'%'
+ const fill=charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):reload&&gun.pose?1-reload/item.load:rounds/item.capacity
+ $('ticks').firstElementChild.style.width=100*fill+'%'
  $('ticks').firstElementChild.style.background=item.colour||(melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white')
- for(let i=STUN_GRENADE;i<kit.length;i++){
+ for(let i=STUN_GRENADE;i<=TASER;i++){
    const button=$('kit').children[i]
    button.classList.toggle('spent',ammo[i]===0)
  }
@@ -1064,7 +1092,7 @@ export function tick(dt){
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver()){
-   effects.clear();blood.clear();gadgets.clear();props.fx.reset()
+   effects.clear();blood.clear();gadgets.clear();bolt.clear();props.fx.reset()
    film.objective(stash)
    if(!series.record(scores)){
      finish(scores,tags,deaths,stash,bestStreak,null,series)
@@ -1084,6 +1112,7 @@ function simulate(dt){
  vitals.tick(dt,player.hp,walk,run,player.dead)
  time+=dt;clock=Math.max(0,clock-dt)
  gadgets.advance(time,dt,actors)
+ bolt.advance(dt)
  if(props.tick(dt,actors)){navigation();for(const a of actors)a.route=null}
  ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;kick=Math.max(0,kick-dt*9)
  ring(dt)

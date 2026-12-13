@@ -40,7 +40,7 @@ export function sleeve(parent,s,cloth,edge){
  lacquer(arm,.09)
  return arm
 }
-function glove(parent,s,cloth,edge){
+export function glove(parent,s,cloth,edge){
  const palm=group()
  parent.add(palm)
  surface(palm,leather,[

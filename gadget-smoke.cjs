@@ -36,7 +36,7 @@ window.stepItem=(frames,fire=false,draw=false)=>{
  const rival=actors[5]
  return {slot,rounds,reload,stun:rival.stunUntil>time,x:rival.x,z:rival.z,
    visible:sight(player,rival),hp:rival.hp,friend:actors[1].hp,
-   points:scores[0],charges:ammo.slice(5),state:document.querySelector('#model').textContent}
+   points:scores[0],charges:ammo.slice(5,10),state:document.querySelector('#model').textContent}
 }
 window.resetItems=()=>{spawn(player);setupItems()}
 window.rematch=()=>{start([0,1],3);setupItems()}
@@ -83,7 +83,7 @@ window.cycleItem=n=>{cycleSlot(n);return slot}
      assert.ok(await p.isHidden('#aim')&&await p.isHidden('#reload'))
      await shot(i)
    }
-   assert.equal(await p.locator('#kit button').count(),10)
+   assert.equal(await p.locator('#kit button').count(),13)
    await pick(5)
    await step(1,true)
    let s=await step(86,false,true)

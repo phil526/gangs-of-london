@@ -4,13 +4,13 @@
  --inset:clamp(14px,2.35dvh,25px);
  --aisle:clamp(9px,1.65dvh,16px);
  --art:clamp(67px,12.5dvh,136px);
- --label:clamp(20px,min(2.56vw,3.82dvh),32px);
+ --label:clamp(20px,min(2.2vw,3.82dvh),28px);
  display:grid;
  grid-template-columns:minmax(0,1fr) auto;
  grid-template-rows:auto auto minmax(0,1fr) auto auto;
  grid-template-areas:"title cash" "awning awning" "stock stock" "status status" "save save";
  align-items:center;
- width:min(1140px,95vw);
+ width:min(1260px,95vw);
  padding:var(--inset);
  background:radial-gradient(ellipse at 20% 0%,#16463a,transparent 55%),linear-gradient(145deg,#0c2f28,#061a18);
  border-color:#ecd9a7;
@@ -19,6 +19,7 @@
 }
 .shop #close{top:var(--inset);right:var(--inset);border:1px solid #ffe7af69;color:#fff1cd;font:18px B}
 .shop #close:hover{background:#ffda59;color:#132020}
+#padHelp .padRS{background:#fff1cd;font-size:12px}
 #dialog.shop h2{
  grid-area:title;
  margin:0 0 0 5px;
@@ -51,7 +52,9 @@
 .shop .terms b{color:#fff1cd}
 .shop .stock{
  grid-area:stock;
- grid-template-columns:repeat(4,minmax(0,1fr));
+ --columns:3;
+ display:flex;
+ flex-wrap:wrap;
  gap:var(--aisle);
  margin:var(--aisle) 0;
  align-self:stretch;
@@ -66,11 +69,27 @@
 .shop .stock article{
  --sky:#296150;
  --base:#12372d;
+ /* Let the last row share its space evenly at every width. */
+ flex:1 0 calc(100% / var(--columns) - var(--aisle));
+ min-width:0;
  display:flex;
  flex-direction:column;
  background:linear-gradient(165deg,#16322c,#0a201e);
  border:1px solid #b2c5a066;
  box-shadow:inset 0 0 0 2px #0c1b18;
+}
+.shop .stock .featured{--sky:#77486e;--base:#362246}
+.shop .featured:not(.paid,.owned) .illustration:before{
+ content:"NEW";
+ position:absolute;
+ left:0;
+ top:0;
+ padding:3px 11px 4px 7px;
+ background:#ffda59;
+ color:#281526;
+ clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%);
+ font:11px/1.12 B;
+ letter-spacing:.06em;
 }
 .shop .stock .single{--sky:#85402f;--base:#411f21}
 .shop .stock .electric{--sky:#355678;--base:#172c41}
@@ -114,7 +133,7 @@
  flex:1;
  display:flex;
  flex-direction:column;
- padding:clamp(9px,1.4dvh,15px) clamp(9px,1.16vw,15px);
+ padding:clamp(9px,1.4dvh,15px) clamp(9px,1vw,15px);
 }
 .shop .offer h3{
  margin:0 0 4px 2px;
@@ -148,6 +167,11 @@
 .shop .paid button:disabled{background:#9e242a;color:#fff4db;border-color:#cd4a40}
 .shop #shopStatus{grid-area:status;color:#ffda59;font-size:clamp(13px,1.4vw,16px);line-height:1.28;text-wrap:balance}
 .shop #saveNote{grid-area:save;margin-top:4px;font-size:13px;color:#b8cbbf}
+@media(min-width:1000px){
+ .shop .stock{--columns:6}
+ .shop .offer button{font-size:clamp(16px,min(1.6vw,2.85dvh),23px)}
+ .gamepad #dialog.shop{--art:clamp(55px,10dvh,125px)}
+}
 @media(max-height:670px){
  #dialog.shop{--art:clamp(55px,11dvh,74px);--aisle:8px;--inset:12px}
  #dialog.shop h2{font-size:clamp(28px,4.6vw,42px)}
@@ -176,7 +200,7 @@
 }
 @media(max-width:740px) and (min-height:541px),(max-width:630px){
  #dialog.shop{
-  --art:clamp(65px,9.5dvh,100px);
+  --art:clamp(56px,calc(27dvh - 169px),100px);
   --label:clamp(18px,5.5vw,24px);
   --aisle:8px;
   width:97vw;
@@ -188,8 +212,9 @@
  .shop .striped{height:8px}
  .shop .wallet{margin:7px 0 0;flex-direction:row}
  .shop .wallet>div:first-child{padding:0;border:0}
- .shop .stock{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shop .stock{--columns:2}
  .shop .illustration b{font-size:10px}
+ .shop .illustration svg{margin-top:14px;height:64%}
  .shop .offer{padding:8px}
  .shop .effect{font-size:clamp(12px,3.2vw,14px)}
  .shop .availability{padding:7px 0}
@@ -218,6 +243,7 @@
  .shop .illustration{height:100%;border-bottom:0;border-right:1px solid #e2bb73}
  .shop .illustration svg{width:100%}
  .shop .illustration b{font-size:9px;letter-spacing:0;padding:4px;clip-path:none;text-align:center;left:0}
+ .shop .featured:not(.paid,.owned) .illustration:before{top:auto;bottom:0;font-size:9px}
  .shop .offer h3{font-size:17px}
  .shop .offer button{font-size:16px;scroll-margin-top:90px}
 }

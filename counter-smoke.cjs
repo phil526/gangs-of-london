@@ -1,6 +1,6 @@
-// Seed enough cash for six prepaid orders and one purchase at the till.
+// Seed exactly enough cash for the prepaid orders and one purchase at the till.
 // All interactions run against the built game, including the walk to the shop.
-const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict')
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
  try{
@@ -8,8 +8,11 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  const errors=[]
  p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
  p.setDefaultTimeout(150000)
- const prepaid=[[1,'PISTOL'],[5,'STUN GRENADE'],[6,'GRENADE'],[7,'SMOKE GRENADE'],[8,'STUN GUN'],[9,'TASER']]
- await p.addInitScript(()=>{if(!localStorage.getItem('gangs-of-london.armoury.v1'))localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:4250,owned:[]}))})
+ const prepaid=[
+   [1,'PISTOL',12],[10,'SKORPION',24],[11,'SAWN-OFF',2],[12,'CROSSBOW',1],
+   [5,'STUN GRENADE'],[6,'GRENADE'],[7,'SMOKE GRENADE'],[8,'STUN GUN'],[9,'TASER']
+ ]
+ await p.addInitScript(()=>{if(!localStorage.getItem('gangs-of-london.armoury.v1'))localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:7550,owned:[]}))})
  await p.route('**/gangs-of-london/',r=>r.fulfill({contentType:'text/html',path:'index.html'}))
  await p.goto('https://phil526.github.io/gangs-of-london/')
  await p.click('#armoury')
@@ -22,6 +25,9 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.click('#depart')
  await p.waitForSelector('#pulse')
  console.log('Playing in Chinatown')
+ for(const [,name] of prepaid){
+   assert.equal(await p.locator('#kit [aria-disabled=true][aria-label="'+name+' · Collect at Bossman’s"]').count(),1,name+' must stay locked until pickup')
+ }
  await p.keyboard.press('Digit2')
  await p.waitForSelector('#msg:has-text("COLLECT PISTOL AT BOSSMAN’S")')
  assert.equal(await p.locator('#hud').getAttribute('data-slot'),'0')
@@ -32,7 +38,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.keyboard.down('w')
  await p.waitForSelector('#shopPrompt:enabled')
  await p.keyboard.up('w')
- for(const [i,name] of prepaid){
+ for(const [i,name,capacity] of prepaid){
    await p.keyboard.press('f')
    await p.waitForSelector('#funds')
    assert.equal(await p.textContent('#funds'),'£750')
@@ -41,12 +47,17 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
    await p.click(buy)
    await p.waitForSelector('#hud[data-slot="'+i+'"]')
    assert.equal(await p.locator('#kit [aria-pressed=true]').getAttribute('aria-label'),name)
+   if(capacity){
+     assert.equal(await p.textContent('#capacity'),'/ '+capacity)
+     await p.waitForFunction(n=>document.querySelector('#rounds').textContent===String(n),capacity)
+   }
  }
  await p.waitForSelector('#shopPrompt:enabled:has-text("BOSSMAN’S")')
  console.log('Collected at no extra cost')
  await p.keyboard.press('f')
  await p.waitForSelector('#funds')
  assert.equal(await p.textContent('#funds'),'£750')
+ assert.equal(await p.textContent('[data-buy="2"]'),'BUY · £750')
  await p.click('[data-buy="2"]')
  await p.waitForSelector('#hud[data-slot="2"]')
  await p.keyboard.press('p')
@@ -58,7 +69,8 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  assert.deepEqual(account,{cash:0,orders:[],owned:[...prepaid.map(([,name])=>name),'SHOTGUN'].sort()})
  await p.reload()
  await p.click('#armoury')
- assert.equal(await p.locator('.owned [data-buy]:disabled').count(),7)
+ assert.equal(await p.textContent('#funds'),'£0')
+ assert.equal(await p.locator('.owned [data-buy]:disabled').count(),prepaid.length+1)
  for(const [i] of prepaid)assert.equal(await p.textContent('[data-buy="'+i+'"]'),'✓ OWNED')
  assert.deepEqual(errors,[])
  console.log('Order, reload, visit, F, collection, in-person purchase, equip, early exit and save verified')

@@ -1,6 +1,8 @@
 // Game slots are shared by the selector, ammo display and simulation.
 export const SW9=0,PISTOL=1,SHOTGUN=2,SNIPER=3,MELEE=4
 export const STUN_GRENADE=5,GRENADE=6,SMOKE_GRENADE=7,STUN_GUN=8,TASER=9
+export const SKORPION=10,SAWN_OFF=11,CROSSBOW=12
+export const slotKeys='1234567890ZXB'
 const gadget={capacity:1,lift:0,zoom:0,load:1,gadget:true}
 const orb={...gadget,throwable:true,delay:.56}
 export const kit=[
@@ -22,7 +24,13 @@ export const kit=[
  {...gadget,name:'STUN GUN',price:850,colour:'#ffdc50',delay:2.6,
   icon:'M55 0L39 17H49L45 30L62 12H52ZM34 4L24 15L34 26L39 22L32 15L39 8ZM66 4L76 15L66 26L61 22L68 15L61 8Z'},
  {...gadget,name:'TASER',price:1000,colour:'#bd93ff',delay:5,
-  icon:'M12 14H34L39 4L45 21L53 3L60 14H78V9L90 16L78 23V18H58L54 12L45 30L38 14L36 18H12Z'}
+  icon:'M12 14H34L39 4L45 21L53 3L60 14H78V9L90 16L78 23V18H58L54 12L45 30L38 14L36 18H12Z'},
+ {name:'SKORPION',price:900,colour:'#61d8ff',capacity:24,delay:.076,load:1.25,points:26,zoom:18,lift:.59,
+  icon:'M11 9H19V7H25V4H28V7H34L41 2H70L76 7V16L71 17L74 28H62L59 20H52L49 16H43L39 29L29 26L33 15H21V13H11ZM40 7H70L68 5H43ZM53 15L55 18H60V15Z'},
+ {name:'SAWN-OFF',price:1050,colour:'#ffaf66',capacity:2,delay:.43,load:1.51,points:22,zoom:10,lift:1.69,
+  icon:'M7 6H10V4H14V6H47L51 4H61L64 8H70L87 18L92 25L84 28L67 18H63L60 22H51L47 17H24L21 14H7V11H46V10H7ZM52 16L54 19H58L60 16Z'},
+ {name:'CROSSBOW',price:1350,colour:'#8affdb',capacity:1,delay:.61,load:1.4,points:112,zoom:26,lift:.37,
+  icon:'M8 15L21 9V13H30L39 2H52L51 5H42L37 11H63L68 8H79L75 13H91L96 8V23L91 18H75L79 22H68L63 19H37L42 25H51L52 28H39L30 17H21V21ZM41 14V16H68V14Z'}
 ]
 export const signatures=[
  {name:'BATON',icon:'M17 23L61 7L64 12L20 28ZM61 3L64 2L69 14L66 15ZM66 5L81 0L84 7L69 12Z'},
@@ -35,7 +43,8 @@ export const signatures=[
 export function kitBar(element,onPick,owns,pending){
  const slots=kit.map(({icon},i)=>{
    const button=document.createElement('button')
-   button.innerHTML='<b>'+((i+1)%10)+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
+   button.innerHTML='<b>'+slotKeys[i]+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
+   button.setAttribute('aria-keyshortcuts',slotKeys[i])
    if(kit[i].colour)button.style.setProperty('--item',kit[i].colour)
    button.onclick=()=>onPick(i)
    element.append(button)

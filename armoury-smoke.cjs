@@ -2,6 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
 const extras=[
+ [10,'SKORPION',900],[11,'SAWN-OFF',1050],[12,'CROSSBOW',1350],
  [5,'STUN GRENADE',400],[6,'GRENADE',600],[7,'SMOKE GRENADE',350],
  [8,'STUN GUN',850],[9,'TASER',1000]
 ]
@@ -42,7 +43,7 @@ const money=n=>'£'+n.toLocaleString('en-GB')
      await click('#armoury')
      assert.equal(await read('.shop h2'),'BOSSMAN’S OFF LICENCE')
      assert.equal(await read('#funds'),'£0')
-     assert.equal(await page.locator('[data-buy]:disabled').count(),8)
+     assert.equal(await page.locator('[data-buy]:disabled').count(),3+extras.length)
      await capture('locked')
      await click('#close')
      await page.evaluate(()=>complete([20,16]))
@@ -51,7 +52,10 @@ const money=n=>'£'+n.toLocaleString('en-GB')
      assert.match(await read('#openShop'),/^BOSSMAN’S · SHOP/)
      await click('#openShop')
      assert.equal(await read('#funds'),'£450')
-     for(const [i,,price] of extras)assert.equal(await page.isDisabled('[data-buy="'+i+'"]'),price>450)
+     for(const [i,,price] of extras){
+       assert.equal(await page.isDisabled('[data-buy="'+i+'"]'),price>450)
+       if(price>450)assert.equal(await read('#availability-'+i),money(price-450)+' TO GO')
+     }
      await capture('ready')
      await click('[data-buy="1"]')
      assert.equal(await read('#funds'),'£150')
@@ -100,6 +104,9 @@ const money=n=>'£'+n.toLocaleString('en-GB')
      },balance)
      await page.reload()
      await click('#armoury')
+     const stock=page.locator('.shop .stock')
+     assert.ok(await stock.evaluate(s=>s.scrollWidth<=s.clientWidth+1),'Shop stock overflows horizontally')
+     if(mobile)assert.ok(await stock.evaluate(s=>s.scrollHeight>s.clientHeight&&['auto','scroll'].includes(getComputedStyle(s).overflowY)),'Shop stock must scroll on a small phone')
      for(const [i,name,price] of extras){
        const buy='[data-buy="'+i+'"]'
        assert.equal(await page.getAttribute(buy,'aria-label'),name+' ORDER · '+money(price))
@@ -109,10 +116,12 @@ const money=n=>'£'+n.toLocaleString('en-GB')
        assert.ok(await page.isDisabled(buy))
        assert.equal(await read(buy),'ON ORDER')
      }
+     if(mobile)assert.ok(await stock.evaluate(s=>s.scrollTop>0),'Touch purchases reached the bottom shelf')
      await page.reload()
      await click('#armoury')
      assert.equal(await read('#funds'),'£0')
-     assert.equal(await page.locator('.paid [data-buy]:disabled').count(),7)
+     assert.equal(await page.locator('.paid [data-buy]:disabled').count(),2+extras.length)
+     for(const [i] of extras)assert.equal(await read('[data-buy="'+i+'"]'),'ON ORDER')
      assert.equal(await read('[data-buy="3"]'),'LOCKED · £1,200')
      if(mobile){
        await click('#close')
@@ -127,7 +136,7 @@ const money=n=>'£'+n.toLocaleString('en-GB')
            const {x,y,width,height}=button.getBoundingClientRect()
            return button.contains(document.elementFromPoint(x+width/2,y+height/2))
          }).length)
-         assert.equal(tappable,10,'Touch slot obstructed at '+width+' x '+height)
+         assert.equal(tappable,5+extras.length,'Touch slot obstructed at '+width+' x '+height)
        }
      }
      assert.deepEqual(errors,[])

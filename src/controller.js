@@ -16,6 +16,11 @@ let current=-1,held=0,direction='',repeatAt=0,focused=null,lastScreen='',sprinti
 export let padActive=false
 const analog={x:0,y:0,rx:0,ry:0,sprint:false,fire:false,aim:false}
 
+function revealOffer(button){
+ const card=button.closest('article')
+ if(card.offsetHeight<=card.parentElement.clientHeight)card.scrollIntoView({block:'nearest'})
+ else button.scrollIntoView({block:'end'})
+}
 function focus(el){
  if(focused===el)return
  focused?.classList.remove('padFocus')
@@ -23,7 +28,8 @@ function focus(el){
  if(!el)return
  el.classList.add('padFocus')
  el.focus({preventScroll:true})
- if($('dialog').contains(el)&&!el.classList.contains('stop'))el.scrollIntoView({block:'nearest'})
+ if(el.dataset.buy)revealOffer(el)
+ else if($('dialog').contains(el)&&!el.classList.contains('stop'))el.scrollIntoView({block:'nearest'})
 }
 function mode(active){
  if(active===padActive)return
@@ -55,6 +61,10 @@ function guide(state){
  if(help.hidden)return
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
+ if(state==='shop'){
+   const stock=$('dialog').querySelector('.stock')
+   if(stock.scrollHeight>stock.clientHeight)hints.push(['RS','Scroll'])
+ }
  if(state==='network'){
    if(!$('roles').hidden)hints.push(['X','Role'])
    hints.push([$('roles').hidden?'X':'Y','Time of day'])
@@ -95,8 +105,9 @@ function menu(state,dir,hit,actions){
    if(hit(0)||hit(9))$('depart').click()
    return
  }
- if(state==='shop'&&dir&&focused===$('close')){
-   root.querySelector('.stock').scrollBy(0,dir==='ArrowDown'||dir==='ArrowRight'?115:-115)
+ // Right stick browses all cards, including locked stock skipped by the D-pad.
+ if(state==='shop'&&dir&&(focused===$('close')||dir.startsWith('Scroll'))){
+   root.querySelector('.stock').scrollBy(0,dir.endsWith('Down')||dir==='ArrowRight'?115:-115)
    return
  }
  if(state==='controls'&&dir){
@@ -127,6 +138,11 @@ function menu(state,dir,hit,actions){
    }
  }
  if(hit(0)){
+   if(state==='shop'&&focused.dataset.buy){
+     // After browsing, bring an off-screen selection back before accepting A.
+     const view=root.querySelector('.stock').getBoundingClientRect(),button=focused.getBoundingClientRect()
+     if(button.top<view.top-1||button.bottom>view.bottom+1){revealOffer(focused);return}
+   }
    focused.click()
    if(state==='teams'&&root.querySelector('.chosen')===focused)focus(list[(n+1)%list.length])
    if(state==='shop'&&focused?.disabled)focus(items(state)[0])
@@ -225,7 +241,8 @@ export function pollController(state,t,actions){
    return
  }
  if(Math.max(Math.abs(x),Math.abs(y))<.4)centreMenu=false
- const dir=down(12)?'ArrowUp':down(13)?'ArrowDown':down(14)?'ArrowLeft':down(15)?'ArrowRight':
+ const dir=state==='shop'&&Math.abs(ry)>.35?(ry<0?'ScrollUp':'ScrollDown'):
+   down(12)?'ArrowUp':down(13)?'ArrowDown':down(14)?'ArrowLeft':down(15)?'ArrowRight':
    centreMenu||Math.max(Math.abs(x),Math.abs(y))<.48?'':Math.abs(x)>Math.abs(y)?(x<0?'ArrowLeft':'ArrowRight'):(y<0?'ArrowUp':'ArrowDown')
  const move=dir&&(dir!==direction||t>=repeatAt)
  if(move)repeatAt=t+(dir===direction?150:370)
