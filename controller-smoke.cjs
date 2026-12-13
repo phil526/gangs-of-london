@@ -7,7 +7,7 @@ window.advance=n=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let j=0;j<n;j++)simulate(.01)
  updateHud()
- return {x:player.x,z:player.z,yaw,pitch,altitude,slide,aim,slot,rounds,reload,rush,dead:player.dead,run}
+ return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,aim,slot,rounds,reload,rush,dead:player.dead,run}
 }
 window.callNow=()=>{call=4}
 window.counter=()=>{player.x=0;player.z=52;updateHud()}
@@ -107,14 +107,22 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    const start=await send([],[],2)
    const idle=await send([],[.09,-.08,.07,-.08],30)
    assert.deepEqual([idle.x,idle.z,idle.yaw,idle.pitch],[start.x,start.z,start.yaw,start.pitch])
+   await send([1],[],1)
+   assert.ok((await send([1],[],30)).low>.99)
+   assert.ok((await send([],[],40)).low>.99)
+   assert.ok(await p.isVisible('#stance'))
+   await send([1],[],1)
+   assert.ok((await send([],[],40)).low<.01)
+   assert.ok(await p.isHidden('#stance'))
    const walk=await send([],[.6,0,0,0],20)
    assert.ok(walk.x>start.x+.15&&walk.x<start.x+.65)
    const run=await send([10],[0,-1,0,0],50)
    assert.ok(run.run>.65&&run.z<start.z-3)
    assert.ok((await send([1],[0,-1],5)).slide>0)
-   await send([],[],90)
+   assert.ok((await send([],[],90)).low>.99)
    assert.ok((await send([0],[],15)).altitude>.2)
-   await send([],[],75)
+   assert.ok((await send([],[],75)).low<.01)
+   console.log('Xbox B toggle, held input, slide into cover and jump recovery passed')
    const view=await send([],[0,0,.7,-.6],30)
    assert.ok(view.yaw<-.1&&view.pitch>.05)
    const fire=await send([6,7],[],25)

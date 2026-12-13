@@ -7,7 +7,7 @@ import {MELEE} from './kit.js'
 const $=id=>document.getElementById(id)
 export const bindings=[
  ['Move / look','Left / right stick'],['Sprint toggle','Click left stick'],
- ['Aim / attack','LT / RT'],['Jump / skip replay','A'],['Slide in motion','B'],
+ ['Aim / attack','LT / RT'],['Jump / skip replay','A'],['Crouch / stand','B'],
  ['Reload / visit shop','X'],['Next slot','Y / RB'],['Previous slot','LB'],
  ['Melee slot','Click right stick'],['Answer Rush Hour','D-pad up'],
  ['Scoreboard','View'],['Pause / resume','Menu']
@@ -186,7 +186,7 @@ function play(hit,down,actions){
  analog.aim=down(6);analog.fire=down(7)
  keys.pad=analog
  if(hit(0))keys.Space=true
- if(hit(1))keys.slide=true
+ if(hit(1)){keys.slide=true;sprinting=false}
  if(hit(2))press()
  if(hit(3)||hit(5)||hit(15))cycleSlot(1)
  else if(hit(4)||hit(14))cycleSlot(-1)

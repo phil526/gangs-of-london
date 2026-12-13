@@ -137,9 +137,14 @@ window.sim=()=>{
    let maxY=0,botHeight=0
    for(let i=0;i<1200;i++){
      if(i>730)keys.KeyW=false
-     if(i===26)keys.slide=true
-     if(i===52&&low<.9)throw Error('Slide')
-     if(i===210&&low>.03)throw Error('Slide recovery')
+     if(i===26)keys.ShiftLeft=keys.slide=true
+     if(i===27)keys.ShiftLeft=false
+     if(i===52&&(low<.9||!slide))throw Error('Sprint slide')
+     if(i===165){
+       if(slide||low<.99||Math.abs(cam.fov-68)>.1)throw Error('Slide did not settle into a level crouch')
+       keys.slide=true
+     }
+     if(i===210&&low>.03)throw Error('Stand after slide')
      for(let a of actors)a.guard=1
      simulate(.01)
      maxY=Math.max(maxY,player.y);botHeight=Math.max(botHeight,actors[1].y,actors[6].y)

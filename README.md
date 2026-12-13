@@ -1,4 +1,4 @@
-# Gangs of London 1.40.1
+# Gangs of London 1.40.2
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
@@ -236,7 +236,7 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | Left stick | Move. Click to toggle sprint while moving. Centring the stick stops sprinting. |
 | Right stick | Look. Click to select the crew melee slot. |
 | LT / RT | Aim / attack |
-| A / B | Jump or skip Kill Cam / slide while moving |
+| A / B | Jump or skip Kill Cam / toggle crouch |
 | X | Reload, or open Bossman’s when at the counter |
 | Y or RB / LB | Next / previous unlocked slot |
 | D-pad left / right | Previous / next unlocked slot |
@@ -314,7 +314,7 @@ Both roles use the same controls and equipment. Pickup, return and extraction ha
 
 By default a Team Deathmatch round ends at 20 points or after four minutes. The team with the higher score wins.
 
-Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+Move with WASD, sprint with Shift, jump with Space, toggle crouch with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
 
 ## Equipment
 
@@ -423,6 +423,12 @@ Crown Arcade has new brass arches, hanging lights, balcony planting, display for
 
 ## Movement and cover
 
+In 5v5 matches, press **C**, tap **Crouch** or press **B** on Xbox once to stay low. Press again or jump to stand. Crouching during a sprint starts a slide that finishes in a crouch. You can move slowly and aim while crouched. Solid cover blocks shots when it breaks the line of sight. You can still be hit in the open or from an exposed side.
+
+| Standing in Hyde Park | Crouched in the same spot |
+| --- | --- |
+| ![Rival visible over a park bench](docs/cover-standing.jpg) | ![The backrest blocks the view and the HUD shows Crouched](docs/cover-crouched.jpg) |
+
 Both teams can dash for cover, duck out of view, look over a low wall or step around a corner, and pull back again. Characters check sight lines against the scenery. They can give up a hiding place if the opposing player moves around it. These actions are automatic for your four teammates and all five rivals. Your controls stay the same.
 
 Running and crouching now move the knees, feet, shoulders, elbows and hands independently. Five animated falls blend from the current pose into a trip, a backward fall, a collapse onto one knee or a fall to either side. Each ends with a brief settling motion. These are procedural animations, so a limb or a dropped object may occasionally overlap scenery, particularly on stairs.
@@ -519,7 +525,9 @@ Run `node daylight-smoke.cjs` to compare rendered frames for all 24 combinations
 
 Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all eight maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 
-Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, match actions, shop collection, replay skip, disconnect and keyboard fallback.
+Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing and crouched across all eight maps, including both Westfield decks. It also checks moving out of cover, jumping and respawning.
+
+Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, crouching, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 
 Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 

@@ -120,9 +120,10 @@ function openShop(){
 function menu(){lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
- const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','Fire, strike, throw or zap'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–0, Z, X, B / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
+ const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Crouch / stand','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','Fire, strike, throw or zap'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Crouch / stand','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–0, Z, X, B / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
  let xbox=padActive
  panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
+   '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouching at a sprint starts a slide and keeps you low when it ends.</p>'+
    '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Grenades refill on respawn. The two electric items recharge automatically.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
@@ -309,7 +310,7 @@ document.onkeydown=e=>{
  const shortcut=/^(Digit[0-9]|Key[A-Z])$/.test(e.code)?slotKeys.indexOf(e.code.at(-1)):-1
  if(shortcut>=0)equip(shortcut)
  if(e.code==='KeyV')equip(4)
- if(e.code==='KeyR')press();if(e.code==='KeyC'&&!e.repeat)keys.slide=true}
+ if(e.code==='KeyR')press();if(e.code==='KeyC')keys.slide=true}
 }
 document.onkeyup=e=>{if(drive)drive.key(e,false);else keys[e.code]=0}
 let lastScroll=-Infinity
@@ -330,7 +331,8 @@ scene.onpointerup=scene.onpointercancel=()=>drag=null
 $('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);keys.fire=1}
 $('fire').onlostpointercapture=()=>keys.fire=0
 $('aim').onclick=()=>keys.aim=!keys.aim
-$('slide').onpointerdown=()=>keys.slide=true;$('jump').onpointerdown=()=>keys.Space=true;$('reload').onclick=press
+$('slide').onpointerdown=()=>{if(state==='playing')keys.slide=true}
+$('jump').onpointerdown=()=>keys.Space=true;$('reload').onclick=press
 let stick=$('stick')
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){

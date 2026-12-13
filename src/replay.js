@@ -78,25 +78,50 @@ export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime){
  const prop=key=>mix(left[key],right[key],f)
  const weight=(body.carry||0)*(1-fall)
  const pace=prop('pace'),walk=prop('walk'),run=prop('run'),low=prop('low')
+ const duck=low*(1-fall),stride=run*(1-duck)
+ const load=weight*(1-.8*duck)
  char.a.position.set(body.x,body.y,body.z)
  char.a.rotation.set(0,body.heading,0)
- p.position.set(0,.89-.42*low-.51*fall+.022*Math.cos(pace*2)*walk,-.09*low)
- p.rotation.set(.086+.27*run+.5*low-.73*fall,-.25,.39*fall)
+ p.position.set(0,.89-.554*duck-.51*fall+(.022-.014*duck)*Math.cos(pace*2)*walk,-.205*duck)
+ p.rotation.set(.086+.27*stride+.756*duck-.73*fall,-.25,.39*fall)
  if(weight){
-   p.position.y-=weight*walk*(.04+.022*Math.cos(2*pace-.48))
-   p.rotation.x+=weight*(.09+.25*run+.027*Math.sin(pace*2))
+   p.position.y-=load*walk*(.04+.022*Math.cos(2*pace-.48))
+   p.rotation.x+=load*(.09+.25*stride+.027*Math.sin(pace*2))
    p.rotation.y+=weight*(.08+.106*Math.sin(pace)*walk)
-   p.rotation.z+=weight*(.068+.074*Math.sin(pace-.6)*walk)
+   p.rotation.z+=load*(.068+.074*Math.sin(pace-.6)*walk)
  }
+ // Settle into a staggered squat, then release the feet on the fall.
+ // The first few degrees blend from the existing standing stride.
+ const plant=T.MathUtils.smoothstep(low,0,.045)*(1-fall)
  for(let i=0;i<2;i++){
-   const step=Math.sin(pace+i*Math.PI)*walk
-   const bend=.22+.51*Math.abs(step)+low+.92*fall+.17*weight*walk
-   legs[i].position.y=p.position.y
-   legs[i].rotation.set(-.5*bend+.54*step,0,(i?1:-1)*(.1+.27*fall))
+   const side=i?1:-1,phase=pace+i*Math.PI,step=Math.sin(phase)*walk
+   let bend=.22+.51*Math.abs(step)+.92*fall+.17*weight*walk
+   let thigh=-.5*bend+.54*step,roll=side*(.1+.27*fall)
+   const yaw=side*.34*duck
+   if(plant){
+     const lift=Math.max(0,-Math.cos(phase))**2*walk*(.127-.073*duck)
+     const down=p.position.y-.085*feet[i].scale.y-lift
+     const spread=side*(.078+.061*duck)
+     const reach=duck*(.138+side*.036)-step*(.282-.194*duck)
+     // Work in each foot's facing plane so the knees open around the torso.
+     const fore=reach*Math.cos(yaw)+spread*Math.sin(yaw)
+     const lateral=spread*Math.cos(yaw)-reach*Math.sin(yaw)
+     const upper=-knees[i].position.y,lower=-feet[i].position.y
+     const cosine=(down*down+fore*fore+lateral*lateral-upper*upper-lower*lower)/(2*upper*lower)
+     const knee=Math.acos(T.MathUtils.clamp(cosine,-1,1))
+     const hip=Math.atan2(lower*Math.sin(knee),upper+lower*Math.cos(knee))
+     thigh=mix(thigh,-Math.atan2(fore,Math.hypot(down,lateral))-hip,plant)
+     roll=mix(roll,Math.atan2(lateral,down),plant)
+     bend=mix(bend,knee,plant)
+   }
+   legs[i].position.set(side*.101,p.position.y,p.position.z)
+   legs[i].rotation.set(thigh,yaw,roll,'YZX')
    knees[i].rotation.x=bend
-   feet[i].rotation.x=-legs[i].rotation.x-bend
+   feet[i].rotation.set(-thigh-bend,0,-roll*plant)
  }
- char.lod(4,0,walk,pace,1,prop('pitch'),body.kick,fall,low,run,now,null,weight)
+ // The folded torso already supplies some of the downward reach.
+ const pitch=prop('pitch'),look=mix(pitch,Math.max(-.95,pitch),duck)
+ char.lod(4,0,walk,pace,1,look,body.kick,fall,duck,stride,now,null,weight)
  char.project(char,outside,false,a.upper,shadowTime)
 }
 

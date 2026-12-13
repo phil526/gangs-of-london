@@ -49,8 +49,8 @@ import {character,viewModel} from './models.js'
 export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,timeOfDay:[...defaults]},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
-let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
-let vx=0,vz=0,pace=0,lean=0,landing=0,grounded=true,rise=0,altitude=0
+let crouched=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
+let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
 export function resetKeys(){Object.keys(keys).forEach(k=>delete keys[k])}
@@ -114,7 +114,8 @@ function shift(a,dx,dz,dt=0){
  if(active===2||active===ESTATE)a.y=ground(a.z)
 }
 function eyeHeight(a){
- return 1.59+(a.y??0)+(a===player?altitude-low*.61:-.565*(a.duck||0))
+ // Bot visibility, impact checks and the player's view share this height.
+ return 1.59+(a.y??0)+(a===player?altitude-low*.77:-.565*(a.duck||0))
 }
 function sight(a,b,eye=eyeHeight(a)){
  const r=Math.max(.01,dist(a,b))
@@ -298,7 +299,8 @@ function spawn(a){
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
- slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
+ crouched=keys.slide=false
+ slide=slideLock=slidePose=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
 const maps=[]
@@ -874,21 +876,29 @@ function human(dt){
      if(slot!==CROSSBOW)tone(135,360,.13,.21,'triangle')
    }
  }
- const sprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
+ const wantsSprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
  aim+=((aiming&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
- const r=Math.hypot(x,z),speed=(sprint?7.85:5.02)*(1-aim*.45)
+ const r=Math.hypot(x,z)
  slideLock=Math.max(0,slideLock-dt)
- if(keys.slide&&grounded&&!slideLock&&Math.hypot(vx,vz)>4.4){
-   slide=.76;slideLock=1.35
-   const speed=Math.hypot(vx,vz)
-   sx=vx/speed;sz=vz/speed
-   tone(105,32,.28,.09,'triangle')
+ // Consume the press once. A running slide ends in the same low stance.
+ if(keys.Space)crouched=false
+ else if(keys.slide&&grounded){
+   crouched=!crouched
+   const momentum=Math.hypot(vx,vz)
+   if(crouched&&wantsSprint&&r>.1&&!slideLock&&momentum>4.4){
+     slide=.76;slideLock=1.35
+     sx=vx/momentum;sz=vz/momentum
+     tone(105,32,.28,.09,'triangle')
+   }
  }
  keys.slide=false
- slide=Math.max(0,slide-dt)
- if(keys.Space)slide=0
- low+=((slide>0?1:0)-low)*(1-Math.exp(-dt*(slide?21:11)))
+ slide=crouched?Math.max(0,slide-dt):0
+ low+=(+crouched-low)*(1-Math.exp(-dt*(crouched?21:15)))
+ player.duck=low
+ slidePose+=((slide>0?1:0)-slidePose)*(1-Math.exp(-dt*(slide?21:11)))
+ const sprint=wantsSprint&&!crouched
+ const speed=(crouched?2.18:sprint?7.85:5.02)*(1-aim*.45)
  const accel=1-Math.exp(-dt*(grounded?(r>0?19:26):7))
  const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))*speed/Math.max(1,r)
  const dz=(z*Math.cos(yaw)-x*Math.sin(yaw))*speed/Math.max(1,r)
@@ -920,15 +930,15 @@ function human(dt){
  tilt+=((vx*Math.cos(yaw)-vz*Math.sin(yaw))*.18-tilt)*ease
  drift*=1-ease;nod*=1-ease
  if(grounded&&!slide){
-   const stride=travel/(1.42+.4*run)
+   const stride=travel/(1.42+.4*run-.48*low)
    pace+=stride*pi;steps-=stride
    if(steps<0&&travel>.001){steps+=1;if(!footsteps(run))tone(87+run*21,36,.104,.08+run*.037,'triangle')}
  }
  bob=pace*2
  const bobY=Math.sin(bob)*walk*(.012+.008*run),side=Math.cos(pace)*walk*.014
  const idleY=Math.sin(time*2.6)*.002
- cam.position.set(player.x,1.59+player.y+altitude-low*.61+bobY+idleY-.091*drop,player.z)
- cam.rotation.set(pitch-drop*.024,yaw,-tilt*.019+side*.29+low*.052)
+ cam.position.set(player.x,eyeHeight(player)+bobY+idleY-.091*drop,player.z)
+ cam.rotation.set(pitch-drop*.024,yaw,-tilt*.019+side*.29+slidePose*.052)
  if(stash?.carrier===player){
    const lift=Math.sin(pi*clamp(stash.age/.5,0,1))
    cam.position.y-=.084*lift+.012*run*Math.cos(bob-.55)
@@ -937,7 +947,7 @@ function human(dt){
  cam.rotation.z+=vitals.tilt*.058
  cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
  cam.position.y+=vitals.sway*.61
- cam.fov=68-aim*item.zoom+run*6+low*8;cam.updateProjectionMatrix()
+ cam.fov=68-aim*item.zoom+run*6+slidePose*8;cam.updateProjectionMatrix()
  const hip=1-aim,cycle=1-reload/item.load
  const custom=slot===PISTOL||slot===SW9||!!gun.pose
  const hipX=Math.min(.327,.224*cam.aspect)
@@ -956,12 +966,12 @@ function human(dt){
  gun.hand.position.set(.067*handOut+.084*dip,-.309*handOut,.35*handOut-.098*dip)
  gun.hand.rotation.set(handOut*.39,-dip*.45,-handOut*.59)
  gun.weapon.scale.set(1,1,1-.285*aim)
- gun.root.position.set((hipX+side+drift*.62+breath+.029*pendulum)*hip-.024*load-.082*run-.081*low*hip,
- -.047-.137*hip-hip*(.009*rise+.082*drop)+(wave+nod*.62+.013*heel)*sway-.069*load-.068*run-.041*dip-.023*low*hip,
+ gun.root.position.set((hipX+side+drift*.62+breath+.029*pendulum)*hip-.024*load-.082*run-.081*slidePose*hip,
+ -.047-.137*hip-hip*(.009*rise+.082*drop)+(wave+nod*.62+.013*heel)*sway-.069*load-.068*run-.041*dip-.023*slidePose*hip,
  -.579-.332*hip-.04*load+.037*pendulum)
  gun.root.rotation.set(.079*hip+load*.173-run*.198+.061*heel+.19*dip+nod*hip,
- .285*hip+load*.36+run*.684+drift*hip+.087*pendulum+.14*low*hip,
- (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*low)*hip+load*.86)
+ .285*hip+load*.36+run*.684+drift*hip+.087*pendulum+.14*slidePose*hip,
+ (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*slidePose)*hip+load*.86)
  if(slot===PISTOL)pistolPose(gun,aim,cycle,entry,run,pendulum,hipX,fit,kick)
  if(slot===SW9)riflePose(gun,aim,cycle,entry,run,heel,pendulum)
  gun.pose?.({aim,cycle,entry,run,heel,pendulum,hipX,fit,kick,rounds,elapsed:time-actionStart})
@@ -1064,6 +1074,13 @@ function number(id,text){
 }
 function updateHud(){
  const usingPad=document.body.classList.contains('gamepad')
+ const down=crouched&&!player.dead
+ $('stance').hidden=!down||(!usingPad&&!$('touch').hidden)
+ const toggle=$('slide')
+ if(toggle.ariaPressed!==String(down)){
+   toggle.ariaPressed=String(down)
+   toggle.textContent=down?'STAND':'CROUCH'
+ }
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){
  $('phone').classList.toggle('live',rush>0)
