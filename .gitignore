@@ -1,0 +1,24 @@
+# Local dependencies, account data and working files
+node_modules/
+.env
+.env.*
+.npmrc
+*.log
+.DS_Store
+/.aws/
+/.codex/
+/.agents/
+/shared/
+/scratch/
+/library-files/
+/playwright-report/
+/test-results/
+
+# Workspace previews and delivery copies. The tracked playable build is index.html.
+/*.jpg
+/*.mp4
+/*.mp3
+/*.zip
+/*.bundle
+/Gangs-of-London.html
+/generated_images/exec-b584dbcc-eab9-466c-87ed-4e75ba08ed59.png

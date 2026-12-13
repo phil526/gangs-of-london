@@ -1,0 +1,141 @@
+import {syncAudio,stopAudio,resumeAudio} from './audio.js'
+import {factions} from './factions.js'
+import {init,start,tick,look,press,keys,settings,beep,resetKeys} from './game.js'
+const $=id=>document.getElementById(id)
+let venue=0
+let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
+const home=$('home'),hud=$('hud'),scene=$('scene'),shade=$('shade'),dialog=$('dialog')
+function logo(){
+ const c=$('logo').getContext('2d')
+ c.save();c.translate(108,80);c.transform(1,-.04,-.095,1,0,0)
+ c.save();c.translate(18,0);c.beginPath();c.rect(0,0,290,150);c.clip()
+ c.fillStyle='#143779';c.fillRect(0,0,290,150)
+ function cross(color,w,diag){
+ c.strokeStyle=color;c.lineWidth=w;c.beginPath()
+ if(diag){c.moveTo(0,0);c.lineTo(290,150);c.moveTo(0,150);c.lineTo(290,0)}
+ else{c.moveTo(145,0);c.lineTo(145,150);c.moveTo(0,75);c.lineTo(290,75)}c.stroke()}
+ cross('#fff',30,true);cross('#e62c37',13,true);cross('#fff',50);cross('#e62c37',30);c.restore()
+ c.font='500px D'
+ for(const [s,y,color] of [['GANGS OF',193,'#fffef6'],['LONDON',604,'#ffcf19']]){
+ c.save();const m=c.measureText(s);c.translate(0,y);c.scale(1400/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft),380/m.actualBoundingBoxAscent)
+ c.fillStyle=color;c.fillText(s,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);c.restore()}
+ c.restore();c.globalCompositeOperation='destination-out'
+ for(let n=0;n<28000;n++){let x=Math.random()*1500,y=Math.random()*1060,r=Math.random()**6*4+.25
+ c.globalAlpha=Math.random()*.9;c.fillRect(x,y,r*1.3,r)
+ if(n%67===0){c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.random()*50,y-7);c.lineTo(x+5,y+1);c.fill()}}
+}
+document.fonts.load('500px D').then(logo)
+const sparks=$('sparks'),ctx=sparks.getContext('2d')
+sparks.width=1600;sparks.height=900
+const embers=Array.from({length:74},()=>[Math.random()*1600,Math.random()*900,Math.random()*2+.4])
+function animate(t){
+ ctx.clearRect(0,0,1600,900);ctx.fillStyle='#ffad4c';ctx.shadowColor='#ff5a00';ctx.shadowBlur=9
+ for(let [x,y,s] of embers){ctx.globalAlpha=.35+.35*Math.sin(x+t*.002);ctx.fillRect((x+t*.009*s)%1600,900-(y+t*.025*s)%900,s*1.45,s)}
+}
+function soundIcon(){
+ $('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path d="'+(settings.volume?'M16 8Q20 12 16 16M19 5Q26 12 19 19':'M16 9L22 15M16 15L22 9')+'"/></svg>'
+ $('sound').ariaLabel=settings.volume?'Mute':'Unmute'
+}
+soundIcon()
+let saved=60
+$('sound').onclick=()=>{if(settings.volume){saved=settings.volume;settings.volume=0}else settings.volume=saved;soundIcon();beep()}
+$('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{panel('display','FULLSCREEN','<p>Fullscreen is unavailable in this view. Open the downloaded game in a browser window for fullscreen play.</p>')}}
+function panel(name,title,body,close=true){
+ state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
+ dialog.innerHTML=(close?'<button aria-label="Close" id="close">✕</button>':'')+'<h2>'+title+'</h2>'+body
+ if(close)$('close').onclick=back
+}
+function dismiss(){shade.hidden=true;dialog.innerHTML=''}
+function back(){if(previous==='paused')pause();else menu()}
+function menu(){stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
+function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Shoot','Hold FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Tea toss','TEA'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Shoot','Left click'],['Aim','Right click'],['Reload','R'],['Tea toss','Q'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>Splash rivals with tea to stun them. Three tags in one life earn a hot sausage roll for full health and a speed boost. On your fifth tag, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
+function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,10,50][i]+'" max="'+[100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
+ const effects=$('effects')
+ function mode(){effects.textContent='LIGHTING   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
+ mode();effects.onclick=()=>{settings.cinema=!settings.cinema;mode()}
+ $('captions').onchange=e=>{settings.captions=e.target.checked;syncAudio()}
+ dialog.querySelectorAll('input[type=range]').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()});dialog.querySelector('.back:last-child').onclick=back}
+function teams(){
+ previous='home';beep()
+ const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
+ panel('teams','CHOOSE YOUR SIDE','<div class="gold label">3V3 TEAM DEATHMATCH</div><div class="venues"><button>CROWN ARCADE</button><button>BRIXTON HIGH STREET</button><span>4 MIN &nbsp; / &nbsp; FIRST TO 20</span></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
+ const venues=dialog.querySelectorAll('.venues button')
+ function switchVenue(i){venue=i;venues.forEach((el,n)=>el.setAttribute('aria-pressed',i===n))}
+ switchVenue(venue);venues.forEach((el,i)=>el.onclick=()=>{switchVenue(i);beep()})
+ const buttons=[...dialog.querySelectorAll('.team')],change=dialog.querySelector('.back')
+ const poster=getComputedStyle(home).backgroundImage.split('url("')[1].split('")')[0]
+ let picked=null
+ function select(i){
+   picked=i
+   dialog.querySelector('h2').textContent=i===null?'CHOOSE YOUR SIDE':'CHOOSE YOUR RIVALS'
+   change.hidden=i===null
+   buttons.forEach((button,k)=>{
+     button.classList.toggle('chosen',i===k)
+     button.setAttribute('aria-pressed',String(i===k))
+   })
+   beep()
+ }
+ buttons.forEach((button,i)=>{
+   if(i<2)button.querySelector('img').src=poster
+   button.onclick=()=>{if(picked===null)select(i);else if(picked===i)select(null);else begin([picked,i])}
+ })
+ change.onclick=()=>select(null)
+}
+$('controls').onclick=controls;$('settings').onclick=options;$('play').onclick=teams
+shade.onclick=e=>{if(e.target===shade&&!['paused','over','loading'].includes(state))back()}
+function lock(){
+ if(!touch&&!document.pointerLockElement){
+ try{scene.requestPointerLock?.()?.catch(()=>{})}catch{}
+ }
+}
+function resume(){
+ dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
+}
+function begin(i){
+ match=i;beep();lock();panel('loading',venue?'BRIXTON':'CROWN ARCADE','<p class="gold">LOADING MATCH…</p>',false)
+ setTimeout(()=>{
+ if(!initialised){init(finish);initialised=true}
+ start(i,venue);home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+ },60)
+}
+function pause(){
+ stopAudio();resetKeys();document.exitPointerLock?.()
+ panel('paused','PAUSED','<button class="cta" id="continue">RESUME</button><button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ $('continue').onclick=resume;$('quit').onclick=menu;$('keys').onclick=controls;$('opts').onclick=options
+}
+function finish(scores,tags,deaths){
+ stopAudio();resetKeys();document.exitPointerLock?.()
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT','<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><p>You scored '+tags+' tags and went down '+deaths+' times.</p><button class="cta" id="again">REMATCH</button><button class="back" id="quit">MAIN MENU</button>',false)
+ $('again').onclick=()=>begin(match);$('quit').onclick=menu
+}
+$('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='playing')pause()}
+window.onblur=()=>{if(state==='playing')pause()}
+document.onkeydown=e=>{
+ if(e.repeat)return
+ if(e.code==='Escape'||e.code==='KeyP'){
+ if(state==='playing')pause();else if(state==='paused')resume();else if(!['over','loading','home'].includes(state))back()
+ }else if(state==='playing'){keys[e.code]=1;if(e.code==='KeyR')press();if(e.code==='KeyQ')keys.tea=true;if(e.code==='KeyC'&&!e.repeat)keys.slide=true}
+}
+document.onkeyup=e=>keys[e.code]=0
+scene.oncontextmenu=e=>e.preventDefault()
+scene.onmousedown=e=>{if(state==='playing'&&!touch){if(!document.pointerLockElement)lock();keys[e.button===0?'fire':'aim']=1}}
+window.addEventListener('mouseup',e=>keys[e.button===0?'fire':'aim']=0)
+document.onmousemove=e=>{if(state==='playing'&&!touch&&(document.pointerLockElement||e.target===scene))look(e.movementX,e.movementY)}
+let drag
+scene.onpointerdown=e=>{if(touch)drag=e}
+scene.onpointermove=e=>{if(drag?.pointerId===e.pointerId){look((e.clientX-drag.clientX)*2,(e.clientY-drag.clientY)*2);drag=e}}
+scene.onpointerup=scene.onpointercancel=()=>drag=null
+$('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);keys.fire=1}
+$('fire').onlostpointercapture=()=>keys.fire=0
+$('aim').onclick=()=>keys.aim=!keys.aim
+$('slide').onpointerdown=()=>keys.slide=true;$('jump').onpointerdown=()=>keys.Space=true;$('reload').onclick=press;$('tea').onclick=()=>keys.tea=true
+let stick=$('stick')
+stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
+stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
+ let b=stick.getBoundingClientRect(),x=e.clientX-b.left-50,y=e.clientY-b.top-50,r=Math.max(35,Math.hypot(x,y))
+ keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
+stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
+let last=0
+function frame(t){requestAnimationFrame(frame);if(state==='playing')tick(Math.max(0,Math.min(.25,(t-last)*.001)));else if(!home.hidden)animate(t);last=t}
+requestAnimationFrame(frame)

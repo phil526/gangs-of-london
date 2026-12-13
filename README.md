@@ -1,0 +1,87 @@
+# Gangs of London 1.8
+
+Open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+Choose Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional Brixton locations. The first side to score 20 points wins, or the higher score wins after four minutes.
+
+Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+
+The two 30 × 80 metre arenas have new routes. Crown Arcade runs from the food hall past the central gallery to Crown Terminus. Brixton High Street connects the market to the station. Crown Arcade has a second route across the middle. Walk onto an escalator from its lower landing to reach the gallery, change lanes on the bridge and descend at the far side. You can ride the steps in one direction or walk against them. The minimap identifies the current district. Your character’s watch shows health and match time.
+
+The default Adaptive lighting mode adds soft contact shadows, glow and edge smoothing. It scales down under sustained load. Select Performance in Settings to skip these screen effects. Both modes use the projected sunlight and automatic render scaling.
+
+## Match audio in 1.8
+
+The Police, Roadmen, Old Boys and Triads each have an English voice and five lines of banter. The teams trade shouts at the start and during the match. A tag can bring the next exchange forward. One character speaks at a time. The mixer lowers the effects while someone is speaking.
+
+Open Settings to change Master volume, Effects, Team voices or Banter captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound. The first click on Play Now activates browser audio.
+
+The stereo mix uses position and distance for gunfire and breaking objects. The arcade adds short reflections, while Brixton has open street ambience. The audio folder holds 29 edited ElevenLabs recordings, including the two background loops, footsteps, reload, glass and wood impacts, two shot sounds and twenty voice clips. The four synthetic voices are Daniel, Tobi, Eastend Steve and Oliver, respectively. These recordings are embedded at build time. No API key or ongoing ElevenLabs access is needed to play.
+
+## Character and scenery updates in 1.7
+
+The twelve characters have moulded faces, larger heads, chunky trainers and rounded hands. Glassy eyes blink and shift during matches. Look for the enamel cap badges, little freckles, gold headphones, tinted glasses, facial hair and lapel rose.
+
+### Breakable scenery
+
+Try the glass screens on the way out of the market or food hall, then follow the shopfronts to the café tables. The first hit breaks a pane. Follow-up shots can pass through the opening if the space behind it is clear. Shop walls and the bodies of vehicles remain solid. Individual cups, drinks, vases and chairs can break without taking out the table. Breaking a table drops the rest of its contents. Broken furniture also disappears from the minimap and opens space for both teams to move.
+
+| Object | Time to return |
+| --- | --- |
+| Cups, drinks and vases | 10 seconds |
+| Glass panels | 13 seconds |
+| Tables, chairs and benches | 18 seconds |
+
+These timers count match time. Objects wait until the space is clear and a tabletop item waits for its supporting table. Rematches reset the scenery immediately. Buildings, stalls, vehicle bodies and structural railings stay in place. Debris is decorative and fades after a few seconds.
+
+### Character viewer
+
+Open Cast.html to inspect the twelve playable faction models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
+
+Nearby sleeves and trousers now deform across the elbows and knees. The character pass also reshapes faces, hair, necks, headwear, hands and trainers. The game uses simplified models at long range to control rendering cost.
+
+Crown Arcade has new brass arches, hanging lights, balcony planting, display forms, paving inlays and station details. Brixton adds shop-specific window displays, flower boxes, street plates, road markings and tactile paving. This update preserves the map layouts and controls.
+
+## Movement and cover
+
+Both teams can dash for cover, duck out of view, look over a low wall or step around a corner, and pull back again. Characters check sight lines against the scenery. They can give up a hiding place if the opposing player moves around it. These actions are automatic for your two teammates and all three rivals. Your controls stay the same.
+
+Running and crouching now move the knees, feet, shoulders, elbows and hands independently. Five animated falls blend from the current pose into a trip, a backward fall, a collapse onto one knee or a fall to either side. Each ends with a brief settling motion. These are procedural animations, so a limb or a dropped object may occasionally overlap scenery, particularly on stairs.
+
+Look for a swinging scarf and football crest on the Old Boys, a checker band and keys on the Police, a quilted jacket on the Roadmen and a gold dragon on the Triads. Visit the arcade café and the station, or watch the train cross the viaduct over Brixton. Low partitions in both maps provide new places to duck.
+
+## Development
+
+Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and serve with `npm start` (requires Python 3). Visit http://localhost:3000. The production HTML file works without the development server.
+
+- src/index.html contains the UI and responsive styles.
+- src/main.js handles menus and input.
+- src/factions.js defines faction names, player aliases, colours and finishes.
+- src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
+- src/game.js contains the simulation, bots, scoring and effects.
+- src/breakables.js tracks destructible objects, shot intersections, debris, collision changes and respawn timers.
+- src/world.js builds the street, shared geometry and textures.
+- src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
+- src/finish.js contains the enamel shader, London bus charm and first-person surface details.
+- src/cast.js builds the articulated characters and their near and distant meshes.
+- src/tailoring.js shapes the continuous clothing meshes and trainers.
+- src/streetscape.js builds the gallery details, storefronts and street furniture.
+- src/studio.html and src/studio.js provide the character viewer.
+- src/wardrobe.js creates faction badges and animated clothing details.
+- src/cover.js finds sheltered locations and manages the bots' movements between them.
+- src/motion.js handles fall direction, impact, settling and recovery on respawn.
+- src/landmarks.js builds the viaduct, train, station clocks, posters, café and street trees.
+- src/models.js builds first-person models and the wristwatch.
+- src/districts.js contains the station and market extensions.
+- src/static.js packs shop signs, bakes lighting and splits architecture into sections.
+- src/gallery.js builds the raised walkway, animates the treads and handles movement between floors.
+- src/light.js projects district shadows and applies the camera effects.
+- src/ambience.js builds the stall displays, drifting leaves, light effects and dust.
+- generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
+- build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
+
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, slide recovery, respawning and Rush Hour scoring. They check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, sound controls and pause behaviour.
+
+This is a single-player prototype with AI opponents. No networked matchmaking or third-party game assets are included.

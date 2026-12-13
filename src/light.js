@@ -1,0 +1,194 @@
+import * as T from 'three'
+
+// Keep depth for the architecture and actors. The foreground has its own
+// projection, so it is drawn only after the scene has been resolved.
+export function optics(renderer,low){
+ const buffer=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1)})
+ const dims=new T.Vector2(),span=new T.Vector2()
+ const scene=new T.Scene(),eye=new T.Camera()
+ const pass=new T.ShaderMaterial({
+  uniforms:{lit:{value:buffer.texture},depthMap:{value:buffer.depthTexture},span:{value:span},px:{value:dims}},
+  depthTest:false,depthWrite:false,
+  vertexShader:`varying vec2 u;
+   void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`varying vec2 u;
+   uniform sampler2D lit,depthMap;
+   uniform vec2 span,px;
+   float depth(vec2 p){
+     float z=texture2D(depthMap,p).x;
+     return .045/(1.-z*.99975);
+   }
+   vec3 pos(vec2 p){return vec3((2.*p-1.)*span,-1.)*depth(p);}
+   float lumScene(vec3 x){return dot(x,vec3(.26,.63,.11));}
+   void main(){
+     vec3 P=pos(u);
+     vec3 N=normalize(cross(dFdx(P),dFdy(P)));
+     float shade=0.;
+     float radius=min(.088,.39/(-P.z*span.y));
+     vec2 a=vec2(.832,.555);
+     const mat2 rot=mat2(-.737,.676,-.676,-.737);
+     for(int i=0;i<${low?8:16};i++){
+       float f=(float(i)+1.)/${low?'8.':'16.'};
+       vec2 off=a*vec2(px.x/px.y,1.)*(px.y+radius*f*f);
+       vec3 D=pos(u+off)-P;
+       float d=length(D);
+       shade+=max(0.,dot(N,D)/(d+.003)-.113)*(1.-smoothstep(.06,1.08,d));
+       a=rot*a;
+     }
+     shade=min(.64,shade*${low?'.34':'.17'})*(1.-smoothstep(19.,48.,-P.z));
+     vec3 c=texture2D(lit,u).rgb;
+     vec3 n=texture2D(lit,u+vec2(0,px.y)).rgb;
+     vec3 s=texture2D(lit,u-vec2(0,px.y)).rgb;
+     vec3 e=texture2D(lit,u+vec2(px.x,0)).rgb;
+     vec3 w=texture2D(lit,u-vec2(px.x,0)).rgb;
+     vec3 avg=(n+s+e+w)*.25;
+     vec2 grad=vec2(lumScene(n-s),lumScene(w-e));
+     vec2 stepUV=px*grad/(length(grad)+.02)*.58;
+     vec3 edge=(texture2D(lit,u+stepUV).rgb+texture2D(lit,u-stepUV).rgb)*.5;
+     c=mix(c,edge,smoothstep(.058,.38,length(grad))*.81);
+     c=mix(c,avg,.21*smoothstep(.12,.48,abs(lumScene(c-avg))));
+     vec3 glow=vec3(0.);
+     for(int i=0;i<8;i++){
+       a=rot*a;
+       vec3 sampleLight=texture2D(lit,u+a*(.003+float(i)*.0027)*vec2(px.x/px.y,1.)).rgb;
+       glow+=max(sampleLight-vec3(.61),vec3(0.));
+     }
+     c*=1.-shade*vec3(.97,.91,.85);
+     c=mix(vec3(lumScene(c)),c,1.075);
+     c=max(c,vec3(.0))*vec3(1.055,1.04,1.015)+glow*.041;
+     c=c/(.91+c*.243)+vec3(.006,.009,.016);
+     c*=1.06-.49*dot(u-.5,u-.5);
+     gl_FragColor=vec4(c,1.);
+     #include <colorspace_fragment>
+   }`
+ })
+ scene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
+ return (world,cam)=>{
+   const {width,height}=renderer.domElement
+   buffer.setSize(width,height)
+   dims.set(1/width,1/height)
+   const tan=Math.tan(cam.fov*Math.PI/360)
+   span.set(tan*cam.aspect,tan)
+   renderer.setRenderTarget(buffer);renderer.clear();renderer.render(world,cam)
+   renderer.setRenderTarget(null);renderer.clear();renderer.render(scene,eye)
+ }
+}
+
+// Cache one sun projection per district. A sheared top view keeps a constant
+// number of texels per metre across the long, narrow play area.
+export function sunlight(renderer,stage,indoors){
+ const map=new T.WebGLRenderTarget(1024,2048,{depthTexture:new T.DepthTexture(1024,2048)})
+ const ray=new T.Vector2(indoors?.29:.68,indoors?-.37:.59)
+ const occluders=new T.Scene(),camera=new T.Camera()
+ const depth=new T.ShaderMaterial({
+   side:T.DoubleSide,colorWrite:false,uniforms:{ray:{value:ray}},
+   vertexShader:`uniform vec2 ray;
+   void main(){gl_Position=vec4((position.xz+ray*position.y)/vec2(21.,44.),.94-position.y*.055,1.);}`,
+   fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
+ })
+ const materials=new Set()
+ stage.traverse(o=>{
+   if(o.name!=='unlit'&&o.isMesh&&o.material.vertexColors&&o.material.isMeshBasicMaterial&&o.parent.scale.y>0){
+     const copy=new T.Mesh(o.geometry,depth)
+     copy.frustumCulled=false;occluders.add(copy);materials.add(o.material)
+   }
+   if(o.name==='marble')materials.add(o.material)
+ })
+ renderer.setRenderTarget(map);renderer.clear();renderer.render(occluders,camera);renderer.setRenderTarget(null)
+ depth.dispose()
+ for(let mat of materials){
+   const original=mat.onBeforeCompile
+   const key='sun'+original.toString()
+   mat.customProgramCacheKey=()=>key
+   mat.onBeforeCompile=shader=>{
+     original(shader)
+     shader.uniforms.sunMap={value:map.depthTexture}
+     shader.uniforms.driftSun={value:ray}
+     shader.vertexShader='varying vec3 worldP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldP=(modelMatrix*vec4(position,1.)).xyz;')
+     shader.fragmentShader=`uniform sampler2D sunMap;
+      uniform vec2 driftSun;
+      varying vec3 worldP;
+      float sampleLight(vec2 uv,float d){
+        return smoothstep(-.0021,-.0005,texture2D(sunMap,uv).x-d);
+      }
+      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec2 proj=(worldP.xz+driftSun*worldP.y)/vec2(42.,88.)+.5;
+      vec3 normalP=normalize(cross(dFdx(worldP),dFdy(worldP)));
+      float distSun=.97-worldP.y*.0275-.0026*(1.-abs(normalP.y));
+      vec2 offset=vec2(.00067,.00034);
+      float light=(sampleLight(proj-offset,distSun)+sampleLight(proj+offset,distSun)+sampleLight(proj+vec2(-offset.x,offset.y),distSun)+sampleLight(proj+vec2(offset.x,-offset.y),distSun))*.25;
+      vec3 viewRay=normalize(worldP-cameraPosition);
+      vec3 env=reflect(viewRay,normalP);
+      vec3 shadowColor=vec3(.48,.57,.72);
+      vec3 daylight=vec3(1.23,1.16,1.06);
+      float fleck=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      float banding=sin(worldP.y*4.+sin(worldP.x*.8)+worldP.z*1.5);
+      float rim=pow(1.-abs(dot(normalP,viewRay)),3.);
+      float gleam=pow(max(0.,dot(env,normalize(vec3(-driftSun.x,1.,-driftSun.y)))),23.);
+      outgoingLight*=mix(shadowColor,daylight,light)*(.974+fleck*.054+.013*banding);
+      outgoingLight+=vec3(.19,.149,.112)*gleam*light+vec3(.09,.097,.11)*rim*(.32+light*.68);
+      #include <opaque_fragment>`)
+   }
+ }
+ stage.userData.sunMap=map
+}
+
+// Project the animated joints onto a local receiver. A union of soft
+// silhouettes avoids double-darkening where articulated limbs overlap.
+export function actorShadow(root){
+ const points=Array.from({length:10},()=>new T.Vector2())
+ const mat=new T.ShaderMaterial({
+   uniforms:{joint:{value:points},opacity:{value:.37}},
+   transparent:true,depthWrite:false,
+   vertexShader:`varying vec2 ground;
+   void main(){
+     ground=position.xy*vec2(1.,-1.);
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+   fragmentShader:`varying vec2 ground;
+    uniform vec2 joint[10];
+    uniform float opacity;
+    float bone(vec2 a,vec2 b,float radius){
+      vec2 d=b-a;
+      vec2 p=ground-a-d*clamp(dot(ground-a,d)/max(.0001,dot(d,d)),0.,1.);
+      return length(p)-radius;
+    }
+    void main(){
+      float d=bone(joint[0],joint[1],.193);
+      d=min(d,length(ground-joint[2])-.137);
+      d=min(d,bone(joint[0],joint[3],.086));
+      d=min(d,bone(joint[0],joint[4],.086));
+      d=min(d,bone(joint[3],joint[5],.074));
+      d=min(d,bone(joint[4],joint[6],.074));
+      d=min(d,bone(joint[1],joint[7],.092));
+      d=min(d,bone(joint[1],joint[8],.092));
+      d=min(d,bone(joint[1],joint[9],.074));
+      gl_FragColor=vec4(.045,.052,.129,opacity*(1.-smoothstep(-.018,.073,d)));
+    }`
+ })
+ const mesh=new T.Mesh(new T.PlaneGeometry(4.42,4.42),mat)
+ mesh.rotation.x=-Math.PI/2;mesh.position.y=.032
+ root.add(mesh)
+ const v=new T.Vector3()
+ return (char,outdoors,dead,upper)=>{
+   mesh.visible=!upper
+   if(upper)return
+   const yaw=root.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw)
+   const x=outdoors?.68:.29,z=outdoors?.59:-.37
+   const X=(x*c-z*s)*root.scale.y/root.scale.x,Z=(x*s+z*c)*root.scale.y/root.scale.z
+   const put=i=>points[i].set(v.x+X*v.y,v.z+Z*v.y)
+   const {p,legs,knees,feet}=char
+   const torso=(i,x,y,z)=>{
+     v.set(x,y,z).applyQuaternion(p.quaternion).add(p.position);put(i)
+   }
+   torso(0,0,0,0);torso(1,0,.433,0);torso(2,0,.742,0)
+   for(let i=0;i<2;i++){
+     const leg=legs[i],knee=knees[i]
+     v.copy(knee.position).applyQuaternion(leg.quaternion).add(leg.position);put(i+3)
+     v.copy(feet[i].position).applyQuaternion(knee.quaternion).add(knee.position).applyQuaternion(leg.quaternion).add(leg.position);put(i+5)
+     torso(7+i,(i?1:-1)*.26,.32,.17)
+   }
+   torso(9,.03,.365,.594)
+   mat.uniforms.opacity.value=dead?.145:outdoors?.42:.264
+ }
+}

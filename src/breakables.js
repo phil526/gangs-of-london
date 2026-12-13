@@ -1,0 +1,226 @@
+import * as T from 'three'
+import {box,paint,batch,blockers} from './world.js'
+
+// Tag props while constructing the district. Remove them before static
+// batching, baking shadows and making the mirror image of the shopping floor.
+export function fragile(o,kind='glass',size=null,support=null){
+ o.userData.breakable={kind,size,support}
+ return o
+}
+let reflection
+export function glazing(parent,x,y,z,w,h,angle=0){
+ if(!reflection){
+   const map=paint(256,384,(c,W,H)=>{
+     const g=c.createLinearGradient(0,0,0,H)
+     g.addColorStop(0,'#e6ffff99');g.addColorStop(.36,'#7fcad65a');g.addColorStop(.86,'#74a7cc70');g.addColorStop(1,'#e3f7ff9a')
+     c.fillStyle=g;c.fillRect(0,0,W,H)
+     c.strokeStyle='#edffffdb';c.lineWidth=4;c.strokeRect(2,2,W-4,H-4)
+     for(let i=0;i<12;i++){c.fillStyle='#ffffffba';c.fillRect(i*22,221,14,4)}
+     c.transform(1,0,-.46,1,0,0)
+     c.fillStyle='#f2fcff65';c.fillRect(165,0,37,H);c.fillRect(212,0,8,H);c.fillRect(337,0,55,H)
+   })
+   reflection=new T.MeshBasicMaterial({map,transparent:true,opacity:.80,depthWrite:false,side:T.FrontSide})
+ }
+ const obj=box(parent,x,y,z,w,h,.022,reflection)
+ obj.rotation.y=angle
+ return fragile(obj)
+}
+const point=new T.Vector3(),zero=new T.Matrix4().makeScale(0,0,0)
+const rand=Math.random,limit=320
+function debrisPool(stage){
+ const particles=[]
+ const dummy=new T.Object3D(),hue=new T.Color()
+ // Flat, double-sided fractured triangles and solid splintered boards.
+ const tri=new T.BufferGeometry()
+ tri.setAttribute('position',new T.Float32BufferAttribute([-.62,-.33,0,.54,-.39,0,.09,.72,0],3))
+ tri.computeVertexNormals()
+ const shards=new T.InstancedMesh(tri,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:55,specular:0xe5f9ff,transparent:true,opacity:.88,depthWrite:false,emissive:0x1c323b}),limit)
+ const wood=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),limit)
+ for(const obj of [wood,shards]){
+   stage.add(obj);obj.frustumCulled=false;obj.count=0;obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   obj.setColorAt(0,hue);obj.instanceColor.setUsage(T.DynamicDrawUsage)
+ }
+ function burst(item,hit,dir){
+   const {kind,bounds}=item
+   const glass=kind==='glass'||kind==='cup'
+   const count=kind==='cup'?19:glass?62:kind==='chair'?23:38
+   const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3())
+   const colors=glass?[0x79c3de,0xfffbdf,0x9beeff,0xc3e7ee,0xffffff]:[0xab6237,0xd69b53,0x653b2a,0x374052,0xf6c07f]
+   const span=Math.min(1.2,Math.max(size.x,size.y,size.z))
+   const side=new T.Vector3()
+   for(let j=0;j<count;j++){
+     let pos=center.clone()
+     if(glass&&item.local){
+       // Sample in the original pane's plane, including sloping side panels.
+       const b=item.local
+       pos.set(T.MathUtils.lerp(b.min.x,b.max.x,rand()),T.MathUtils.lerp(b.min.y,b.max.y,rand()),T.MathUtils.lerp(b.min.z,b.max.z,rand()))
+       pos.applyMatrix4(item.matrix)
+     }else{
+       pos.x+=(rand()-.5)*size.x;pos.z+=(rand()-.5)*size.z
+       pos.y+=size.y*(rand()-.5)
+       if(j%3===1)pos.y=bounds.max.y-.083
+     }
+     pos.lerp(hit,rand()*.61)
+     side.subVectors(pos,hit).normalize()
+     const v=new T.Vector3(rand()*3-1.5,rand()*2.75+.3,rand()*3-1.5)
+     v.addScaledVector(side,rand()*1.87).addScaledVector(dir,rand()*2.7-1.68)
+     const a=(.063+rand()*(kind==='glass'?.201:.155))*Math.sqrt(span)
+     const scale=glass?new T.Vector3(a,a*(.51+rand()),a):new T.Vector3(a*(j<6?2.5:1.24),.023+rand()*.043,a*.529)
+     const turn=new T.Vector3((rand()-.5)*17,(rand()-.5)*18,rand()*12)
+     const tint=colors[j%colors.length]
+     particles.push({pos,v,scale,turn,tint,glass,support:item.parent,life:1.95+rand()*2,rot:new T.Euler(rand()*2,rand()*6,rand()*5,'YXZ'),floor:glass?.032:scale.y*.5+.021})
+   }
+   if(particles.length>limit)particles.splice(0,particles.length-limit)
+ }
+ function tick(dt){
+   if(!particles.length)return
+   let n=0
+   wood.count=shards.count=0
+   for(const q of particles){
+     q.life-=dt
+     if(q.life<=0)continue
+     particles[n++]=q
+     const {pos,v,scale,turn,rot,support}=q
+     const prevY=pos.y
+     v.y-=12.8*dt;pos.addScaledVector(v,dt)
+     rot.x+=turn.x*dt;rot.y+=turn.y*dt;rot.z+=turn.z*dt
+     // Dropped crockery bounces on an intact table. It falls away when
+     // it clears the rim or the table itself breaks.
+     let floor=q.floor
+     if(support&&!support.cool){
+       const {x,z,w,h}=support.block
+       if(prevY>=h-.025&&Math.hypot(pos.x-x,pos.z-z)<w*.5)floor+=h
+     }else if(stage.userData.debrisHeight)floor+=stage.userData.debrisHeight(pos,prevY)
+     if(pos.y<=floor){
+       pos.y=floor
+       if(v.y<-.88){v.y*=-.29;v.x*=.64;v.z*=.64;turn.multiplyScalar(.69)}
+       else{
+         v.set(0,0,0);turn.set(0,0,0);rot.x=q.glass?-Math.PI/2:0;rot.z=0
+       }
+     }
+     dummy.position.copy(pos);dummy.rotation.copy(rot)
+     dummy.scale.copy(scale).multiplyScalar(T.MathUtils.smoothstep(q.life,0,.55));dummy.updateMatrix()
+     const mesh=q.glass?shards:wood
+     mesh.setColorAt(mesh.count,hue.setHex(q.tint));mesh.setMatrixAt(mesh.count++,dummy.matrix)
+   }
+   particles.length=n
+   for(const m of [shards,wood])if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+ }
+ return {burst,tick,reset(){particles.length=shards.count=wood.count=0},particles}
+}
+
+export function collectProps(stage,root){
+ const objects=[]
+ root.updateWorldMatrix(true,true)
+ root.traverse(o=>{if(o.userData.breakable)objects.push(o)})
+ // A chair or a glass on a table is its own object, even when it shares a parent.
+ for(const o of objects.reverse()){
+   const matrix=o.matrixWorld.clone()
+   o.removeFromParent()
+   matrix.decompose(o.position,o.quaternion,o.scale)
+   o.updateMatrixWorld(true)
+ }
+ stage.userData.parts=objects
+}
+
+export function breakables(stage){
+ const pieces=[],groups=new Map(),attached=new Map()
+ for(const obj of stage.userData.parts){
+   const {kind,size}=obj.userData.breakable
+   const matrix=obj.matrixWorld.clone()
+   const local=obj.isMesh?new T.Box3().setFromBufferAttribute(obj.geometry.attributes.position):null
+   if(!local)batch(obj)
+   obj.updateMatrixWorld(true)
+   const bounds=new T.Box3()
+   obj.traverse(o=>{
+     if((o.isMesh&&o.material.depthWrite!==false)||(o===obj&&local))bounds.expandByObject(o)
+   })
+   const p={kind,obj,matrix,local,bounds,inv:matrix.clone().invert(),children:[],cool:0}
+   pieces.push(p);attached.set(obj,p)
+   if(size){
+     const [w,d,h]=size
+     const center=point.setFromMatrixPosition(matrix)
+     p.block={x:center.x,z:center.z,w,d,h,prop:true}
+     blockers.push(p.block)
+   }
+   if(local&&kind==='glass'){
+     const key=obj.material.uuid+' '+obj.geometry.uuid
+     if(!groups.has(key))groups.set(key,[])
+     groups.get(key).push(p)
+   }else stage.add(obj)
+ }
+ for(const p of pieces){
+   const parent=attached.get(p.obj.userData.breakable.support)
+   if(parent){p.parent=parent;parent.children.push(p)}
+ }
+ for(const group of groups.values()){
+   const o=group[0].obj,m=new T.InstancedMesh(o.geometry,o.material,group.length)
+   group.forEach((p,i)=>{p.model=m;p.slot=i;m.setMatrixAt(i,p.matrix)})
+   m.computeBoundingSphere()
+   stage.add(m)
+ }
+ const fx=debrisPool(stage),ray=new T.Ray(),localRay=new T.Ray()
+ const broken=new Set(),picker=new T.Raycaster(),hits=[]
+ function toggle(p,show){
+   if(p.model){
+     p.model.setMatrixAt(p.slot,show?p.matrix:zero)
+     p.model.instanceMatrix.needsUpdate=true
+   }else p.obj.visible=show
+   if(p.block)p.block.gone=!show
+ }
+ function smash(p,hit,direction){
+   if(p.cool)return
+   toggle(p,false)
+   p.cool=p.kind==='glass'?13:p.kind==='cup'?10:18
+   broken.add(p)
+   fx.burst(p,hit,direction)
+   for(const child of p.children)smash(child,child.bounds.getCenter(new T.Vector3()),direction)
+ }
+ // The gameplay rays measure horizontal distance. Transform only the
+ // candidates that pass the world-space bounding box into pane space.
+ function strike(source,eye,dx,dy,dz,max){
+   ray.origin.set(source.x,eye,source.z);ray.direction.set(dx,dy,dz).normalize()
+   const ratio=Math.hypot(dx,dy,dz)
+   let nearest=max*ratio,target=null
+   for(const p of pieces){
+     if(p.cool||!ray.intersectBox(p.bounds,point))continue
+     if(ray.origin.distanceTo(point)>nearest)continue
+     if(!p.local){
+       // Resolve the real tabletop, back, seat and feet after the broad
+       // phase so a ray through the gap between chair legs can pass.
+       hits.length=0;picker.ray.copy(ray);picker.far=nearest
+       picker.intersectObject(p.obj,true,hits)
+       const match=hits.find(h=>h.object.material.depthWrite!==false)
+       if(!match)continue
+       point.copy(match.point)
+     }else{
+       localRay.copy(ray).applyMatrix4(p.inv)
+       if(!localRay.intersectBox(p.local,point))continue
+       point.applyMatrix4(p.matrix)
+     }
+     const d=ray.origin.distanceTo(point)
+     if(d<nearest){nearest=d;target=p}
+   }
+   if(!target)return null
+   const hit=ray.at(nearest,new T.Vector3())
+   smash(target,hit,ray.direction)
+   return {distance:nearest/ratio,kind:target.kind,hit}
+ }
+ function tick(dt,actors){
+   let changed=false
+   for(const p of broken){
+     p.cool=Math.max(.001,p.cool-dt)
+     if(p.cool>.001||p.parent?.cool)continue
+     if(actors.some(a=>a.dead<=0&&a.y<p.bounds.max.y+.2&&a.y+1.95>p.bounds.min.y&&a.x>p.bounds.min.x-.48&&a.x<p.bounds.max.x+.48&&a.z>p.bounds.min.z-.48&&a.z<p.bounds.max.z+.48))continue
+     p.cool=0;toggle(p,true);broken.delete(p)
+     if(p.block)changed=true
+   }
+   fx.tick(dt)
+   return changed
+ }
+ function reset(){
+   for(const p of broken){p.cool=0;toggle(p,true)}
+   broken.clear();fx.reset()
+ }
+ return {pieces,strike,tick,reset,fx}
+}

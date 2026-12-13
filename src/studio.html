@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gangs of London · Character studio</title><link rel="icon" href="data:,">
+<style>
+@font-face{font-family:D;src:url(data:font/woff2;base64,@display)}
+@font-face{font-family:B;src:url(data:font/woff2;base64,@body)}
+*{box-sizing:border-box}
+body{margin:0;background:#0c1422;color:white;font:15px B,sans-serif;--accent:#ffbd43}
+main{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header,footer,nav,.tools{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,footer{padding:16px 4.5vw;background:#0b1320}
+header{border-bottom:1px solid #ffffff19}
+footer{border-top:1px solid #ffffff19}
+header strong{font:italic clamp(17px,2.2vw,31px) D;letter-spacing:.018em}
+header em{color:#ffcd33;font-style:inherit}
+button,a{background:transparent;color:#aab9c9;border:1px solid #ffffff27;border-radius:5px;font:17px D;letter-spacing:.03em;padding:10px 19px;cursor:pointer;text-decoration:none}
+button:hover,a:hover{border-color:var(--accent);color:white}
+button[aria-pressed=true]{background:var(--accent);color:#0c1422;border-color:transparent}
+section{flex:1;position:relative;min-height:0;background:radial-gradient(ellipse at 50% 31%,#485a64,#172739 55%,#0b1422 93%)}
+section:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 95%,var(--accent),transparent 68%);opacity:.13}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+aside{position:absolute;left:5vw;top:34%;pointer-events:none}
+span,small{color:var(--accent);font:14px B;letter-spacing:.14em}
+small{color:#bacadb;font-size:12px;letter-spacing:.06em}
+h1{margin:5px 0 0;font:italic clamp(41px,6vw,94px)/1 D;text-transform:uppercase}
+p{color:#bed0dc;letter-spacing:.1em;font:18px B;margin:.7em 0}
+label{display:flex;align-items:center;gap:14px;color:#c5d8df}
+input{accent-color:var(--accent);width:min(23vw,260px);cursor:pointer}
+#back{font:14px B}
+@media(max-width:860px){
+ header,footer{padding:10px 3vw;gap:8px}
+ nav,.tools{gap:5px}
+ button,a{padding:8px;font-size:15px}
+ small{display:none}
+ aside{top:4%;left:4vw}
+ h1{font-size:34px}p{font-size:13px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ header{flex-wrap:wrap}nav{order:3;width:100%}nav button{flex:1;font-size:14px;padding:9px 2px}
+ footer{flex-wrap:wrap;justify-content:center}
+ label{justify-content:center;width:100%}input{width:62vw}
+ aside{top:2.5%}aside span{font-size:10px}
+ h1{font-size:29px;margin:2px 0}p{margin:.35em 0}
+ #back{font-size:12px}
+}
+@media(max-height:460px){header,footer{padding-block:5px}header strong{display:none}aside{top:26%}}
+</style></head><body><main>
+<header><strong>GANGS <em>OF LONDON</em></strong><nav aria-label="Factions"></nav><a id="back" href="index.html">PLAY GAME ↗</a></header>
+<section><canvas aria-label="Drag to rotate character"></canvas><aside aria-live="polite"><span>CHARACTER STUDIO</span><h1></h1><p></p></aside></section>
+<footer><div class="tools"><button id="prev" aria-label="Previous character">‹</button><button id="turn">TURN AROUND</button><button id="next" aria-label="Next character">›</button></div><small>DRAG TO ROTATE</small><label>ZOOM <input type="range" min="0" max="100" value="12"></label></footer>
+</main>/*game*/</body></html>
