@@ -5,6 +5,17 @@ const $=id=>document.getElementById(id)
 let venue=0
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
 const home=$('home'),hud=$('hud'),scene=$('scene'),shade=$('shade'),dialog=$('dialog')
+// Let players return to the same arcade host they launched from.
+const arcadeHosts=['phil526.github.io','trocaderoarcade.com','www.trocaderoarcade.com']
+function addArcadeLink(container){
+ if(!arcadeHosts.includes(location.hostname))return
+ const link=document.createElement('a')
+ link.className='arcade-link'
+ link.href='/'
+ link.textContent='Back to arcade'
+ container.appendChild(link)
+}
+addArcadeLink(home)
 function logo(){
  const c=$('logo').getContext('2d')
  c.save();c.translate(108,80);c.transform(1,-.04,-.095,1,0,0)
@@ -43,6 +54,7 @@ $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.e
 function panel(name,title,body,close=true){
  state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
  dialog.innerHTML=(close?'<button aria-label="Close" id="close">✕</button>':'')+'<h2>'+title+'</h2>'+body
+ if(name==='paused'||name==='over')addArcadeLink(dialog)
  if(close)$('close').onclick=back
 }
 function dismiss(){shade.hidden=true;dialog.innerHTML=''}

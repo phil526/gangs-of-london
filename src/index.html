@@ -146,6 +146,13 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #banter b{font:1.02em D;letter-spacing:.06em;margin-right:.72em}
 @media(pointer:coarse),(max-width:700px){#banter{bottom:7%;font-size:12px;max-width:44%}}
 #dialog input[type=checkbox]{width:19px;height:19px;accent-color:var(--y)}
+.arcade-link{display:flex;gap:.65em;align-items:center;justify-content:center;min-height:40px;padding:0 14px;color:white;font:13px B;letter-spacing:.06em;text-transform:uppercase;text-decoration:none}
+.arcade-link:before{content:'←';font:20px/1 sans-serif;color:var(--y)}
+.arcade-link:hover{color:var(--y)}
+.arcade-link:focus-visible{outline:2px solid var(--y);outline-offset:3px}
+#home>.arcade-link{position:absolute;top:4%;left:3%;border:1px solid #ffffff55;background:#070e1edb;border-radius:5px}
+#dialog>.arcade-link{margin-top:12px;border-top:1px solid #fff2}
+@media(max-height:540px) and (orientation:landscape){#home>.arcade-link{left:auto;right:calc(3% + 100px);font-size:11px;padding:0 9px}}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>

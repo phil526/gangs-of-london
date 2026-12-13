@@ -1,6 +1,6 @@
 # Gangs of London 1.8
 
-Open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
 Choose Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional Brixton locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
@@ -85,3 +85,7 @@ The optional browser checks in smoke.cjs require Playwright and Chromium. Run `n
 Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. No networked matchmaking or third-party game assets are included.
+
+## Arcade deployment
+
+Trocadero Arcade serves a copy of this project's built `index.html` at `gangs-of-london/index.html` in `phil526/phil526.github.io`. Keep that file in sync with game releases. The arcade homepage lists the game and uses `thumbs/gangs-of-london.webp` for the card. The title screen, pause menu and results screen link back to the arcade when hosted on its domains.
