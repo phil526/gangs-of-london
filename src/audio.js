@@ -103,15 +103,17 @@ function sound(key,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0){
 function bearing(a){
  return ((a.x-listener.x)*Math.cos(angle)-(a.z-listener.z)*Math.sin(angle))/Math.max(1,dist(a,listener))
 }
-export function fireSound(a){
+export function fireSound(a,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
- const pitch=[1.03,1.13,.92,.99,.96,1.06][a.faction]*(.948+Math.random()*.105)
+ const pitch=[1,1.27,.71,.85][slot]*[1.03,1.13,.92,.99,.96,1.06][a.faction]*(.948+Math.random()*.105)
  const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
- const key=heavy?'crack':'snap'
- const v=volume*(heavy ? .69 : 1)
+ const key=slot===1?'snap':slot>=2||heavy?'crack':'snap'
+ const v=volume*(key==='crack'?.69:1)
+ if(slot===2)sound('snap',.26,.86)
+ if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
  const s=sound(key,v,pitch,pan,fx,false,close?0:14000/(1+.09*d))
  if(!s)return false
  // The tiled station has a longer echo than the arcade.
@@ -134,7 +136,22 @@ export function breakSound(hit){
 export function footsteps(run){
  return !!sound('step'+(++step%2),.12+run*.055,.97+run*.13+Math.random()*.1,step%2 ? .16 : -.16)
 }
-export function reloadSound(){return !!sound('reload',.39,.89)}
+export function reloadSound(speed=1){return !!sound('reload',.39,.89*speed)}
+// A short band of moving air under each swing, routed via the effects slider.
+export function swish(team){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
+ const t=ac.currentTime,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*.25),ac.sampleRate)
+ const data=b.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+ const n=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter()
+ n.buffer=b;f.type='bandpass';f.Q.value=.83
+ f.frequency.setValueAtTime([1250,2450,940,2660,650,1670][team],t)
+ f.frequency.exponentialRampToValueAtTime(240,t+.24)
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.55,t+.113);g.gain.exponentialRampToValueAtTime(.001,t+.25)
+ n.connect(f).connect(g).connect(fx)
+ n.onended=()=>{active.delete(n);g.disconnect()}
+ active.add(n);n.start()
+}
 export function stopAudio(){
  playing=false
  for(const node of active)node.stop()

@@ -1,10 +1,26 @@
-# Gangs of London 1.14.0
+# Gangs of London 1.15.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
 Choose Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys. Pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+
+## Equipment in 1.15
+
+Switch with **1–5**, scroll the mouse wheel or tap an icon at the bottom of the screen. **V** jumps to your crew’s melee slot. Every map starts with the SW9 selected. The new first-person models use each crew’s colours. Bots keep their previous equipment.
+
+| Slot | Item | In game |
+| --- | --- | --- |
+| 1 | SW9 | The original 30-round slot |
+| 2 | Pistol | 12 rounds with a short reload |
+| 3 | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one tag. |
+| 4 | Sniper | 5 rounds and a magnified view with a circular scope |
+| 5 | Crew melee | Unlimited uses. The bar shows when the next strike is ready. |
+
+Police carry a baton, Roadmen a zombie knife, Old Boys a cricket bat, Triads a folding fan and Spice Boys a gold cane. The Travellers wear boxing gloves and alternate hands. On touchscreens FIRE changes to STRIKE and the AIM and LOAD buttons disappear when you select melee.
+
+Switching keeps the current ammo count in each slot and interrupts a reload or unfinished swing. Respawning refills every slot and keeps your selection. The new sounds layer existing recordings and add a synthesised swish for each crew.
 
 ## Two new crews in 1.14
 
@@ -130,6 +146,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/cover.js finds sheltered locations and manages the bots' movements between them.
 - src/motion.js handles fall direction, impact, settling and recovery on respawn.
 - src/landmarks.js builds the viaduct, train, station clocks, posters, café and street trees.
+- src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
 - src/models.js builds first-person models and the wristwatch.
 - src/districts.js contains the station and market extensions.
 - src/static.js packs shop signs, bakes lighting and splits architecture into sections.
@@ -139,9 +156,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all 120 ordered faction and map combinations, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all 120 ordered faction and map combinations, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the sprint heartbeat on all four maps, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the four new equipment hotkeys and attacks, the sprint heartbeat on all four maps, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. No networked matchmaking or third-party game assets are included.
 

@@ -1,5 +1,7 @@
+import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
+import {extraModel} from './props.js'
 import {halfLength,fullLength,gridZ,gridWidth,gridCells,openingZ} from './bounds.js'
-import {loadAudio,syncAudio,beginAudio,fireSound,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
+import {loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
@@ -209,7 +211,7 @@ function spawn(a){
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  vitals.reset();viewMotion.reset()
- slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;rounds=30;drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
+ slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
  }
 }
 const maps=[]
@@ -270,7 +272,7 @@ export function start(match,map=0){
    }
  })
  coverWorld.actors=actors
- player=actors[0];gun=models[match[0]];models.forEach(m=>m.root.visible=m===gun)
+ player=actors[0];slot=SW9
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=deaths=notice=cooldown=0;mug.visible=false;splash.forEach(s=>s.visible=false);clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
@@ -283,7 +285,52 @@ export function look(dx,dy){
  drift=clamp(drift+dx*sens*.24,-.064,.064);nod=clamp(nod+dy*sens*.17,-.05,.05);yaw-=dx*sens;pitch=clamp(pitch-dy*sens,-1.27,1.27)
 }
 function message(t,d=1){$('msg').innerText=t;notice=d}
-export function press(){if(!reload&&rounds<30&&!player.dead){reload=1.36;if(!reloadSound())tone(260,70,.14,.18,'triangle')}}
+const cached=new Map(),ammo=[],readyAt=[]
+let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
+const showSlot=kitBar($('kit'),equip)
+function selectModel(){
+ const team=player.faction
+ if(gun)gun.root.visible=false
+ if(slot===SW9)gun=models[team]
+ else{
+   const key=team*kit.length+slot
+   if(!cached.has(key)){
+     const support=models[team].hand.clone()
+     support.position.set(0,0,0);support.rotation.set(0,0,0)
+     const m=extraModel(team,slot,support)
+     m.display=models[team].display
+     hands.add(m.root);cached.set(key,m)
+   }
+   gun=cached.get(key)
+ }
+ gun.root.visible=true;gun.flash.visible=false
+ showSlot(slot,team)
+}
+function resetKit(){
+ for(let i=0;i<kit.length;i++){ammo[i]=kit[i].capacity;readyAt[i]=0}
+ item=kit[slot];rounds=item.capacity
+ draw=contactAt=0;swingStart=-Infinity;handSide=1
+ selectModel()
+}
+export function equip(i){
+ if(!player||player.dead||!Number.isInteger(i)||!kit[i]||i===slot)return
+ ammo[slot]=rounds
+ slot=i;item=kit[i];rounds=ammo[i]
+ draw=.235;player.cd=Math.max(draw,readyAt[i]-time)
+ contactAt=reload=aim=kick=0;swingStart=-Infinity
+ if(slot===MELEE)keys.aim=0
+ viewMotion.reset()
+ selectModel()
+ tone(170+slot*36,376,.086,.045,'triangle')
+ if(!rounds)press()
+}
+export function cycleSlot(step){equip((slot+step+kit.length)%kit.length)}
+export function press(){
+ if(!reload&&rounds<item.capacity&&!player.dead){
+   reload=item.load
+   if(!reloadSound(1.36/item.load))tone(260,70,.14,.18,'triangle')
+ }
+}
 function damage(a,b,value,showBlood=true){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
@@ -308,7 +355,7 @@ function damage(a,b,value,showBlood=true){
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
  feed.unshift({html:'<div>'+label(a)+' &nbsp;›&nbsp; '+label(b)+'</div>',t:time+4})
  feed.length=Math.min(3,feed.length)
- if(b===player){deaths++;reload=0;keys.fire=keys.aim=0}
+ if(b===player){deaths++;reload=contactAt=0;keys.fire=keys.aim=0}
  if(a===player){
  streak++;tags++
  if(tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
@@ -348,30 +395,64 @@ function propHit(source,eye,dx,dy,dz,limit){
  }
  return hit
 }
-function shoot(){
- rounds--;player.cd=.105;player.guard=0;kick=1
- viewMotion.kick(time)
- if(!fireSound(player))pop(.53)
- let dx=-Math.sin(yaw),dz=-Math.cos(yaw),dy=Math.tan(pitch)
- let closest=Math.min(wall(player,dx,dz,dy,eyeHeight(player),true),dy<0?-(1.59+player.y+altitude-low*.61)/dy:95),victim
- for(let a of actors){
- if(a.team===player.team||a.dead)continue
- let x=a.x-player.x,z=a.z-player.z,d=dx*x+dz*z,y=1.59+player.y+altitude-low*.61+dy*d-a.y
- if(d>0&&d<closest&&y>-.06&&y<a.char.height-.535*a.duck&&Math.abs(x*dz-z*dx)<(y>1.52-.535*a.duck?.25:.414)+d*(keys.aim?.004:.008)){
- closest=d;victim=a}
+// Resolve one sample of an arcade attack. The first obstacle wins, including
+// destructible panels. A single swing can tag just one opponent.
+function trace(angle,elevation,primary,melee=false){
+ const dx=-Math.sin(angle),dz=-Math.cos(angle),dy=Math.tan(elevation)
+ const height=eyeHeight(player)
+ const limit=melee?2.15/Math.hypot(1,dy):95
+ let closest=Math.min(limit,wall(player,dx,dz,dy,height,true),dy<0?-height/dy:95),victim
+ for(const a of actors){
+   if(a.team===player.team||a.dead)continue
+   const x=a.x-player.x,z=a.z-player.z,d=dx*x+dz*z,y=height+dy*d-a.y
+   const width=melee?.63:(y>1.52-.535*a.duck?.25:.414)+d*(keys.aim?.004:.008)
+   if(d<=0||d>=closest||y<-.06||y>=a.char.height-.535*a.duck||Math.abs(x*dz-z*dx)>=width)continue
+   if(melee&&(dist(a,player)>limit||!sight(player,a)))continue
+   closest=d;victim=a
  }
- const prop=propHit(player,eyeHeight(player),dx,dy,dz,closest)
+ const prop=propHit(player,height,dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
- const from=new T.Vector3(player.x+dx*1.3-dz*.17*(1-aim),1.43+player.y+altitude-low*.61+dy*1.3,player.z+dz*1.3+dx*.17*(1-aim))
- const to=new T.Vector3(player.x+dx*closest,1.59+player.y+altitude-low*.61+dy*closest,player.z+dz*closest)
- effects.flash(from,to,time,true)
- if(!victim&&closest<42)effects.strike(from,to,time)
- if(!prop&&!victim&&active===2){
-   const eye=new T.Vector3(player.x,eyeHeight(player),player.z)
-   maps[active].stage.userData.damage.hit(eye,to,time)
+ const offset=melee?0:1.3,side=melee?0:.17*(1-aim)
+ const from=new T.Vector3(player.x+dx*offset-dz*side,height+(melee?0:-.16)+dy*offset,player.z+dz*offset+dx*side)
+ const to=new T.Vector3(player.x+dx*closest,height+dy*closest,player.z+dz*closest)
+ if(!melee&&primary)effects.flash(from,to,time,true)
+ if(!victim&&primary&&closest<Math.min(limit,42))effects.strike(from,to,time)
+ if(primary&&!prop&&!victim&&active===2&&closest<limit){
+   maps[active].stage.userData.damage.hit(new T.Vector3(player.x,height,player.z),to,time)
  }
- if(closest>1.3)trail(from.lerp(to,.38),to)
- if(victim)damage(player,victim,36)
+ if(!melee&&closest>1.3)trail(from.lerp(to,.38),to)
+ return {victim,prop,contact:closest<limit}
+}
+function strike(){
+ contactAt=0
+ const {victim,contact}=trace(yaw,pitch,true,true)
+ if(victim)damage(player,victim,item.points)
+ if(contact){tone(159,41,.13,.24,'triangle');tone(73,26,.1,.23)}
+}
+function shoot(){
+ player.cd=item.delay;player.guard=0
+ readyAt[slot]=time+player.cd
+ if(slot===MELEE){
+   swingStart=time;handSide*=-1
+   contactAt=time+.137
+   swish(player.faction)
+   return
+ }
+ rounds--;kick=1
+ viewMotion.kick(time,item.lift)
+ if(!fireSound(player,slot))pop(.53)
+ const centre=trace(yaw,pitch,true)
+ if(slot===SHOTGUN&&!centre.prop){
+   // Combine the fan of game hits before scoring or triggering a fall.
+   const hits=new Map(),spread=keys.aim?.044:.069
+   if(centre.victim)hits.set(centre.victim,1)
+   for(let j=0;j<6;j++){
+     const a=j*pi/3
+     const {victim}=trace(yaw+spread*Math.cos(a),pitch+spread*Math.sin(a),false)
+     if(victim)hits.set(victim,1+(hits.get(victim)||0))
+   }
+   for(const [a,count] of hits)damage(player,a,count*item.points)
+ }else if(centre.victim)damage(player,centre.victim,item.points)
  if(!rounds)press()
 }
 function brew(dt){
@@ -539,9 +620,11 @@ function fall(a){
  if(a.dead<.06)a.char.a.visible=false
 }
 function human(dt){
- if(reload>0){if(reload>.62&&reload-dt<=.62)tone(590,170,.1,.13,'triangle');reload=Math.max(0,reload-dt);if(!reload){rounds=30;tone(135,360,.13,.21,'triangle')}}
+ draw=Math.max(0,draw-dt)
+ if(contactAt&&time>=contactAt)strike()
+ if(reload>0){if(reload>.62&&reload-dt<=.62)tone(590,170,.1,.13,'triangle');reload=Math.max(0,reload-dt);if(!reload){rounds=item.capacity;tone(135,360,.13,.21,'triangle')}}
  const sprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint)&&!keys.fire&&!keys.aim
- aim+=((keys.aim&&!reload?1:0)-aim)*(1-Math.exp(-18*dt))
+ aim+=((keys.aim&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)
  const r=Math.hypot(x,z),speed=(sprint?7.85:5.02)*(boost>0?1.34:1)*(1-aim*.45)
  slideLock=Math.max(0,slideLock-dt)
@@ -596,8 +679,8 @@ function human(dt){
  cam.rotation.z+=vitals.tilt*.058
  cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
  cam.position.y+=vitals.sway*.61
- cam.fov=68-aim*24+run*6+low*8;cam.updateProjectionMatrix()
- const hip=1-aim,cycle=1-reload/1.36
+ cam.fov=68-aim*item.zoom+run*6+low*8;cam.updateProjectionMatrix()
+ const hip=1-aim,cycle=1-reload/item.load
  const load=Math.pow(Math.sin(pi*cycle),1.32),sway=hip*(1-.7*load)
  const handOut=Math.sin(pi*clamp((cycle-.06)/.81,0,1))**2
  const dip=Math.sin(pi*cycle*2)*load
@@ -645,6 +728,57 @@ function human(dt){
  gun.root.rotation.z+=vitals.tilt*.124
  gun.root.position.y-=.049*Math.abs(vitals.tilt)
  lamps.position.set(-2*Math.cos(yaw)+Math.sin(yaw),3,Math.cos(yaw)+2*Math.sin(yaw))
+ // Separate presentation curves for changing slots and for the crew poses.
+ const entry=(draw/.235)**2
+ gun.root.position.y-=.52*entry
+ gun.root.rotation.z+=.68*entry
+ // On a phone in portrait the horizontal field of view shrinks. Keep the
+ // foreground clear of the centre marker without changing the world camera.
+ const fit=Math.min(1,cam.aspect*1.17)
+ gun.root.scale.setScalar(fit)
+ gun.root.position.y-=.19*(1-fit)*hip
+ if(slot===MELEE){
+   const gloves=player.faction===4
+   const phase=clamp((time-swingStart)/item.delay,0,1)
+   const arc=Math.sin(pi*clamp(phase/.52,0,1))
+   const peak=arc**2
+   const sweep=Math.sin(pi*clamp((phase-.07)/.62,0,1))**2
+   gun.root.position.y+=.028+.045*peak
+   gun.root.position.z+=.068
+   gun.root.rotation.y*=.38
+   gun.hand.position.set(0,0,0)
+   if(gloves){
+     const gap=Math.min(.324,cam.aspect*.215+.08*(1-fit))
+     gun.root.position.x=gap+side
+     gun.hand.position.set(-2*gap/fit,0,0)
+     gun.weapon.rotation.set(-.34,.17,.11)
+     gun.hand.rotation.set(0,-.46,-.29)
+     // Both gloves have independent transforms within the same view rig.
+     if(handSide<0)gun.hand.position.add(new T.Vector3(.19,.207,-.37).multiplyScalar(peak))
+     else{
+       gun.root.position.add(new T.Vector3(-.19,.16,-.39).multiplyScalar(peak))
+       gun.hand.position.add(new T.Vector3(.19,-.24,.31).multiplyScalar(peak))
+     }
+   }else{
+     gun.weapon.rotation.set(-.49-.93*peak,.37+handSide*.68*sweep,.27+handSide*(1.3*sweep-.27*arc))
+     gun.root.position.x+=.069*(1-fit)-.32*sweep*fit
+     gun.root.position.z-=.17*peak
+     if(player.faction===3)gun.weapon.scale.setScalar(.79)
+   }
+ }else if(slot===PISTOL){
+   gun.root.position.y+=.056*hip+.006*aim
+   gun.root.position.x*=.82
+   gun.root.position.z+=.159*hip
+   gun.root.rotation.x+=kick*.131
+ }else if(slot===SHOTGUN){
+   const pump=Math.sin(pi*clamp((.71-player.cd)/.42,0,1))
+   gun.hand.position.z+=pump*.135
+   gun.root.rotation.z-=pump*.09
+   gun.root.position.z-=.079
+ }else if(slot===SNIPER){
+   gun.root.position.y-=.062*hip
+   gun.root.position.z-=.08
+ }
  gun.flash.visible=kick>.61
  gun.flash.material.rotation=time*53
 
@@ -664,11 +798,15 @@ function updateHud(){
  $('direction').style.transform='rotate('+arc+'rad)'
  number('pScore',scores[0]);number('rScore',scores[1])
  const t=Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
- number('rounds',rounds)
- number('model',reload?'RELOADING…':'SW9  /  '+factions[player.faction].finish)
+ const melee=slot===MELEE
+ const scoped=slot===SNIPER&&aim>.73&&!player.dead
+ $('scope').hidden=!scoped
+ $('hud').classList.toggle('scoped',scoped)
+ number('rounds',melee?'∞':rounds)
+ number('model',reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
- $('ticks').firstElementChild.style.width=100*rounds/30+'%'
- $('ticks').firstElementChild.style.background=rounds<=6?'#ff715b':'white'
+ $('ticks').firstElementChild.style.width=100*(melee?clamp(1-player.cd/item.delay,0,1):rounds/item.capacity)+'%'
+ $('ticks').firstElementChild.style.background=melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white'
  $('brew').textContent=cooldown?Math.ceil(cooldown)+'s':matchMedia('(pointer:coarse)').matches?'1':'Q'
  $('teaFill').style.width=100*(1-cooldown/12)+'%'
  $('perk').textContent=boost>0?Math.ceil(boost)+'s':(streak%3)+'/3'
@@ -739,7 +877,7 @@ export function tick(dt){
  updateHud()
  if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
- if(!player.dead){renderer.clearDepth();renderer.render(hands,eye)}
+ if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(clock<=0||Math.max(...scores)>=20)finish(scores,tags,deaths)
 }
 function simulate(dt){

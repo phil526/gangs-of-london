@@ -77,6 +77,51 @@ window.sim=()=>{
   }
   console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)')
  }
+ for(let i=0;i<factions.length;i++){
+   start([i,(i+1)%factions.length],i%4)
+   cycleSlot(-1);updateHud()
+   if(slot!==MELEE||$('model').textContent!==signatures[i].name||!$('aim').hidden||!$('reload').hidden)throw Error('Crew slot '+i)
+   if(getComputedStyle($('kit').querySelector('svg')).fill==='none'||$('kit').querySelectorAll('button[aria-pressed=true]').length!==1)throw Error('Selector icons')
+   cycleSlot(1)
+   if(slot!==SW9||$('fire').textContent!=='FIRE'||$('aim').hidden||$('reload').hidden)throw Error('Slot wrap')
+ }
+ {
+   start([4,5],0)
+   const target=actors[3],wait=n=>{for(let k=0;k<n;k++)simulate(.01)}
+   const prepare=(i,d=1.5)=>{
+     for(const a of actors.slice(1))a.dead=99
+     equip(i);wait(32)
+     Object.assign(target,{x:player.x,y:0,z:player.z-d,dead:0,hp:100,duck:0,guard:0})
+     yaw=0;pitch=-.16
+   }
+   prepare(PISTOL);shoot();press()
+   if(!reload||target.hp!==52||rounds!==11)throw Error('Pistol')
+   prepare(SHOTGUN)
+   if(reload||rounds!==6)throw Error('Switch during reload')
+   shoot()
+   if(scores[0]!==1||target.hp||rounds!==5)throw Error('Shotgun scoring')
+   prepare(PISTOL)
+   if(rounds!==11)throw Error('Magazine retention')
+   press();wait(100)
+   if(reload||rounds!==12)throw Error('Reload')
+   keys.aim=1;prepare(SNIPER);wait(30);updateHud()
+   if($('scope').hidden||cam.fov>21)throw Error('Sniper zoom')
+   prepare(SNIPER);shoot()
+   if(target.hp||rounds!==4)throw Error('Sniper hit')
+   equip(PISTOL);equip(SNIPER)
+   if(player.cd<1)throw Error('Slot switch bypassed recovery')
+   prepare(MELEE);updateHud();press();shoot()
+   if(!contactAt||reload||!$('scope').hidden||target.hp!==100)throw Error('Melee timing')
+   time+=.14;human(.01)
+   if(target.hp!==30||contactAt||rounds)throw Error('Melee contact')
+   prepare(MELEE,5);wait(30);shoot();time+=.14;human(.01)
+   if(target.hp!==100)throw Error('Distant melee contact')
+   prepare(MELEE);wait(30);shoot();equip(SNIPER)
+   if(contactAt)throw Error('Stale melee contact')
+   player.dead=.01;simulate(.02)
+   if(slot!==SNIPER||rounds!==5||ammo[SHOTGUN]!==6||reload)throw Error('Kit respawn')
+   console.log('All crew slots, magazine retention, reload, zoom, contact, scoring and respawn verified')
+ }
  // Exercise the same shot selection and timer path used by a live match.
  for(const venue of [0,1]){
    const setup=()=>{

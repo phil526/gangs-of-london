@@ -184,12 +184,13 @@ export function monitor(){
 // sharper impulse and the wrist trails it. All offsets are presentation only.
 export function handMotion(){
  const grip=new T.Vector3(-.09,-.16,-.39),offset=new T.Vector3()
- let last=-Infinity,twist=0,stress=0,index=0
+ let strength=1,last=-Infinity,twist=0,stress=0,index=0
  function reset(){
    last=-Infinity
    twist=stress=index=0
  }
- function kick(now){
+ function kick(now,power=1){
+   strength=power
    // Preserve the tail of the previous movement across closely spaced beats.
    twist*=Math.exp(-14*(now-last))
    twist+=Math.sin(++index*2.4)*.83+.17
@@ -210,7 +211,7 @@ export function handMotion(){
    const tremor=(.0015+.008*pulse)*steady*(1-.75*load)
    const x=tremor*(Math.sin(now*41)+.55*Math.sin(now*57.3))
    const y=tremor*(Math.cos(now*47.3)+.48*Math.sin(now*32))
-   const lift=steady*(snap+.25*follow)
+   const lift=strength*steady*(snap+.25*follow)
    const rock=steady*roll
    gun.root.position.z+=.089*lift
    gun.root.position.y+=.021*lift+.48*y
