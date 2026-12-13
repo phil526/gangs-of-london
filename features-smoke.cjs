@@ -10,8 +10,8 @@ window.step=n=>{
 window.lineup=()=>{
  for(const a of actors)a.cd=99
  player.x=0;player.z=-10;yaw=Math.PI
- for(let i=0;i<205;i++){
-   actors[3].x=0;actors[3].z=-i*.013
+ for(let i=0;i<405;i++){
+   actors[3].x=0;actors[3].z=-i*.008
    simulate(.01)
  }
  damage(player,actors[4],100)
@@ -81,7 +81,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    assert.equal(await p.textContent('#killerCrew'),'ROADMEN')
    await shot('replay40')
    await p.evaluate(()=>step(158))
-   await shot('shot40')
+   await shot('midReplay')
    await p.keyboard.press('Space')
    assert.ok((await p.evaluate(()=>step(0)))[0]>0)
    assert.ok(await p.isHidden('#killcam'))
@@ -102,6 +102,16 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.tap('#board')
    await p.evaluate(()=>step(0))
    assert.deepEqual(await row(0),['0','0','0','0'])
+   await p.tap('#closeScores')
+   await p.evaluate(()=>{lineup();down();step(363)})
+   assert.ok(await p.isVisible('#killcam'))
+   assert.equal(await p.textContent('#killerName'),'Big Gaz')
+   assert.equal(await p.textContent('#killerCrew'),'ROADMEN')
+   assert.equal(await p.textContent('#respawnIn'),'0.3s')
+   await shot('extendedReplay')
+   await p.tap('#skipReplay')
+   assert.deepEqual(await p.evaluate(()=>step(0)),[0,100,false,true,false])
+   assert.ok(await p.isHidden('#killcam'))
    assert.deepEqual(errors,[])
    console.log('Replay render, skip, respawn, touch, phone layouts and rematch passed')
  }finally{await browser.close()}

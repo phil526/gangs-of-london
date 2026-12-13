@@ -4,7 +4,11 @@ import {riflePose,followWrists} from './poses.js'
 
 // A bounded history of the last life. Sample on the simulation clock, not
 // the render clock. The terminal frame is always the exact lethal event.
-const frames=56,interval=1/25
+export const baseRespawn=2.6,extraReplay=2
+export const playerRespawn=baseRespawn+extraReplay
+const duration=playerRespawn-.29 // Let the initial knockdown play first.
+const impact=duration-.37,lookback=impact-.12
+const interval=1/25,frames=Math.ceil(lookback/interval)+3
 const history=Array.from({length:frames},()=>({t:0,people:Array.from({length:6},()=>({}))}))
 const camera=new T.PerspectiveCamera(61,1,.035,180)
 const $=id=>document.getElementById(id)
@@ -32,20 +36,19 @@ export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,s
  if(!source)return
  killer=actors.indexOf(source)
  if(killer<=0){killer=-1;return}
- end=t;start=Math.max(frame(0).t,end-1.82)
+ end=t;start=Math.max(frame(0).t,end-lookback)
  for(let n=count-2;n>=0;n--)if(frame(n).people[killer].dead){start=frame(n+1).t;break}
  const crew=factions[source.faction]
  $('killerName').textContent=crew.names[source.n]
  $('killerCrew').textContent=crew.name
  $('killerCrew').style.color=crew.color
 }
-export function skipReplay(){killer=-1}
 export function replayHUD(dead){
- const show=killer>=0&&dead>0&&dead<=2.31
+ const show=killer>=0&&dead>0&&dead<=duration
  $('hud').classList.toggle('replaying',show)
  $('killcam').hidden=!show
  if(show){
-   $('replayProgress').style.transform='scaleX('+(1-dead/2.31)+')'
+   $('replayProgress').style.transform='scaleX('+(1-dead/duration)+')'
    $('respawnIn').textContent=dead.toFixed(1)+'s'
  }
  return show
@@ -78,14 +81,14 @@ function poseVictim(a,body,left,right,f,fall,now,outside){
 // Only the render pass sees historical positions. The round, scores and
 // respawn clock keep running and no second damage event is generated.
 export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside){
- const elapsed=2.31-actors[0].dead
- const now=mix(start,end,Math.min(1,elapsed/1.94))
+ const elapsed=duration-actors[0].dead
+ const now=mix(start,end,Math.min(1,elapsed/impact))
  let i=0
  while(i<count-2&&frame(i+1).t<now)i++
  const left=frame(i),right=frame(Math.min(i+1,count-1))
  const f=(now-left.t)/Math.max(.00001,right.t-left.t)
  const pose=n=>interpolate(left.people[n],right.people[n],f)
- const from=pose(killer),target=pose(0),fall=T.MathUtils.smoothstep(elapsed,1.94,2.31)
+ const from=pose(killer),target=pose(0),fall=T.MathUtils.smoothstep(elapsed,impact,duration)
  camera.aspect=aspect;camera.updateProjectionMatrix()
  camera.position.set(from.x,from.eye,from.z)
  camera.lookAt(target.x,target.eye-.17-.24*fall,target.z)
@@ -107,7 +110,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
    renderer.clear();renderer.render(scene,camera)
    // Opponents carry the standard model in their own crew colours.
    if(live)live.visible=false
-   const pulse=elapsed>=1.94?Math.exp(-17*(elapsed-1.94)):from.kick
+   const pulse=elapsed>=impact?Math.exp(-17*(elapsed-impact)):from.kick
    const fit=Math.min(1,aspect*1.17)
    gun.root.visible=true
    gun.root.scale.setScalar(fit)
@@ -115,7 +118,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
    gun.root.rotation.set(.079+.082*pulse,.285,-.045)
    gun.weapon.scale.setScalar(1)
    riflePose(gun,0,1,0,0,0,0);followWrists(gun)
-   gun.flash.visible=pulse>.65&&elapsed<2.04
+   gun.flash.visible=pulse>.65&&elapsed<impact+.1
    gun.flash.material.rotation=now*43
    renderer.clearDepth();renderer.render(hands,eye)
  }finally{

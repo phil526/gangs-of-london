@@ -1,4 +1,4 @@
-import {capture,drawReplay,resetReplay,replayHUD} from './replay.js'
+import {capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {setupScores,recordKill,refreshScores} from './scores.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
@@ -373,6 +373,13 @@ export function press(){
    if(!reloadSound(1.36/item.load))tone(260,70,.14,.18,'triangle')
  }
 }
+export function skipReplay(){
+ if($('killcam').hidden)return
+ resetReplay()
+ // Keep the original respawn delay if the player skips early. A late skip
+ // returns control on the next simulation step through the usual spawn path.
+ player.dead=Math.max(Number.EPSILON,player.dead-extraReplay)
+}
 function damage(a,b,value){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
@@ -395,7 +402,7 @@ function damage(a,b,value){
  recordKill(a,b)
  tagged(a)
  if(b!==player)startFall(b,a,free)
- b.dead=2.6;b.marker.visible=false
+ b.dead=b===player?playerRespawn:baseRespawn;b.marker.visible=false
  if(!stash)scores[a.team]=Math.min(20,scores[a.team]+(a===player&&rush>0?2:1))
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
  feed.unshift({html:'<div>'+label(a)+' &nbsp;›&nbsp; '+label(b)+'</div>',t:time+4})
@@ -942,7 +949,7 @@ function simulate(dt){
    a.dead-=dt
    if(a!==player)fall(a)
    else{
-     const t=T.MathUtils.smoothstep(2.6-a.dead,0,.76)
+     const t=T.MathUtils.smoothstep(playerRespawn-a.dead,0,.76)
      cam.position.y=player.y+.245+(1-t)*(eyeHeight(player)-player.y-.245)
      const settle=Math.sin(pi*t)*Math.sin(6*t)
      cam.rotation.set(pitch*(1-t)+.135*t-.13*settle,yaw+vitals.side*.13*t,vitals.side*(.87*t+.176*settle))

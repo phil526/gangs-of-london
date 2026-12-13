@@ -1,4 +1,4 @@
-# Gangs of London 1.21.0
+# Gangs of London 1.21.1
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
@@ -10,7 +10,7 @@ Select **Play Now → Trafalgar Square**, then pick your crew and rivals. The ne
 
 Press **Select** on a standard gamepad (Back or View on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The six player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
-In both modes, **Kill Cam** shows the last moments of your life from the opponent’s viewpoint during the usual 2.6-second respawn. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **Space** or tap **Skip** to dismiss it. This leaves the respawn timer unchanged.
+In both modes, **Kill Cam** shows 4.3 seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
 
 ## Killstreaks in 1.20
 

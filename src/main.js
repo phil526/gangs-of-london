@@ -1,4 +1,3 @@
-import {skipReplay} from './replay.js'
 import {toggleScores,scoreboard,scoresOpen,pollSelect} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
@@ -6,7 +5,7 @@ import {syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {ESTATE} from './estate.js'
 import {stationName} from './tube-art.js'
 import {factions} from './factions.js'
-import {init,start,tick,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
