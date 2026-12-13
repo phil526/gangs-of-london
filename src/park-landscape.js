@@ -40,8 +40,24 @@ function lawn(root){
      }
      line(0,width+.37,'#667444');line(0,width+.21,'#dcd0a4');line(0,width,'#cab087')
      line(0,width-.31,'#e1ca9f')
+     // Small clusters of fallen leaves collect on the gravel margins.
+     for(let k=0;k<32;k++){
+       const t=noise(k+57),a=curve.getPoint(t),b=curve.getTangent(t)
+       const offset=(k%2?1:-1)*(width*.5-.19)
+       c.save();c.translate(a.x+offset*b.z,a.z-offset*b.x)
+       for(let j=0;j<6;j++){
+         const q=6*k+j,r=noise(7*q)
+         c.fillStyle=['#846234b9','#bf7432b5','#e9a635c5','#846d33cb'][j%4]
+         c.beginPath();c.ellipse(.93*noise(q)-.47,.82*noise(q+3)-.41,.052,.063+.092*r,3.6*r,0,tau);c.fill()
+       }
+       c.restore()
+     }
      if(points!==walk)continue
      line(.99,2.72,'#b76e4f')
+     for(const x of [.37,1.61]){
+       line(x,.45,'#863e3125')
+       line(x-.04,.134,'#71322223')
+     }
      for(const x of [-.24,2.23])line(x,.078,'#f7dfa9')
      c.setLineDash([.71,1.09]);line(1,.072,'#f7dfa9');c.setLineDash([])
      for(const t of [.199,.38,.61,.801]){
@@ -65,13 +81,25 @@ function lawn(root){
  return map
 }
 function blades(){
- const map=paint(384,384,c=>{
+ const map=paint(384,384,(c,w,h)=>{
    c.fillStyle='#969696';c.fillRect(0,0,384,384)
    for(let j=0;j<11500;j++){
      const x=Math.random()*384,y=Math.random()*384,d=1+Math.random()*8
      c.fillStyle=['#40404088','#e3e3e3ac','#96969688','#27272770'][j%4]
      c.beginPath();c.moveTo(x,y);c.lineTo(x+2,y);c.lineTo(x-4+Math.random()*8,y-d);c.fill()
    }
+   // Pack the path aggregate into the unused green channel. Its individual
+   // stones are smaller than the grass blades at the same world scale.
+   const gravel=c.getImageData(0,0,w,h),pixels=gravel.data
+   let seed=179
+   const random=()=>((seed=seed*16807%2147483647)/2147483647)
+   for(let i=1;i<pixels.length;i+=4){
+     const edge=i>=4*w?pixels[i-4*w]:154
+     const grain=154+91*(random()-.5)
+     pixels[i]=.24*edge+.76*grain
+     if(random()<.023)pixels[i]=random()<.5?68:222
+   }
+   c.putImageData(gravel,0,0)
  })
  map.wrapS=map.wrapT=T.RepeatWrapping
  return map
@@ -259,8 +287,9 @@ export function landscape(stage,root){
          shader.fragmentShader='uniform sampler2D blades;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
            #include <map_fragment>
            float lawn=smoothstep(.015,.087,diffuseColor.g-diffuseColor.r);
-           float blade=texture2D(blades,vMapUv*vec2(16.,32.)).r;
-           diffuseColor.rgb*=mix(.95+.15*blade,.66+blade*1.07,lawn);
+           vec2 detail=texture2D(blades,vMapUv*vec2(16.,32.)).rg;
+           float gravel=.57+1.29*detail.g;
+           diffuseColor.rgb*=mix(gravel,.66+detail.r*1.07,lawn);
          `)
        }
      }

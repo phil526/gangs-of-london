@@ -24,7 +24,7 @@ export function highlights(actors){
  function record(t,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim){
    const people=actors.map(sample)
    if(people[0])Object.assign(people[0],{heading:yaw+Math.PI,y:actors[0].y+altitude,phase:pace,motion:walk,run,duck:low,look:pitch,kick})
-   const snap={t,people,pitch,walk,run,pace,low,carrier:actors.indexOf(stash?.carrier)}
+   const snap={t,people,pitch,walk,run,pace,low,carrier:actors.indexOf(stash?.carrier),age:stash?.age,origin:stash?.origin}
    // Multiple eliminations can happen within a single simulation step.
    if(recent.at(-1)?.t===t)recent.pop()
    recent.push(snap);next=t+1/30
@@ -81,7 +81,7 @@ function poseBot(char,left,right,f,body,t){
    knees[k].rotation.x=j(i+2)
    feet[k].rotation.set(j(i+3),0,j(i+4))
  }
- char.lod(4,0,body.motion,body.phase,body.focus,body.look,body.kick,0,body.duck,body.run,t)
+ char.lod(4,0,body.motion,body.phase,body.focus,body.look,body.kick,0,body.duck,body.run,t,null,body.carry)
 }
 
 // Begin on the MVP, then cut to the reverse angle for the decisive moment.
@@ -125,7 +125,10 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
  for(const a of actors){resetPose(a);a.marker.visible=false}
  const visible=scene.children.filter(o=>o.visible&&o!==stage)
  for(const o of visible)o.visible=false
- if(stashView){stashView.root.visible=true;stashView.marker.visible=false}
+ if(stashView){
+   stashView.root.visible=true
+   stashView.shade.visible=stashView.marker.visible=false
+ }
  return {
    close(){
      blood?.clear()
@@ -148,6 +151,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        const body={heading:l.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f}
        for(const key of ['x','y','z','motion','phase','duck','run','focus','look','kick'])body[key]=mix(l[key],r[key],f)
        body.kick*=Math.exp(-after*12)
+       body.carry=i===left.carrier?ease(left.age+t-left.t,0,.42):0
        root.position.set(body.x,body.y,body.z);root.rotation.set(0,body.heading,0)
        if(i)poseBot(char,l,r,f,body,t+after)
        else posePlayer(a,body,left,right,f,0,t+after,outside,stage.userData.shadowTime)
@@ -172,10 +176,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
      if(stashView){
        const b=bodies[left.carrier],bag=stashView.bag
        bag.visible=!!b
-       if(b){
-         bag.position.set(b.x-.39*Math.sin(b.heading),b.y+.8-.38*b.duck,b.z-.39*Math.cos(b.heading))
-         bag.rotation.y=b.heading
-       }
+       if(b)stashView.carry(actors[left.carrier].char,b,t,left.age+t-left.t,left.origin)
      }
      // Don't let passers-by cover the lens.
      for(const a of actors){

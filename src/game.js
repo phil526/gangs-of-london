@@ -21,6 +21,7 @@ import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
 import {isStash,HYDE_PARK,WESTFIELD} from './venues.js'
 import {hydePark} from './hyde-park.js'
 import {westfield} from './westfield.js'
+import {parkingEffects,carSurface} from './parking.js'
 import {DECK,isRamp,deckHeight,deckBarriers,deckStep,deckLimit,linkRamps,debrisHeight} from './decks.js'
 import {stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
@@ -95,7 +96,7 @@ function pop(vol){
  g.gain.value=vol*settings.volume*settings.effectsVolume/10000;g.gain.exponentialRampToValueAtTime(.0001,t+.18)
  s.connect(f).connect(g).connect(ac.destination);s.start();tone(165,39,.17,vol*.67)
 }
-let radius=15,gridWidth=29,stash=null,stashView
+let radius=15,gridWidth=29,stash=null,stashView,parking
 function free(x,z,upper=false){
  if(active===WESTFIELD&&(upper?Math.abs(z)>=40:isRamp(x,z)))return false
  return Math.abs(x)<radius-.25&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
@@ -120,8 +121,9 @@ function sight(a,b,eye=eyeHeight(a)){
  const other=eyeHeight(b)
  return !gadgets.blocks(a,b,eye,other)&&wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(other-eye)/r,eye)>r
 }
-function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
+function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false,contact=null){
  let max=active===WESTFIELD?deckLimit(a,dx,dz,dy,eyeY):active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
+ let parked,vehicleAt
  if(!active&&dy){
    const t=((dy>0?4.2:4.84)-eyeY)/dy
    if(t>0&&Math.abs(a.z+dz*t)<1.95&&Math.abs(a.x+dx*t)<7.5)max=t
@@ -133,6 +135,11 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
  if(enter>exit||enter>=max)continue
  const base=b.deck===1?DECK:0
  if(base&&eyeY+dy*enter<base)continue
+ if(b.vehicle){
+   const at=carSurface(b.vehicle,a,dx,dz,dy,eyeY,enter,exit)
+   if(at<max){max=vehicleAt=at;parked=b.vehicle}
+   continue
+ }
  if(shot&&b.car&&eyeY+dy*enter>base+1.04){
    // The narrower upper body is recessed from the bumper.
    const u=(b.z-.13-a.z)/(dz||.00001)
@@ -145,6 +152,7 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
  if(eyeY+dy*enter<=b.h)max=enter
  else if(dy<0&&eyeY+dy*exit<=b.h)max=Math.min(max,(b.h-eyeY)/dy)
  }
+ if(contact)contact.vehicle=vehicleAt===max?parked:null
  return max
 }
 // Reuse the queue for all agents. Choose the furthest clear point on the
@@ -334,6 +342,7 @@ function setMap(index){
    stage.userData.afterBake?.()
    if(index!==2)districtLighting(stage,effects.lights,index,blockers)
    const data=stage.userData,animate=data.animate
+   if(index===WESTFIELD)data.parking=parkingEffects(stage)
    data.damage=surfaceDamage(stage)
    data.animate=t=>{animate?.(t);data.damage.update(t)}
    const destructibles=breakables(stage)
@@ -371,6 +380,8 @@ function navigation(){
 export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false){
  if(!continuing)series=newSeries(rules)
  setMap(map)
+ parking=maps[active].stage.userData.parking
+ parking?.reset()
  props.reset();navigation()
  effects.clear();blood.clear();gadgets.clear();bolt.clear()
  maps[active].stage.userData.damage?.reset()
@@ -528,7 +539,7 @@ function damage(a,b,value){
    if(!b.cover&&!b.riding&&!b.flank)b.startle=.42
  }
  if(b.hp)return
- if(b===player)capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a)
+ if(b===player)capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a,stash)
  recordKill(a,b)
  tagged(a)
  if(b!==player){
@@ -580,6 +591,7 @@ function trail(from,to){
 function propHit(source,eye,dx,dy,dz,limit){
  const hit=props.strike(source,eye,dx,dy,dz,limit)
  if(!hit)return null
+ parking?.trigger(hit.vehicle,time)
  const volume=.36/(1+dist(player,hit.hit)*.115)
  const recorded=breakSound(hit)
  if(hit.kind==='glass'||hit.kind==='cup'){
@@ -596,7 +608,9 @@ function propHit(source,eye,dx,dy,dz,limit){
 // Resolve one sample of an arcade attack. The first obstacle wins, including
 // destructible panels. A single swing can tag just one opponent.
 function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0){
- let closest=Math.min(limit,wall(source,dx,dz,dy,height,true),dy<0?-height/dy:95),victim
+ const surface=parking?{}:null
+ const obstruction=wall(source,dx,dz,dy,height,true,surface)
+ let closest=Math.min(limit,obstruction,dy<0?-height/dy:95),victim
  for(const a of actors){
    if(a.team===player.team||a.dead)continue
    const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z,y=height+dy*d-a.y
@@ -607,6 +621,7 @@ function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0){
  }
  const prop=propHit(source,height,dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
+ else if(!victim&&closest===obstruction)parking?.trigger(surface.vehicle,time)
  return {victim,prop,closest,contact:closest<limit}
 }
 function trace(angle,elevation,primary,melee=false){
@@ -715,9 +730,11 @@ function bot(a,dt){
  if(!good){to.x+=rand()*2-1;to.y+=rand()*2-1;to.z+=rand()*2-1}
  const range=Math.max(.01,dist(a,to)),ax=(to.x-a.x)/range,az=(to.z-a.z)/range
  const ay=(to.y-eyeHeight(a))/range
- const limit=wall(a,ax,az,ay,eyeHeight(a),true)
+ const surface=parking?{}:null
+ const limit=wall(a,ax,az,ay,eyeHeight(a),true,surface)
  const reach=Math.min(limit,good?range:range+6)
  const prop=propHit(a,eyeHeight(a),ax,ay,az,reach)
+ if(!prop&&limit===reach)parking?.trigger(surface.vehicle,time)
  if(prop){to=prop.hit;good=false}
  else if(!good||limit<range){good=false;to.set(a.x+ax*reach,eyeHeight(a)+ay*reach,a.z+az*reach)}
  const origin=new T.Vector3(a.x+x*.73,eyeHeight(a)-.16,a.z+z*.73)
@@ -774,7 +791,10 @@ function bot(a,dt){
  const forward=(stepX*sin+stepZ*cos)/Math.max(.001,distance)
  a.strideX+=(right-a.strideX)*ease
  a.strideZ+=(forward-a.strideZ)*ease
- a.phase+=distance*2*pi/(1.66+.58*a.motion+.46*a.running)
+ const carrying=stash?.carrier===a
+ const weight=carrying?T.MathUtils.smoothstep(stash.age,0,.42):0
+ const hoist=carrying?Math.sin(pi*clamp(stash.age/.5,0,1)):0
+ a.phase+=distance*2*pi/(1.66+.58*a.motion+.46*a.running-.22*weight)
  a.pulse*=Math.exp(-dt*14)
  a.focus+=((visible&&d<30?1:0)-a.focus)*(1-Math.exp(-dt*10))
  a.look+=(clamp(Math.atan2(eyeHeight(target)-eyeHeight(a)-.11,d),-.78,.78)-a.look)*ease
@@ -782,14 +802,16 @@ function bot(a,dt){
  const bounce=(.01+.026*Math.cos(2*a.phase))*power
  const crouch=a.duck,sprint=a.running
  p.position.y=.878+bounce*(1+sprint*.64)-.012*(1-power)+Math.sin(time*2.8+a.n)*.006-.423*crouch
- p.position.z=-.114*crouch
+ // Sink into the pickup, then shorten the stride under the load.
+ p.position.y-=.147*hoist+weight*power*(.035+.018*Math.cos(2*a.phase-.45))
+ p.position.z=-.114*crouch-.048*hoist
  // Opposite contacts on a distance-driven stride. Solve the knee for the
  // height of each ankle and compensate at the foot to avoid toe sliding.
  for(let k=0;k<2;k++){
    const side=k?1:-1,cycle=a.phase+k*pi
    const swing=Math.max(0,-Math.cos(cycle))
-   const lift=swing*swing*(.182+.101*sprint)*power*(1-.62*crouch)
-   const length=(.329+.066*sprint)*Math.sin(cycle)*Math.sqrt(power)*(1-.43*crouch)
+   const lift=swing*swing*(.182+.101*sprint+.028*weight)*power*(1-.62*crouch)
+   const length=(.329+.066*sprint-.035*weight)*Math.sin(cycle)*Math.sqrt(power)*(1-.43*crouch)
    const fore=length*a.strideZ+side*.23*crouch
    const lateral=length*a.strideX+side*(.061+crouch*.071)
    const footZ=a.z+fore*cos-lateral*sin
@@ -810,7 +832,10 @@ function bot(a,dt){
  p.rotation.x=.075+.145*power+.198*sprint+.47*crouch-.25*Math.sin(pi*a.flinch/.19)+.051*Math.sin(2*a.phase)*sprint
  p.rotation.y=-.246+step*(.185+.088*sprint)*power*(1-.59*a.focus)+a.pulse*.05
  p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank+step*.056*sprint,-.31,.31)
- p.position.x=0
+ p.position.x=.016*weight*power*step
+ p.rotation.x+=.33*hoist+weight*(.063+.067*power+.034*Math.sin(a.phase*2-.35))
+ p.rotation.y+=.14*hoist+weight*(.087-.134*step*power)
+ p.rotation.z+=weight*(.073+.062*Math.sin(a.phase-.7)*power)-.17*hoist
  if(stunned){p.rotation.z=.15*Math.sin(8*time+a.n);p.rotation.x+=.25}
  if(a.flinch>0){
    const jolt=Math.sin(pi*a.flinch/.19)
@@ -820,7 +845,7 @@ function bot(a,dt){
    p.position.x=a.reactionX*.089*jolt
    p.position.z+=a.reactionZ*.112*jolt
  }
- a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time)
+ a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,null,weight)
 }
 function fall(a){
  animateFall(a,dist(a,player),time)
@@ -904,6 +929,11 @@ function human(dt){
  const idleY=Math.sin(time*2.6)*.002
  cam.position.set(player.x,1.59+player.y+altitude-low*.61+bobY+idleY-.091*drop,player.z)
  cam.rotation.set(pitch-drop*.024,yaw,-tilt*.019+side*.29+low*.052)
+ if(stash?.carrier===player){
+   const lift=Math.sin(pi*clamp(stash.age/.5,0,1))
+   cam.position.y-=.084*lift+.012*run*Math.cos(bob-.55)
+   cam.rotation.z+=.017*lift+.006*run*Math.sin(pace-.5)
+ }
  cam.rotation.z+=vitals.tilt*.058
  cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
  cam.position.y+=vitals.sway*.61
@@ -1098,8 +1128,8 @@ function drawRadar(){
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
  const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
  const park=player.x>8&&player.z>=-14&&player.z<=10?'PLAYGROUND':player.x<-12?'SERPENTINE':Math.abs(player.z)<12?'BANDSTAND':player.z>0?'SOUTH GATE':'NORTH GATE'
- const parking=isRamp(player.x,player.z)?'RAMP':player.upper?'P2   /   ROOF':'P1   /   LOWER'
- map.font='bold 17px B';map.fillText(active===HYDE_PARK?park:active===WESTFIELD?parking:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ const floorLabel=isRamp(player.x,player.z)?'RAMP':player.upper?'P2   /   ROOF':'P1   /   LOWER'
+ map.font='bold 17px B';map.fillText(active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.
@@ -1121,7 +1151,8 @@ export function tick(dt){
  simulate(dt/count)
  if(matchOver())break
  }
- mixMatch(yaw,time)
+ parking?.update(time,settings.flicker)
+ mixMatch(yaw,time,parking?.alarms)
  const environment=maps[active].stage.userData
  environment.flicker=settings.flicker
  environment.animate?.(time)
@@ -1135,12 +1166,13 @@ export function tick(dt){
  }
  updateHud()
  if(!$('killcam').hidden){
-   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null)
+   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null)
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver()){
    effects.clear();blood.clear();gadgets.clear();bolt.clear();props.fx.reset()
+   parking?.reset()
    film.objective(stash)
    if(!series.record(scores)){
      finish(scores,tags,deaths,stash,bestStreak,null,series)
@@ -1183,7 +1215,7 @@ function simulate(dt){
  if(a===player)human(dt);else bot(a,dt)
  if(Math.max(...scores)>=series.target)break
  }
- capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick)
+ capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,null,stash)
  if(stash){
    stash.step(dt,clock)
    if(stash.winner!==null)scores[stash.winner]=1

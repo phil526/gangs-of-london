@@ -27,13 +27,15 @@ export function recordReplayHit(source,victim,height,t){
  if(hits.length===32)hits.shift()
  hits.push({source,t,x:victim.x,y:height,z:victim.z,dx:source.x-victim.x,dz:source.z-victim.z})
 }
-export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,source=null){
+export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,source=null,stash=null){
  if(!source&&(actors[0].dead||t<next))return
  const snap=history[head]
- snap.t=t
+ snap.t=t;snap.carrier=actors.indexOf(stash?.carrier)
+ snap.age=stash?.age;snap.origin=stash?.origin
  for(let i=0;i<actors.length;i++){
    const a=actors[i],o=snap.people[i]
    o.x=a.x;o.y=a.y+(i?0:altitude);o.z=a.z;o.eye=eye(a)
+   o.motion=i?a.motion:walk;o.phase=i?a.phase:pace
    o.heading=i?a.char.a.rotation.y:yaw+Math.PI
    o.dead=!!a.dead;o.kick=i?a.pulse:shot
  }
@@ -74,26 +76,33 @@ function interpolate(a,b,f){
 export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime){
  const {char}=a,{p,legs,knees,feet}=char
  const prop=key=>mix(left[key],right[key],f)
+ const weight=(body.carry||0)*(1-fall)
  const pace=prop('pace'),walk=prop('walk'),run=prop('run'),low=prop('low')
  char.a.position.set(body.x,body.y,body.z)
  char.a.rotation.set(0,body.heading,0)
  p.position.set(0,.89-.42*low-.51*fall+.022*Math.cos(pace*2)*walk,-.09*low)
  p.rotation.set(.086+.27*run+.5*low-.73*fall,-.25,.39*fall)
+ if(weight){
+   p.position.y-=weight*walk*(.04+.022*Math.cos(2*pace-.48))
+   p.rotation.x+=weight*(.09+.25*run+.027*Math.sin(pace*2))
+   p.rotation.y+=weight*(.08+.106*Math.sin(pace)*walk)
+   p.rotation.z+=weight*(.068+.074*Math.sin(pace-.6)*walk)
+ }
  for(let i=0;i<2;i++){
    const step=Math.sin(pace+i*Math.PI)*walk
-   const bend=.22+.51*Math.abs(step)+low+.92*fall
+   const bend=.22+.51*Math.abs(step)+low+.92*fall+.17*weight*walk
    legs[i].position.y=p.position.y
    legs[i].rotation.set(-.5*bend+.54*step,0,(i?1:-1)*(.1+.27*fall))
    knees[i].rotation.x=bend
    feet[i].rotation.x=-legs[i].rotation.x-bend
  }
- char.lod(4,0,walk,pace,1,prop('pitch'),body.kick,fall,low,run,now)
+ char.lod(4,0,walk,pace,1,prop('pitch'),body.kick,fall,low,run,now,null,weight)
  char.project(char,outside,false,a.upper,shadowTime)
 }
 
 // Only the render pass sees historical positions. The round, scores and
 // respawn clock keep running and no second damage event is generated.
-export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside,blood){
+export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside,blood,stashView=null){
  const elapsed=duration-actors[0].dead
  const now=mix(start,end,Math.min(1,elapsed/impact))
  let i=0
@@ -117,8 +126,18 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
      if(n&&a.dead)continue
      saved.push([a,root.position.clone(),root.rotation.clone(),a.marker.visible])
      root.visible=true;a.marker.visible=false
+     const carrier=stashView&&n===left.carrier
+     const age=carrier?left.age+now-left.t:0
+     if(carrier)body.carry=T.MathUtils.smoothstep(age,0,.42)
      if(!n)posePlayer(victim,body,left,right,f,fall,now,outside,stage.userData.shadowTime)
      else{root.position.set(body.x,body.y,body.z);root.rotation.y=body.heading}
+     if(carrier){
+       body.phase=mix(left.people[n].phase,right.people[n].phase,f)
+       body.motion=mix(left.people[n].motion,right.people[n].motion,f)
+       stashView.root.visible=stashView.bag.visible=true
+       stashView.marker.visible=stashView.shade.visible=false
+       stashView.carry(a.char,body,now,age,left.origin)
+     }
    }
    blood?.replay(hits,elapsed)
    renderer.clear();renderer.render(scene,camera)

@@ -4,6 +4,7 @@ import {shadowDrift} from './sky.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
 import {DECK,isRamp} from './decks.js'
+import {bindTraffic,deckWear,westfieldRelief} from './westfield-surfaces.js'
 import * as T from 'three'
 
 // Keep depth for the architecture and actors. The foreground has its own
@@ -299,13 +300,18 @@ const deckLighting=`
  if(abs(relativeHeight)<.045&&surface.y>.9){
    vec3 grit=texture2D(wear,districtPos.xz*vec2(.17,.32)).rgb;
    float finish=.27+.73*smoothstep(.19,.78,grit.r*.7+grit.b*.3);
+   ${deckWear}
    float fresnel=pow(1.-abs(sight.y),3.);
    if(cover>0.){
      // Project a reflected view ray onto the light fittings. Smear the
      // reflection in worn concrete instead of drawing a second sharp lamp.
-     vec2 hit=districtPos.xz-sight.xz*(3.65/max(.12,sight.y))+.58*(grit.gb-.5);
+     vec2 hit=districtPos.xz-sight.xz*(3.65/max(.12,sight.y))+.37*(grit.gb-.5);
      vec3 glare=texture2D(tubeMap,.5+hit/${contactUV}).rgb;
-     outgoingLight+=glare*glare*finish*(.12+.36*fresnel)*groundAO*cover;
+     // The tubes run east-west at 5 m intervals. Keep the bright core
+     // on the polished patches, with a broad halo on rougher concrete.
+     float strip=abs(fract(hit.y*.2+.5)-.5)*5.;
+     float core=1.-smoothstep(.03,.39,strip);
+     outgoingLight+=glare*glare*finish*(.1+.33*fresnel+core*(.21+.55*fresnel))*groundAO*cover;
    }else{
      float glint=pow(max(0.,dot(reflect(-sight,surface),keyDirection)),23.);
      vec3 tint=localHour<.5?vec3(.52,.62,.71):localHour<1.5?vec3(.82,.28,.09):vec3(.11,.17,.26);
@@ -347,6 +353,7 @@ export function districtLighting(stage,lights,venue,walls){
        shader.fragmentShader='uniform sampler2D poolMap; uniform float localHour; uniform vec3 keyDirection;\n'+shader.fragmentShader
      }
      if(carPark){
+       bindTraffic(shader)
        shader.uniforms.upperContact={value:upperContact}
        shader.uniforms.tubeMap={value:tubes?.map??null}
        shader.fragmentShader='uniform sampler2D tubeMap,upperContact;\n'+shader.fragmentShader
@@ -438,7 +445,8 @@ export function districtLighting(stage,lights,venue,walls){
        float spark=impactGlow.w/(1.+6.*dot(di,di));
        outgoingLight+=(vec3(1.,.42,.085)*flare+vec3(1.,.64,.29)*spark)*(.29+outgoingLight);
        #include <opaque_fragment>`)
-     addRelief(shader,mat.map?.name)
+     if(carPark)westfieldRelief(shader,mat.map?.name)
+     else addRelief(shader,mat.map?.name)
      if(floors.has(mat))reflectiveFloor(shader,venue===0)
    }
  }

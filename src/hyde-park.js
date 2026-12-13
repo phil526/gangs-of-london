@@ -1,6 +1,7 @@
 // Hyde Park, from the Rose Garden and Bandstand to the Serpentine.
 import * as T from 'three'
-import {box,orb,sign,group,batch,pi,blockers} from './world.js'
+import {box,orb,sign,group,batch,pi,blockers,paint} from './world.js'
+import {plank} from './timber.js'
 import {daylight} from './sky.js'
 import {wind} from './landmarks.js'
 import {fixture} from './streetlights.js'
@@ -23,9 +24,8 @@ function bench(root,x,z,angle,loose){
  if(loose)fragile(p,'chair',[w,d,1.13])
  else wall(x,z,w,d,1.13)
  for(let j=0;j<5;j++){
-   const timber=[0xb8733c,0xcf8f4d,0xb56f38][j%3]
-   box(p,0,.491+.019*Math.cos(j*1.65),.291-.123*j,2.66,.064,.111,timber)
-   box(p,0,.61+.114*j,-.221-.027*j,2.66,.099,.059,timber).rotation.x=-.23
+   plank(p,0,.491+.019*Math.cos(j*1.65),.291-.123*j,2.66,.064,.111,j)
+   plank(p,0,.61+.114*j,-.221-.027*j,2.66,.099,.059,j+2).rotation.x=-.23
  }
  box(p,0,.953,-.275,.394,.077,.019,gold).rotation.x=-.23
  box(p,0,.958,-.264,.306,.015,.007,iron).rotation.x=-.23
@@ -58,10 +58,34 @@ function lantern(stage,root,x,z){
 // Raised octagonal stage, scalloped timber valance and a seamed copper roof.
 function bandstand(stage,root){
  const x=-2.5,p=at(root,x,0)
+ // Align the folded seams with the eight roof faces. Rain washes the
+ // verdigris into narrow streaks below the joints and along the eaves.
+ const copper=paint(768,192,(c,w,h)=>{
+   c.fillStyle='#dddcd5';c.fillRect(0,0,w,h)
+   let seed=711
+   const random=()=>((seed=seed*16807%2147483647)/2147483647)
+   for(let j=0;j<1300;j++){
+     const y=random()*h
+     c.fillStyle=['#39372927','#97e7d231','#efffe640'][j%3]
+     c.fillRect(random()*w,y,1+random()**3*7,random()*64-28)
+   }
+   for(let j=0;j<w;j+=32){
+     c.fillStyle='#142d3699';c.fillRect(j,0,1.8,h)
+     c.fillStyle='#d8fff2a9';c.fillRect(j+2,0,1.7,h)
+   }
+   const runoff=c.createLinearGradient(0,0,0,h)
+   runoff.addColorStop(0,'#172c35a0');runoff.addColorStop(.2,'#dcfff500')
+   runoff.addColorStop(.86,'#adfffb17');runoff.addColorStop(1,'#e8ffbc88')
+   c.fillStyle=runoff;c.fillRect(0,0,w,h)
+ })
+ copper.name='bandstand copper'
  const ring=(y,r,h,col,r2=r)=>box(p,0,y,0,1,1,1,col,new T.CylinderGeometry(r2,r,h,8,pi/8))
  for(const [y,r,h,c] of [[.121,3.72,.242,stone],[.312,3.54,.157,cream],[.657,3.42,.548,green],[.94,3.62,.121,stone],[1.023,3.53,.087,cream],[4.445,3.73,.216,green],[4.59,4.27,.15,cream],[4.701,4.33,.079,iron]])ring(y,r,h,c)
  for(const [w,d] of [[6.91,3.16],[5.76,5.76],[3.16,6.91]])wall(x,0,w,d,1.09)
- for(const [y,r,h,r2,c] of [[5.034,4.33,.629,2.64,mint],[5.813,2.64,.932,1.19,0x357968],[6.33,1.25,.111,1.25,cream],[6.713,1.094,.662,1.094,green],[7.335,1.34,.62,.286,mint]])ring(y,r,h,c,r2)
+ for(const [y,r,h,r2,c] of [[5.034,4.33,.629,2.64,mint],[5.813,2.64,.932,1.19,0x357968],[6.33,1.25,.111,1.25,cream],[6.713,1.094,.662,1.094,green],[7.335,1.34,.62,.286,mint]]){
+   const finish=r2===r?c:new T.MeshLambertMaterial({map:copper,color:new T.Color(c).multiplyScalar(1.45)})
+   ring(y,r,h,finish,r2)
+ }
  for(let i=0;i<8;i++){
    const b=at(p,0,0,i*pi/4)
    box(b,0,.679,3.16,2.286,.329,.066,mint)
@@ -143,7 +167,7 @@ function kiosk(root,x,z,s){
    const q=at(p,0,0,f<0?pi:0)
    box(q,0,1.858,1.589,3.933,1.627,.113,0x1a302c)
    for(let i=0;i<2;i++){
-     box(q,0,1.428+i*.471,1.652,3.856,.076,.198,0xab6947)
+     plank(q,0,1.428+i*.471,1.652,3.856,.076,.198,i+1)
      for(let j=-6;j<=6;j++){
        const X=.278*j,Y=1.604+i*.471
        cyl(q,X,Y,1.663,.191,.313,.194,[cream,0x93633c,mint,0xdbaa5d][(j+i+6)%4])

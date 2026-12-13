@@ -93,7 +93,10 @@ window.sim=()=>{
    Object.assign(second,home);stash.step(.01,clock)
    Object.assign(second,venue===WESTFIELD?{x:14,z:29,y:DECK/2}:{x:0,z:14})
    damage(guard,second,100);stash.step(.01,clock);updateHud()
-   check(stash.drop&&Math.abs(stashView.bag.position.y-(second.y+.09))<.01,'floating bag')
+   check(stash.drop&&stashView.bag.position.y>second.y+.72,'start of bag fall')
+   stash.step(.86,clock);updateHud()
+   check(Math.abs(stashView.bag.position.y-(second.y+.022))<.006,'floating bag')
+   if(venue===WESTFIELD)check(Math.abs(stashView.bag.rotation.x-Math.atan(DECK/22))<.001,'bag slope')
    stash.step(12,clock)
    check(!stash.carrier&&!stash.drop,'timed reset')
    const last=actors[raid*teamSize+2]
@@ -104,17 +107,53 @@ window.sim=()=>{
    check(matchOver()&&stash.winner===1-raid&&scores[1-raid]===1,'timeout defence')
    begin()
    if(!defend){
+     // Check the animation against the moving pelvis in local coordinates.
+     const courier=actors[1],local=new T.Vector3(),bag=stashView.bag
+     for(const a of actors)if(a!==courier)a.dead=90
+     Object.assign(courier,home)
+     courier.char.a.position.set(home.x,courier.y,home.z)
+     stash.step(.01,clock);updateHud()
+     check(stash.carrier===courier&&dist(bag.position,home)<.01,'visible pickup')
+     let minimum=2,maximum=-2,lean=0,frames=0
+     for(let i=0;i<130;i++){
+       simulate(.02);updateHud()
+       check(stash.carrier===courier&&bag.visible&&!stashView.shade.visible,'missing held bag')
+       if(i<30)continue
+       const spine=courier.char.p
+       local.copy(bag.position);spine.worldToLocal(local)
+       check(local.z<-.29&&local.z>-.42&&Math.abs(local.x)<.09,'carry offset')
+       check(local.y>.009&&local.y<.12,'bag height')
+       minimum=Math.min(minimum,local.y);maximum=Math.max(maximum,local.y)
+       lean+=spine.rotation.x;frames++
+     }
+     check(maximum-minimum>.045&&lean/frames>.45,'stride and weight transfer')
+     begin()
      // Let both squads leave their gates before the fifth opponent tags us.
      for(const a of actors)a.cd=99
      for(let i=0;i<120;i++)simulate(.05)
      check(actors.slice(1).every(a=>Math.abs(a.z)<41.5),'opening routes')
      const killer=actors[9]
+     Object.assign(player,home)
+     for(let i=0;i<24;i++)simulate(.05)
+     check(stash.carrier===player,'carrier before replay')
      damage(killer,player,100)
      for(let i=0;i<450;i++){
        simulate(.01)
        if(i===49||i===449){
          updateHud()
          check(!$('killcam').hidden&&$('killerName').textContent===names[1][4],'kill cam')
+         if(i===449){
+           // Inspect the historical pose at render time, before live play resumes.
+           let seen=false
+           const inspect={clear(){},clearDepth(){},render(world){
+             if(world!==scene)return
+             local.copy(bag.position);player.char.p.worldToLocal(local)
+             seen=stashView.root.visible&&bag.visible&&!stashView.marker.visible&&
+               !stashView.shade.visible&&local.z<-.29&&local.z>-.42
+           }}
+           drawReplay(inspect,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,true,null,stashView)
+           check(seen&&stash.carrier!==player,'recorded carrier pose during replay')
+         }
        }
      }
      for(let i=0;i<20;i++)simulate(.01)

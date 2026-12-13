@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {windowFringe} from './vehicle-glass.js'
 import {box,paint,batch,blockers,shadow} from './world.js'
 
 // Tag props while constructing the district. Remove them before static
@@ -78,8 +79,9 @@ function debrisPool(stage){
      pools.push(porcelain)
    }
    const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3())
-   const count=pot?Math.round(11+size.y*22):kind==='cup'?19:glass?62:kind==='chair'?23:38
-   const colors=pot?item.obj.material.userData.chips:glass?[0x79c3de,0xfffbdf,0x9beeff,0xc3e7ee,0xffffff]:[0xab6237,0xd69b53,0x653b2a,0x374052,0xf6c07f]
+   const vehicle=item.obj.userData.vehicle
+   const count=vehicle?98:pot?Math.round(11+size.y*22):kind==='cup'?19:glass?62:kind==='chair'?23:38
+   const colors=vehicle?[0x6894a0,0x9bbbbd,0xd9e8eb,0x6996b0,0xabcfd9,0xfcffff]:pot?item.obj.material.userData.chips:glass?[0x79c3de,0xfffbdf,0x9beeff,0xc3e7ee,0xffffff]:[0xab6237,0xd69b53,0x653b2a,0x374052,0xf6c07f]
    const span=Math.min(1.2,Math.max(size.x,size.y,size.z))
    const mesh=pot?porcelain:glass?shards:wood
    const side=new T.Vector3()
@@ -99,12 +101,12 @@ function debrisPool(stage){
      side.subVectors(pos,hit).normalize()
      const v=new T.Vector3(rand()*3-1.5,rand()*2.75+.3,rand()*3-1.5)
      v.addScaledVector(side,rand()*1.87).addScaledVector(dir,rand()*2.7-1.68)
-     const a=(.063+rand()*(kind==='glass'?.201:.155))*Math.sqrt(span)
+     const a=vehicle?.018+.078*rand()**1.45:(.063+rand()*(kind==='glass'?.201:.155))*Math.sqrt(span)
      const scale=glass?new T.Vector3(a,a*(.51+rand()),a):new T.Vector3(a*(j<6?2.5:1.24),.023+rand()*.043,a*.529)
      if(pot)scale.set(a,.012+rand()*.014,a*(.47+rand()*.76))
      const turn=new T.Vector3((rand()-.5)*17,(rand()-.5)*18,rand()*12)
      const tint=colors[j%colors.length]
-     particles.push({pos,v,scale,turn,tint,glass,mesh,support:item.parent,shelf:item.obj.userData.shelf,
+     particles.push({pos,v,scale,turn,tint,glass,mesh,support:item.parent,shelf:vehicle?.sill||item.obj.userData.shelf,
        life:1.95+rand()*2,rot:new T.Euler(rand()*2,rand()*6,rand()*5,'YXZ'),floor:glass?.032:scale.y*.5+.021})
    }
    if(particles.length>limit)particles.splice(0,particles.length-limit)
@@ -225,6 +227,11 @@ export function breakables(stage){
      contacts.setMatrixAt(p.shadowSlot,show?p.contact:zero)
      contacts.instanceMatrix.needsUpdate=true
    }
+   if(p.obj.userData.vehicle&&!p.fringe&&!show){
+     p.fringe=windowFringe(p.obj)
+     stage.add(p.fringe)
+   }
+   if(p.fringe)p.fringe.visible=!show
    if(p.block)p.block.gone=!show
  }
  function smash(p,hit,direction){
@@ -243,13 +250,15 @@ export function breakables(stage){
    let nearest=max*ratio,target=null
    for(const p of pieces){
      if(p.cool||!ray.intersectBox(p.bounds,point))continue
-     if(ray.origin.distanceTo(point)>nearest)continue
-     if(!p.local||p.kind==='pot'){
+     // From inside a sloping pane's bounds, intersectBox returns the far
+     // edge. The visible glass can be much closer than that exit point.
+     if(ray.origin.distanceTo(point)>nearest&&!p.bounds.containsPoint(ray.origin))continue
+     if(!p.local||p.kind==='pot'||p.obj.userData.vehicle){
        // Resolve real silhouettes so a near miss beside a vase neck or
        // through the gap between chair legs can pass.
        hits.length=0;picker.ray.copy(ray);picker.far=nearest
        picker.intersectObject(p.obj,true,hits)
-       const match=hits.find(h=>h.object.material.depthWrite!==false)
+       const match=p.obj.userData.vehicle?hits[0]:hits.find(h=>h.object.material.depthWrite!==false)
        if(!match)continue
        point.copy(match.point)
      }else{
@@ -263,7 +272,7 @@ export function breakables(stage){
    if(!target)return null
    const hit=ray.at(nearest,new T.Vector3())
    smash(target,hit,ray.direction)
-   return {distance:nearest/ratio,kind:target.kind,hit}
+   return {distance:nearest/ratio,kind:target.kind,hit,vehicle:target.obj.userData.vehicle}
  }
  function tick(dt,actors){
    let changed=false

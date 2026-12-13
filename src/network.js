@@ -12,7 +12,7 @@ const stops=[
  [144,85,'Grahame Rise','Take the stash from North Court back to South Court.','Protect the stash in South Court until time runs out.'],
  [415,312,'Trafalgar Square','Twin fountains flank the approach to Nelson’s Column and the National Gallery.'],
  [216,312,'Hyde Park','Take the stash past the bandstand to your park gate.','Guard the stash by the gate as raiders cross the jogging path.'],
- [90,274,'Westfield Car Park','Bring the stash down the ramps from the upper level.','Guard the upper level and watch the four ramps at Westfield London.']
+ [90,274,'Westfield Car Park','Bring the stash down from P2. Watch for car alarms.','Guard the P2 stash and watch the four ramps for raiders.']
 ]
 const lines=[
  // Each path is followed by the short platform marks on the same line.

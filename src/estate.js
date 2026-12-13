@@ -3,6 +3,7 @@ import {cable,courtWindows,downpipe,scatter} from './dressing.js'
 import {flowerBox,leafCutouts,urbanGarden} from './streetscape.js'
 import {daylight} from './sky.js'
 import {masonry,brick as redBrick,flags,slab} from './materials.js'
+import {plank} from './timber.js'
 // Grahame Rise. Each approach has two covered stairwells and open central steps.
 // Shared landings keep paths, falling debris and the camera on the same surface.
 import * as T from 'three'
@@ -54,9 +55,60 @@ function mural(p,x,s){
    c.fillStyle='#13213255'
    for(let j=0;j<w;j+=32)c.fillRect(j,0,2,h)
    for(let j=0;j<h;j+=32)c.fillRect(0,j,w,2)
+   for(let x=0;x<w;x+=32)for(let y=0;y<h;y+=32){
+     const shade=Math.sin(.592*x+1.24*y)
+     c.fillStyle=shade>0?'#fff5d410':'#11203515'
+     c.fillRect(x+2,y+2,30,30)
+     c.fillStyle='#ffeec65c';c.fillRect(x+2,y+2,29,1)
+     c.fillStyle='#07122252';c.fillRect(x+2,y+30,29,1)
+   }
  })
  const panel=new T.Mesh(new T.PlaneGeometry(6.45,1.61),new T.MeshBasicMaterial({map}))
  panel.rotation.y=x>0?-pi/2:pi/2;panel.position.set(x,4.35,16);p.add(panel)
+}
+// The four lock-ups in each court share one sheet. Bake the numbers and
+// chipped enamel into the doors so the existing ribs cast across the paint.
+function garageDoors(){
+ const map=paint(1024,512,c=>{
+   let seed=1927
+   const random=()=>((seed=seed*16807%2147483647)/2147483647)
+   for(let i=0;i<8;i++){
+     c.save();c.translate(i%4*256,i<4?0:256)
+     c.beginPath();c.rect(0,0,256,256);c.clip()
+     const base=i%2?'#21777c':'#1b706e'
+     c.fillStyle=base;c.fillRect(0,0,256,256)
+     c.fillStyle='#ffedc5';c.textAlign='center';c.font='86px D'
+     c.fillText('0'+(i+1),128,98)
+     c.fillStyle=base
+     for(const x of [109,147])c.fillRect(x,29,2,72)
+     for(let j=0;j<12;j++){
+       const y=256-(.12+j*.17)*256/2.2
+       c.fillStyle='#08192488';c.fillRect(0,y-2,256,3)
+       c.fillStyle='#caf0d24d';c.fillRect(0,y+1,256,1.6)
+     }
+     for(let j=0;j<680;j++){
+       const x=256*random(),a=random()
+       c.fillStyle=['#0c2f3566','#a6c7b754','#b28048aa'][j%3]
+       c.fillRect(x,256*(1-a**3),.5+4*random(),.5+2*random())
+       if(j%9===0)c.fillRect(x,0,.6+random(),random()**2*100)
+     }
+     const wash=c.createLinearGradient(0,0,0,256)
+     wash.addColorStop(0,'#0c1c2b9a');wash.addColorStop(.21,'#202b2a00')
+     wash.addColorStop(.68,'#12253200');wash.addColorStop(1,'#42231995')
+     c.fillStyle=wash;c.fillRect(0,0,256,256)
+     c.restore()
+   }
+ })
+ map.name='estate garage enamel'
+ const material=new T.MeshLambertMaterial({map})
+ return (p,x,z,index)=>{
+   const g=new T.BoxGeometry(),{uv,normal}=g.attributes
+   for(let k=0;k<uv.count;k++){
+     const u=normal.getZ(k)>0?uv.getX(k):.01
+     uv.setXY(k,(index%4+.006+.988*u)/4,((index<4?1:0)+.006+.988*uv.getY(k))/2)
+   }
+   box(p,x,1.1,z,2.19,2.2,.06,material,g)
+ }
 }
 export function estate(stage){
  const root=local(stage,0,0,0)
@@ -64,6 +116,9 @@ export function estate(stage){
  stage.fog=new T.FogExp2(0xb3bdc4,.0092)
  stage.userData.debrisHeight=p=>estateHeight(p.z)
  const brick=masonry(redBrick,0xe1d0c5),paving=masonry(flags),tiles=masonry(slab)
+ // Counter the dark floor scan so precast steps keep their pale finish.
+ const concrete=masonry(slab,new T.Color(0xb3ac9d).multiplyScalar(6.15))
+ const garage=garageDoors()
  // Recessed windows, kitchen curtains, balcony panels and services on the deck-access flats.
  function flats(x,z,angle,bays,levels,colour){
    const p=local(root,x,0,z,angle),length=bays*4,high=3.15*levels
@@ -117,7 +172,7 @@ export function estate(stage){
    const p=local(root,s*22,4,0,-s*pi/2)
    block(s*22,0,4,20,9)
    box(p,0,1.93,-.5,20,4.1,5,brick)
-   box(p,0,3.83,2.64,20,.34,2.31,cream)
+   box(p,0,3.83,2.64,20,.34,2.31,concrete)
    const shops=s<0?['R I S E   C A F É','NORTHWAY NEWS','KEBABS']:['FRESH CUTS','COIN WASH','NORTH LONDON FOOD']
    shops.forEach((label,i)=>{
      const x=(i-1)*6.56
@@ -211,7 +266,7 @@ export function estate(stage){
      const x=side*8.75
      sign(p,x,9.92,22.1,7.82,1.61,name+'  •  '+(side<0?'01':'02'),css)
      sign(p,x,6.02,9.93,7.82,1.29,name+' COURT   ↓',css,'white',pi)
-     box(p,side*16.5,7.91,16,7.21,.36,12.1,sand)
+     box(p,side*16.5,7.91,16,7.21,.36,12.1,concrete)
      for(let z=11;z<22;z+=3){
        box(p,side*16.5,7.66,z,3.56,.08,.21,lamp)
        fixture(stage,side*16.5,7.53,s*z,4.8,'#a3daff',.66)
@@ -241,7 +296,7 @@ export function estate(stage){
      for(const z of [10,17]){
        for(let k=0;k<12;k++){
          const b=z+5*k/12,h=estateHeight(b)
-         box(p,x,h-.117,b+.2084,w,.234,.418,0xafa797)
+         box(p,x,h-.117,b+.2084,w,.234,.418,concrete)
          box(p,x,h+.004,b+.37,w,.012,.073,k===0||k===11?yellow:cream)
        }
        for(const a of sides)rail(p,x+a*(w/2-.16),estateHeight(z),z,5,-2)
@@ -256,11 +311,11 @@ export function estate(stage){
        const x=u*side
        block(x,z*s,4.4,3,1.03)
        box(p,x,.45,z,4.4,.9,3,brick)
-       box(p,x,.93,z,4.48,.13,3.12,cream)
+       box(p,x,.93,z,4.48,.13,3.12,concrete)
        box(p,x,1,z,4.04,.11,2.72,0x627437)
        cyl(p,x,2,z,.38,3.6,.38,0x4f423c);tree(p,x,z,z===28?.8:1)
        urbanGarden(p,x,z)
-       for(let j=0;j<4;j++)box(p,x,.49+j*.031,z-1.81-j*.13,3.9,.085,.119,0xb2703e)
+       for(let j=0;j<4;j++)plank(p,x,.49+j*.031,z-1.81-j*.13,3.9,.085,.119,j)
        block(x,s*(z-2),3.91,.52,.62)
        for(const a of sides)box(p,x+1.55*a,.23,z-1.98,.13,.52,.55,ink)
      }
@@ -277,7 +332,7 @@ export function estate(stage){
      box(p,x,1.21,z,5,2.43,2.6,brick)
      box(p,x,2.56,z,5.28,.27,2.91,ink)
      for(const a of sides){
-       box(p,x+1.2*a,1.1,z+1.32,2.19,2.2,.06,teal)
+       garage(p,x+1.2*a,z+1.32,(s>0?4:0)+(side>0?2:0)+(a>0?1:0))
        for(let j=0;j<12;j++)box(p,x+1.2*a,.12+j*.17,z+1.36,2.15,.019,.031,ink)
      }
      sign(p,x,2.54,z+1.47,4.99,.24,'RESIDENTS ONLY    •    NO PARKING','#1e3240')
@@ -296,7 +351,7 @@ export function estate(stage){
      box(p,u,.08,v,4.08,.16,.13,sand)
      for(const a of sides){
        const bench=local(p,side*15.8,0,30+a*3)
-       for(let j=0;j<5;j++)box(bench,0,.55,j*.12,2.41,.092,.105,0xbc8455)
+       for(let j=0;j<5;j++)plank(bench,0,.55,j*.12,2.41,.092,.105,j)
        for(const f of sides)box(bench,f*.86,.26,.25,.13,.52,.57,ink)
        fragile(bench,'chair',[2.42,1.08,.65])
      }

@@ -6,7 +6,7 @@ import {glazing} from './breakables.js'
 const sides=[-1,1],ink=0x192436,steel=0x577085,silver=0xbccad1,white=0xe7ede8,glass=0x325875
 export const strip=new T.MeshBasicMaterial({color:0xe1f6ff})
 export const warm=new T.MeshBasicMaterial({color:0xffdf9e})
-const rear=new T.MeshBasicMaterial({color:0xff332e})
+export {parked} from './westfield-cars.js'
 export function at(root,x,y,z,yaw=0){
  const p=group()
  root.add(p);p.position.set(x,y,z);p.rotation.y=yaw
@@ -54,70 +54,6 @@ export function board(p,x,y,z,w,h,label,key,colour,yaw=0){
    }
    c.fillStyle=colour;c.fillRect(block,125,W,7)
  }),yaw)
-}
-
-// Softly bevelled outlines at a handful of heights give each car its own
-// roofline. The panels share the same static batches as the buildings.
-function skin(p,colour,rows){
- const xyz=[],uv=[],index=[]
- for(const [y,w,z,d] of rows){
-   const base=xyz.length/3
-   for(const [x,t] of [[-.74,1],[.74,1],[.974,.952],[1,.84],[1,-.84],[.974,-.952],
-     [.74,-1],[-.74,-1],[-.974,-.952],[-1,-.84],[-1,.84],[-.974,.952]]){
-     const i=xyz.length/3,j=base+(i-base+1)%12
-     xyz.push(x*w,y,z+d*t);uv.push(x,t)
-     if(base)index.push(i-12,j-12,i,i,j-12,j)
-   }
- }
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
- g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- g.setIndex(index);g.computeVertexNormals()
- box(p,0,0,0,1,1,1,colour,g)
-}
-const paints=[0xe0363e,0x267fd8,0xecf0ed,0x405568,0xf1a525,0x039488,0x863961,0xc4c5ce,0x26395c]
-export function parked(p,id){
- const c=paints[id%paints.length],suv=id%4===0,estate=id%4===2
- const height=suv?1.73:estate?1.54:1.43,waist=suv?1.08:.96
- const back=estate||suv?-1.92:-1.6,front=1.26
- const base=(front+back)/2,d=(front-back)/2
- const rake=suv||estate?.14:.44,roofZ=(back+rake+.6)/2,len=(.6-back-rake)/2
- skin(p,c,[[.235,.82,0,2.04],[.39,.94,0,2.14],[.69,.95,0,2.16],
-   [waist-.064,.927,0,2.08],[waist,.884,-.085,1.72],[waist+.007,.001,0,.001]])
- skin(p,0x23384b,[[waist,.887,base,d],[height-.114,.767,roofZ,len],[height-.066,.74,roofZ,len-.05]])
- skin(p,c,[[height-.1,.782,roofZ,len+.008],[height-.047,.73,roofZ,len-.025],
-   [height-.012,.57,roofZ,len-.137],[height,.001,roofZ,.001]])
- box(p,0,.26,0,1.69,.15,3.56,ink)
- for(const s of sides){
-   box(p,s*.942,.37,0,.028,.125,3.72,ink)
-   box(p,s*.882,waist,base,.025,.043,1.79*d,silver)
-   box(p,s*.834,(waist+height)/2-.05,base,.089,height-waist-.061,.119,ink).rotation.z=.21*s
-   for(const [a,b] of [[back+.137,back+rake+.113],[front-.126,.55]]){
-     const h=height-waist-.069
-     const trim=box(p,s*.82,waist+h/2,(a+b)/2,.082,Math.hypot(h,b-a),.11,c)
-     trim.rotation.set(Math.atan2(b-a,h),0,.23*s,'ZXY')
-   }
-   for(const z of [base-.81,base+.27])box(p,s*.943,waist-.142,z,.03,.042,.207,silver)
-   box(p,s*.976,waist+.027,.69,.24,.118,.183,c).rotation.y=-s*.19
-   box(p,s*1.008,waist+.038,.598,.149,.067,.015,steel)
-   const y=suv?.356:.319
-   for(const end of sides){
-     const z=end*1.374
-     for(const [x,w,size,col] of [[.864,.233,y*2,0x131a23],[.989,.032,y*1.41,silver],[1.009,.016,y*1.22,ink]]){
-       cyl(p,s*x,y,z,size,w,size,col).rotation.z=pi/2
-     }
-     for(let j=0;j<3;j++)box(p,s*1.022,y,z,.02,.35,.038,silver).rotation.x=j*pi/3+.12*id
-     const a=s*.65
-     box(p,a,.715,2.097*end,.433,.178,.091,ink).rotation.y=s*end*.153
-     for(const h of [.684,.751])box(p,a,h,2.152*end,.398,.044,.031,end>0?strip:rear).rotation.y=s*end*.153
-   }
-   box(p,0,.415,s*2.132,1.56,.104,.057,ink)
-   box(p,0,.629,s*2.153,.74,.223,.035,ink)
-   sign(p,0,.621,s*2.175,.497,.113,'W'+(12+id)+'  '+(suv?'LSV':estate?'WRX':'HBE'),s>0?'#f6fbff':'#ffc130','#13192c',s>0?0:pi)
-   box(p,0,.816,s*2.108,.129,.052,.053,silver)
-   if(estate||suv)box(p,s*.53,height+.023,roofZ,.044,.066,len*1.72,silver)
- }
- return height
 }
 
 function advert(p,x,y,z,index){

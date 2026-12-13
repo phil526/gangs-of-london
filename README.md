@@ -1,6 +1,20 @@
-# Gangs of London 1.39.0
+# Gangs of London 1.40.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Westfield vehicles and the Stash Run carrier in 1.40
+
+[Watch the carrier run through Hyde Park and hear a Westfield car alarm](docs/stash-run-140.mp4)
+
+| Westfield Car Park | Stash Run |
+| --- | --- |
+| ![A Vogue with broken glass and lit amber indicators](docs/vogue.jpg) | ![Gold canvas holdall with stitched webbing and a brass zip](docs/holdall.jpg) |
+
+Westfield has **40 parked cars with 280 individually breakable windows**. Break a side window or windscreen to see the seats, dashboard and remaining glass. A broken pane leaves chips in the frame and returns after 13 seconds. The car body stays in place.
+
+Only the **nine Range Rover Vogue SUVs** have alarms. Four are on P1 and five are on P2. A hit on the bodywork or glass starts seven seconds of sound and amber lights. Further hits during that time leave the original timer running. Walking into a car is quiet. The two loudest alarms play together and the sound softens across floors. Adjust **Effects** for volume and turn off **Light flicker** for steady indicators.
+
+On all three Stash Run maps, the carrier dips as the holdall swings up, braces the strap and takes shorter strides. The bag moves with their shoulders and settles on the ground when dropped. Look for worn tarmac, tyre marks and concrete joints at Westfield, timber grain on the park benches, and numbered shutters and worn steps at Grahame Rise.
 
 ## Two new Stash Run maps in 1.39
 
@@ -449,7 +463,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/venues.js defines Stash Run membership. src/hyde-park.js, src/park-landscape.js and src/park-playground.js build the park and animate its scenery.
 - src/westfield.js and src/westfield-art.js build the parking decks. src/decks.js handles ramp transitions, floor visibility and route guidance. src/venue-audio.js creates the park ambience and car park acoustics.
 - src/estate.js builds Grahame Rise and calculates floor heights and stair visibility.
-- src/stash.js handles the objective, bot destinations, bag and extraction markers.
+- src/westfield-cars.js builds the fleet. src/parking.js connects the vehicles to collisions and hazard lights. src/vehicle-glass.js adds broken edges. src/car-alarm.js generates the shared alarm sound and flash timing.
+- src/westfield-surfaces.js adds car park materials and wear. src/timber.js supplies weathered wood for the park and estate.
+- src/stash.js handles objectives, carrier movement and markers. src/stash-bag.js builds the holdall, webbing, articulated loops and zip.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
@@ -487,7 +503,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node stash-maps-smoke.cjs` with the same browser setup to check the two new Stash Run locations, all four ramps, floor separation, cover, player routes, pickup and returns, the defence clock, Kill Cam timing and unassisted bot extractions for both teams.
+Run `node westfield-smoke.cjs` to check individual panes, frame fragments, the car body, both parking decks, alarm triggers, lights and reset. Run `node car-alarm-smoke.cjs` to check the generated chirps, matching light pulses, distance, deck separation, simultaneous alarms, mute, pause and rematch.
+
+Run `node stash-maps-smoke.cjs` with the same browser setup to check the two new Stash Run locations, all four ramps, floor separation, cover, player routes, carrier motion, bag drops and returns, the defence clock, Kill Cam timing and unassisted bot extractions for both teams.
 
 Run `node garage-save-smoke.cjs` to check old saves, all car prices, duplicate purchases, shared spending, stale tabs and session-only saves. The browser checks in `drive-smoke.cjs` include previewing locked cars, confirming and cancelling purchases, switching cars from the map and restoring ownership after reload. `series-smoke.cjs` spends match payouts on the Ion S, then uses the remaining cash at Bossman’s.
 

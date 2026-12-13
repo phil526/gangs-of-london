@@ -7,6 +7,7 @@ import {masonry,slab,asphalt} from './materials.js'
 import {fixture} from './streetlights.js'
 import {collectProps} from './breakables.js'
 import {DECK} from './decks.js'
+import {registerCar} from './parking.js'
 import {at,strip,warm,board,wordmark,parked,skyline,lobby} from './westfield-art.js'
 
 export {WESTFIELD} from './venues.js'
@@ -14,6 +15,13 @@ const sides=[-1,1],ink=0x182636,steel=0x506071,metal=0xbac6c8,cream=0xf9f5e6,amb
 const zone=s=>s>0?0xf36227:0x00b1a7
 const enamel=s=>s>0?'#e5501d':'#008781'
 const name=s=>s>0?'EAST':'WEST'
+// The slab texture groups tinted precast pieces with the existing floor
+// batch. The shader projects the shuttering onto vertical faces in metres.
+const finishes=new Map()
+function precast(colour){
+ if(!finishes.has(colour))finishes.set(colour,masonry(slab,colour))
+ return finishes.get(colour)
+}
 function solid(deck,x,z,w,d,h){
  blockers.push({x,z,w,d,h:deck*DECK+h,deck})
 }
@@ -30,7 +38,7 @@ function ramp(stage,root,side,end,road){
  box(rise,0,-.17,0,6,.34,length,road)
  for(const s of sides){
    // Solid sides also act as the parapets on the floor above.
-   box(p,3*s,2.685,0,.22,5.37,22,0xc0c3bc)
+   box(p,3*s,2.685,0,.22,5.37,22,precast(0xc0c3bc))
    box(p,3*s,5.412,0,.234,.176,22,colour)
    box(p,3*s,5.518,0,.26,.064,22,metal)
    box(p,3*s,4.72,0,.235,.27,22,steel)
@@ -67,8 +75,8 @@ function ramp(stage,root,side,end,road){
      arrow(gate,1.16*s,1.94,s<0?0:pi,colour)
    }
  }
- box(p,0,DECK*.5,-11,6,DECK,.22,0xc3c4c2)
- box(p,0,1.475,-11.115,5.987,2.95,.055,colour)
+ box(p,0,DECK*.5,-11,6,DECK,.22,precast(0xc3c4c2))
+ box(p,0,1.475,-11.115,5.987,2.95,.055,precast(colour))
  board(p,0,1.765,-11.149,4.98,.987,name(side)+' RAMPS','P1',css,pi)
  for(const z of [34,25])fixture(stage,x,1.68,end*z,5.4,side>0?'#ff8650':'#50e6da',0)
 }
@@ -76,7 +84,7 @@ function ramp(stage,root,side,end,road){
 function arrival(root,end){
  const p=at(root,0,0,0,end>0?0:pi)
  for(const [x,w] of [[-20.5,7],[0,22],[20.5,7]]){
-   box(p,x,4.83,40,w,.66,.22,0xb6b9b2)
+   box(p,x,4.83,40,w,.66,.22,precast(0xb6b9b2))
    box(p,x,5.49,40,w,.12,.22,steel)
    for(let j=0;j<=Math.round(w/2);j++)box(p,x-w*.5+j*w/Math.round(w/2),5.29,40,.071,.39,.089,metal)
    box(p,x,4.169,39.885,w,.606,.348,steel)
@@ -94,7 +102,7 @@ function arrival(root,end){
    box(p,s*3.38,.009,52,.137,.017,7.91,amber)
    for(let j=0;j<5;j++)box(p,s*3.994,.01,49.12+j*.79,.098,.02,1.263,amber).rotation.y=-s*.98
  }
- box(p,0,1.01,56.03,48,2.02,.24,0x778487)
+ box(p,0,1.01,56.03,48,2.02,.24,precast(0x778487))
  box(p,0,2.065,56.03,48,.094,.26,metal)
 }
 const whitePanel=new T.MeshBasicMaterial({color:0xf8f7f1})
@@ -109,9 +117,9 @@ function tube(stage,root,x,z){
 function column(p,side,z){
  const colour=zone(side),x=side*9.2
  solid(0,x,z,.77,.77,4.16)
- box(p,x,2.08,z,.67,4.16,.67,0xc9cbc0)
- box(p,x,1.655,z,.695,2.11,.695,colour)
- box(p,x,.313,z,.774,.626,.774,ink)
+ box(p,x,2.08,z,.67,4.16,.67,precast(0xc9cbc0))
+ box(p,x,1.655,z,.695,2.11,.695,precast(colour))
+ box(p,x,.313,z,.774,.626,.774,precast(ink))
  for(let j=0;j<3;j++)box(p,x,.124+j*.19,z,.788,.069,.788,amber)
  for(const s of sides){
    sign(p,x,1.917,z+s*.351,.617,.49,'P1',enamel(side),'#fff',s>0?0:pi)
@@ -141,7 +149,7 @@ function ceiling(stage,root){
  }
  for(let i=-4;i<=4;i++){
    const z=i*9.6
-   box(root,0,4.041,z,22,.237,.258,0xa4b3b6)
+   box(root,0,4.041,z,22,.237,.258,precast(0xa4b3b6))
    for(const s of sides)box(root,s*4.96,3.874,z,6.71,.091,.16,metal)
  }
 }
@@ -172,8 +180,7 @@ function pay(root,s,deck,z){
  for(const b of sides)box(p,b*.493,.995,.409,.034,1.842,.068,metal)
 }
 
-// One kerb and line at each bay. The two collision boxes follow the change
-// in height at the car windows and are independent on each deck.
+// Each parking bay has its own kerb and painted lines.
 function row(root,deck,side,x,slots,occupied,id){
  const y=DECK*deck
  for(let i=0;i<slots.length;i++){
@@ -190,9 +197,8 @@ function row(root,deck,side,x,slots,occupied,id){
    if(!occupied.includes(i))continue
    const flip=(id+i)%3===0?1:-1
    const car=at(p,0,0,0,flip<0?pi:0)
-   const height=parked(car,id+i)
-   solid(deck,x*side,z,4.307,1.935,height>1.6?1.08:.96)
-   solid(deck,(x-.178*flip)*side,z,2.742,1.697,height)
+   parked(car,id+i,deck)
+   registerCar(root,car)
  }
 }
 function bays(root,deck){
@@ -215,7 +221,7 @@ function edge(root,side,deck){
  const y=deck*DECK
  const p=at(root,side*24.002,y,0,-side*pi/2)
  const len=deck?80:112
- box(p,0,.456,0,len,.912,.198,0xb2b7b6)
+ box(p,0,.456,0,len,.912,.198,precast(0xb2b7b6))
  box(p,0,.862,0,len,.085,.219,zone(side))
  for(let j=-1;j<=1;j++)box(p,0,1.21+j*.225,0,len,.046,.09,steel)
  for(let j=-len*.5;j<=len*.5;j+=4){
@@ -234,7 +240,7 @@ export function westfield(stage){
  daylight(stage)
  stage.fog=new T.FogExp2(0xb9c5d0,.0095)
  const root=at(stage,0,0,0)
- const concrete=masonry(slab,0xc5cdd2),road=masonry(asphalt,0xb1bac8)
+ const concrete=precast(0xc5cdd2),road=masonry(asphalt,0xb1bac8)
  box(root,0,-.12,0,48.21,.24,112.24,concrete)
  // Leave four real openings. A single continuous slab across the middle
  // is also the ceiling players see when looking up from the lower aisle.
@@ -253,6 +259,7 @@ export function westfield(stage){
    for(const s of sides)edge(root,s,deck)
  }
  skyline(root)
+ stage.userData.vehicles=root.userData.vehicles
  collectProps(stage,root)
  batch(root,true)
 }

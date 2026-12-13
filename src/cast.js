@@ -408,7 +408,7 @@ function upperRig(t,id,near,base){
    return glove
  }
  const loose=new T.Vector3()
- function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose){
+ function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry){
    const pass=Math.sin(phase),sway=motion*(1-attack),breath=.009*Math.sin(phase*2+id)
    grip.position.set(.028+.068*pass*sway,1.317-.115*sway+.075*attack+breath+.018*kick-.19*fall,.357-.088*sway-.055*kick)
    grip.rotation.order='YXZ'
@@ -420,6 +420,12 @@ function upperRig(t,id,near,base){
    grip.rotation.y+=-.9*duck-.37*run
    grip.rotation.z+=.48*duck+run*.29
    grip.rotation.x+=run*.27-.11*duck+idle
+   // A carrier uses the free hand to pin the sling at the chest.
+   // The second hand stays on the prop as the loaded shoulder rolls.
+   const brace=carry*(1-attack*.87)*(1-fall)
+   grip.position.x+=brace*(.092-.029*pass*motion)
+   grip.position.y-=brace*(.052+.038*pass*motion)
+   grip.rotation.z+=brace*(.16+.085*pass*motion)
    grip.visible=!pose?.released&&!pose?.hands
    const release=Math.max(fall,run)
    for(const chain of chains){
@@ -448,8 +454,14 @@ function upperRig(t,id,near,base){
      }else if(s<0&&run){
        B.lerp(loose.set(-.267,1.12+.205*pass,.11+.337*pass),run)
      }
+     if(brace&&s<0)B.lerp(loose.set(-.033,1.296,.221+.009*pass*motion),brace)
      palm.position.copy(B);palm.quaternion.copy(grip.quaternion)
      palm.rotation.x+=s*.44*release
+     if(brace&&s<0){
+       palm.rotation.x+=(.66-palm.rotation.x)*brace
+       palm.rotation.y+=(-.14-palm.rotation.y)*brace
+       palm.rotation.z+=(.82-palm.rotation.z)*brace
+     }
      pole.set(s*(.53+.19*Math.cos(phase)*motion+.89*fall),-1+.53*fall,-.45-.48*run)
      if(pose?.x===s&&fall>.7)pole.x=-s*.24
      elbow(upper,lower)
@@ -555,7 +567,7 @@ export function character(t,n){
  p.position.y=.91;a.add(p)
  const belt=orb(a,0,.896,0,.382,.196,.257,trousers)
  a.scale.set([.97,1.022,.934,1.066,.948][id],[1,.977,1.026,1.015,.965][id],[.971,1,.97,1.038,.958][id])
- function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null){
+ function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null,carry=0){
    const near=distance<22
    for(const part of fine)part.visible=distance<19
    for(const part of coarse)part.visible=distance>=19
@@ -563,7 +575,7 @@ export function character(t,n){
    const active=near?hi:lo
    active.expression?.(time,turn,look,fall,pose?.smile||0)
    active.fabric?.(motion,phase,turn,duck,run,time,fall)
-   active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose)
+   active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry)
    if(!pose||pose.hands)loose.visible=smudge.visible=false
    else if(!pose.released){
      // Store the hand transform in character space before letting go.
@@ -577,6 +589,10 @@ export function character(t,n){
    active.neck.rotation.set((-p.rotation.x*.76-attack*look*.64+.032*motion*Math.sin(phase*2))*(1-fall)+fall*(pose?.z===-1?-.275:.065)+.13*duck,
       -p.rotation.y+turn+.135*Math.sin(time*3+id)*(1-attack)*duck+.43*fall*(pose?.side||1),
       -p.rotation.z*.64*(1-fall)-.126*attack-.112*fall-.44*fall*(pose?.x||0))
+   if(carry){
+     active.neck.rotation.x-=.046*carry
+     active.neck.rotation.z+=.055*carry
+   }
    if(pose?.hands){
      active.neck.rotation.x+=pose.nod
      active.neck.rotation.z+=pose.tilt

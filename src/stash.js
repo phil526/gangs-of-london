@@ -1,27 +1,18 @@
 import * as T from 'three'
-import {cyl,box,round,group,pi,batch} from './world.js'
+import {cyl,box,group,pi,shadow} from './world.js'
+import {stashBag} from './stash-bag.js'
 import {estateHeight} from './estate.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
-import {DECK,isRamp,rampGuide,markRamps} from './decks.js'
+import {DECK,isRamp,rampGuide,markRamps,deckHeight} from './decks.js'
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const gold='#ffd15a',mint='#5affcf'
 export function stashVisuals(scene){
- const root=group(),bag=group(),pad=group(),marker=group()
+ const root=group(),{bag,pose}=stashBag(),pad=group(),marker=group()
+ const shade=shadow(root,0,0,1.65,.88)
  scene.add(root);root.add(bag,pad,marker)
  const lit=color=>new T.MeshBasicMaterial({color})
- const tape=lit(0xffc131),glow=lit(0x38fbc0),dark=0x192332
- round(bag,0,.32,0,1.05,.57,.59,0xe99a1e,.14)
- round(bag,0,.09,0,1.07,.14,.6,dark,.05)
- for(const s of [-1,1]){
-   round(bag,.295*s,.32,0,.083,.585,.606,dark,.03)
-   round(bag,.52*s,.29,0,.16,.34,.42,0xbd5521,.055)
-   box(bag,0,.33,.302*s,.37,.18,.028,dark)
-   for(let j=-1;j<=1;j++)box(bag,j*.085,.33,.32*s,.045,.11,.018,tape).rotation.z=-.31
- }
- box(bag,0,.61,0,.82,.03,.04,dark)
- box(bag,0,.59,0,1,1,1,dark,new T.TorusGeometry(.145,.035,7,16,pi))
- batch(bag)
+ const tape=lit(0xffc131),glow=lit(0x38fbc0)
  for(let i=0;i<32;i++){
    const a=i*pi/16
    box(pad,2.45*Math.sin(a),.028,2.45*Math.cos(a),.39,.036,.15,glow).rotation.y=a
@@ -29,7 +20,48 @@ export function stashVisuals(scene){
  cyl(pad,0,.016,0,4.9,.02,4.9,new T.MeshBasicMaterial({color:0x36fdbf,transparent:true,opacity:.18,depthWrite:false}))
  box(marker,0,0,0,1,1,1,tape,new T.OctahedronGeometry(.29))
  box(marker,0,-.42,0,1,1,1,tape,new T.ConeGeometry(.18,.27,4)).rotation.x=pi
- return {root,bag,pad,marker}
+ // Follow the solved spine (including crouches, turns and ramps). The soft
+ // load lags each step while the shoulder webbing stays on the coat.
+ const local=new T.Object3D(),from=new T.Vector3(),spin=new T.Quaternion()
+ const matrix=new T.Matrix4(),turn=new T.Euler()
+ function carry(char,body,t,age=1,origin=null){
+   const spine=char.p,stride=body.phase,power=body.motion
+   const swing=Math.sin(stride-.61)*power,thump=Math.cos(stride*2-.83)*power
+   const lift=T.MathUtils.smoothstep(age,0,.48)
+   const tug=Math.sin(lift*pi)
+   local.position.set(.025-.046*swing,.067+.034*thump+.006*Math.sin(t*3),
+     -.334-.025*power-.009*thump)
+   local.rotation.set(-.08-.083*thump,.066*swing,-.19+.097*swing)
+   spine.updateWorldMatrix(true,false)
+   local.updateMatrix()
+   matrix.multiplyMatrices(spine.matrixWorld,local.matrix)
+   matrix.decompose(bag.position,bag.quaternion,bag.scale)
+   if(origin&&lift<1){
+     from.set(origin.x,origin.y+.022,origin.z)
+     bag.position.lerp(from,1-lift)
+     bag.position.y+=.39*tug
+     bag.position.x-=.39*tug*Math.cos(char.a.rotation.y)
+     bag.position.z+=.39*tug*Math.sin(char.a.rotation.y)
+     bag.quaternion.slerp(spin.setFromEuler(turn.set(origin.slope,origin.angle,0)),1-lift)
+     bag.scale.multiplyScalar(1+.21*(1-lift))
+   }
+   pose(spine,T.MathUtils.smoothstep(lift,.45,1),swing+.16*tug)
+ }
+ function rest(p,age){
+   const bounce=Math.max(0,1-age/.36)
+   const fall=Math.max(0,1-age/.73)
+   const height=.022+.84*(1-T.MathUtils.smoothstep(age,0,.36))+
+     (age>.36?.145*fall*Math.abs(Math.sin((age-.36)*17)):0)
+   bag.position.set(p.x,p.y+height,p.z)
+   bag.rotation.set(p.slope+.26*bounce,p.angle+fall*.62,fall*-.38)
+   bag.scale.setScalar(1.21)
+   bag.scale.y*=1-.12*Math.exp(-((age-.36)**2)/.001)
+   if(fall||!shade.visible)pose(null,0,fall*Math.sin(age*14))
+   shade.position.set(p.x,p.y+.016,p.z)
+   shade.rotation.set(p.slope-pi/2,0,p.angle)
+   shade.visible=true
+ }
+ return {root,bag,pad,marker,shade,carry,rest}
 }
 export function stashRound(raid,actors,view,announce,venue=4){
  const parking=venue===WESTFIELD,park=venue===HYDE_PARK
@@ -37,16 +69,25 @@ export function stashRound(raid,actors,view,announce,venue=4){
  const home=parking?{x:0,z:-29*side,y:DECK,upper:true}:{x:0,z:-34*side}
  const inReach=(a,p)=>distance(a,p)<1.48&&(!parking||Math.abs(a.y-p.y)<1.3)
  const raiders=actors.filter(a=>a.team===raid)
- const {bag,pad,marker}=view
+ const {bag,pad,marker,shade}=view
+ shade.visible=false
+ function dropped(p){
+   const height=z=>parking?(p.upper?deckHeight(p.x,z):0):park?0:estateHeight(z)
+   return {x:p.x,z:p.z,y:height(p.z),angle:p.angle??.32,
+     slope:Math.atan((height(p.z-.05)-height(p.z+.05))/.1)}
+ }
+ const resting=dropped(home)
  pad.position.set(base.x,0,base.z)
- const state={raid,base,home,carrier:null,drop:null,remaining:0,winner:null,step,goal,display,radar}
+ const state={raid,base,home,carrier:null,age:0,origin:null,drop:null,remaining:0,winner:null,step,goal,display,radar}
  const point=()=>state.carrier||state.drop||home
  function step(dt,clock){
    if(state.winner!==null)return
    if(clock<=0){state.winner=1-raid;return}
+   if(state.carrier)state.age+=dt
    if(state.carrier?.dead){
-     const {x,z,y,upper}=state.carrier
-     state.carrier=null;state.drop=parking?{x,z,y,upper}:{x,z};state.remaining=12
+     const a=state.carrier
+     state.drop={...dropped(a),upper:a.upper,angle:a.char.a.rotation.y}
+     state.carrier=null;state.remaining=12
      announce('STASH DROPPED')
    }
    if(state.drop){
@@ -59,6 +100,7 @@ export function stashRound(raid,actors,view,announce,venue=4){
      const pickup=point()
      const next=raiders.find(a=>!a.dead&&inReach(a,pickup))
      if(next){
+       state.origin=state.drop||resting;state.age=0
        state.carrier=next;state.drop=null;state.remaining=0
        announce(next===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH')
      }
@@ -106,16 +148,14 @@ export function stashRound(raid,actors,view,announce,venue=4){
    if(element.lastChild.textContent!==label)element.lastChild.textContent=label
    const bearing=Math.atan2(next.x-player.x,player.z-next.z)+yaw
    element.firstChild.style.transform='rotate('+bearing+'rad)'
-   const ground=parking?p.y:park?0:estateHeight(p.z)
+   const ground=state.carrier?p.y:(state.drop||resting).y
    marker.visible=bag.visible=!holding
    marker.position.set(p.x,ground+(state.carrier?2.94:1.64)+.105*Math.sin(time*4),p.z)
    marker.rotation.y=time*2
-   bag.position.set(p.x,ground+.09,p.z);bag.rotation.y=.35*time
-   if(state.carrier&&!holding){
-     const a=state.carrier,angle=a.char.a.rotation.y
-     bag.rotation.y=angle;bag.position.y+=.72-a.duck*.38
-     bag.position.x-=.39*Math.sin(angle);bag.position.z-=.39*Math.cos(angle)
-   }
+   if(state.carrier){
+     shade.visible=false
+     if(!holding)view.carry(p.char,p,time,state.age,state.origin)
+   }else view.rest(state.drop||resting,state.drop?12-state.remaining:1)
  }
  function radar(ctx){
    if(parking)markRamps(ctx,actors[0],ramp)

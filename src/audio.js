@@ -2,6 +2,7 @@ import {factions,teamSize} from './factions.js'
 import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
 import {venueBed,birdsong,deckImpulse,deckSound} from './venue-audio.js'
+import {alarmClip,alarmMixer} from './car-alarm.js'
 
 // The same index selects both the recording and its optional caption.
 const lines=[
@@ -104,9 +105,10 @@ function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset
  if(cutoff){
    const filter=ac.createBiquadFilter()
    filter.frequency.value=cutoff;filter.Q.value=-2
+   source.cutoff=filter.frequency
    end=end.connect(filter)
  }
- if(pan&&ac.createStereoPanner){
+ if((pan||cutoff)&&ac.createStereoPanner){
    const stereo=ac.createStereoPanner()
    source.pan=stereo.pan
    stereo.pan.value=Math.max(-1,Math.min(1,pan))
@@ -193,7 +195,11 @@ function prepareAmbience(){
  if(!ac||venue!==HYDE_PARK&&venue!==WESTFIELD)return
  const [name]=ambience[venue]
  if(!buffers.has(name))buffers.set(name,venueBed(ac,venue===HYDE_PARK))
- if(venue===WESTFIELD)deck=deckSound(ac,fx,impulse??=deckImpulse(ac))
+ if(venue===WESTFIELD){
+   deck=deckSound(ac,fx,impulse??=deckImpulse(ac))
+   if(!buffers.has('car-alarm'))buffers.set('car-alarm',alarmClip(ac))
+   deck.alarms=alarmMixer(ac,(age,pan,cutoff)=>sound('car-alarm',0,1,pan,deck.input,false,cutoff,age),release)
+ }
 }
 function city(time){
  const [name,level,passing,cutoff]=ambience[venue]
@@ -445,10 +451,11 @@ function endExchange(team){
  exchange=null;lead=team
  next=ac.currentTime+24+Math.random()*14
 }
-export function mixMatch(yaw,time){
+export function mixMatch(yaw,time,alarms){
  angle=yaw
  if(!ac||!playing)return
  city(time)
+ deck?.alarms(time,yaw,listener,settings.volume&&settings.effectsVolume?alarms:null)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*teamSize].faction+'0'))return
