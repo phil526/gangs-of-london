@@ -36,7 +36,7 @@ export function atmosphere(scene,outdoors){
    previous?.(t)
    motes.position.set(Math.sin(.44*t)*.53,.2*Math.sin(t),Math.cos(.41*t)*.85);motes.updateMatrix()
    for(let {lamp,wash,j} of beacons){
-      let power=Math.sin(t*7.14)*j
+      const power=scene.userData.flicker?Math.sin(t*7.14)*j:.46
       lamp.material.opacity=.11+Math.max(0,power)**2
       wash.material.opacity=lamp.material.opacity*.44
    }

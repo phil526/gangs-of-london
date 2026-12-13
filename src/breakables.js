@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {box,paint,batch,blockers} from './world.js'
+import {box,paint,batch,blockers,shadow} from './world.js'
 
 // Tag props while constructing the district. Remove them before static
 // batching, baking shadows and making the mirror image of the shopping floor.
@@ -60,17 +60,28 @@ function debrisPool(stage){
  tri.computeVertexNormals()
  const shards=new T.InstancedMesh(tri,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:55,specular:0xe5f9ff,transparent:true,opacity:.88,depthWrite:false,emissive:0x1c323b}),limit)
  const wood=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),limit)
- for(const obj of [wood,shards]){
+ const pools=[wood,shards]
+ let porcelain
+ function addPool(obj){
    stage.add(obj);obj.frustumCulled=false;obj.count=0;obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
    obj.setColorAt(0,hue);obj.instanceColor.setUsage(T.DynamicDrawUsage)
+   return obj
  }
+ pools.forEach(addPool)
  function burst(item,hit,dir){
    const {kind,bounds}=item
    const glass=kind==='glass'||kind==='cup'
-   const count=kind==='cup'?19:glass?62:kind==='chair'?23:38
+   const pot=kind==='pot'
+   // Solid, opaque slivers of glaze. Allocate only on the first broken pot.
+   if(pot&&!porcelain){
+     porcelain=addPool(new T.InstancedMesh(new T.CylinderGeometry(.63,.54,1,3),new T.MeshPhongMaterial({shininess:36}),limit))
+     pools.push(porcelain)
+   }
    const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3())
-   const colors=glass?[0x79c3de,0xfffbdf,0x9beeff,0xc3e7ee,0xffffff]:[0xab6237,0xd69b53,0x653b2a,0x374052,0xf6c07f]
+   const count=pot?Math.round(11+size.y*22):kind==='cup'?19:glass?62:kind==='chair'?23:38
+   const colors=pot?item.obj.material.userData.chips:glass?[0x79c3de,0xfffbdf,0x9beeff,0xc3e7ee,0xffffff]:[0xab6237,0xd69b53,0x653b2a,0x374052,0xf6c07f]
    const span=Math.min(1.2,Math.max(size.x,size.y,size.z))
+   const mesh=pot?porcelain:glass?shards:wood
    const side=new T.Vector3()
    for(let j=0;j<count;j++){
      let pos=center.clone()
@@ -90,28 +101,32 @@ function debrisPool(stage){
      v.addScaledVector(side,rand()*1.87).addScaledVector(dir,rand()*2.7-1.68)
      const a=(.063+rand()*(kind==='glass'?.201:.155))*Math.sqrt(span)
      const scale=glass?new T.Vector3(a,a*(.51+rand()),a):new T.Vector3(a*(j<6?2.5:1.24),.023+rand()*.043,a*.529)
+     if(pot)scale.set(a,.012+rand()*.014,a*(.47+rand()*.76))
      const turn=new T.Vector3((rand()-.5)*17,(rand()-.5)*18,rand()*12)
      const tint=colors[j%colors.length]
-     particles.push({pos,v,scale,turn,tint,glass,support:item.parent,life:1.95+rand()*2,rot:new T.Euler(rand()*2,rand()*6,rand()*5,'YXZ'),floor:glass?.032:scale.y*.5+.021})
+     particles.push({pos,v,scale,turn,tint,glass,mesh,support:item.parent,shelf:item.obj.userData.shelf,
+       life:1.95+rand()*2,rot:new T.Euler(rand()*2,rand()*6,rand()*5,'YXZ'),floor:glass?.032:scale.y*.5+.021})
    }
    if(particles.length>limit)particles.splice(0,particles.length-limit)
  }
  function tick(dt){
    if(!particles.length)return
    let n=0
-   wood.count=shards.count=0
+   for(const pool of pools)pool.count=0
    for(const q of particles){
      q.life-=dt
      if(q.life<=0)continue
      particles[n++]=q
-     const {pos,v,scale,turn,rot,support}=q
+     const {pos,v,scale,turn,rot,support,shelf,mesh}=q
      const prevY=pos.y
      v.y-=12.8*dt;pos.addScaledVector(v,dt)
      rot.x+=turn.x*dt;rot.y+=turn.y*dt;rot.z+=turn.z*dt
      // Dropped crockery bounces on an intact table. It falls away when
      // it clears the rim or the table itself breaks.
      let floor=q.floor
-     if(support&&!support.cool){
+     if(shelf&&prevY>=shelf.h&&Math.abs(pos.x-shelf.x)<shelf.w*.5&&Math.abs(pos.z-shelf.z)<shelf.d*.5){
+       floor+=shelf.h
+     }else if(support&&!support.cool){
        const {x,z,w,h}=support.block
        if(prevY>=h-.025&&Math.hypot(pos.x-x,pos.z-z)<w*.5)floor+=h
      }else if(stage.userData.debrisHeight)floor+=stage.userData.debrisHeight(pos,prevY)
@@ -124,13 +139,12 @@ function debrisPool(stage){
      }
      dummy.position.copy(pos);dummy.rotation.copy(rot)
      dummy.scale.copy(scale).multiplyScalar(T.MathUtils.smoothstep(q.life,0,.55));dummy.updateMatrix()
-     const mesh=q.glass?shards:wood
      mesh.setColorAt(mesh.count,hue.setHex(q.tint));mesh.setMatrixAt(mesh.count++,dummy.matrix)
    }
    particles.length=n
-   for(const m of [shards,wood])if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+   for(const m of pools)if(m.count){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
  }
- return {burst,tick,reset(){particles.length=shards.count=wood.count=0},particles}
+ return {burst,tick,reset(){particles.length=0;for(const pool of pools)pool.count=0},particles}
 }
 
 export function collectProps(stage,root){
@@ -167,7 +181,7 @@ export function breakables(stage){
      p.block={x:center.x,z:center.z,w,d,h,prop:true}
      blockers.push(p.block)
    }
-   if(local&&kind==='glass'){
+   if(local&&(kind==='glass'||kind==='pot')){
      const key=obj.material.uuid+' '+obj.geometry.uuid
      if(!groups.has(key))groups.set(key,[])
      groups.get(key).push(p)
@@ -183,6 +197,23 @@ export function breakables(stage){
    m.computeBoundingSphere()
    stage.add(m)
  }
+ // These contact shadows must disappear with their pots, so they can't be
+ // baked into the paving. Give the whole market a single batch instead.
+ const pots=pieces.filter(p=>p.kind==='pot')
+ let contacts
+ if(pots.length){
+   const stamp=shadow(stage,0,0,1,1)
+   stamp.removeFromParent()
+   contacts=new T.InstancedMesh(stamp.geometry,stamp.material,pots.length)
+   pots.forEach((p,i)=>{
+     const d=p.bounds.getSize(point).x*1.24
+     stamp.scale.set(d,d,1);stamp.position.copy(p.obj.position);stamp.position.y+=.006
+     stamp.updateMatrix()
+     p.contact=stamp.matrix.clone();p.shadowSlot=i
+     contacts.setMatrixAt(i,p.contact)
+   })
+   stage.add(contacts)
+ }
  const fx=debrisPool(stage),ray=new T.Ray(),localRay=new T.Ray()
  const broken=new Set(),picker=new T.Raycaster(),hits=[]
  function toggle(p,show){
@@ -190,6 +221,10 @@ export function breakables(stage){
      p.model.setMatrixAt(p.slot,show?p.matrix:zero)
      p.model.instanceMatrix.needsUpdate=true
    }else p.obj.visible=show
+   if(p.contact){
+     contacts.setMatrixAt(p.shadowSlot,show?p.contact:zero)
+     contacts.instanceMatrix.needsUpdate=true
+   }
    if(p.block)p.block.gone=!show
  }
  function smash(p,hit,direction){
@@ -209,9 +244,9 @@ export function breakables(stage){
    for(const p of pieces){
      if(p.cool||!ray.intersectBox(p.bounds,point))continue
      if(ray.origin.distanceTo(point)>nearest)continue
-     if(!p.local){
-       // Resolve the real tabletop, back, seat and feet after the broad
-       // phase so a ray through the gap between chair legs can pass.
+     if(!p.local||p.kind==='pot'){
+       // Resolve real silhouettes so a near miss beside a vase neck or
+       // through the gap between chair legs can pass.
        hits.length=0;picker.ray.copy(ray);picker.far=nearest
        picker.intersectObject(p.obj,true,hits)
        const match=hits.find(h=>h.object.material.depthWrite!==false)

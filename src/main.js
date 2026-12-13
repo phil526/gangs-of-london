@@ -9,6 +9,12 @@ import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
 import {enableAudio,init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
+const flickerKey='gangs-of-london.flicker'
+settings.flicker=!matchMedia('(prefers-reduced-motion: reduce)').matches
+try{
+ const saved=localStorage.getItem(flickerKey)
+ if(saved!==null)settings.flicker=saved==='on'
+}catch{}
 const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
 const tubeLabel=stationName.toUpperCase()+' TUBE'
@@ -118,10 +124,14 @@ function controls(){
  $('inputType').onclick=()=>{xbox=!xbox;show()}
  $('controlsBack').onclick=back
 }
-function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Menu music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
+function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Menu music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><label class="row">Light flicker<input type="checkbox" id="flicker" '+(settings.flicker?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
  const effects=$('effects')
  function mode(){effects.textContent='LIGHTING   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
  mode();effects.onclick=()=>{settings.cinema=!settings.cinema;mode()}
+ $('flicker').onchange=e=>{
+   settings.flicker=e.target.checked
+   try{localStorage.setItem(flickerKey,settings.flicker?'on':'off')}catch{}
+ }
  $('blood').onchange=e=>{
    setBlood(e.target.checked)
    try{localStorage.setItem(bloodKey,settings.blood?'on':'off')}catch{}

@@ -3,7 +3,7 @@ import {halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,round,group,batch,blockers,pi,paint} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
-import {stationName,stationArt,stationLighting,tileDamage} from './tube-art.js'
+import {stationName,stationArt,stationLighting} from './tube-art.js'
 
 // Two six-metre flights and a flat landing. Locomotion and visibility
 // share this continuous profile so the camera never snaps between treads.
@@ -68,9 +68,9 @@ export function tube(stage,lights){
  const root=at(stage,0,0,0),art=stationArt()
  const {tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile}=art
  stage.background=new T.Color(0x101821)
- stage.fog=new T.FogExp2(0x222026,.032)
- stage.add(new T.HemisphereLight(0xfffaf2,0x9f9aa4,1.92))
- const key=new T.DirectionalLight(0xfff5df,1.03);key.position.set(-2,6,1);stage.add(key)
+ stage.fog=new T.FogExp2(0x384351,.023)
+ stage.add(new T.HemisphereLight(0xfffaf2,0xbfc2c9,2.26))
+ const key=new T.DirectionalLight(0xfff5df,1.18);key.position.set(-2,6,1);stage.add(key)
  stage.userData.debrisHeight=p=>tubeHeight(p.z)
  function trim(p,x,y,z,w,yaw=0){
    const m=at(p,x,y,z,yaw)
@@ -132,7 +132,7 @@ export function tube(stage,lights){
        }
      }
      const count=h===v?1:2
-     for(let i=0;i<count;i++)light(canopy,0,0,((i+.5)/count-.5)*Math.hypot(dz,v-h),count===1?1.45:2.5)
+     for(let i=0;i<count;i++)light(canopy,0,0,((i+.5)/count-.5)*Math.hypot(dz,v-h),count===1?1.45:2.5,0,!x&&a===11&&i===1?1:-1)
    }
    if(!x)blockers.push({x:-s,z:18*s,w:.107,d:14,h:0,stair:true})
    for(const z of [11,17,19,25]){
@@ -274,7 +274,7 @@ export function tube(stage,lights){
        poster(p,X+k*.79,1.84,25.095,0,((x+10)/10+(k>0?1:2))%4,1.23)
      }
    }
-   for(let x=-12;x<=12;x+=6)for(let z=27;z<halfLength;z+=6)light(p,x,4.78,z,3.9,pi/2)
+   for(let x=-12;x<=12;x+=6)for(let z=27;z<halfLength;z+=6)light(p,x,4.78,z,3.9,pi/2,x===0&&z===33?0:-1)
    for(let z=28;z<halfLength;z+=5)box(p,0,4.97,z,30,.23,.38,iron)
    for(const k of sides){
      for(let j=0;j<4;j++)box(p,k*(7.68+.16*j),4.731,mid,.103,.121,depth,j===2?steel:iron)
@@ -334,7 +334,7 @@ export function tube(stage,lights){
    }
    for(let z=-9;z<=9;z+=6){
      box(root,-.8,4.96,z,31.6,.26,.31,iron)
-     for(let x=-12;x<=12;x+=6)light(root,x,4.65,z,3.75,pi/2)
+     for(let x=-12;x<=12;x+=6)light(root,x,4.65,z,3.75,pi/2,x===-6&&z===3?2:-1)
    }
    for(const z of [-5,5]){
      board(root,-12.87,3.27,z,'1    Northbound',3.47,false,pi/2)
@@ -378,7 +378,7 @@ export function tube(stage,lights){
  stationBays(root,art,rise)
  collectProps(stage,root)
  batch(root,true)
- stationLighting(root,blockers,lights)
+ stationLighting(root,blockers,lights,art.load)
  // Keep moving stock separate from the static station batches.
  const train=group();train.name=stationName+' train'
  for(let j=-2;j<=2;j++){
@@ -419,10 +419,9 @@ export function tube(stage,lights){
  batch(train)
  stage.userData.afterBake=()=>{
    stage.add(train)
-   stage.userData.damage=tileDamage(stage)
  }
  stage.userData.animate=t=>{
-   stage.userData.damage.update(t)
+   art.flicker(t,stage.userData.flicker)
    const u=(t+6)%36
    train.position.z=u<16?0:u<26?-.56*(u-16)**2:.56*(36-u)**2
    train.visible=Math.abs(train.position.z)<44

@@ -1,7 +1,8 @@
+import {surfaceDamage} from './impacts.js'
 import {newSeries} from './series.js'
 import {highlights} from './highlights.js'
 import {finale} from './finale.js'
-import {capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
+import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {setupScores,recordKill,refreshScores} from './scores.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
@@ -32,7 +33,7 @@ import {factions,teamSize} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi} from './world.js'
 import {character,viewModel} from './models.js'
-export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true},keys={}
+export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
@@ -280,6 +281,9 @@ function setMap(index){
    if(index<2||index===ESTATE||index===SQUARE)sunlight(renderer,stage,!index,index===ESTATE||index===SQUARE)
    stage.userData.afterBake?.()
    if(index!==2)districtLighting(stage,effects.lights,index,blockers)
+   const data=stage.userData,animate=data.animate
+   data.damage=surfaceDamage(stage)
+   data.animate=t=>{animate?.(t);data.damage.update(t)}
    const destructibles=breakables(stage)
    maps[index]={stage,destructibles,walls:[...blockers]}
  }else blockers.push(...maps[index].walls)
@@ -287,7 +291,7 @@ function setMap(index){
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
  $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar'][index]
- hands.children[0].intensity=[.61,.68,.31,.49,.74,.82][index]
+ hands.children[0].intensity=[.61,.68,.64,.49,.74,.82][index]
  props=maps[index].destructibles
 }
 function navigation(){
@@ -432,7 +436,7 @@ function recordFrame(killer,victim){
 function damage(a,b,value){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
- if(b===player){playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
+ if(b===player){recordReplayHit(a,b,eyeHeight(b)-.29,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
    if(b===player)blood.splash(arc,time)
    else blood.burst(a,b,eyeHeight(b)-.29,time)
@@ -530,8 +534,8 @@ function trace(angle,elevation,primary,melee=false){
  const to=new T.Vector3(player.x+dx*closest,height+dy*closest,player.z+dz*closest)
  if(!melee&&primary)effects.flash(from,to,time,true)
  if(!victim&&primary&&closest<Math.min(limit,42))effects.strike(from,to,time)
- if(primary&&!prop&&!victim&&active===2&&closest<limit){
-   maps[active].stage.userData.damage.hit(new T.Vector3(player.x,height,player.z),to,time)
+ if(!melee&&!prop&&!victim){
+   maps[active].stage.userData.damage.hit(new T.Vector3(player.x,height,player.z),to,time,primary)
  }
  if(!melee&&closest>1.3)trail(from.lerp(to,.38),to)
  return {victim,prop,contact:closest<limit}
@@ -616,7 +620,7 @@ function bot(a,dt){
  effects.flash(origin,to,time,false)
  if(!good&&(prop||limit<=range+6)){
    effects.strike(origin,to,time)
-   if(!prop&&active===2)maps[active].stage.userData.damage.hit(origin,to,time)
+   if(!prop)maps[active].stage.userData.damage.hit(new T.Vector3(a.x,eyeHeight(a),a.z),to,time)
  }
  trail(origin,to)
  if(!fireSound(a))pop(.115/(1+dist(a,player)*.11))
@@ -974,6 +978,7 @@ export function tick(dt){
  }
  mixMatch(yaw,time)
  const environment=maps[active].stage.userData
+ environment.flicker=settings.flicker
  environment.animate?.(time)
  effects.update(time)
  if(settings.blood)blood.update(time)
@@ -984,7 +989,7 @@ export function tick(dt){
  }
  updateHud()
  if(!$('killcam').hidden){
-   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active===ESTATE||active===SQUARE)
+   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active===ESTATE||active===SQUARE,settings.blood?blood:null)
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}

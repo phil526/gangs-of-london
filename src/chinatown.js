@@ -5,6 +5,7 @@ import {fullLength,halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,orb,group,batch,blockers,paint,pi,sign} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
+import {pot} from './ceramics.js'
 import {at,fascia,gate,gold,ink,jade,lanterns,lit,nightLighting,panel,red,rod,roof,shops,streetFloor,streetPlate,windowPane} from './chinatown-art.js'
 
 const sides=[-1,1],cream=0xe2ccac,slate=0x213153,wood=0x82361b
@@ -109,7 +110,8 @@ function windowDisplay(p,x,i,w,a,glow){
 }
 function stall(root,anchors){
  const p=at(root,0,0,0)
- block(0,0,4.18,2.42,1.42)
+ const counter={x:0,z:0,w:4.18,d:2.42,h:1.42}
+ blockers.push(counter)
  box(p,0,.65,0,4.1,1.3,2.32,red)
  box(p,0,1.36,0,4.2,.127,2.43,wood)
  box(p,0,.18,0,4.15,.28,2.37,ink)
@@ -118,6 +120,7 @@ function stall(root,anchors){
  for(const s of sides){
    panel(p,0,3,1.36*s,4.34,.619,fascia(shops[11]),s<0?pi:0)
    panel(p,1.996*s,.83,0,1.67,.41,fascia(shops[10]),s*pi/2)
+   pot(p,1.734*s,1.423,0,.586,false,s>0).userData.shelf=counter
    for(const k of sides){
      box(p,s*1.923,1.61,k, .176,3.22,.177,red)
      block(s*1.923,k,.178,.18,3.2)
@@ -130,8 +133,7 @@ function stall(root,anchors){
    }
    for(let i=-2;i<=2;i++){
      box(p,i*.36,2.45,s*1.124,.334,.68,.035,red)
-     cyl(p,i*.36,1.542,.717*s,.295,.255,.295,cream)
-     orb(p,i*.36,1.675,.717*s,.28,.128,.28,0xffcd7d)
+     pot(p,i*.36,1.423,.815*s,.406-.035*Math.abs(i),true,i%2!==0).userData.shelf=counter
    }
  }
 }
@@ -341,6 +343,15 @@ export function chinatown(stage){
      }
    }
    for(const z of [-31,-14,14,31])archLight(root,s*5.99,z)
+   // Flank entrances without blocking the restaurant doors or cross streets.
+   for(const k of sides){
+     pot(root,s*6.24,0,k*1.04,1.58,false,s<0)
+     pot(root,s*6.29,0,k*11.08,1.19,true,k<0)
+     pot(root,s*6.33,0,k*28.03,1.44,false,k>0)
+     pot(root,s*6.34,0,k*38.7,1.1,true,s*k>0)
+     pot(root,s*6.56,0,k*46.86,1.65,false,s*k<0)
+     pot(root,s*6.51,0,k*47.8,.89,true,s*k>=0)
+   }
    planters(root,s*3.84,s*12.01)
    planters(root,s*3.74,-s*25.14)
    planters(root,s*4.56,-s*6.65,2.47,1.28)

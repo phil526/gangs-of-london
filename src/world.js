@@ -1,3 +1,4 @@
+import {doubleDecker,patrolCar} from './vehicles.js'
 import {cable,downpipe,scatter} from './dressing.js'
 import {daylight} from './sky.js'
 import {masonry,asphalt,flags,brick} from './materials.js'
@@ -163,90 +164,11 @@ export function buildWorld(scene){
  }
  for(let z=-54;z<55;z+=4)box(root,0,.008,z,.14,.01,2.24,cream)
  for(let z of [-41,-12,12,41])for(let k=-5;k<=5;k++)box(root,k,.011,z,.52,.014,2.65,white)
- function wheels(p,w,z,y,r){
  for(let s of [-1,1]){
- cyl(p,s*w,y,z,r,.28,r,0x151721).rotation.z=pi/2
- cyl(p,s*(w+.06),y,z,r*.6,.23,r*.6,0x88909a).rotation.z=pi/2
- cyl(p,s*(w+.08),y,z,r*.47,.23,r*.47,metal).rotation.z=pi/2
- cyl(p,s*(w+.139),y,z,r*.23,.135,r*.23,0x4b535e).rotation.z=pi/2
- for(let i=0;i<8;i++){
-   const angle=i*pi/4,h=Math.cos(angle)*r,v=Math.sin(angle)*r
-   cyl(p,s*(w+.19),y+v*.173,z+h*.173,.067*r,.02,.067*r,black).rotation.z=pi/2
-   cyl(p,s*(w+.204),y+v*.079,z+h*.079,.031*r,.027,.031*r,cream).rotation.z=pi/2
- }
- }}
- function bus(s){
- const p=group();root.add(p);p.position.set(s*3.45,0,-s*5.7);p.rotation.y=s>0?0:pi;solid(p.position.x,p.position.z,2.68,8.2,4.4)
- round(p,0,2.39,0,2.59,4,8.1,red,.3)
- round(p,0,3.42,0,2.64,1.28,8.15,black,.18)
- round(p,0,1.66,0,2.64,1.29,8.15,black,.18)
- for(let j of [-1,1]){
- for(let i=-3;i<=3;i++)for(let y of [1.68,3.42])fragile(box(p,j*1.338,y,i*1.1,.028,1.08,1,glass))
- sign(p,j*1.34,2.54,0,6.1,.43,'MIND THE GAP     •     BRIXTON     •     SW9','#f7cf38','#151c2f',j*pi/2)
- for(let k of [-1,1]){
- fragile(box(p,k*.61,3.41,j*4.101,1.14,1.02,.04,glass))
- fragile(box(p,k*.61,1.62,j*4.101,1.14,1.04,.04,glass))
- round(p,k*.943,.76,j*4.047,.46,.205,.088,black,.041)
- for(let n=0;n<3;n++){
-   const x=k*(.81+n*.129)
-   cyl(p,x,.76,j*4.091,.112,.035,.112,metal).rotation.x=pi/2
-   cyl(p,x,.76,j*4.112,.084,.011,.084,n===2?0xff8c21:j===1?cream:0xff2d28).rotation.x=pi/2
- }
- if(j===1){
-   box(p,k*.605,1.205,4.131,.79,.029,.024,black).rotation.z=-.198
-   box(p,k*.605+.161,1.112,4.129,.021,.315,.021,black).rotation.z=-.83
-   box(p,k*1.32,2.19,3.988,.378,.054,.054,black)
-   round(p,k*1.488,2.004,3.985,.147,.348,.115,black,.045)
-   box(p,k*1.488,2.004,3.922,.111,.281,.017,metal)
- }}
- box(p,0,.57,j*4.07,.63,.15,.05,black)
- sign(p,0,.57,j*4.099,.578,.119,s===1?'LC25 SW9':'LC25 BYS',j>0?'#fff9e8':'#ffbf29','#14212c',j>0?0:pi)
- box(p,0,.416,j*3.971,2.23,.133,.181,black)
- if(j>0)for(let i=0;i<3;i++)box(p,0,.753+i*.046,4.066,1.22,.023,.046,i===1?metal:0x460d1d)
- for(let i=-3;i<=3;i++)box(p,j*1.348,3.649,i*1.1,.021,.026,1.009,black)
- for(let i=-3;i<=1;i++)box(p,j*1.343,.73,i*1.1,.02,.425,.008,0x780f17)
- for(let i of [-3.52,-1,1.41])box(p,j*1.356,.501,i,.017,.048,.153,0xffae27)
- cyl(p,j*1.349,.736,.154,.392,.017,.392,cream).rotation.z=pi/2
- cyl(p,j*1.361,.736,.154,.26,.018,.26,red).rotation.z=pi/2
- sign(p,j*1.372,.736,.154,.469,.103,'LONDON','#12243e','#fffce5',j*pi/2)
- }
- sign(p,0,2.43,-4.09,2.39,.48,'159    BRIXTON','#141a24','#ffdb6b',pi)
- sign(p,0,1.72,-4.12,1.86,.8,'GET CHIPPY!','#f8c433','#b81d17',pi)
- for(let i=0;i<4;i++)box(p,0,.78+i*.052,-4.063,1.2,.021,.043,0x601225)
- for(let j of [-1,1]){
- box(p,j*1.038,.51,-4.026,.193,.078,.057,cream)
- box(p,j*1.32,2.28,-.54,.08,.036,6.76,cream)
- box(p,j*1.28,1.09,3.31,.16,1.56,1.13,black)
- fragile(box(p,j*1.37,1.1,3.31,.04,1.44,.91,glass))
- box(p,j*1.399,1.1,3.31,.02,1.44,.055,black)}
- sign(p,0,2.43,4.09,2.45,.51,'Brixton    159','#141a24','#ffdf72')
- wheels(p,1.22,2.53,.53,1.05);wheels(p,1.22,-2.56,.53,1.05)
- }
- function car(x,z){
- const p=group();root.add(p);p.position.set(x,0,z);solid(x,z,2,4.5,1.65);blockers.at(-1).car=true
- round(p,0,.68,0,1.95,.82,4.4,white,.22)
- round(p,0,1.21,-.13,1.77,.91,2.76,black,.32)
- round(p,0,1.61,-.15,1.65,.14,2.28,white)
- for(let j of [-1,1]){
- for(let i=-3;i<=3;i++)for(let k=0;k<2;k++)box(p,j*.98,.61+k*.29,i*.55,.025,.29,.55,(i+k)%2?0xcaff28:0x005acc)
- for(let k of [-1,1])box(p,k*.67,.82,j*2.19,.45,.18,.04,j===1?white:red)
- sign(p,0,.67,j*2.22,1.04,.26,'POLICE','#184bb2','white',j===1?0:pi)
- box(p,j*.45,1.78,0,.69,.19,.33,new T.MeshBasicMaterial({color:0x1261ed}))
- box(p,0,1.73,0,1.68,.075,.38,black)
- for(let k=0;k<5;k++)box(p,j*(.23+k*.11),1.795,0,.075,.075,.336,new T.MeshBasicMaterial({color:0x91e7ff}))
- fragile(box(p,0,1.285,j*1.392-.13,1.51,.336,.031,glass))
- fragile(box(p,j*.88,1.30,-.12,.032,.376,2.14,glass))
- box(p,j*.859,1.276,1.024,.082,.47,.115,white).rotation.x=-.23
- box(p,j*.904,.79,-.34,.042,.041,.248,black)
- box(p,0,.427,j*2.18,1.76,.116,.084,black)
- box(p,0,.411,j*2.24,.63,.138,.034,j>0?white:0xfcbf19)
- box(p,j*.721,.851,j*2.221,.278,.094,.035,cream)
- for(let k of [-1,1]){box(p,k*.661,.75,j*2.197,.5,.025,.034,black);box(p,k*.65,.56,j*2.198,.41,.12,.025,0x0d6ada)}
- box(p,j*.89,1.28,-.3,.034,.53,.13,white)}
- wheels(p,.89,1.36,.39,.77);wheels(p,.89,-1.36,.39,.77)
- }
- for(let s of [-1,1]){
- bus(s);car(s*3.4,s*15.7)
+ doubleDecker(root,s*3.45,-s*5.7,s)
+ solid(s*3.45,-s*5.7,2.68,8.2,4.4)
+ patrolCar(root,s*3.4,s*15.7)
+ solid(s*3.4,s*15.7,2,4.5,1.65);blockers.at(-1).car=true
  let x=s*7.63,z=s*7;solid(x,z,1.36,1.36,2.8)
  round(root,x,1.45,z,1.36,2.9,1.36,red,.09);orb(root,x,2.87,z,1.33,.35,1.33,red)
  for(let j=0;j<4;j++){let p=group();root.add(p);p.position.set(x,0,z);p.rotation.y=j*pi/2

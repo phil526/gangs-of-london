@@ -1,6 +1,14 @@
-# Gangs of London 1.26.0
+# Gangs of London 1.27.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Camden Vale, scenery damage and Kill Cam in 1.27
+
+- Camden Vale has brighter ticket halls, clearer stair treads and more reflected light along the platform. A few fluorescent strips flicker briefly, with matching pools of light and reflections. **Settings → Light flicker** steadies the station lights and the Brixton patrol beacons. The browser remembers your choice. On devices that request reduced motion, flicker starts off.
+- Impacts leave bullet holes and chipped edges on solid scenery on all six maps. The marks follow the actual surfaces, including the curved tiles above the stairs. Each finish keeps its 56 most recent marks until the next round.
+- Chinatown has 36 breakable painted vases and jars. Fragments scatter across the market stall or pavement. Pots return after 18 seconds once the space is clear.
+- Routes 159 in Brixton and 24 at Trafalgar Square have new interiors, destination displays and independently breakable windows. Brixton's police cars have detailed cabins, chevrons, light bars and breakable glass.
+- Kill Cam shows blood impacts at the times the opponent who eliminated you landed hits. **Settings → Blood effects** controls both gameplay and replays.
 
 ## Match settings and sound in 1.26
 
@@ -184,7 +192,7 @@ Two ticket halls sit 4.5 metres above the platform at the fictional Camden Vale 
 
 The train arrives and leaves on a 36-second cycle. It is scenery and the tracks are outside the play area. Glass windscreens shatter, wooden benches break apart and tile hits leave chips and a puff of dust. The glass and benches return during play. The station has its own lighting, original travel posters, route diagrams and a rail loop mixing an ElevenLabs sound effect with synthesized tunnel air, wheel noise, brake tones and door chimes.
 
-Bright fluorescent ticket halls lead into shadowed stairwells. The curved tile glaze catches the strip lights and warm flashes.
+Fluorescent strips light all six stairways. The curved tile glaze catches the strip lights and warm flashes.
 
 ## Other maps
 
@@ -250,6 +258,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
 - src/game.js contains the simulation, bots, scoring and effects.
 - src/breakables.js tracks destructible objects, shot intersections, debris, collision changes and respawn timers.
+- src/ceramics.js builds the painted vases and jars. src/vehicles.js builds the double-deckers and patrol cars.
+- src/impacts.js indexes static surfaces and reuses small batches of marks and dust.
 - src/bounds.js defines the arena length, navigation grid dimensions and opening position.
 - src/quarters.js builds the new landmarks, seating, shelters and ticket counters.
 - src/sky.js draws the daylight sky. src/materials.js applies the embedded textures, and src/dressing.js adds architectural and street details.
@@ -262,7 +272,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/stash.js handles the objective, bot destinations, bag and extraction markers.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
-- src/tube-art.js draws signs, posters and materials and manages station lighting and tile damage.
+- src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
 - src/finish.js contains the enamel shader, London bus charm and first-person surface details.
 - src/cast.js builds the articulated characters and their near and distant meshes.
@@ -286,6 +296,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all six maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 
 Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 

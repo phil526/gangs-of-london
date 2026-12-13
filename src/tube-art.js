@@ -174,9 +174,22 @@ export function stationArt(){
  })
  function line(p){plane(p,0,1.88,0,1.08,2.16,map)}
  const white=new T.MeshBasicMaterial({color:0xf7fffe,fog:false})
- function light(p,x,y,z,d,yaw=0){
+ // Keep a few twin tubes out of the static sign atlas. Their local spill and
+ // polished floor reflections use the very same brightness as the fittings.
+ const load=new T.Vector3(1,1,1)
+ const lamps=[0,1,2].map(()=>new T.MeshBasicMaterial({transparent:true,fog:false}))
+ function flicker(time,on){
+   for(let i=0;i<3;i++){
+     const phase=(time+[2.9,.95,5.8][i])%[9.7,7.9,11.1][i]
+     const dip=(t,d)=>Math.max(0,1-Math.abs(phase-t)/d)**2
+     const level=on?1-.88*dip(.15,.15)-.61*dip(.55,.12):1
+     load.setComponent(i,level)
+     lamps[i].color.setRGB(.91*level,.99*level,level)
+   }
+ }
+ function light(p,x,y,z,d,yaw=0,circuit=-1){
    box(p,x,y,z,.34,.15,d,steel).rotation.y=yaw
-   for(const s of [-1,1])box(p,x+s*.085*Math.cos(yaw),y-.078,z-s*.085*Math.sin(yaw),.113,.074,d-.083,white).rotation.y=yaw
+   for(const s of [-1,1])box(p,x+s*.085*Math.cos(yaw),y-.078,z-s*.085*Math.sin(yaw),.113,.074,d-.083,lamps[circuit]||white).rotation.y=yaw
  }
  const tread=paint(128,128,c=>{
    c.fillStyle='#bba372';c.fillRect(0,0,128,128)
@@ -191,12 +204,12 @@ export function stationArt(){
    const mat=new T.MeshLambertMaterial({map})
    box(p,x,y+.004,z,w,.008,d,mat).rotation.y=yaw
  }
- return {clock,tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile,arrivals,line}
+ return {clock,tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile,arrivals,line,load,flicker}
 }
 
 // The ceiling strips are regularly spaced. Sample the closest fixture and
 // its reflection in the floor instead of rendering dozens of dynamic lights.
-export function stationLighting(root,walls,lights){
+export function stationLighting(root,walls,lights,load){
  const shade=contacts(walls)
  for(const o of root.children){
    if(!o.isMesh||!o.material.vertexColors)continue
@@ -209,11 +222,24 @@ export function stationLighting(root,walls,lights){
        shader.fragmentShader='uniform sampler2D terrazzo,terrazzoN;\n'+shader.fragmentShader
      }
      shader.uniforms.contact={value:shade}
+     shader.uniforms.tubes={value:load}
      shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
      shader.uniforms.impactGlow={value:lights.impact}
      shader.vertexShader='varying vec3 room;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n room=position;')
-     shader.fragmentShader=finishGLSL+'varying vec3 room; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     shader.fragmentShader=finishGLSL+`
+       varying vec3 room;
+       uniform vec4 burst,impactGlow;
+       uniform vec3 tubes;
+       float circuit(vec2 fixture){
+         if(abs(fixture.x)<.01){
+           if(abs(abs(fixture.y)-33.)<.01)return tubes.x;
+           if(abs(abs(fixture.y)-15.5)<.01)return tubes.y;
+         }
+         if(abs(fixture.x+6.)<.01&&abs(fixture.y-3.)<.01)return tubes.z;
+         return 1.;
+       }
+     `+shader.fragmentShader.replace('#include <map_fragment>',`
        float z=abs(room.z);
        float base=.375*(clamp(z-11.,0.,6.)+clamp(z-19.,0.,6.));
        float h=room.y-base;
@@ -225,19 +251,19 @@ export function stationLighting(root,walls,lights){
        if(stairs&&abs(lane)<3.13&&h>1.63&&abs(N.y)>.01)
          uv=vec2(room.z,3.1*atan(lane,h-1.64));
        ${type==='tile'?'diffuseColor*=texture2D(map,uv/2.7);':type==='stone'?'diffuseColor*=texture2D(map,room.xz/2.8);':'#include <map_fragment>'}
-       // The stepped vault follows the local landing height. A shorter
-       // spill on the stairs keeps the hall visible through the dark arches.
+       // A reflected fill stays on in the valleys between the narrow lamps.
        float flight=z<18.?z-11.:z-19.;
        float centre=clamp(floor(flight/3.),0.,1.)*3.+1.5;
        float axial=(z>17.&&z<19.)?z-18.:flight-centre;
        vec2 cell=stairs?vec2(lane,sign(room.z)*axial):mod(room.xz+vec2(3.,0.),6.)-3.;
+       float power=circuit(room.xz-cell);
        vec2 litArea=stairs?cell:cell*vec2(.65,1.);
        float well=exp(-dot(litArea,litArea)*(stairs?.235:.262));
        float ao=texture2D(contact,vec2(.5)+room.xz/${contactUV}).r;
        float grime=texture2D(wear,room.xz*.27+vec2(.0,h*.18)).r;
        float entrance=exp(-.54*min(abs(z-11.),abs(z-25.)));
        float landing=exp(-1.35*abs(z-18.));
-       float pool=stairs?.115+.235*well+.26*entrance+.094*landing:.124+1.17*well;
+       float pool=stairs?.38+.66*well*power+.39*entrance+.14*landing:.36+1.12*well*power;
        float lampHeight=stairs?4.34:4.66;
        float gap=abs(h-lampHeight);
        float strip=stairs?abs(cell.x):abs(cell.y);
@@ -245,12 +271,12 @@ export function stationLighting(root,walls,lights){
        float edge=max(0.,along-(stairs?1.14:1.91));
        float halo=exp(-1.8*length(vec3(strip,edge,gap)));
        vec3 tint=mix(vec3(.61,.86,1.08),vec3(1.13,.97,.78),.5+.47*sin(room.z*.268+room.x*.44));
-       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*2.26+.019);
+       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*2.26*power+.12);
        if(stairs){
          // Indirect light on the lower curved tiles, shadow at each arch.
          float rib=min(min(abs(z-17.),abs(z-19.)),min(abs(z-11.),abs(z-25.)));
-         ambient*=.4+.6*smoothstep(0.,.66,rib);
-         ambient*=.7+.3*smoothstep(.2,2.9,h);
+         ambient*=.72+.28*smoothstep(0.,.66,rib);
+         ambient+=vec3(.28,.32,.36)*exp(-1.15*abs(h-.53));
        }
        float wallLamp=exp(-1.13*min(abs(z-25.),abs(z-11.))-.62*abs(h-3.14));
        float corridor=1.-smoothstep(1.2,2.2,abs(abs(lane)-5.));
@@ -260,7 +286,6 @@ export function stationLighting(root,walls,lights){
        float counter=exp(-.55*abs(abs(room.x)-7.)-.75*abs(z-44.)-.48*abs(h-2.45));
        ambient+=vec3(.52,1.24,1.03)*counter;
        diffuseColor.rgb=finishMaterial(diffuseColor.rgb*ambient,room,N,V,h,ao);
-       diffuseColor.rgb*=mix(.43+.57*ao,1.,smoothstep(.0,1.7,h));
        ${type==='tile'?`
          // A shallow bevel and streaks of worn glaze break up reflections.
          vec2 tiles=uv*vec2(8.,16.)/2.7;
@@ -274,7 +299,7 @@ export function stationLighting(root,walls,lights){
          vec3 lineAxis=stairs?vec3(0.,0.,1.):vec3(1.,0.,0.);
          ray+=lineAxis*clamp(dot(reflected*length(ray)-ray,lineAxis),-1.32,1.32);
          float glint=max(0.,dot(reflected,normalize(ray)));
-         float polish=pow(glint,92.)*.69+pow(glint,13.)*.128;
+         float polish=(pow(glint,92.)*.69+pow(glint,13.)*.128)*power;
          // Glazed edges and dirt held in the recessed grout.
          float streaks=texture2D(wear,uv*.394).b;
          diffuseColor.rgb*=1.-.51*pow(streaks,3.)*(1.-smoothstep(.1,2.1,h));
@@ -292,15 +317,16 @@ export function stationLighting(root,walls,lights){
          vec2 floorUV=room.xz/2.8;
          float speckle=texture2D(terrazzo,floorUV).g;
          vec2 pitting=texture2D(terrazzoN,floorUV).rg*2.-1.;
-         diffuseColor.rgb*=clamp(.22+speckle*4.6,.28,2.6);
+         diffuseColor.rgb*=clamp(.63+speckle*4.6,.68,2.6);
          float joint=min(abs(fract(floorUV.x*4.)-.5),abs(fract(floorUV.y*4.)-.5));
          float scuff=smoothstep(.17,.7,grime+.12*pitting.y);
          diffuseColor.rgb*=.83+.17*smoothstep(.0,.013,joint);
          vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.11,.32)*(grime+speckle*2.)+pitting*.49;
-         diffuseColor.rgb*=.96;
-         vec2 off=abs(mod(refl+vec2(3.,0.),6.)-3.);
+         diffuseColor.rgb+=vec3(.037,.045,.056)*ao*(stairs?1.25:1.);
+         vec2 delta=mod(refl+vec2(3.,0.),6.)-3.;
+         vec2 off=abs(delta);
          float streak=exp(-max(0.,off.x-1.56)*2.24-off.y*off.y*2.1);
-         streak*=1.-smoothstep(6.,24.,length(refl-room.xz));
+         streak*=circuit(refl-delta)*(1.-smoothstep(6.,24.,length(refl-room.xz)));
          diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.42-V.y*.31)*ao*(scuff+.12)*(stairs?.04:1.);
          if(z>26.)diffuseColor.rgb+=vec3(.003,.069,.059)*exp(-.52*abs(abs(refl.x)-11.))*ao;
        `:''}
@@ -317,66 +343,5 @@ export function stationLighting(root,walls,lights){
        diffuseColor.rgb+=(vec3(1.,.42,.085)*fire+vec3(1.,.64,.29)*sparks)*(.29+diffuseColor.rgb);
      `)
    }
- }
-}
-
-// Project chips onto the actual tiled surface (including the curved vault).
-// A small ring of marks is reused over a whole match.
-export function tileDamage(stage){
- const tiles=[],ray=new T.Raycaster(),hits=[],normal=new T.Vector3()
- stage.traverse(m=>{if(m.material?.map?.name==='tile')tiles.push(m)})
- const chip=paint(128,128,c=>{
-   for(let i=0;i<16;i++){
-     const t=Math.random()*pi*2,d=18+Math.random()*38
-     disc(c,64+d*Math.cos(t),64+d*Math.sin(t),Math.random()*4,'#393737bf')
-   }
-   for(let j=0;j<3;j++){
-     c.beginPath()
-     for(let i=0;i<22;i++){
-       const t=pi*i/11,r=(29+Math.random()*12)*(1-j*.28)
-       c.lineTo(64+Math.cos(t)*r,64+Math.sin(t)*r)
-     }
-     c.fillStyle=['#f9efcf','#6d594a','#272424'][j];c.fill()
-   }
- })
- const haze=paint(128,128,c=>{
-   const g=c.createRadialGradient(64,64,0,64,64,64)
-   g.addColorStop(0,'#eee5d6e0');g.addColorStop(1,'#c6c2ba00')
-   c.fillStyle=g;c.fillRect(0,0,128,128)
- })
- const mat=new T.MeshBasicMaterial({map:chip,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
- const shape=new T.PlaneGeometry(.226,.226)
- const marks=Array.from({length:48},()=>new T.Mesh(shape,mat))
- const clouds=Array.from({length:6},()=>new T.Sprite(new T.SpriteMaterial({map:haze,transparent:true,depthWrite:false})))
- for(const m of [...marks,...clouds]){m.visible=false;stage.add(m)}
- let next=0
- return {
-   hit(from,to,now){
-     ray.ray.origin.copy(from)
-     ray.ray.direction.subVectors(to,from).normalize()
-     ray.far=to.distanceTo(from)+.17;hits.length=0
-     ray.intersectObjects(tiles,false,hits)
-     if(!hits.length)return
-     const {point,face}=hits[0]
-     normal.copy(face.normal)
-     if(normal.dot(ray.ray.direction)>0)normal.negate()
-     const m=marks[next%marks.length],dust=clouds[next++%clouds.length]
-     m.position.copy(point).addScaledVector(normal,.007)
-     m.lookAt(normal.add(m.position));m.rotateZ(Math.random()*pi)
-     m.visible=dust.visible=true
-     dust.position.copy(m.position).addScaledVector(ray.ray.direction,-.115)
-     dust.userData.start=now
-   },
-   update(now){
-     for(const puff of clouds)if(puff.visible){
-       const t=(now-puff.userData.start)*2.3
-       // A replay can jump back before this puff was created. Negative
-       // ages would otherwise scale it up across the whole camera.
-       if(t<0||t>=1){puff.visible=false;continue}
-       puff.material.opacity=.72*Math.max(0,1-t)
-       puff.scale.setScalar(.24+t*.94)
-     }
-   },
-   reset(){for(const obj of [...marks,...clouds])obj.visible=false}
  }
 }

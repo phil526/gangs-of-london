@@ -214,10 +214,10 @@ export function fireSound(a,slot=0){
 }
 export function breakSound(hit){
  if(!playing||!ac||!settings.effectsVolume||!settings.volume)return false
- const glass=hit.kind==='glass',cup=hit.kind==='cup'
+ const glass=hit.kind==='glass',cup=hit.kind==='cup',pot=hit.kind==='pot'
  const d=dist(hit.hit,listener)
- return !!sound(glass||cup?'glass':'wood',(cup ? .42 : .72)/(1+d*.08),
-   (cup?1.64:hit.kind==='chair'?1.21:1)*(.93+Math.random()*.14),bearing(hit.hit)*.85)
+ return !!sound(glass||cup||pot?'glass':'wood',(pot?.65:cup?.42:.72)/(1+d*.08),
+   (pot?.76:cup?1.64:hit.kind==='chair'?1.21:1)*(.93+Math.random()*.14),bearing(hit.hit)*.85)
 }
 export function footsteps(run){
  return !!sound('step'+(++step%2),.12+run*.055,.97+run*.13+Math.random()*.1,step%2 ? .16 : -.16)

@@ -1,6 +1,7 @@
+import {doubleDecker} from './vehicles.js'
 // A compressed SW1 plaza. The south approach looks past the column to the gallery.
 import * as T from 'three'
-import {group,box,orb,cyl,round,sign,batch,blockers,pi,shadow} from './world.js'
+import {group,box,orb,cyl,sign,batch,blockers,pi,shadow} from './world.js'
 import {daylight} from './sky.js'
 import {masonry,flags,slab,brick,asphalt} from './materials.js'
 import {glazing,collectProps} from './breakables.js'
@@ -8,7 +9,7 @@ import {tree,foliage,wind,bistro} from './landmarks.js'
 import {flowerBox,leafCutouts} from './streetscape.js'
 
 export const SQUARE=5
-const both=[-1,1],cream=0xe2d7bc,stone=0xb4ada0,pale=0xf8edd2,iron=0x202e34,bronze=0x3f4941,gold=0xe3b450,glass=0x455766,red=0xc12525
+const both=[-1,1],cream=0xe2d7bc,stone=0xb4ada0,pale=0xf8edd2,iron=0x202e34,bronze=0x3f4941,gold=0xe3b450,glass=0x455766
 function at(parent,x,z,yaw=0){
  const p=group();parent.add(p);p.position.set(x,0,z);p.rotation.y=yaw;return p
 }
@@ -180,27 +181,6 @@ function frontage(root,x,z,angle,i){
    for(let j=-1;j<=1;j++)cyl(p,k*4.48+j*.27,h+1.43,-1,.21,.64,.21,0xa36748)
  }
 }
-function bus(root,x,z,s){
- const p=at(root,x,z,s===1?0:pi)
- wall(x,z,2.74,9.36,4.39)
- shadow(root,x,z,4.4,11)
- round(p,0,2.38,0,2.71,4.02,9.28,red,.23)
- for(const k of both){
-   for(const y of [1.63,3.46]){
-     box(p,k*1.36,y,0,.044,1.22,9.06,iron)
-     for(let i=-3;i<=3;i++)glazing(p,k*1.392,y,i*1.272,1.18,1.07,k*pi/2)
-     box(p,0,y,k*4.643,2.57,1.16,.065,iron)
-     for(const j of both)glazing(p,j*.612,y,4.69*k,1.16,1,k===1?0:pi)
-   }
-   sign(p,k*1.373,2.56,0,7.23,.47,'THE WEST END     /     WC2','#1d3341','#ffedba',k*pi/2)
-   sign(p,0,2.51,k*4.68,2.5,.51,'Trafalgar Sq    24','#142029','#ffca71',k===1?0:pi)
-   for(const j of both){
-     cyl(p,k*1.24,.54,j*3,.98,.4,.98,iron).rotation.z=pi/2
-     cyl(p,k*1.458,.54,j*3,.54,.045,.54,stone).rotation.z=pi/2
-     round(p,j*1.034,.73,k*4.65,.36,.19,.056,k>0?0xfdf3cd:0xbe180e,.02)
-   }
- }
-}
 function lamp(root,x,z){
  const p=at(root,x,z)
  wall(x,z,.39,.39,4.55)
@@ -223,7 +203,9 @@ export function square(stage){
    for(const w of [16.88,17.08,23.66])box(root,s*w,.001,0,.085,.018,111,0xebb63e)
    for(let i=-12;i<=12;i++)box(root,s*20,.004,i*4.46,.11,.021,1.66,pale)
    for(const k of both){
-     bus(root,s*18.64,k*26+s*3,k)
+     const bx=s*18.64,bz=k*26+s*3
+     doubleDecker(root,bx,bz,k,true)
+     wall(bx,bz,2.74,9.36,4.39);shadow(root,bx,bz,4.4,11)
      for(let j=0;j<7;j++)box(root,s*(17.2+j*1.04),.007,k*39,.48,.032,3.9,cream)
      for(const d of [15,41]){
        const x=s*14.63,z=k*d

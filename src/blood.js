@@ -23,12 +23,43 @@ export function bloodEffects(scene){
      drop(c,128+d*Math.cos(a),128+d*Math.sin(a),1.5+Math.random()*8*(1-d/130),a,1.7)
    }
  })
- // Reuse the same small pool for player, teammate and rival hits.
- const sprays=Array.from({length:16},()=>{
+ function makeSpray(){
    const sprite=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false}))
    sprite.visible=false;scene.add(sprite)
    return {sprite,origin:new T.Vector3(),velocity:new T.Vector3()}
- })
+ }
+ const sprays=Array.from({length:16},makeSpray)
+ // Keep the live simulation's pool and clock untouched while the Kill Cam runs.
+ const replaySprays=Array.from({length:4},makeSpray)
+ for(const s of replaySprays)s.sprite.name='Kill Cam impact'
+ function position(s,age,scale=1){
+   s.sprite.position.copy(s.origin).addScaledVector(s.velocity,age)
+   s.sprite.position.y-=4.9*age*age
+   const size=(.34+Math.sqrt(age)*1.56)*scale
+   s.sprite.scale.set(size,size*.86,1)
+   s.sprite.material.opacity=1-T.MathUtils.smoothstep(age,.065,.48)
+ }
+ function replay(hits,elapsed){
+   let index=0
+   for(let i=hits.length-1;i>=0&&index<replaySprays.length;i--){
+     const hit=hits[i],age=elapsed-hit.at
+     if(age<0)continue
+     if(age>=.48)break
+     const d=Math.max(.01,Math.hypot(hit.dx,hit.dz))
+     const dx=hit.dx/d,dz=hit.dz/d
+     for(const side of [-1,1]){
+       const s=replaySprays[index++]
+       s.origin.set(hit.x+dx*.35,hit.y,hit.z+dz*.35)
+       s.velocity.set(.46*dx+side*dz*1.38,1.08+side*.54,.46*dz-side*dx*1.38)
+       s.sprite.material.rotation=hit.t*13+side*1.9
+       s.sprite.visible=true
+       position(s,age,1.15+Math.min(.65,d*.025))
+     }
+   }
+ }
+ function clearReplay(){
+   for(const s of replaySprays)s.sprite.visible=false
+ }
  function burst(a,b,height,now){
    const d=Math.max(.01,Math.hypot(a.x-b.x,a.z-b.z))
    const dx=(a.x-b.x)/d,dz=(a.z-b.z)/d
@@ -65,16 +96,13 @@ export function bloodEffects(scene){
    for(const s of sprays)if(s.sprite.visible){
      const age=now-s.start
      if(age>=.48){s.sprite.visible=false;continue}
-     s.sprite.position.copy(s.origin).addScaledVector(s.velocity,age)
-     s.sprite.position.y-=4.9*age*age
-     const size=.34+Math.sqrt(age)*1.56
-     s.sprite.scale.set(size,size*.86,1)
-     s.sprite.material.opacity=1-T.MathUtils.smoothstep(age,.065,.48)
+     position(s,age)
    }
  }
  function clear(){
+   clearReplay()
    rim.hidden=true
    for(const s of sprays)s.sprite.visible=false
  }
- return {burst,splash,update,clear,get visible(){return sprays.some(s=>s.sprite.visible)}}
+ return {burst,splash,update,clear,replay,clearReplay,get visible(){return sprays.some(s=>s.sprite.visible)}}
 }

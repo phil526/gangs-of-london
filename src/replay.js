@@ -15,11 +15,17 @@ const $=id=>document.getElementById(id)
 const mix=T.MathUtils.lerp
 let count=0,head=0,next=0,killer=-1,start=0,end=0
 const frame=i=>history[(head-count+i+frames)%frames]
+const hits=[]
 
 export function resetReplay(){
- count=head=next=0;killer=-1
+ count=head=next=hits.length=0;killer=-1
  $('hud').classList.remove('replaying')
  $('killcam').hidden=true
+}
+// Save only confirmed damage. A muzzle flash alone can also be a miss.
+export function recordReplayHit(source,victim,height,t){
+ if(hits.length===32)hits.shift()
+ hits.push({source,t,x:victim.x,y:height,z:victim.z,dx:source.x-victim.x,dz:source.z-victim.z})
 }
 export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,source=null){
  if(!source&&(actors[0].dead||t<next))return
@@ -38,6 +44,13 @@ export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,s
  if(killer<=0){killer=-1;return}
  end=t;start=Math.max(frame(0).t,end-lookback)
  for(let n=count-2;n>=0;n--)if(frame(n).people[killer].dead){start=frame(n+1).t;break}
+ // Short lives stretch to the full replay duration. Use the same timeline
+ // for hits, including a lone lethal hit when there's just one frame.
+ for(let i=hits.length-1;i>=0;i--){
+   const hit=hits[i]
+   if(hit.source!==source||hit.t<start)hits.splice(i,1)
+   else hit.at=end===start?impact:impact*(hit.t-start)/(end-start)
+ }
  const crew=factions[source.faction]
  $('killerName').textContent=crew.names[source.n]
  $('killerCrew').textContent=crew.name
@@ -80,7 +93,7 @@ export function posePlayer(a,body,left,right,f,fall,now,outside){
 
 // Only the render pass sees historical positions. The round, scores and
 // respawn clock keep running and no second damage event is generated.
-export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside){
+export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside,blood){
  const elapsed=duration-actors[0].dead
  const now=mix(start,end,Math.min(1,elapsed/impact))
  let i=0
@@ -107,6 +120,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
      if(!n)posePlayer(victim,body,left,right,f,fall,now,outside)
      else{root.position.set(body.x,body.y,body.z);root.rotation.y=body.heading}
    }
+   blood?.replay(hits,elapsed)
    renderer.clear();renderer.render(scene,camera)
    // Opponents carry the standard model in their own crew colours.
    if(live)live.visible=false
@@ -122,6 +136,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
    gun.flash.material.rotation=now*43
    renderer.clearDepth();renderer.render(hands,eye)
  }finally{
+   blood?.clearReplay()
    gun.root.visible=false;gun.flash.visible=false
    if(live)live.visible=true
    for(const [a,position,rotation,marker] of saved){
