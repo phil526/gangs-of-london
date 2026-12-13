@@ -18,6 +18,7 @@ function sample(a){
      ...legs.flatMap((l,i)=>[l.rotation.x,l.rotation.z,knees[i].rotation.x,feet[i].rotation.x,feet[i].rotation.z])]}
 }
 export function highlights(actors){
+ const extractions=new Map()
  const recent=[],plays=new Map(),stops=new Map(),defence=new Map()
  let next=0
  function record(t,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim){
@@ -37,15 +38,23 @@ export function highlights(actors){
    plays.set(killer,{stop,streak,frames:recent.slice(),victim:actors.indexOf(victim),
      fall:victim.fallPose?{...victim.fallPose}:null})
  }
+ // Match highlights survive a round change. Never join the two clocks.
+ function nextRound(){recent.length=next=0;defence.clear()}
+ function objective(stash){
+   if(!stash||stash.winner!==stash.raid)return
+   const carrier=stash.carrier
+   extractions.set(carrier,{count:(extractions.get(carrier)?.count||0)+1,frames:recent.slice()})
+ }
  function select(scores,stash){
    const winner=scores[0]===scores[1]?null:Number(scores[1]>scores[0])
-   const extracted=stash&&stash.winner===stash.raid
+   const extracted=stash&&winner===stash.raid
    const side=actors.filter(a=>winner===null||a.team===winner)
-   side.sort((a,b)=>(stops.get(b)||0)-(stops.get(a)||0)||b.stats.kills-a.stats.kills||
+   side.sort((a,b)=>(extractions.get(b)?.count||0)-(extractions.get(a)?.count||0)||
+     (stops.get(b)||0)-(stops.get(a)||0)||b.stats.kills-a.stats.kills||
      b.stats.best-a.stats.best||a.stats.deaths-b.stats.deaths||Number(!!a.dead)-Number(!!b.dead))
-   const star=extracted?stash.carrier:side[0]
+   const star=side[0]
    const mvp=actors.indexOf(star)
-   const play=extracted?null:plays.get(star)
+   const play=extracted?extractions.get(star):plays.get(star)
    if(winner===null&&!play)return null
    const {frames,victim=-1,fall}=play||{frames:star.dead&&defence.get(star)||recent.slice()}
    // Never interpolate a teleport from the previous life.
@@ -57,7 +66,7 @@ export function highlights(actors){
      play?'ELIMINATED '+nameOf(actors[victim]):'STASH DEFENDED'
    return {scores,winner,star,mvp,frames,start,end:last.t,victim,fall,label,side}
  }
- return {record,select,due:t=>t>=next}
+ return {record,select,nextRound,objective,due:t=>t>=next}
 }
 export function nameOf(a){return factions[a.faction].names[a.n].toUpperCase()}
 

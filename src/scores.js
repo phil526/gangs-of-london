@@ -8,7 +8,7 @@ export function scoreboard(open){
 }
 export function toggleScores(){scoreboard(sheet.hidden)}
 export function scoresOpen(){return !sheet.hidden}
-export function setupScores(actors,venue,mode){
+export function setupScores(actors,venue,mode,continuing=false){
  scoreboard(false)
  $('scoreVenue').textContent=venue+'   /   '+teamSize+'V'+teamSize+' '+mode
  rows=[];totals=[]
@@ -22,7 +22,8 @@ export function setupScores(actors,venue,mode){
    totals.push(table.querySelector('caption b'))
    const body=table.createTBody()
    for(const a of actors.filter(actor=>actor.team===side)){
-     a.stats={kills:0,deaths:0,streak:0,best:0}
+     if(continuing)a.stats.streak=0
+     else a.stats={kills:0,deaths:0,streak:0,best:0}
      const row=body.insertRow()
      row.innerHTML='<th scope="row">'+crew.names[a.n]+(a===actors[0]?' <small>YOU</small>':'')+'</th><td></td><td></td><td></td><td></td>'
      if(a===actors[0])row.className='self'

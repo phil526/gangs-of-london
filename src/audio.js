@@ -61,12 +61,14 @@ export function loadAudio(context,options){
  master=ac.createGain();master.connect(compressor).connect(ac.destination)
  fx=ac.createGain();voices=ac.createGain()
  fx.connect(master);voices.connect(master)
+ music=ac.createGain();music.connect(master)
  syncAudio()
  const bank=JSON.parse(document.getElementById('samples').textContent)
  unlocked=Promise.all(Object.entries(bank).map(async ([key,source])=>{
    try{
      const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0))
      buffers.set(key,await ac.decodeAudioData(bytes.buffer))
+     if(key==='night-service'&&inMenu)menuMusic(true)
    }catch(e){console.warn('Audio unavailable',key,e.message)}
  }))
  return unlocked
@@ -74,6 +76,7 @@ export function loadAudio(context,options){
 export function syncAudio(){
  if(!ac)return
  master.gain.setTargetAtTime(settings.volume/100,ac.currentTime,.018)
+ music.gain.setTargetAtTime(settings.music/100,ac.currentTime,.024)
  voices.gain.setTargetAtTime(settings.voices/100,ac.currentTime,.018)
  fx.gain.setTargetAtTime(settings.effectsVolume/100*(speaking&&settings.voices ? .46 : 1),ac.currentTime,.045)
  if(!settings.captions)caption.hidden=true
@@ -86,6 +89,7 @@ function sound(key,...args){
 function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0){
  const source=ac.createBufferSource(),gain=ac.createGain()
  source.buffer=buffer;source.playbackRate.value=rate;source.loop=loop
+ source.level=gain.gain
  gain.gain.value=volume
  let end=source.connect(gain)
  if(cutoff){
@@ -95,6 +99,7 @@ function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset
  }
  if(pan&&ac.createStereoPanner){
    const stereo=ac.createStereoPanner()
+   source.pan=stereo.pan
    stereo.pan.value=Math.max(-1,Math.min(1,pan))
    end=end.connect(stereo)
  }
@@ -103,6 +108,84 @@ function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset
  active.add(source);source.start(0,offset)
  return source
 }
+// Keep the menu score on its own bus across the title, crew and map screens.
+// Its release fades over the loading screen, independently of match sounds.
+let inMenu=false,theme,music
+export function menuMusic(on){
+ inMenu=on
+ if(!ac)return
+ if(!on){
+   if(theme){
+     theme.level.setTargetAtTime(0,ac.currentTime,.095)
+     theme.stop(ac.currentTime+.48);theme=null
+   }
+   return
+ }
+ const track=buffers.get('night-service')
+ if(theme||!track)return
+ theme=playBuffer(track,0,1,0,music,true)
+ active.delete(theme)
+ theme.level.setTargetAtTime(.78,ac.currentTime,.13)
+}
+
+let breath,exertion=0,reaction,nextGrunt=0,alternate=false
+function release(node,seconds){
+ if(!node)return
+ node.level.setTargetAtTime(0,ac.currentTime,seconds/5)
+ node.stop(ac.currentTime+seconds)
+}
+export function resetPlayerAudio(){
+ release(breath,.08);release(reaction,.035)
+ breath=reaction=null;exertion=nextGrunt=0
+}
+// Trigger only on sustained movement. Build intensity on the simulation
+// clock, then smooth the loop volume and cadence on the Web Audio clock.
+export function breathing(run,dt,t){
+ if(!ac||!playing)return
+ exertion=Math.max(0,Math.min(4,exertion+dt*(run>.64?run:-2.5)))
+ if(!breath&&exertion>.37&&settings.volume&&settings.effectsVolume){
+   breath=sound('pant',0,1,0,fx,true)
+ }
+ if(!breath)return
+ if(!exertion){
+   release(breath,.52);breath=null
+   return
+ }
+ const level=(.17+.26*exertion/4)*(t<nextGrunt?.22:1)
+ breath.level.setTargetAtTime(level,ac.currentTime,.12)
+ breath.playbackRate.setTargetAtTime(.94+.035*exertion,ac.currentTime,.26)
+}
+export function playerHurt(fatal,t){
+ if(!ac||!playing||!fatal&&t<nextGrunt)return
+ if(fatal)resetPlayerAudio()
+ else release(reaction,.04)
+ if(!settings.volume||!settings.effectsVolume)return
+ nextGrunt=t+.65
+ const clip=fatal?'down':alternate?'hurt-alt':'hurt'
+ if(!fatal)alternate=!alternate
+ const pitch=[1,1.05,.93,1.01,.95,1.04][listener.faction]
+ reaction=sound(clip,fatal?.75:.61,pitch*(.975+.05*Math.random()))
+}
+
+// A moving source passes across the stereo field over the existing bed.
+// The train follows Camden Vale's 36-second cycle. Traffic is more distant
+// inside the arcade and in the estate courtyards.
+let nextPass,panSide
+const passing=[.046,.17,.148,.08,.068,.126]
+function city(time){
+ if(time<nextPass)return
+ const train=venue===2
+ nextPass=time+(train?36:20+Math.random()*13)
+ if(!settings.volume||!settings.effectsVolume)return
+ panSide*=-1
+ const pan=panSide*Math.cos(angle)*.72||.01
+ const node=sound(train?'rail':'passby',passing[venue],train?1:.94+Math.random()*.12,pan,fx,false,[930,7000,5400,3000,1600,4900][venue])
+ if(node?.pan){
+   node.pan.setValueAtTime(pan,ac.currentTime)
+   node.pan.linearRampToValueAtTime(-pan,ac.currentTime+node.buffer.duration/node.playbackRate.value)
+ }
+}
+
 function bearing(a){
  return ((a.x-listener.x)*Math.cos(angle)-(a.z-listener.z)*Math.sin(angle))/Math.max(1,dist(a,listener))
 }
@@ -155,28 +238,41 @@ export function swish(team){
  n.onended=()=>{active.delete(n);g.disconnect()}
  active.add(n);n.start()
 }
-export function stopAudio(){
+let quiet=0
+export function stopAudio(roundEnd=false){
+ if(playing&&ac)quiet=speaking||exchange?25:Math.max(2,next-ac.currentTime)
+ // Let a final death reaction trail off as the round screen comes up.
+ const tail=roundEnd&&listener?.dead?reaction:null
  playing=false
- for(const node of active)node.stop()
- active.clear();bed=speaking=exchange=null
+ breath=reaction=null;exertion=nextGrunt=0
+ for(const node of active){
+   if(node===tail)release(node,.95)
+   else{node.stop();active.delete(node)}
+ }
+ bed=speaking=exchange=null
  caption.hidden=true;syncAudio()
 }
-export function beginAudio(team,map){
+export function beginAudio(team,map,continuing=false){
  stopAudio()
- actors=team;listener=team[0];venue=map;angle=lead=0
- cycles=factions.map(()=>[])
+ actors=team;listener=team[0];venue=map;angle=0
+ nextPass=map===2?8.5:6+Math.random()*5;panSide=1
+ // Carry the cooldown and unused lines across rounds of the same match.
+ const opening=4+Math.random()*1.8
+ if(continuing)quiet=Math.max(quiet,opening)
+ else{lead=0;quiet=opening;cycles=factions.map(()=>[])}
  resumeAudio()
 }
 export function resumeAudio(){
  if(playing)return
  playing=true
- next=(ac?.currentTime||0)+.85
+ next=(ac?.currentTime||0)+quiet
 }
 // A short back-and-forth, with a quiet interval before another event can
 // start one. Choose a living squad member on each side and avoid repeats.
 export function tagged(a){
- if(!ac||!playing||exchange||speaking||ac.currentTime<next-4)return
- lead=a.team;next=ac.currentTime+.32
+ // Let a recent point influence who speaks without shortening the break.
+ if(!ac||!playing||exchange||speaking||ac.currentTime<next-3)return
+ lead=a.team
 }
 function shout(team,reply){
  const [speaker]=actors.filter(a=>a!==listener&&a.team===team&&!a.dead)
@@ -211,20 +307,27 @@ function shout(team,reply){
    if(node!==speaking)return
    speaking=null;caption.hidden=true
    syncAudio()
-   if(!reply){exchange={team:1-team};next=ac.currentTime+.38}
-   else{exchange=null;lead=team;next=ac.currentTime+9+Math.random()*6}
+   if(!reply){exchange={team:1-team};next=ac.currentTime+1.24+Math.random()*.6}
+   else endExchange(team)
  }
  return true
+}
+function endExchange(team){
+ exchange=null;lead=team
+ next=ac.currentTime+24+Math.random()*14
 }
 export function mixMatch(yaw,time){
  angle=yaw
  if(!ac||!playing)return
+ city(time)
  if(!bed)bed=sound(names[venue],[.054,.092,.18,.125,.078,.096][venue],1,0,fx,true,0,venue===2?time%36:0)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*teamSize].faction+'0'))return
  if(!shout(side,!!exchange)){
-   exchange=null;lead=1-side;next=ac.currentTime+1.2
+   // If nobody can answer, don't give the first crew a second shout.
+   if(exchange)endExchange(side)
+   else{lead=1-side;next=ac.currentTime+1.2}
  }
 }
 

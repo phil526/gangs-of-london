@@ -1,0 +1,183 @@
+// Drive the real mixer in Chromium. All instrumentation lives in this test bundle.
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const {chromium}=require('playwright'),esbuild=require('esbuild')
+const audioFixture=`
+// Identify sources by decoded buffer identity, not duration. Inspect the gain
+// stages on the route to the master bus so a muted loop counts as silent.
+const routes=new WeakMap(),connect=AudioNode.prototype.connect
+AudioNode.prototype.connect=function(to,...args){
+ routes.set(this,to)
+ return connect.call(this,to,...args)
+}
+const played=[],play=AudioBufferSourceNode.prototype.start
+AudioBufferSourceNode.prototype.start=function(...args){
+ const key=[...buffers].find(([,b])=>b===this.buffer)?.[0]
+ if(key){
+   const entry={key,node:this,ended:false}
+   this.addEventListener('ended',()=>entry.ended=true)
+   played.push(entry)
+ }
+ return play.apply(this,args)
+}
+window.count=key=>played.filter(s=>s.key===key).length
+window.audible=key=>played.some(s=>{
+ if(s.key!==key||s.ended)return false
+ let volume=1
+ for(let n=s.node;n;n=routes.get(n))if(n instanceof GainNode)volume*=n.gain.value
+ return volume>.0001
+})
+window.looping=key=>played.some(s=>s.key===key&&s.node.loop)
+window.loaded=()=>unlocked
+window.speaker=()=>speaking
+`
+const gameFixture=`
+window.stepSound=seconds=>{
+ for(const a of actors.slice(1))a.cd=999
+ for(let i=0;i<Math.round(seconds*100);i++){
+   simulate(.01)
+   mixMatch(yaw,time)
+ }
+ return [player.hp,player.dead]
+}
+window.takeHit=value=>damage(actors[5],player,value)
+window.ambient=map=>{
+ beginAudio(actors,map)
+ const events=[]
+ for(let i=0;i<=600;i++){
+   const before=count('passby')+count('rail')
+   mixMatch(yaw,i/10)
+   if(count('passby')+count('rail')>before)events.push(i/10)
+ }
+ return events
+}
+// Advance only the mixer's clock, leaving actual browser playback in charge
+// of the 'ended' event that schedules the other crew's reply.
+window.dialogue=async()=>{
+ settings.voices=100;settings.captions=true
+ const t=ac.currentTime,delays=[],sides=[],lines=[]
+ Object.defineProperty(ac,'currentTime',{configurable:true,writable:true,value:t})
+ try{
+   beginAudio(actors,1)
+   for(let i=0;i<5;i++){
+     if(i===4)beginAudio(actors,1,true)
+     const start=ac.currentTime
+     for(let j=0;j<410&&!speaker();j++){
+       ac.currentTime=start+j/10
+       // A busy round must not bring forward the next exchange.
+       if(j%20===0)tagged(actors[1])
+       mixMatch(yaw,ac.currentTime-t)
+     }
+     if(!speaker())throw Error('Banter never started')
+     delays.push(ac.currentTime-start)
+     sides.push(document.querySelector('#banter b').textContent)
+     lines.push(document.querySelector('#banter span').textContent)
+     await new Promise(done=>{speaker().addEventListener('ended',done);speaker().stop()})
+   }
+   const rivals=actors.filter(a=>a.team===1)
+   const restore=rivals.map(a=>a.dead)
+   rivals.forEach(a=>a.dead=1)
+   ac.currentTime+=2
+   mixMatch(yaw,ac.currentTime-t)
+   rivals.forEach((a,i)=>a.dead=restore[i])
+   for(let i=0;i<23;i++){
+     ac.currentTime++
+     mixMatch(yaw,ac.currentTime-t)
+     if(speaker())throw Error('A missed reply triggered extra dialogue')
+   }
+   return {delays,sides,lines}
+ }finally{delete ac.currentTime}
+}
+`
+;(async()=>{
+ const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
+   name:'soundscape-test',setup(build){
+     build.onLoad({filter:/[/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+audioFixture}))
+     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+gameFixture}))
+     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+       .replace(/^requestAnimationFrame\(frame\)$/m,'')}))
+   }
+ }]})).outputFiles[0].text
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+ try{
+   const page=await browser.newPage({viewport:{width:1080,height:640}})
+   const errors=[]
+   page.setDefaultTimeout(120000)
+   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+   await page.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>{}})
+   await page.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'}))
+   await page.goto('http://localhost:3000/index.html')
+   const click=id=>page.click('#'+id),slider=(id,value)=>page.locator('#'+id).fill(String(value))
+   const count=key=>page.evaluate(k=>count(k),key)
+   const hear=(key,on=true)=>page.waitForFunction(([k,on])=>audible(k)===on,[key,on],{timeout:6000})
+   const step=seconds=>page.evaluate(n=>stepSound(n),seconds)
+   const theme='night-service'
+   await click('settings')
+   await page.evaluate(()=>loaded())
+   await hear(theme)
+   assert.ok(await page.evaluate(k=>looping(k),theme))
+   await slider('music',0);await hear(theme,false)
+   await slider('music',80);await hear(theme)
+   await slider('volume',0);await hear(theme,false)
+   await slider('volume',60);await hear(theme)
+   await slider('effectsVolume',0);await slider('voices',0);await page.uncheck('#captions')
+   await hear(theme)
+   const menus=await count(theme)
+   await click('close');await click('play')
+   await page.locator('.team').nth(0).click();await page.locator('.team').nth(1).click()
+   await page.locator('.stop').nth(1).click()
+   await hear(theme);assert.equal(await count(theme),menus)
+   await click('depart');await page.waitForSelector('#hud:not([hidden])')
+   await hear(theme,false)
+   await page.evaluate(()=>takeHit(5))
+   await hear('hurt',false);await hear('hurt-alt',false)
+   await page.keyboard.press('p');await click('opts')
+   await slider('effectsVolume',85)
+   await page.click('#dialog button.back:last-child');await click('continue')
+   console.log('Menu theme, master, music and effects controls passed')
+   const held=page.keyboard
+   await held.down('Shift');await step(1);await held.up('Shift')
+   await held.down('w');await step(.8)
+   await held.down('Shift');await step(.15)
+   assert.equal(await count('pant'),0)
+   await step(1);await hear('pant')
+   await step(.7);assert.equal(await count('pant'),1)
+   assert.ok(await page.evaluate(()=>looping('pant')))
+   await held.up('Shift');await held.up('w');await step(4);await hear('pant',false)
+   await held.down('Shift');await held.down('w');await step(1)
+   await hear('pant');await held.press('p')
+   await held.up('Shift');await held.up('w')
+   await hear('pant',false);await hear('street',false);await hear(theme,false)
+   await click('continue');await step(1);await hear('street')
+   console.log('Idle, walking, sustained sprint, recovery and pause passed')
+   const reactions=()=>page.evaluate(()=>count('hurt')+count('hurt-alt'))
+   const hits=await reactions()
+   await page.evaluate(()=>{takeHit(5);takeHit(5)})
+   assert.equal(await reactions(),hits+1)
+   await step(.8);await page.evaluate(()=>takeHit(5))
+   assert.equal(await reactions(),hits+2)
+   assert.ok(await count('hurt')&&await count('hurt-alt'))
+   await page.evaluate(()=>{takeHit(100);takeHit(100)})
+   assert.equal(await reactions(),hits+2);assert.equal(await count('down'),1)
+   await hear('hurt',false);await hear('hurt-alt',false);await hear('down')
+   assert.deepEqual(await step(5),[100,0])
+   await hear('down',false);await hear('pant',false)
+   console.log('Damage cooldown, lethal reaction and respawn passed')
+   for(let map=0;map<6;map++){
+     const name=map===2?'rail':'passby',before=await count(name)
+     const events=await page.evaluate(m=>ambient(m),map)
+     assert.equal(await count(name)-before,events.length)
+     assert.ok(events[0]<=12.1,'Missing ambience on map '+map)
+     assert.ok(events.slice(1).every((t,i)=>t-events[i]>=17.9),'Overlapping events on map '+map)
+   }
+   const {delays:[first,reply,next,reply2,round],sides,lines}=await page.evaluate(()=>dialogue())
+   assert.ok(first>=4&&first<=6.1)
+   for(const delay of [reply,reply2])assert.ok(delay>=1.2&&delay<=2)
+   for(const delay of [next,round])assert.ok(delay>=24&&delay<=38.1)
+   assert.notEqual(sides[0],sides[1])
+   assert.notEqual(sides[2],sides[3])
+   assert.equal(new Set(lines).size,5)
+   await held.press('p');await click('quit');await hear(theme)
+   assert.deepEqual(errors,[])
+   console.log('All six districts, dialogue timing and return to menu passed')
+ }finally{await browser.close()}
+})()

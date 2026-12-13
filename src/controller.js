@@ -54,6 +54,7 @@ function guide(state){
  help.hidden=['playing','loading','finale'].includes(state)
  if(help.hidden)return
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['Y','Shop']]:[['A','Select'],['B','Back']]
+ if(state==='round')hints.length=1
  if(state==='network'&&!$('roles').hidden)hints.push(['X','Change role'])
  help.innerHTML='<span>Xbox</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+key+'</b>'+label).join('')
 }
@@ -66,6 +67,7 @@ function menu(state,dir,hit,actions){
    if(state==='teams'&&root.querySelector('.chosen'))root.querySelector('.back').click()
    else if(state==='paused')actions.resume()
    else if(state==='over')$('quit').click()
+   else if(state==='round')return
    else if(state!=='home')actions.back()
    return
  }
@@ -75,6 +77,9 @@ function menu(state,dir,hit,actions){
    if(dir){
      const next=neighbour[dir][Number(focused.dataset.stop)]
      focus(listing(next));focused.click();guide(state)
+   }
+   for(const [i,id] of [[4,'fewerRounds'],[5,'moreRounds'],[6,'lowerTarget'],[7,'higherTarget'],[3,'scoring']]){
+     if(hit(i))$(id).click()
    }
    if(hit(2)&&!$('roles').hidden)$('roles').querySelector('[aria-pressed=false]').click()
    if(hit(0)||hit(9))$('depart').click()

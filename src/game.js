@@ -1,3 +1,4 @@
+import {newSeries} from './series.js'
 import {highlights} from './highlights.js'
 import {finale} from './finale.js'
 import {capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
@@ -11,12 +12,12 @@ import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
 import {stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
-import {loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
+import {breathing,playerHurt,resetPlayerAudio,menuMusic,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
 import {startFall,animateFall,resetPose} from './motion.js'
-let coverWorld,film,venueName
+let coverWorld,film,venueName,series
 import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
 import {optics,sunlight,districtLighting} from './light.js'
@@ -31,7 +32,7 @@ import {factions,teamSize} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi} from './world.js'
 import {character,viewModel} from './models.js'
-export const settings={volume:60,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true},keys={}
+export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
@@ -46,7 +47,7 @@ function tone(hz,end,dur,vol,type='sine'){
  g.gain.value=vol*settings.volume*settings.effectsVolume/10000;g.gain.exponentialRampToValueAtTime(.0001,t+dur)
  o.connect(g).connect(ac.destination);o.start();o.stop(t+dur)
 }
-export function beep(){
+export function enableAudio(){
  if(!window.AudioContext)return
  if(!ac){
  ac=new AudioContext()
@@ -69,7 +70,11 @@ export function beep(){
  noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate)
  let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=rand()*2-1}
  loadAudio(ac,settings);syncAudio()
- if(ac.state==='suspended')ac.resume();tone(420,850,.11,.14)
+ if(ac.state==='suspended')ac.resume()
+ if(!$('home').hidden)menuMusic(true)
+}
+export function beep(){
+ enableAudio();tone(420,850,.11,.14)
 }
 function pop(vol){
  if(!ac||!settings.volume||!settings.effectsVolume)return
@@ -250,7 +255,7 @@ function spawn(a){
  a.marker.visible=true
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
- resetReplay();vitals.reset();viewMotion.reset()
+ resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
  slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
@@ -292,7 +297,8 @@ function navigation(){
 
  coverWorld={spots:shelterPoints(blockers.filter(b=>!b.gone),free,ground),actors,clearWalk,sight,eye:eyeHeight}
 }
-export function start(match,map=0,defend=false,venueLabel=''){
+export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false){
+ if(!continuing)series=newSeries(rules)
  setMap(map)
  props.reset();navigation()
  effects.clear();blood.clear()
@@ -316,7 +322,12 @@ export function start(match,map=0,defend=false,venueLabel=''){
  coverWorld.actors=actors
  player=actors[0];slot=SW9
  venueName=venueLabel
- setupScores(actors,venueLabel,active===ESTATE?'STASH RUN':'TEAM DEATHMATCH')
+ const multi=series.rounds>1
+ const status='ROUND '+(series.history.length+1)+' / '+series.rounds+'   ·   WINS '+series.wins.join(' – ')
+ $('roundStatus').hidden=!multi
+ $('roundStatus').textContent=multi?status:''
+ const mode=active===ESTATE?'STASH RUN':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
+ setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
@@ -329,10 +340,11 @@ export function start(match,map=0,defend=false,venueLabel=''){
  }else stash=null
  if(stashView)stashView.root.visible=!!stash
  $('objective').hidden=!stash
- $('rule').textContent=stash?'STASH RUN':'FIRST TO 20'
- film=highlights(actors)
+ $('rule').textContent=stash?'STASH RUN':series.kills?series.target+' KILLS':'FIRST TO '+series.target
+ if(continuing)film.nextRound()
+ else film=highlights(actors)
  recordFrame()
- beginAudio(actors,active)
+ beginAudio(actors,active,continuing)
  updateHud()
 }
 export function look(dx,dy){
@@ -420,7 +432,7 @@ function recordFrame(killer,victim){
 function damage(a,b,value){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
- if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
+ if(b===player){playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
    if(b===player)blood.splash(arc,time)
    else blood.burst(a,b,eyeHeight(b)-.29,time)
@@ -441,7 +453,7 @@ function damage(a,b,value){
  if(b!==player)startFall(b,a,free)
  recordFrame(a,b)
  b.dead=b===player?playerRespawn:baseRespawn;b.marker.visible=false
- if(!stash)scores[a.team]=Math.min(20,scores[a.team]+(a===player&&rush>0?2:1))
+ if(!stash)scores[a.team]=Math.min(series.target,scores[a.team]+(a===player&&!series.kills&&rush>0?2:1))
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
  feed.unshift({html:'<div>'+label(a)+' &nbsp;›&nbsp; '+label(b)+'</div>',t:time+4})
  feed.length=Math.min(3,feed.length)
@@ -451,7 +463,7 @@ function damage(a,b,value){
  }
  if(a===player){
  streak++;tags++
- if(!stash&&tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
+ if(!stash&&!series.kills&&tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
  const previous=streakBonus(bestStreak)
  bestStreak=Math.max(bestStreak,streak)
  const reward=streakBonus(bestStreak)
@@ -751,6 +763,7 @@ function human(dt){
  const motion=Math.min(1,travel/Math.max(dt*4.3,.0001))
  walk+=((grounded&&!slide?motion:0)-walk)*ease
  run+=((sprint&&!slide?motion:0)-run)*ease
+ breathing(run,dt,time)
  tilt+=((vx*Math.cos(yaw)-vz*Math.sin(yaw))*.18-tilt)*ease
  drift*=1-ease;nod*=1-ease
  if(grounded&&!slide){
@@ -977,12 +990,20 @@ export function tick(dt){
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver()){
    effects.clear();blood.clear();props.fx.reset()
-   const show=finale(film.select(scores,stash),{renderer,scene,actors,stage:maps[active].stage,
+   film.objective(stash)
+   if(!series.record(scores)){
+     finish(scores,tags,deaths,stash,bestStreak,null,series)
+     return
+   }
+   const multi=series.rounds>1
+   const result=multi?series.wins:scores
+   const show=finale(film.select(result,stash),{renderer,scene,actors,stage:maps[active].stage,
      venue:active,wall,stashView:stash?stashView:null,settings,software,resolveScene,blood,venueLabel:venueName})
-   finish(scores,tags,deaths,stash,bestStreak,show)
+   const totals=player.stats
+   finish(result,totals.kills,totals.deaths,stash,totals.best,show,multi?series:null)
  }
 }
-function matchOver(){return stash?stash.winner!==null:clock<=0||Math.max(...scores)>=20}
+function matchOver(){return stash?stash.winner!==null:clock<=0||Math.max(...scores)>=series.target}
 function simulate(dt){
  effects.advance(time+dt,dt)
  vitals.tick(dt,player.hp,walk,run,player.dead)
@@ -1007,7 +1028,7 @@ function simulate(dt){
  a.guard-=dt;a.cd-=dt;a.recover-=dt
  if(a.recover<=0)a.hp=Math.min(100,a.hp+dt*10)
  if(a===player)human(dt);else bot(a,dt)
- if(Math.max(...scores)>=20)break
+ if(Math.max(...scores)>=series.target)break
  }
  capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick)
  if(stash){

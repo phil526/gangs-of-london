@@ -48,7 +48,11 @@ export const neighbour={
 }
 const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
 
-export function network(dialog,match,names,venue,defend,beep,goBack,launch){
+const rounds=[1,3,5,7,9],targets=[5,10,15,20,25,30,40,50,75,100]
+function stepper(less,more,count,label){
+ return `<div class="stepper" role="group" aria-label="${label}"><button id="${less}" aria-label="Decrease ${label}"></button><output id="${count}"></output><button id="${more}" aria-label="Increase ${label}"></button></div>`
+}
+export function network(dialog,match,names,venue,defend,beep,goBack,launch,options={rounds:1,target:20,kills:false}){
  const $=id=>dialog.querySelector('#'+id)
  const teams=match.map(i=>`<strong style="color:${factions[i].color}">${factions[i].name}</strong>`).join('<span>VS</span>')
  dialog.className='transit'
@@ -63,16 +67,59 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch){
    <section class="destination">
      <div id="view"><img alt=""><h3 id="district" aria-live="polite"></h3></div>
      <div class="ticket">
-       <div id="mode" class="gold label"></div>
+       <div class="modeLine"><div id="mode" class="gold label"></div><span>4 MIN</span></div>
        <div id="roles"><button>RAID</button><button>DEFEND</button></div>
        <p id="detail"></p>
-       <div class="terms"><span>4 MIN</span><span id="target"></span></div>
+       <div class="matchRules">
+         <div><span id="roundLabel"></span>${stepper('fewerRounds','moreRounds','roundCount','rounds')}</div>
+         <div id="target"><span id="goalLabel"></span>${stepper('lowerTarget','higherTarget','pointCount','score target')}</div>
+       </div>
+       <div id="scoreType"><span id="scoreNote"></span><button id="scoring" aria-describedby="scoreNote"></button></div>
        <button class="cta" id="depart">START MATCH ${arrow}</button>
      </div>
    </section></div>`
  const buttons=[...dialog.querySelectorAll('.stop')]
  const roles=[...$('roles').children]
  const photo=$('view').querySelector('img')
+ const roundButtons=[$('fewerRounds'),$('moreRounds')],targetButtons=[$('lowerTarget'),$('higherTarget')]
+ function rules(){
+   const stash=venue===ESTATE
+   $('roundLabel').textContent=options.rounds===1?'ROUNDS':'BEST OF'
+   $('roundCount').textContent=options.rounds
+   $('goalLabel').textContent=stash?(defend?'HOLD THE STASH':'GET THE STASH'):'FIRST TO '
+   $('pointCount').textContent=stash?'':options.target
+   $('pointCount').parentElement.hidden=stash
+   $('target').classList.toggle('objective',stash)
+   $('scoreType').hidden=$('scoring').disabled=stash
+   $('scoring').textContent=options.kills?'KILLS':'POINTS'
+   $('scoring').title='Switch to '+(options.kills?'points':'kills')
+   $('scoreNote').textContent=options.kills?'No Rush Hour':'Rush Hour ×2'
+   for(const i of [0,1]){
+     const end=i?-1:0
+     roundButtons[i].disabled=options.rounds===rounds.at(end)
+     targetButtons[i].disabled=stash||options.target===targets.at(end)
+   }
+   const goal=stash?$('goalLabel').textContent:'First to '+options.target+' '+$('scoring').textContent.toLowerCase()
+   $('depart').setAttribute('aria-description',names[venue]+' · '+$('mode').textContent+' · Best of '+options.rounds+' · '+goal+' · 4 minutes per round')
+ }
+ function bind(buttons,values,key){
+   buttons.forEach((button,i)=>{
+     button.onclick=()=>{
+       const focused=document.activeElement===button
+       options[key]=values[values.indexOf(options[key])+(i?1:-1)]
+       rules();beep()
+       if(focused&&button.disabled)buttons[1-i].focus({preventScroll:true})
+     }
+     button.onkeydown=e=>{
+       if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return
+       e.preventDefault()
+       buttons[Number(e.key==='ArrowRight')].click()
+     }
+   })
+ }
+ bind(roundButtons,rounds,'rounds')
+ bind(targetButtons,targets,'target')
+ $('scoring').onclick=()=>{options.kills=!options.kills;rules();beep()}
  function select(i){
    venue=i
    const stash=i===ESTATE
@@ -83,8 +130,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch){
    $('district').textContent=names[i]
    $('mode').textContent=teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
    $('detail').textContent=stash?(defend?'Protect the stash in South Court until time runs out.':'Take the stash from North Court back to South Court.'):stops[i][3]
-   $('target').textContent=stash?(defend?'HOLD THE STASH':'GET THE STASH'):'FIRST TO 20'
-   $('depart').setAttribute('aria-description',names[i]+' · '+$('mode').textContent)
+   rules()
  }
  buttons.forEach((button,i)=>{
    button.onclick=()=>{select(i);beep()}

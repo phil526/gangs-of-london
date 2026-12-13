@@ -1,0 +1,168 @@
+// Exercise match setup and use the production damage, timeout and extraction
+// paths to end rounds. Only the test bundle has a manual clock and gamepad.
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const {chromium}=require('playwright'),esbuild=require('esbuild')
+const fixture=`
+window.roundInfo=()=>({scores:[...scores],clock,tags,deaths,streak,call,rush,raid:stash?.raid})
+window.playStep=(event,count=1)=>{
+ for(const a of actors)a.cd=999
+ if(event==='timeout')clock=.005
+ else if(event==='extract'){
+   stash.carrier=player
+   Object.assign(player,stash.base)
+ }else{
+   const attacker=actors[event==='rivals'?5:event==='ally'?1:0]
+   for(let i=0;i<count;i++){
+     if(matchOver())throw Error('Round ended before the chosen limit')
+     const victim=actors[(attacker.team?0:5)+i%5]
+     if(victim.dead)spawn(victim)
+     victim.cd=999;victim.guard=0
+     damage(attacker,victim,100)
+     if(!matchOver())simulate(.01)
+   }
+ }
+ tick(.01)
+ return roundInfo()
+}
+`
+;(async()=>{
+ const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
+   name:'series-test',setup(build){
+     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+       .replace('requestAnimationFrame(frame)\n','window.padFrame=t=>pollController(state,t,padActions)\n')+`
+         window.screenName=()=>state
+         window.fundsNow=()=>cash()
+         settings.quality=50
+       `}))
+   }
+ }]})).outputFiles[0].text
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+ try{
+   const page=await browser.newPage({viewport:{width:1120,height:690},hasTouch:true})
+   const errors=[]
+   page.setDefaultTimeout(120000)
+   page.on('pageerror',err=>{errors.push(err.message);console.error(err)})
+   await page.addInitScript(()=>{
+     HTMLElement.prototype.requestPointerLock=()=>{}
+     const pad={buttons:[],axes:[],connected:true}
+     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+     let t=0
+     window.padButton=n=>{pad.buttons[n]={pressed:true};padFrame(t+=17);pad.buttons=[];padFrame(t+=17)}
+   })
+   await page.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'}))
+   await page.goto('http://localhost:3000/index.html')
+   const pad=n=>page.evaluate(n=>padButton(n),n)
+   const state=()=>page.evaluate(()=>screenName())
+   const cash=()=>page.evaluate(()=>fundsNow())
+   const play=(...args)=>page.evaluate(args=>playStep(...args),args)
+   const read=id=>page.textContent('#'+id)
+   const shot=async name=>{if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/series-'+name+'.jpg',quality:93})}
+   async function map(){
+     await page.click('#play')
+     await page.locator('.team').nth(0).click()
+     await page.locator('.team').nth(1).click()
+     await page.locator('.stop').nth(5).click()
+   }
+   async function start(id){
+     if(id==='pad')await pad(0)
+     else await page.tap('#'+id)
+     await page.waitForFunction(()=>screenName()==='playing')
+     const info=await page.evaluate(()=>roundInfo())
+     assert.deepEqual(info.scores,[0,0])
+     assert.equal(info.clock,240)
+     assert.equal(info.streak,0)
+     assert.equal(info.rush,0)
+     assert.ok(await page.isHidden('#killcam')&&await page.isHidden('#scores'))
+     return info
+   }
+
+   await map()
+   assert.equal(await read('roundCount'),'1')
+   assert.equal(await read('pointCount'),'20')
+   assert.match(await read('scoring'),/POINTS/)
+   await pad(5);await pad(6);await pad(3)
+   assert.equal(await read('roundCount'),'3')
+   assert.equal(await read('pointCount'),'15')
+   assert.match(await read('scoring'),/KILLS/)
+   await page.focus('#lowerTarget');await page.keyboard.press('Enter')
+   await page.tap('#lowerTarget')
+   assert.equal(await read('pointCount'),'5')
+   assert.ok(await page.isDisabled('#lowerTarget'))
+   await shot('setup')
+   await start('depart')
+   assert.match(await read('rule'),/5/)
+   assert.ok(await page.isVisible('#roundStatus'))
+   assert.deepEqual((await play('player',4)).scores,[4,0])
+   assert.equal(await state(),'playing')
+   await page.keyboard.press('Tab')
+   const one=await play('player')
+   assert.deepEqual(one.scores,[5,0])
+   assert.equal(one.call,0)
+   assert.equal(await state(),'round')
+   assert.ok(await page.isHidden('#scores')&&await page.isHidden('#finale'))
+   assert.equal(await cash(),0)
+   await shot('break')
+   await start('pad')
+   await play('rivals',5)
+   assert.equal(await state(),'round')
+   assert.equal(await cash(),0)
+   await start('nextRound')
+   await play('ally',5)
+   assert.equal(await state(),'finale')
+   assert.equal(await read('winnerName'),'POLICE')
+   assert.equal(await cash(),550) // Win plus one five-kill streak from round one.
+   await page.keyboard.press('Escape')
+   assert.equal(await page.textContent('#dialog h2'),'VICTORY')
+   assert.deepEqual(await page.locator('.matchStats b').allTextContents(),['5','1','5'])
+   await shot('results')
+   await page.click('#watchAgain');await page.keyboard.press('Escape')
+   assert.equal(await cash(),550)
+   await start('again')
+   assert.match(await read('rule'),/5/)
+   await play('timeout')
+   assert.equal(await state(),'round')
+   await page.click('#quit')
+   assert.equal(await cash(),550)
+   console.log('Best of three, 5 kills, round reset, controller, totals, rewatch and early exit passed')
+
+   await map()
+   await pad(4);await pad(3)
+   for(let i=0;i<4;i++)await pad(7)
+   assert.equal(await read('roundCount'),'1')
+   assert.equal(await read('pointCount'),'25')
+   assert.match(await read('scoring'),/POINTS/)
+   await start('depart')
+   assert.ok(await page.isHidden('#roundStatus'))
+   assert.ok((await play('player',6)).call>0)
+   await page.keyboard.down('e')
+   assert.deepEqual((await play('player',0)).scores,[6,0])
+   await page.keyboard.up('e')
+   assert.deepEqual((await play('player',9)).scores,[24,0])
+   assert.equal(await state(),'playing')
+   assert.deepEqual((await play('player')).scores,[25,0])
+   assert.equal(await state(),'finale')
+   await page.keyboard.press('Escape')
+   assert.equal(await cash(),1200)
+   await page.click('#quit')
+   console.log('Single-round 25-point target, Rush Hour and score cap passed')
+
+   await map()
+   await page.tap('#moreRounds')
+   await page.locator('.stop').nth(4).click()
+   assert.equal(await read('target'),'GET THE STASH')
+   for(const id of ['lowerTarget','higherTarget','scoring'])assert.ok(await page.isHidden('#'+id)||await page.isDisabled('#'+id))
+   assert.equal((await start('depart')).raid,0)
+   await play('extract')
+   assert.equal(await state(),'round')
+   assert.equal(await cash(),1200)
+   assert.equal((await start('nextRound')).raid,0)
+   await play('extract')
+   assert.equal(await state(),'finale')
+   assert.equal(await read('moment'),'STASH EXTRACTED')
+   await page.keyboard.press('Escape')
+   assert.equal(await cash(),1650)
+   assert.deepEqual(errors,[])
+   console.log('Stash Run, early 2–0 win and single payout passed')
+ }finally{await browser.close()}
+})()
