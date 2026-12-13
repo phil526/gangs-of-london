@@ -209,7 +209,7 @@ export function stationArt(){
 
 // The ceiling strips are regularly spaced. Sample the closest fixture and
 // its reflection in the floor instead of rendering dozens of dynamic lights.
-export function stationLighting(root,walls,lights,load){
+export function stationLighting(root,walls,lights,load,dim){
  const shade=contacts(walls)
  for(const o of root.children){
    if(!o.isMesh||!o.material.vertexColors)continue
@@ -223,6 +223,7 @@ export function stationLighting(root,walls,lights,load){
      }
      shader.uniforms.contact={value:shade}
      shader.uniforms.tubes={value:load}
+     shader.uniforms.evening=dim
      shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
      shader.uniforms.impactGlow={value:lights.impact}
@@ -231,6 +232,7 @@ export function stationLighting(root,walls,lights,load){
        varying vec3 room;
        uniform vec4 burst,impactGlow;
        uniform vec3 tubes;
+       uniform bool evening;
        float circuit(vec2 fixture){
          if(abs(fixture.x)<.01){
            if(abs(abs(fixture.y)-33.)<.01)return tubes.x;
@@ -263,7 +265,11 @@ export function stationLighting(root,walls,lights,load){
        float grime=texture2D(wear,room.xz*.27+vec2(.0,h*.18)).r;
        float entrance=exp(-.54*min(abs(z-11.),abs(z-25.)));
        float landing=exp(-1.35*abs(z-18.));
-       float pool=stairs?.38+.66*well*power+.39*entrance+.14*landing:.36+1.12*well*power;
+       // Evening restores the shorter light throw and the darker stair
+       // reveals from the original station. Both rigs support local flicker.
+       float pool=evening
+         ?(stairs?.115+.235*well*power+.26*entrance+.094*landing:.124+1.17*well*power)
+         :(stairs?.38+.66*well*power+.39*entrance+.14*landing:.36+1.12*well*power);
        float lampHeight=stairs?4.34:4.66;
        float gap=abs(h-lampHeight);
        float strip=stairs?abs(cell.x):abs(cell.y);
@@ -271,12 +277,17 @@ export function stationLighting(root,walls,lights,load){
        float edge=max(0.,along-(stairs?1.14:1.91));
        float halo=exp(-1.8*length(vec3(strip,edge,gap)));
        vec3 tint=mix(vec3(.61,.86,1.08),vec3(1.13,.97,.78),.5+.47*sin(room.z*.268+room.x*.44));
-       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*2.26*power+.12);
+       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*2.26*power+(evening?.019:.12));
        if(stairs){
          // Indirect light on the lower curved tiles, shadow at each arch.
          float rib=min(min(abs(z-17.),abs(z-19.)),min(abs(z-11.),abs(z-25.)));
-         ambient*=.72+.28*smoothstep(0.,.66,rib);
-         ambient+=vec3(.28,.32,.36)*exp(-1.15*abs(h-.53));
+         if(evening){
+           ambient*=.4+.6*smoothstep(0.,.66,rib);
+           ambient*=.7+.3*smoothstep(.2,2.9,h);
+         }else{
+           ambient*=.72+.28*smoothstep(0.,.66,rib);
+           ambient+=vec3(.28,.32,.36)*exp(-1.15*abs(h-.53));
+         }
        }
        float wallLamp=exp(-1.13*min(abs(z-25.),abs(z-11.))-.62*abs(h-3.14));
        float corridor=1.-smoothstep(1.2,2.2,abs(abs(lane)-5.));
@@ -286,6 +297,7 @@ export function stationLighting(root,walls,lights,load){
        float counter=exp(-.55*abs(abs(room.x)-7.)-.75*abs(z-44.)-.48*abs(h-2.45));
        ambient+=vec3(.52,1.24,1.03)*counter;
        diffuseColor.rgb=finishMaterial(diffuseColor.rgb*ambient,room,N,V,h,ao);
+       if(evening)diffuseColor.rgb*=mix(.43+.57*ao,1.,smoothstep(.0,1.7,h));
        ${type==='tile'?`
          // A shallow bevel and streaks of worn glaze break up reflections.
          vec2 tiles=uv*vec2(8.,16.)/2.7;
@@ -317,12 +329,13 @@ export function stationLighting(root,walls,lights,load){
          vec2 floorUV=room.xz/2.8;
          float speckle=texture2D(terrazzo,floorUV).g;
          vec2 pitting=texture2D(terrazzoN,floorUV).rg*2.-1.;
-         diffuseColor.rgb*=clamp(.63+speckle*4.6,.68,2.6);
+         diffuseColor.rgb*=clamp((evening?.22:.63)+speckle*4.6,evening?.28:.68,2.6);
          float joint=min(abs(fract(floorUV.x*4.)-.5),abs(fract(floorUV.y*4.)-.5));
          float scuff=smoothstep(.17,.7,grime+.12*pitting.y);
          diffuseColor.rgb*=.83+.17*smoothstep(.0,.013,joint);
          vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.11,.32)*(grime+speckle*2.)+pitting*.49;
-         diffuseColor.rgb+=vec3(.037,.045,.056)*ao*(stairs?1.25:1.);
+         if(evening)diffuseColor.rgb*=.96;
+         else diffuseColor.rgb+=vec3(.037,.045,.056)*ao*(stairs?1.25:1.);
          vec2 delta=mod(refl+vec2(3.,0.),6.)-3.;
          vec2 off=abs(delta);
          float streak=exp(-max(0.,off.x-1.56)*2.24-off.y*off.y*2.1);

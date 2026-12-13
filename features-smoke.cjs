@@ -61,6 +61,14 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      assert.equal(await p.textContent('#district'),names[i])
      assert.equal(await p.locator('.stop[aria-pressed=true]').count(),1)
      assert.equal(await p.isVisible('#roles'),i===4)
+     assert.equal(await p.isVisible('#stationLighting'),i===2)
+     if(i===2){
+       await p.tap('#stationLighting [data-mode=evening]')
+       assert.ok(await p.evaluate(()=>document.querySelector('#view img').src===document.getElementById('stop2-evening').src))
+       await p.focus('#stationLighting [data-mode=evening]')
+       await p.keyboard.press('ArrowRight')
+       assert.ok(await p.isVisible('#eveningPreview'))
+     }else assert.ok(await p.isHidden('#eveningPreview'))
      await p.locator('#view img').evaluate(img=>img.decode())
      if(i===4){
        await p.tap('#roles button:nth-child(2)')

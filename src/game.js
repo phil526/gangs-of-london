@@ -33,7 +33,7 @@ import {factions,teamSize} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi} from './world.js'
 import {character,viewModel} from './models.js'
-export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true},keys={}
+export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,stationLighting:'bright'},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
@@ -267,6 +267,17 @@ export function setBlood(enabled){
  if(!enabled)blood?.clear()
 }
 const vitals=monitor(),viewMotion=handMotion()
+// Random is a match rule. Pausing, respawning and moving on to the next
+// round all keep the same draw, even when the cached stage is reused.
+export function applyStationLighting(){
+ if(active!==2)return
+ const mode=settings.stationLighting
+ if(mode==='random')series.stationRoll??=Math.random()<.5?'evening':'bright'
+ const current=mode==='random'?series.stationRoll:mode
+ maps[2].stage.userData.setEvening(current==='evening')
+ hands.children[0].intensity=current==='evening'?.31:.64
+ $('scene').dataset.stationLighting=current
+}
 function setMap(index){
  if(active===index)return
  if(active>=0)scene.remove(maps[active].stage)
@@ -290,6 +301,7 @@ function setMap(index){
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
+ delete $('scene').dataset.stationLighting
  $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar'][index]
  hands.children[0].intensity=[.61,.68,.64,.49,.74,.82][index]
  props=maps[index].destructibles
@@ -304,6 +316,7 @@ function navigation(){
 export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false){
  if(!continuing)series=newSeries(rules)
  setMap(map)
+ applyStationLighting()
  props.reset();navigation()
  effects.clear();blood.clear()
  maps[active].stage.userData.damage?.reset()

@@ -68,9 +68,21 @@ export function tube(stage,lights){
  const root=at(stage,0,0,0),art=stationArt()
  const {tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile}=art
  stage.background=new T.Color(0x101821)
- stage.fog=new T.FogExp2(0x384351,.023)
- stage.add(new T.HemisphereLight(0xfffaf2,0xbfc2c9,2.26))
- const key=new T.DirectionalLight(0xfff5df,1.18);key.position.set(-2,6,1);stage.add(key)
+ const bright={ground:new T.Color(0xbfc2c9),fill:2.26,key:1.18,fog:0x384351,density:.023}
+ const evening={ground:new T.Color(0x9f9aa4),fill:1.92,key:1.03,fog:0x222026,density:.032}
+ const dim={value:false}
+ stage.fog=new T.FogExp2(bright.fog,bright.density)
+ const sky=new T.HemisphereLight(0xfffaf2,bright.ground,bright.fill)
+ const key=new T.DirectionalLight(0xfff5df,bright.key);key.position.set(-2,6,1);stage.add(sky,key)
+ stage.userData.alternateLight=evening
+ stage.userData.setEvening=on=>{
+   if(on===dim.value)return
+   dim.value=on
+   const rig=on?evening:bright
+   stage.userData.switchBakedLight(on)
+   sky.groundColor.copy(rig.ground);sky.intensity=rig.fill;key.intensity=rig.key
+   stage.fog.color.setHex(rig.fog);stage.fog.density=rig.density
+ }
  stage.userData.debrisHeight=p=>tubeHeight(p.z)
  function trim(p,x,y,z,w,yaw=0){
    const m=at(p,x,y,z,yaw)
@@ -378,7 +390,7 @@ export function tube(stage,lights){
  stationBays(root,art,rise)
  collectProps(stage,root)
  batch(root,true)
- stationLighting(root,blockers,lights,art.load)
+ stationLighting(root,blockers,lights,art.load,dim)
  // Keep moving stock separate from the static station batches.
  const train=group();train.name=stationName+' train'
  for(let j=-2;j<=2;j++){

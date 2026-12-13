@@ -56,6 +56,7 @@ function guide(state){
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
  if(state==='network'&&!$('roles').hidden)hints.push(['X','Change role'])
+ if(state==='network'&&!$('stationLighting').hidden)hints.push(['X','Lighting'])
  help.innerHTML='<span>Xbox</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+key+'</b>'+label).join('')
 }
 function menu(state,dir,hit,actions){
@@ -82,6 +83,11 @@ function menu(state,dir,hit,actions){
      if(hit(i))$(id).click()
    }
    if(hit(2)&&!$('roles').hidden)$('roles').querySelector('[aria-pressed=false]').click()
+   if(hit(2)&&!$('stationLighting').hidden){
+     const modes=[...$('stationLighting').querySelectorAll('[data-mode]')]
+     const active=modes.findIndex(el=>el.getAttribute('aria-pressed')==='true')
+     modes[(active+1)%modes.length].click()
+   }
    if(hit(0)||hit(9))$('depart').click()
    return
  }

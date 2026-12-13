@@ -7,22 +7,34 @@ export function bakeStage(stage){
  packSigns(stage)
  const sun=stage.children.find(o=>o.isDirectionalLight)
  const ambient=stage.children.find(o=>o.isHemisphereLight)
+ // An indoor scene can provide a second light rig. Both settings share
+ // the same vertex positions, UVs, meshes, materials and spatial index.
+ const alternate=stage.userData.alternateLight
+ const colours=[]
+ if(alternate)stage.userData.switchBakedLight=enabled=>{
+   for(const [geometry,primary,secondary] of colours)geometry.setAttribute('color',enabled?secondary:primary)
+ }
  const L=sun.position.clone().normalize()
  const c=new T.Color(),N=new T.Vector3()
+ function shade(source,target,j,ground,fill,key){
+   c.copy(ground).lerp(ambient.color,N.y*.5+.5).multiplyScalar(fill/Math.PI)
+   const direct=Math.max(0,N.dot(L))*key/Math.PI
+   target.setXYZ(j,source.getX(j)*(c.r+sun.color.r*direct),source.getY(j)*(c.g+sun.color.g*direct),source.getZ(j)*(c.b+sun.color.b*direct))
+ }
  const parts=[]
  stage.traverse(o=>{
    if(o.isMesh&&o.material.vertexColors&&o.material.isMeshLambertMaterial)parts.push(o)
  })
  for(const mesh of parts){
   const g=mesh.geometry,m=mesh.material,{color,position,normal}=g.attributes
+  const other=alternate&&new T.BufferAttribute(new Float32Array(color.count*3),3)
   const tiles=new Map()
   for(let i=0;i<position.count;i+=3){
     let x=0,z=0
     for(let j=i;j<i+3;j++){
       N.fromBufferAttribute(normal,j)
-      c.copy(ambient.groundColor).lerp(ambient.color,N.y*.5+.5).multiplyScalar(ambient.intensity/Math.PI)
-      const direct=Math.max(0,N.dot(L))*sun.intensity/Math.PI
-      color.setXYZ(j,color.getX(j)*(c.r+sun.color.r*direct),color.getY(j)*(c.g+sun.color.g*direct),color.getZ(j)*(c.b+sun.color.b*direct))
+      if(other)shade(color,other,j,alternate.ground,alternate.fill,alternate.key)
+      shade(color,color,j,ambient.groundColor,ambient.intensity,sun.intensity)
       x+=position.getX(j);z+=position.getZ(j)
     }
     const key=(g.attributes.small?.getX(i)?1000:0)+(position.count<14000?0:Math.floor((z/3+56)/13.5)*8+Math.floor((x/3+20)/14))
@@ -34,11 +46,13 @@ export function bakeStage(stage){
   material.customProgramCacheKey=()=>m.onBeforeCompile.toString()+(m.map?.name||"")
   for(let [key,indices] of tiles){
     const segment=new T.BufferGeometry()
-    for(const k of m.map?['position','color','uv']:['position','color']){
-      let attr=g.attributes[k],size=attr.itemSize,array=new Float32Array(size*indices.length)
+    function subset(attr){
+      const size=attr.itemSize,array=new Float32Array(size*indices.length)
       for(let i=0;i<indices.length;i++)for(let j=0;j<size;j++)array[i*size+j]=attr.array[indices[i]*size+j]
-      segment.setAttribute(k,new T.BufferAttribute(array,size))
+      return new T.BufferAttribute(array,size)
     }
+    for(const k of m.map?['position','color','uv']:['position','color'])segment.setAttribute(k,subset(g.attributes[k]))
+    if(other)colours.push([segment,segment.attributes.color,subset(other)])
     const chunk=new T.Mesh(segment,material)
     if(key>=1000){
        segment.computeBoundingSphere()
