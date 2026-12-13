@@ -1,4 +1,5 @@
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
+import {ESTATE} from './estate.js'
 import {stationName} from './tube-art.js'
 import {factions} from './factions.js'
 import {init,start,tick,look,press,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
@@ -6,7 +7,8 @@ const $=id=>document.getElementById(id)
 const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
 const tubeLabel=stationName.toUpperCase()+' TUBE'
-let venue=3
+let venue=3,defend=false
+const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE']
 const lettering=document.fonts.load("48px Han").catch(()=>[])
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
 const home=$('home'),hud=$('hud'),scene=$('scene'),shade=$('shade'),dialog=$('dialog')
@@ -65,7 +67,7 @@ function panel(name,title,body,close=true){
 function dismiss(){shade.hidden=true;dialog.innerHTML=''}
 function back(){if(previous==='paused')pause();else menu()}
 function menu(){stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
-function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Tea toss','TEA'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Tea toss','Q'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Splash rivals with tea to stun them. Three tags in one life earn a hot sausage roll for full health and a speed boost. On your fifth tag, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
+function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Tea toss','TEA'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Tea toss','Q'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Splash rivals with tea to stun them. Three tags in one life earn a hot sausage roll for full health and a speed boost. In Team Deathmatch, on your fifth tag, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. A tag drops the bag. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
 function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,10,50][i]+'" max="'+[100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
  const effects=$('effects')
  function mode(){effects.textContent='LIGHTING   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
@@ -79,9 +81,19 @@ function options(){previous=state;panel('settings','SETTINGS',['volume','effects
 function teams(){
  previous='home';beep()
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
- panel('teams','CHOOSE YOUR SIDE','<div class="gold label">3V3 TEAM DEATHMATCH</div><div class="venues"><button>CROWN ARCADE</button><button>BRIXTON HIGH STREET</button><button>' + tubeLabel + '</button><button>CHINATOWN</button><span>4 MIN &nbsp; / &nbsp; FIRST TO 20</span></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
- const venues=dialog.querySelectorAll('.venues button')
- function switchVenue(i){venue=i;venues.forEach((el,n)=>el.setAttribute('aria-pressed',i===n))}
+ panel('teams','CHOOSE YOUR SIDE','<div class="gold label"></div><div class="venues">'+venuesList.map(name=>'<button>'+name+'</button>').join('')+'<span>4 MIN &nbsp; / &nbsp; FIRST TO 20</span></div><div id="roles" hidden><button>RAID</button><button>DEFEND</button><span></span></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
+ const venues=dialog.querySelectorAll('.venues button'),roles=$('roles')
+ function switchVenue(i){
+   venue=i
+   const objective=i===ESTATE
+   dialog.querySelector('.label').textContent=objective?'3V3 STASH RUN   /   4 MIN':'3V3 TEAM DEATHMATCH'
+   venues.forEach((el,n)=>el.setAttribute('aria-pressed',i===n))
+   dialog.querySelector('.venues span').hidden=objective
+   roles.hidden=!objective
+   roles.querySelectorAll('button').forEach((el,n)=>el.setAttribute('aria-pressed',defend===!!n))
+   roles.querySelector('span').textContent=defend?'Keep the stash in South Court. Stop the getaway for 4 minutes.':'Take the stash from North Court to the green ring in South Court.'
+ }
+ roles.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{defend=!!i;switchVenue(venue);beep()})
  switchVenue(venue);venues.forEach((el,i)=>el.onclick=()=>{switchVenue(i);beep()})
  const buttons=[...dialog.querySelectorAll('.team')],change=dialog.querySelector('.back')
  const poster=getComputedStyle(home).backgroundImage.split('url("')[1].split('")')[0]
@@ -113,11 +125,11 @@ function resume(){
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
 function begin(i){
- match=i;beep();lock();panel('loading',['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN'][venue],'<p class="gold">LOADING MATCH…</p>',false)
+ match=i;beep();lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
  setTimeout(async()=>{
  if(venue===3)await lettering
  if(!initialised){init(finish);initialised=true}
- start(i,venue);home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+ start(i,venue,defend);home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
  },60)
 }
 function pause(){
@@ -125,9 +137,10 @@ function pause(){
  panel('paused','PAUSED','<button class="cta" id="continue">RESUME</button><button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
  $('continue').onclick=resume;$('quit').onclick=menu;$('keys').onclick=controls;$('opts').onclick=options
 }
-function finish(scores,tags,deaths){
+function finish(scores,tags,deaths,stash){
+ const result=stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
  stopAudio();resetKeys();document.exitPointerLock?.()
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT','<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><p>You scored '+tags+' tags and went down '+deaths+' times.</p><button class="cta" id="again">REMATCH</button><button class="back" id="quit">MAIN MENU</button>',false)
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><p>You scored '+tags+' tags and went down '+deaths+' times.</p><button class="cta" id="again">REMATCH</button><button class="back" id="quit">MAIN MENU</button>',false)
  $('again').onclick=()=>begin(match);$('quit').onclick=menu
 }
 $('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true

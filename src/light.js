@@ -77,14 +77,14 @@ export function optics(renderer,low){
 
 // Cache one sun projection per district. A sheared top view keeps a constant
 // number of texels per metre across the long, narrow play area.
-export function sunlight(renderer,stage,indoors){
+export function sunlight(renderer,stage,indoors,estate=false){
  const map=new T.WebGLRenderTarget(1024,2048,{depthTexture:new T.DepthTexture(1024,2048)})
  const ray=new T.Vector2(indoors?.29:.68,indoors?-.37:.59)
  const occluders=new T.Scene(),camera=new T.Camera()
  const depth=new T.ShaderMaterial({
    side:T.DoubleSide,colorWrite:false,uniforms:{ray:{value:ray}},
    vertexShader:`uniform vec2 ray;
-   void main(){gl_Position=vec4((position.xz+ray*position.y)/vec2(21.,60.),.94-position.y*.055,1.);}`,
+   void main(){gl_Position=vec4((position.xz+ray*position.y)/vec2(${estate?"31.":"21."},60.),.94-position.y*.055,1.);}`,
    fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
  })
  const materials=new Set()
@@ -113,7 +113,7 @@ export function sunlight(renderer,stage,indoors){
         return smoothstep(-.0021,-.0005,texture2D(sunMap,uv).x-d);
       }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 proj=(worldP.xz+driftSun*worldP.y)/vec2(42.,120.)+.5;
+      vec2 proj=(worldP.xz+driftSun*worldP.y)/vec2(${estate?"62.":"42."},120.)+.5;
       vec3 normalP=normalize(cross(dFdx(worldP),dFdy(worldP)));
       float distSun=.97-worldP.y*.0275-.0026*(1.-abs(normalP.y));
       vec2 offset=vec2(.00067,.00034);
@@ -240,7 +240,7 @@ export function districtLighting(stage,lights,venue,walls){
          float streak=.5+.5*cos(reflected.y*.7854+grain*.8);
          vec3 neon=mix(vec3(.01,.18,.29),vec3(.43,.16,.055),streak);
          float fresnel=pow(1.-abs(view.y),4.);
-         ${venue===1?`
+         ${venue===1||venue===4?`
          // Puddles catch the sunset through gaps in the terraces.
          float sunset=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(-.47,.55,-.9)))),16.);
          outgoingLight*=1.-.51*wet;

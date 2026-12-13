@@ -9,6 +9,64 @@ p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()=
 const src=fs.readFileSync('src/game.js','utf8')+`
 window.sim=()=>{
  init(()=>{})
+ // Grahame Rise uses an asymmetric objective and a wider navigation grid.
+ for(const defend of [false,true]){
+   start(defend?[0,1]:[1,0],4,defend)
+   const {base,home,raid}=stash
+   if(raid!==+defend||$('objective').hidden||!free(home.x,home.z)||!free(base.x,base.z))throw Error('Stash setup')
+   const visited=new Set(),q=[grid.findIndex(n=>n.open)]
+   for(let i=0;i<q.length;i++)for(const n of grid[q[i]].edges)if(!visited.has(n)){visited.add(n);q.push(n)}
+   if(visited.size!==grid.filter(n=>n.open).length||visited.size<3800)throw Error('Disconnected estate')
+   if(!props.pieces.some(p=>p.kind==='glass')||!props.pieces.some(p=>p.kind==='chair'))throw Error('Estate props missing')
+   for(const x of [-16.5,0,16.5])for(const s of [-1,1]){
+     Object.assign(player,{x,z:24*s,y:0})
+     for(let i=0;i<64;i++)shift(player,0,-s*.25)
+     if(player.y!==4||Math.abs(player.z)!==8)throw Error('Stairwell ascent')
+     for(let i=0;i<64;i++)shift(player,0,s*.25)
+     if(player.y!==0)throw Error('Court descent')
+   }
+   if(sight({x:0,z:28,y:0},{x:0,z:-28,y:0}))throw Error('Concourse occlusion')
+   const runner=actors[raid*3],guard=actors[(1-raid)*3]
+   Object.assign(guard,home);stash.step(.01,clock)
+   if(stash.carrier)throw Error('Wrong team took bag')
+   Object.assign(runner,home);stash.step(.01,clock)
+   if(stash.carrier!==runner)throw Error('Pickup')
+   runner.z*=.7;damage(guard,runner,100);stash.step(.02,clock)
+   if(!stash.drop||stash.carrier||scores.some(Boolean))throw Error('Drop or tag scoring')
+   Object.assign(guard,stash.drop);stash.step(.02,clock)
+   if(stash.drop||stash.carrier)throw Error('Defender return')
+   const teammate=actors[raid*3+1]
+   Object.assign(teammate,home);stash.step(.02,clock)
+   teammate.z=0;damage(guard,teammate,100);stash.step(.01,clock);stash.step(12,clock)
+   if(stash.drop||stash.carrier)throw Error('Timed return')
+   const last=actors[raid*3+2]
+   Object.assign(last,home);stash.step(.01,clock)
+   Object.assign(last,base);simulate(.01)
+   if(stash.winner!==raid||scores[raid]!==1||!matchOver())throw Error('Extraction')
+   start([0,1],4,defend);clock=.005;simulate(.01)
+   if(stash.winner!==1-raid||scores[1-raid]!==1)throw Error('Defence on time')
+   start([0,1],4,defend)
+   // Unopposed runners must navigate to the bag, pick it up and return it.
+   for(const a of actors)if(a.team!==raid)a.dead=99
+   for(let n=0;n<1400&&!matchOver();n++)simulate(.05)
+   if(stash.winner!==raid)throw Error('Bot failed to extract '+raid)
+   console.log('Stash Run '+raid+' verified, '+visited.size+' connected cells, bot capture in '+time.toFixed(1)+'s')
+ }
+ start([0,1],4)
+ for(const a of actors.slice(1))a.dead=99
+ keys.KeyW=keys.ShiftLeft=true
+ for(let i=0;i<1200&&!stash.carrier;i++)simulate(.01)
+ updateHud()
+ if(stash.carrier!==player||!$('objective').textContent.includes('EXTRACTION'))throw Error('Player pickup')
+ keys.KeyW=false;keys.KeyS=true
+ for(let i=0;i<1200&&!matchOver();i++)simulate(.01)
+ if(stash.winner!==0||!scores[0]||tags)throw Error('Round trip without tags')
+ start([0,1],4);tick(.016)
+ if(stash.carrier||stash.drop||stash.winner!==null||clock<239||scores.some(Boolean))throw Error('Rematch did not reset')
+ console.log('Player raid, return and rematch verified')
+ if(renderer.getContext().getError()||!stashView.root.visible)throw Error('Estate rendering')
+ start([0,1],3)
+ if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 20'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
  for(let venue of [0,1,2,3]){
    start([1,2],venue)
    const other=actors[3]

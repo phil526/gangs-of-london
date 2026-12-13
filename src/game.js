@@ -1,6 +1,8 @@
 import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
 import {extraModel} from './props.js'
-import {halfLength,fullLength,gridZ,gridWidth,gridCells,openingZ} from './bounds.js'
+import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
+import {stashRound,stashVisuals} from './stash.js'
+import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
 import {loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
@@ -52,15 +54,16 @@ function pop(vol){
  g.gain.value=vol*settings.volume*settings.effectsVolume/10000;g.gain.exponentialRampToValueAtTime(.0001,t+.18)
  s.connect(f).connect(g).connect(ac.destination);s.start();tone(165,39,.17,vol*.67)
 }
+let radius=15,gridWidth=29,stash=null,stashView
 function free(x,z){
- return Math.abs(x)<14.75&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
+ return Math.abs(x)<radius-.25&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
 }
-function ground(z){return active===2?tubeHeight(z):0}
+function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):0}
 function shift(a,dx,dz,dt=0){
  if(!active&&(a===player||a.riding)&&deckMove(a,dx,dz,dt))return
  if(free(a.x+dx,a.z))a.x+=dx
  if(free(a.x,a.z+dz))a.z+=dz
- if(active===2)a.y=ground(a.z)
+ if(active===2||active===ESTATE)a.y=ground(a.z)
 }
 function eyeHeight(a){
  return 1.59+(a.y??0)+(a===player?altitude-low*.61:-.565*(a.duck||0))
@@ -70,7 +73,7 @@ function sight(a,b,eye=eyeHeight(a)){
  return wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(eyeHeight(b)-eye)/r,eye)>r
 }
 function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
- let max=active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
+ let max=active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
  if(!active&&dy){
    const t=((dy>0?4.2:4.84)-eyeY)/dy
    if(t>0&&Math.abs(a.z+dz*t)<1.95&&Math.abs(a.x+dx*t)<7.5)max=t
@@ -96,6 +99,7 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
 }
 // Reuse the queue for all agents. Choose the furthest clear point on the
 // short route so diagonal movement does not alternate between grid axes.
+const gridCells=(2*estateWidth-1)*(2*gridZ+1)
 const previous=new Int16Array(gridCells),queue=new Int16Array(gridCells)
 function clearWalk(a,b){
  const dx=b.x-a.x,dz=b.z-a.z
@@ -109,7 +113,7 @@ function clearWalk(a,b){
 }
 function path(a,target){
  if(clearWalk(a,target))return target
- const index=p=>(Math.round(clamp(p.z,-gridZ,gridZ))+gridZ)*gridWidth+Math.round(clamp(p.x,-14,14))+14
+ const index=p=>(Math.round(clamp(p.z,-gridZ,gridZ))+gridZ)*gridWidth+Math.round(clamp(p.x,1-radius,radius-1))+radius-1
  const from=index(a)
  let to=index(target)
  if(!grid[to].open&&grid[to].edges.length)to=grid[to].edges[0]
@@ -180,7 +184,7 @@ function spawn(a){
  resetCover(a);resetPose(a)
  const sign=a.team?-1:1
  Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,stun:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
- if(time>0){
+ if(time>0&&active!==ESTATE){
  const places=[]
  for(const z of [18.9,26.9,34.7,42.5,openingZ])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
    if(!free(x,z*sign))continue
@@ -204,6 +208,11 @@ function spawn(a){
  }
  a.roaming=a!==player;a.limit=time+(time===0?9:6.5)
  if(a.n===0&&a!==player&&time===0)a.x=a.waypoint.x
+ if(active===ESTATE){
+   a.roaming=false
+   a.x=[0,-4.5,4.5][a.n]*sign
+   a.z=sign*(time>0?46:47)
+ }
  a.y=ground(a.z)
  a.char.lod(4);a.char.legs.forEach((leg,i)=>{leg.rotation.set(-.12,0,(i?1:-1)*.12);a.char.knees[i].rotation.x=.28});a.char.p.position.y=.89;a.char.a.rotation.set(0,a.team?0:pi,0);a.char.p.rotation.set(0,0,0)
  actorBadge(a)
@@ -225,12 +234,13 @@ function setMap(index){
  if(active===index)return
  if(active>=0)scene.remove(maps[active].stage)
  blockers.length=0
+ radius=index===ESTATE?estateWidth:15;gridWidth=radius*2-1
  if(!maps[index]){
    const stage=new T.Scene()
-   ;[arcade,buildWorld,tube,chinatown][index](stage,effects.lights)
+   ;[arcade,buildWorld,tube,chinatown,estate][index](stage,effects.lights)
    if(index<2)atmosphere(stage,index)
    bakeStage(stage)
-   if(index<2)sunlight(renderer,stage,!index)
+   if(index<2||index===ESTATE)sunlight(renderer,stage,!index,index===ESTATE)
    stage.userData.afterBake?.()
    if(index!==2)districtLighting(stage,effects.lights,index,blockers)
    const destructibles=breakables(stage)
@@ -239,18 +249,18 @@ function setMap(index){
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
- $('scene').dataset.venue=['arcade','brixton','tube','chinatown'][index]
- hands.children[0].intensity=[.61,.68,.31,.49][index]
+ $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate'][index]
+ hands.children[0].intensity=[.61,.68,.31,.49,.74][index]
  props=maps[index].destructibles
 }
 function navigation(){
  grid=[]
- for(let z=-gridZ;z<=gridZ;z++)for(let x=-14;x<=14;x++)grid.push({x,z,edges:[],open:free(x,z)})
+ for(let z=-gridZ;z<=gridZ;z++)for(let x=1-radius;x<radius;x++)grid.push({x,z,edges:[],open:free(x,z)})
  grid.forEach((p,i)=>{for(let j of [i-1,i+1,i-gridWidth,i+gridWidth])if(grid[j]?.open&&Math.abs(grid[j].x-p.x)<2)p.edges.push(j)})
 
  coverWorld={spots:shelterPoints(blockers.filter(b=>!b.gone),free,ground),actors,clearWalk,sight,eye:eyeHeight}
 }
-export function start(match,map=0){
+export function start(match,map=0,defend=false){
  setMap(map)
  props.reset();navigation()
  effects.clear();blood.clear()
@@ -276,6 +286,16 @@ export function start(match,map=0){
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=deaths=notice=cooldown=0;mug.visible=false;splash.forEach(s=>s.visible=false);clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
+ if(active===ESTATE){
+   stashView??=stashVisuals(scene)
+   stash=stashRound(defend?1:0,actors,stashView,t=>{
+     message(t,1.45);tone(440,920,.28,.14,'triangle')
+     for(const a of actors)a.route=null
+   })
+ }else stash=null
+ if(stashView)stashView.root.visible=!!stash
+ $('objective').hidden=!stash
+ $('rule').textContent=stash?'STASH RUN':'FIRST TO 20'
  beginAudio(actors,active)
  updateHud()
 }
@@ -351,15 +371,16 @@ function damage(a,b,value,showBlood=true){
  if(b.hp)return
  tagged(a)
  if(b!==player)startFall(b,a,free)
- b.dead=2.6;b.marker.visible=false;scores[a.team]=Math.min(20,scores[a.team]+(a===player&&rush>0?2:1))
+ b.dead=2.6;b.marker.visible=false
+ if(!stash)scores[a.team]=Math.min(20,scores[a.team]+(a===player&&rush>0?2:1))
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
  feed.unshift({html:'<div>'+label(a)+' &nbsp;›&nbsp; '+label(b)+'</div>',t:time+4})
  feed.length=Math.min(3,feed.length)
  if(b===player){deaths++;reload=contactAt=0;keys.fire=keys.aim=0}
  if(a===player){
  streak++;tags++
- if(tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
- $('ribbon').textContent=(rush>0?'+200':'+100')+'   •   TAGGED '+names[b.team][b.n].toUpperCase();ribbonTime=1.65
+ if(!stash&&tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
+ $('ribbon').textContent=(stash?'':rush>0?'+200   •   ':'+100   •   ')+'TAGGED '+names[b.team][b.n].toUpperCase();ribbonTime=1.65
  if(streak%3===0){a.hp=100;boost=10;message('SAUSAGE ROLL!\nFULL HEALTH  ·  SPEED UP',2);tone(350,1100,.5,.3)}
  }
 }
@@ -467,7 +488,7 @@ function brew(dt){
  if(mug.visible){
  const p=mug.position
  mug.rotation.z+=dt*6;velocity.y-=14*dt;p.addScaledVector(velocity,dt)
- if((!active&&p.y<4.98&&p.y>4.1&&Math.abs(p.x)<7.5&&Math.abs(p.z)<1.95)||p.y<ground(p.z)+.18||Math.abs(p.x)>15||Math.abs(p.z)>halfLength-.55||blockers.some(b=>!b.gone&&p.y<b.h+.15&&Math.abs(p.x-b.x)<b.w*.5+.14&&Math.abs(p.z-b.z)<b.d*.5+.14)||actors.some(a=>a.team!==player.team&&!a.dead&&dist(a,p)<.73&&Math.abs(p.y-a.y-1+.27*a.duck)<1-.27*a.duck)){
+ if((!active&&p.y<4.98&&p.y>4.1&&Math.abs(p.x)<7.5&&Math.abs(p.z)<1.95)||p.y<ground(p.z)+.18||Math.abs(p.x)>radius||Math.abs(p.z)>halfLength-.55||blockers.some(b=>!b.gone&&p.y<b.h+.15&&Math.abs(p.x-b.x)<b.w*.5+.14&&Math.abs(p.z-b.z)<b.d*.5+.14)||actors.some(a=>a.team!==player.team&&!a.dead&&dist(a,p)<.73&&Math.abs(p.y-a.y-1+.27*a.duck)<1-.27*a.duck)){
  mug.visible=false;p.y=Math.max(p.y,.15)
  tone(1350,240,.21,.29);pop(.24)
  for(let a of actors)if(a.team!==player.team&&!a.dead&&Math.hypot(dist(a,p),p.y-a.y-.8)<4.7&&a.guard<=0){
@@ -494,7 +515,7 @@ function bot(a,dt){
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
- const cover=moveForCover(a,target,visible,d,dt,coverWorld)
+ const cover=stash?null:moveForCover(a,target,visible,d,dt,coverWorld)
  if(cover){
    target=cover.enemy;d=Math.max(.01,dist(a,target))
    visible=cover.engage&&sight(a,target)
@@ -504,7 +525,7 @@ function bot(a,dt){
    d=Math.max(.01,dist(a,target));visible=false
  }
  let x=(target.x-a.x)/d,z=(target.z-a.z)/d,dx=x,dz=z
- if(!cover&&!visible&&!a.riding){
+ if(!stash&&!cover&&!visible&&!a.riding){
  if(!a.route||time>a.repath||dist(a,a.route)<.26){a.route=path(a,target);a.repath=time+.47}
  let r=Math.max(.1,dist(a,a.route));dx=(a.route.x-a.x)/r;dz=(a.route.z-a.z)/r
  if(a.roaming&&time>a.limit){a.roaming=false;a.route=null}
@@ -534,14 +555,22 @@ function bot(a,dt){
  if(!fireSound(a))pop(.115/(1+dist(a,player)*.11))
  if(good)damage(a,target,target===player?13:21)
  }}
+ if(stash){
+   const goal=stash.goal(a)
+   if(!a.route||a.repath<=time||dist(a,a.route)<.31&&dist(a,goal)>.5){
+     a.route=path(a,goal);a.repath=time+.36
+   }
+   const len=dist(a,a.route)
+   dx=len<.19?0:(a.route.x-a.x)/len;dz=len<.19?0:(a.route.z-a.z)/len
+ }
  if(a.riding){
    dx=clamp((sign*stairX-a.x)*3,-1,1);dz=-sign
  }
- const speed=(visible?2.85:4.1)*(1+.053*(a.n-1))
+ const speed=(stash?stash.carrier===a?4.35:4.05:visible?2.85:4.1)*(1+.053*(a.n-1))
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=a.stun?.75:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
- a.running+=((cover?.run&&!a.stun?1:0)-a.running)*(1-Math.exp(-12*dt))
+ a.running+=(((cover?.run||stash&&Math.hypot(dx,dz)>.6)&&!a.stun?1:0)-a.running)*(1-Math.exp(-12*dt))
  a.bank+=((cover?.bank||0)-a.bank)*steering
  a.avx+=((a.stun?0:cover?cover.vx:dx*speed)-a.avx)*steering
  a.avz+=((a.stun?0:cover?cover.vz:dz*speed)-a.avz)*steering
@@ -550,7 +579,7 @@ function bot(a,dt){
  const {a:obj,p,legs,knees,feet}=a.char
  const stepX=a.x-obj.position.x,stepZ=a.z-obj.position.z
  obj.position.set(a.x,a.y,a.z)
- const watching=visible||cover&&!cover.run
+ const watching=visible&&(!stash||d<32)||cover&&!cover.run
  const heading=a.stun?obj.rotation.y:Math.atan2(watching?x:a.avx,watching?z:a.avz)
  const turn=heading-obj.rotation.y
  const delta=Math.atan2(Math.sin(turn),Math.cos(turn))
@@ -818,12 +847,13 @@ function updateHud(){
  if(player.dead)message('TAGGED OUT\nBACK IN '+Math.ceil(player.dead),.15)
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
+ if(stash)stash.display(player,yaw,time,$('objective'))
  drawRadar()
 }
 function drawRadar(){
- map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(7,7);map.rotate(yaw);map.translate(-player.x,-player.z)
+ map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(stash?4.7:7,stash?4.7:7);map.rotate(yaw);map.translate(-player.x,-player.z)
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
- map.fillRect(-15,-halfLength,30,fullLength);map.strokeRect(-15,-halfLength,30,fullLength)
+ map.fillRect(-radius,-halfLength,2*radius,fullLength);map.strokeRect(-radius,-halfLength,2*radius,fullLength)
  map.strokeStyle='#dbd7eb72'
  if(active<2)for(let i=0;i<fullLength/8;i++)for(let s of [-1,1]){
    map.strokeRect(s*15,-halfLength+i*8,s*(i%2?5:7),8)
@@ -839,10 +869,11 @@ function drawRadar(){
  map.setLineDash([])
  for(let a of actors)if(!a.dead&&a!==player){
  map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
+ stash?.radar(map)
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
  const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
- map.font='bold 17px B';map.fillText(Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ map.font='bold 17px B';map.fillText(stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.
@@ -862,7 +893,7 @@ export function tick(dt){
  const count=Math.max(1,Math.ceil(dt*100))
  for(let i=0;i<count;i++){
  simulate(dt/count)
- if(clock<=0||Math.max(...scores)>=20)break
+ if(matchOver())break
  }
  mixMatch(yaw,time)
  const environment=maps[active].stage.userData
@@ -878,8 +909,9 @@ export function tick(dt){
  if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
- if(clock<=0||Math.max(...scores)>=20)finish(scores,tags,deaths)
+ if(matchOver())finish(scores,tags,deaths,stash)
 }
+function matchOver(){return stash?stash.winner!==null:clock<=0||Math.max(...scores)>=20}
 function simulate(dt){
  effects.advance(time+dt,dt)
  vitals.tick(dt,player.hp,walk,run,player.dead)
@@ -905,5 +937,9 @@ function simulate(dt){
  if(a.recover<=0)a.hp=Math.min(100,a.hp+dt*10)
  if(a===player)human(dt);else bot(a,dt)
  if(Math.max(...scores)>=20)break
+ }
+ if(stash){
+   stash.step(dt,clock)
+   if(stash.winner!==null)scores[stash.winner]=1
  }
 }
