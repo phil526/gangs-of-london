@@ -1,6 +1,22 @@
-# Gangs of London 1.32.1
+# Gangs of London 1.33.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## New stock at Bossman’s in 1.33
+
+![All eight items on the shelves at Bossman’s Off Licence](docs/bossmans.jpg)
+
+Order five new items from **Bossman’s Off Licence**. Collect prepaid orders at either **£** counter in a match, or buy directly at the till. A purchase unlocks the item permanently across all crews. Existing orders, cash and unlocks carry over.
+
+| Key | Item | Price | Match effect |
+| --- | --- | ---: | --- |
+| 6 | Stun grenade | £400 | Temporarily freezes nearby rivals. Stars mark affected characters. |
+| 7 | Grenade | £600 | Deals area damage to rivals. Walls block the effect. |
+| 8 | Smoke grenade | £350 | Creates a seven-second cloud that blocks bot sight and hides enemy markers. |
+| 9 | Stun gun | £850 | A short-range electric stun with a 2.6-second recharge. |
+| 0 | Taser | £1,000 | A longer-range stun with a five-second recharge. |
+
+You get one of each unlocked grenade per life. After the throw you switch back to your previous regular slot. Both electric items recharge while you carry other equipment. A crossed-out icon means the item is spent or recharging. The mouse wheel and Xbox bumpers skip locked and spent grenades.
 
 ## Open World · West End in 1.32
 
@@ -157,7 +173,7 @@ Finish the match to receive a single bonus based on your best streak. Three cons
 
 Every player starts with the SW9, their crew's melee item and £0. Finish a Team Deathmatch or Stash Run to earn £300 plus £150 for a win or £75 for a draw. Leaving early earns nothing. The results screen shows the payout and current balance.
 
-Order at **Bossman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. All cash is earned in the game.
+Order at **Bossman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. The five new items cost £350–£1,000. All cash is earned in the game.
 
 Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked number or tapping its padlock shows the price or a collection reminder.
 
@@ -197,9 +213,9 @@ By default a Team Deathmatch round ends at 20 points or after four minutes. The 
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
 
-## Equipment in 1.15
+## Equipment
 
-Switch with **1–5**, scroll the mouse wheel or tap an icon at the bottom of the screen. **V** jumps to your crew’s melee slot. Every map starts with the SW9 selected. The new first-person models use each crew’s colours. Bots keep their previous equipment.
+Switch with **1–9** and **0**, scroll the mouse wheel or tap an icon at the bottom of the screen. **V** jumps to your crew’s melee slot. Every map starts with the SW9 selected. The five extra slots are listed under [New stock at Bossman’s](#new-stock-at-bossmans-in-133). Bots keep their previous equipment.
 
 | Slot | Item | In game |
 | --- | --- | --- |
@@ -358,6 +374,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/drive-scene.js handles the chase and interior views. src/drive-light.js renders the wet road, reflections and night lighting. src/westend.js, src/westend-art.js and src/boulevard.js build the city.
 - src/motorcars.js and src/cockpit.js model the four cars and their interiors. src/fleet.js supplies traffic and pedestrians. src/motorsound.js synthesises the engine, tyres, weather, siren and hand-off cues.
 - src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
+- src/gadgets.js manages the five new arcade items. src/gadget-models.js draws the held items and animations. src/gadget-fx.js and src/gadget-audio.js handle visual effects and sound cues.
 - src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
 - src/models.js builds the SW9 and the wristwatch.
 - src/sidearm.js builds the pistol, gloves and shared sleeve geometry. src/poses.js animates the pistol and SW9 using the match clock.
@@ -384,6 +401,8 @@ Run `node controller-smoke.cjs` with the same Playwright setup to exercise a sim
 Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 
 Run `node features-smoke.cjs` to check crew selection, all six stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
+
+Run `node gadget-smoke.cjs` to check the extra equipment slots, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
 
 Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all six maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 

@@ -1,6 +1,11 @@
 // Exercise real menus with synthetic end-of-match events in the test bundle only.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
+const extras=[
+ [5,'STUN GRENADE',400],[6,'GRENADE',600],[7,'SMOKE GRENADE',350],
+ [8,'STUN GUN',850],[9,'TASER',1000]
+]
+const money=n=>'£'+n.toLocaleString('en-GB')
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{
@@ -37,7 +42,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      await click('#armoury')
      assert.equal(await read('.shop h2'),'BOSSMAN’S OFF LICENCE')
      assert.equal(await read('#funds'),'£0')
-     assert.equal(await page.locator('[data-buy]:disabled').count(),3)
+     assert.equal(await page.locator('[data-buy]:disabled').count(),8)
      await capture('locked')
      await click('#close')
      await page.evaluate(()=>complete([20,16]))
@@ -46,6 +51,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      assert.match(await read('#openShop'),/^BOSSMAN’S · SHOP/)
      await click('#openShop')
      assert.equal(await read('#funds'),'£450')
+     for(const [i,,price] of extras)assert.equal(await page.isDisabled('[data-buy="'+i+'"]'),price>450)
      await capture('ready')
      await click('[data-buy="1"]')
      assert.equal(await read('#funds'),'£150')
@@ -86,6 +92,44 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      await click('#armoury')
      assert.equal(await page.locator('.paid').count(),2)
      assert.equal(await read('#funds'),'£325')
+     // Top up the existing wallet without replacing the two outstanding orders.
+     let balance=extras.reduce((sum,[,,price])=>sum+price,0)
+     await page.evaluate(cash=>{
+       const key='gangs-of-london.armoury.v1',save=JSON.parse(localStorage.getItem(key))
+       localStorage.setItem(key,JSON.stringify({...save,cash}))
+     },balance)
+     await page.reload()
+     await click('#armoury')
+     for(const [i,name,price] of extras){
+       const buy='[data-buy="'+i+'"]'
+       assert.equal(await page.getAttribute(buy,'aria-label'),name+' ORDER · '+money(price))
+       await click(buy)
+       balance-=price
+       assert.equal(await read('#funds'),money(balance))
+       assert.ok(await page.isDisabled(buy))
+       assert.equal(await read(buy),'ON ORDER')
+     }
+     await page.reload()
+     await click('#armoury')
+     assert.equal(await read('#funds'),'£0')
+     assert.equal(await page.locator('.paid [data-buy]:disabled').count(),7)
+     assert.equal(await read('[data-buy="3"]'),'LOCKED · £1,200')
+     if(mobile){
+       await click('#close')
+       // Inspect the real touch layout without running a match clock.
+       await page.evaluate(()=>{
+         for(const id of ['hud','touch'])document.getElementById(id).hidden=false
+         document.getElementById('home').hidden=true
+       })
+       for(const [width,height] of [[320,568],[360,740],[390,844],[430,930],[568,320],[640,360],[700,390],[812,375],[844,390],[915,414],[1024,768],[1140,700],[1280,720],[1920,1080]]){
+         await page.setViewportSize({width,height})
+         const tappable=await page.evaluate(()=>[...document.querySelectorAll('#kit button')].filter(button=>{
+           const {x,y,width,height}=button.getBoundingClientRect()
+           return button.contains(document.elementFromPoint(x+width/2,y+height/2))
+         }).length)
+         assert.equal(tappable,10,'Touch slot obstructed at '+width+' x '+height)
+       }
+     }
      assert.deepEqual(errors,[])
      console.log(mobile?'Mobile':'Desktop','payouts, shop, re-entry and persistence verified')
      await page.close()

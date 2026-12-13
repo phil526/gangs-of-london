@@ -179,7 +179,8 @@ window.sim=()=>{
  {
    start([0,1],0)
    if(cash()||order(PISTOL)||!owns(SW9)||!owns(MELEE))throw Error('Starter kit')
-   for(const i of [PISTOL,SHOTGUN,SNIPER]){
+   for(const i of kit.keys()){
+     if(!kit[i].price)continue
      equip(i)
      $('kit').children[i].click()
      if(slot!==SW9||owns(i)||$('kit').children[i].ariaDisabled!=='true')throw Error('Locked item selected')

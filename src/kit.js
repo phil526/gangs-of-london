@@ -1,5 +1,8 @@
 // Game slots are shared by the selector, ammo display and simulation.
 export const SW9=0,PISTOL=1,SHOTGUN=2,SNIPER=3,MELEE=4
+export const STUN_GRENADE=5,GRENADE=6,SMOKE_GRENADE=7,STUN_GUN=8,TASER=9
+const gadget={capacity:1,lift:0,zoom:0,load:1,gadget:true}
+const orb={...gadget,throwable:true,delay:.56}
 export const kit=[
  {name:'SW9',capacity:30,delay:.105,load:1.36,points:36,zoom:24,lift:1,
   icon:'M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z'},
@@ -9,7 +12,17 @@ export const kit=[
   icon:'M2 8H8V6H11V8H48V6H70L81 12L98 14V25L78 17L68 16L66 21H57L54 16H42V19H19V15H4ZM58 15L60 18H64L65 15Z'},
  {name:'SNIPER',price:1200,capacity:5,delay:1.13,load:1.94,points:110,zoom:49,lift:1.31,
   icon:'M1 12H10V13H27V10H52V8H43L37 10V2L43 4H55V2H60V4H66L70 2V10L65 8H61V10H77V13L99 12V24L79 19H72L69 27H63L65 18H56V25H46V18H28V16H1Z'},
- {name:'MELEE',delay:.59,points:70,lift:0,zoom:0,load:1,capacity:0}
+ {name:'MELEE',delay:.59,points:70,lift:0,zoom:0,load:1,capacity:0},
+ {...orb,name:'STUN GRENADE',price:400,colour:'#59d9ff',
+  icon:'M47 0H53L55 8L63 5L58 13L66 16L58 19L61 27L53 23L50 30L47 23L39 27L42 19L34 16L42 13L37 5L45 8ZM50 8L48 14L42 16L48 18L50 23L52 18L58 16L52 14ZM25 6L27 10L31 12L27 14L25 18L23 14L19 12L23 10ZM73 15L75 19L79 21L75 23L73 27L71 23L67 21L71 19Z'},
+ {...orb,name:'GRENADE',price:600,colour:'#ff8046',
+  icon:'M50 1A14 14 0 1 1 49.99 1ZM48 5L47 12L40 9L45 16L40 21L48 19L51 26L53 19L60 21L55 15L60 9L52 12ZM16 13H32V17H16ZM68 13H84V17H68ZM24 2L35 7L33 10L22 5ZM76 2L65 7L67 10L78 5ZM24 28L35 23L33 20L22 25ZM76 28L65 23L67 20L78 25Z'},
+ {...orb,name:'SMOKE GRENADE',price:350,colour:'#62e5bc',
+  icon:'M30 21C17 21 19 8 31 10C33 1 44 1 48 7C55 -4 69 1 69 11C82 8 83 21 72 21H56C58 16 66 18 65 12C60 17 51 12 49 21H43C42 14 34 18 31 14C30 19 38 17 38 21ZM33 24H65L60 27H38Z'},
+ {...gadget,name:'STUN GUN',price:850,colour:'#ffdc50',delay:2.6,
+  icon:'M55 0L39 17H49L45 30L62 12H52ZM34 4L24 15L34 26L39 22L32 15L39 8ZM66 4L76 15L66 26L61 22L68 15L61 8Z'},
+ {...gadget,name:'TASER',price:1000,colour:'#bd93ff',delay:5,
+  icon:'M12 14H34L39 4L45 21L53 3L60 14H78V9L90 16L78 23V18H58L54 12L45 30L38 14L36 18H12Z'}
 ]
 export const signatures=[
  {name:'BATON',icon:'M17 23L61 7L64 12L20 28ZM61 3L64 2L69 14L66 15ZM66 5L81 0L84 7L69 12Z'},
@@ -22,7 +35,8 @@ export const signatures=[
 export function kitBar(element,onPick,owns,pending){
  const slots=kit.map(({icon},i)=>{
    const button=document.createElement('button')
-   button.innerHTML='<b>'+(i+1)+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
+   button.innerHTML='<b>'+((i+1)%10)+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
+   if(kit[i].colour)button.style.setProperty('--item',kit[i].colour)
    button.onclick=()=>onPick(i)
    element.append(button)
    return button
@@ -39,10 +53,10 @@ export function kitBar(element,onPick,owns,pending){
      el.setAttribute('aria-label',el.title)
    })
    document.querySelector('#stock path').setAttribute('d',item.icon)
-   document.getElementById('capacity').textContent=slot===MELEE?'':'/ '+item.capacity
+   document.getElementById('capacity').textContent=slot===MELEE||item.gadget?'':'/ '+item.capacity
    document.getElementById('ticks').style.setProperty('--unit',100/(item.capacity||1)+'%')
    document.getElementById('hud').dataset.slot=slot
-   document.getElementById('fire').textContent=slot===MELEE?'STRIKE':'FIRE'
-   document.getElementById('reload').hidden=document.getElementById('aim').hidden=slot===MELEE
+   document.getElementById('fire').textContent=item.throwable?'THROW':item.gadget?'ZAP':slot===MELEE?'STRIKE':'FIRE'
+   document.getElementById('reload').hidden=document.getElementById('aim').hidden=slot===MELEE||!!item.gadget
  }
 }

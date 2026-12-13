@@ -1,4 +1,4 @@
-// Seed enough cash for one prepaid order and one purchase at the till.
+// Seed enough cash for six prepaid orders and one purchase at the till.
 // All interactions run against the built game, including the walk to the shop.
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:assert/strict')
 ;(async()=>{
@@ -8,11 +8,12 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  const errors=[]
  p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)})
  p.setDefaultTimeout(150000)
- await p.addInitScript(()=>{if(!localStorage.getItem('gangs-of-london.armoury.v1'))localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:1050,owned:[]}))})
+ const prepaid=[[1,'PISTOL'],[5,'STUN GRENADE'],[6,'GRENADE'],[7,'SMOKE GRENADE'],[8,'STUN GUN'],[9,'TASER']]
+ await p.addInitScript(()=>{if(!localStorage.getItem('gangs-of-london.armoury.v1'))localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:4250,owned:[]}))})
  await p.route('**/gangs-of-london/',r=>r.fulfill({contentType:'text/html',path:'index.html'}))
  await p.goto('https://phil526.github.io/gangs-of-london/')
  await p.click('#armoury')
- await p.click('[data-buy="1"]')
+ for(const [i] of prepaid)await p.click('[data-buy="'+i+'"]')
  assert.equal(await p.textContent('#funds'),'£750')
  await p.reload()
  await p.click('#play')
@@ -31,11 +32,16 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.keyboard.down('w')
  await p.waitForSelector('#shopPrompt:enabled')
  await p.keyboard.up('w')
- await p.keyboard.press('f')
- await p.waitForSelector('#funds')
- assert.equal(await p.textContent('[data-buy="1"]'),'COLLECT')
- await p.click('[data-buy="1"]')
- await p.waitForSelector('#hud[data-slot="1"]')
+ for(const [i,name] of prepaid){
+   await p.keyboard.press('f')
+   await p.waitForSelector('#funds')
+   assert.equal(await p.textContent('#funds'),'£750')
+   const buy='[data-buy="'+i+'"]'
+   assert.equal(await p.textContent(buy),'COLLECT')
+   await p.click(buy)
+   await p.waitForSelector('#hud[data-slot="'+i+'"]')
+   assert.equal(await p.locator('#kit [aria-pressed=true]').getAttribute('aria-label'),name)
+ }
  await p.waitForSelector('#shopPrompt:enabled:has-text("BOSSMAN’S")')
  console.log('Collected at no extra cost')
  await p.keyboard.press('f')
@@ -47,10 +53,13 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.click('#quit')
  await p.waitForSelector('#home')
  const save=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('gangs-of-london.armoury.v1')))
- assert.deepEqual(await save(),{cash:0,orders:[],owned:['PISTOL','SHOTGUN']})
+ const account=await save()
+ account.owned.sort()
+ assert.deepEqual(account,{cash:0,orders:[],owned:[...prepaid.map(([,name])=>name),'SHOTGUN'].sort()})
  await p.reload()
  await p.click('#armoury')
- assert.equal(await p.locator('.owned').count(),2)
+ assert.equal(await p.locator('.owned [data-buy]:disabled').count(),7)
+ for(const [i] of prepaid)assert.equal(await p.textContent('[data-buy="'+i+'"]'),'✓ OWNED')
  assert.deepEqual(errors,[])
  console.log('Order, reload, visit, F, collection, in-person purchase, equip, early exit and save verified')
  }finally{await browser.close()}

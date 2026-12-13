@@ -8,7 +8,10 @@ import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
 import {owns,money,pending,streakBonus} from './progression.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
-import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
+import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,STUN_GUN} from './kit.js'
+import {createGadgets} from './gadgets.js'
+import {gadgetModel,gadgetPose} from './gadget-models.js'
+import {gadgetSound} from './gadget-audio.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
 import {stashRound,stashVisuals} from './stash.js'
@@ -100,7 +103,8 @@ function eyeHeight(a){
 }
 function sight(a,b,eye=eyeHeight(a)){
  const r=Math.max(.01,dist(a,b))
- return wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(eyeHeight(b)-eye)/r,eye)>r
+ const other=eyeHeight(b)
+ return !gadgets.blocks(a,b,eye,other)&&wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(other-eye)/r,eye)>r
 }
 function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
  let max=active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
@@ -173,6 +177,8 @@ export function init(end){
  resolveScene=optics(renderer,software)
  scene=new T.Scene();cam=new T.PerspectiveCamera(68,1,.045,180);cam.rotation.order='YXZ'
  effects=matchEffects(scene)
+ gadgets=createGadgets(scene,settings,{wall,eyeHeight,tone,damage,message,ended:matchOver,
+   floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
  blood=bloodEffects(scene)
  hands=new T.Scene();eye=new T.PerspectiveCamera(62,1,.02,4)
  let light=new T.DirectionalLight(0xffedd5,2.24);light.position.set(-2,3,1)
@@ -210,6 +216,7 @@ const wingStart=[9.5,11.25,11.75,12.5,9,9.5]
 const wingRoute=[11,9,9,12.5,16.5,14]
 function spawn(a){
  resetCover(a);resetPose(a)
+ a.stunUntil=0
  const sign=a.team?-1:1
  const lateral=a.n%2?-1:1,wing=a.n>=3
  const startX=!a.n?0:lateral*(wing?wingStart[active]:active===ESTATE?4.5:2.55)
@@ -261,7 +268,7 @@ function spawn(a){
  }
 }
 const maps=[]
-let active=-1,props,effects,blood
+let active=-1,props,effects,blood,gadgets
 export function setBlood(enabled){
  settings.blood=enabled
  if(!enabled)blood?.clear()
@@ -320,7 +327,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  if(!continuing)series=newSeries(rules)
  setMap(map)
  props.reset();navigation()
- effects.clear();blood.clear()
+ effects.clear();blood.clear();gadgets.clear()
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
@@ -373,6 +380,7 @@ export function look(dx,dy){
 }
 function message(t,d=1){$('msg').innerText=t;notice=d}
 const cached=new Map(),ammo=[],readyAt=[]
+let previousSlot=SW9,actionStart=-Infinity,releaseRequired=false
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
 const showSlot=kitBar($('kit'),equip,owns,pending)
 export function nearCounter(){return player&&!player.dead&&atShop(player)}
@@ -395,7 +403,7 @@ function selectModel(){
        support=new T.Group()
        for(const part of hand.children)if(part!==sleeves.left)support.add(part.clone())
      }
-     const m=extraModel(team,slot,support)
+     const m=item.gadget?gadgetModel(team,slot):extraModel(team,slot,support)
      m.display=models[team].display
      hands.add(m.root);cached.set(key,m)
    }
@@ -405,6 +413,7 @@ function selectModel(){
  refreshKit()
 }
 function resetKit(){
+ previousSlot=SW9;actionStart=-Infinity;releaseRequired=false
  for(let i=0;i<kit.length;i++){ammo[i]=kit[i].capacity;readyAt[i]=0}
  item=kit[slot];rounds=item.capacity
  draw=contactAt=0;swingStart=-Infinity;handSide=1
@@ -416,11 +425,17 @@ export function equip(i){
    message(pending(i)?'COLLECT '+kit[i].name+' AT BOSSMAN’S':kit[i].name+' LOCKED · '+money(kit[i].price)+'\nPAUSE FOR BOSSMAN’S',1.35)
    return
  }
+ if(kit[i].throwable&&!ammo[i]){
+   message(kit[i].name+'  ·  REFILLS ON RESPAWN',1.15)
+   return
+ }
+ if(!item.gadget)previousSlot=slot
  ammo[slot]=rounds
  slot=i;item=kit[i];rounds=ammo[i]
  draw=.235;player.cd=Math.max(draw,readyAt[i]-time)
  contactAt=reload=aim=kick=0;swingStart=-Infinity
- if(slot===MELEE)keys.aim=0
+ if(slot===MELEE||item.gadget)keys.aim=0
+ actionStart=-Infinity
  viewMotion.reset()
  selectModel()
  tone(170+slot*36,376,.086,.045,'triangle')
@@ -429,11 +444,11 @@ export function equip(i){
 export function cycleSlot(step){
  for(let n=1;n<kit.length;n++){
    const next=(slot+Math.sign(step)*n+kit.length)%kit.length
-   if(owns(next)){equip(next);return}
+   if(owns(next)&&(!kit[next].throwable||ammo[next])){equip(next);return}
  }
 }
 export function press(){
- if(!reload&&rounds<item.capacity&&!player.dead){
+ if(!item.gadget&&!reload&&rounds<item.capacity&&!player.dead){
    reload=item.load
    if(!reloadSound(1.36/item.load))tone(260,70,.14,.18,'triangle')
  }
@@ -562,8 +577,16 @@ function strike(){
  if(contact){tone(159,41,.13,.24,'triangle');tone(73,26,.1,.23)}
 }
 function shoot(){
+ if(item.gadget&&!rounds)return
  player.cd=item.delay;player.guard=0
  readyAt[slot]=time+player.cd
+ if(item.gadget){
+   actionStart=time
+   ammo[slot]=rounds=0
+   releaseRequired=true
+   gadgets.activate(slot,actors,yaw,pitch,time)
+   return
+ }
  if(slot===MELEE){
    swingStart=time;handSide*=-1
    contactAt=time+.137
@@ -588,6 +611,7 @@ function shoot(){
  if(!rounds)press()
 }
 function bot(a,dt){
+ const stunned=a.stunUntil>time
  let target=null,d=100,visible=false
  for(let b of actors){
  if(b.dead||a.team===b.team)continue
@@ -601,11 +625,12 @@ function bot(a,dt){
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
- const cover=stash?null:moveForCover(a,target,visible,d,dt,coverWorld)
+ const cover=stash||stunned?null:moveForCover(a,target,visible,d,dt,coverWorld)
  if(cover){
    target=cover.enemy;d=Math.max(.01,dist(a,target))
    visible=cover.engage&&sight(a,target)
  }
+ if(stunned)visible=false
  if(a.roaming){
    target=a.waypoint
    d=Math.max(.01,dist(a,target));visible=false
@@ -654,14 +679,17 @@ function bot(a,dt){
  }
  const speed=(stash?stash.carrier===a?4.35:4.05:visible?2.85:4.1)*(1+.0265*(a.n-2))
  const steering=1-Math.exp(-(cover?21:15)*dt)
- const duck=cover?cover.crouch:a.startle>0?.74:0
+ const duck=stunned?.67:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
  a.running+=(((cover?.run||stash&&Math.hypot(dx,dz)>.6)?1:0)-a.running)*(1-Math.exp(-12*dt))
  a.bank+=((cover?.bank||0)-a.bank)*steering
  a.avx+=((cover?cover.vx:dx*speed)-a.avx)*steering
  a.avz+=((cover?cover.vz:dz*speed)-a.avz)*steering
- shift(a,a.avx*dt,a.avz*dt,dt)
- for(let other of actors)if(a!==other&&!other.dead&&Math.abs(a.y-other.y)<1&&dist(a,other)<.84)shift(a,(a.x-other.x)*dt*4,(a.z-other.z)*dt*4)
+ if(stunned)a.avx=a.avz=0
+ else{
+   shift(a,a.avx*dt,a.avz*dt,dt)
+   for(let other of actors)if(a!==other&&!other.dead&&Math.abs(a.y-other.y)<1&&dist(a,other)<.84)shift(a,(a.x-other.x)*dt*4,(a.z-other.z)*dt*4)
+ }
  const {a:obj,p,legs,knees,feet}=a.char
  const stepX=a.x-obj.position.x,stepZ=a.z-obj.position.z
  obj.position.set(a.x,a.y,a.z)
@@ -669,7 +697,7 @@ function bot(a,dt){
  const heading=Math.atan2(watching?x:a.avx,watching?z:a.avz)
  const turn=heading-obj.rotation.y
  const delta=Math.atan2(Math.sin(turn),Math.cos(turn))
- obj.rotation.y+=delta*(1-Math.exp(-10*dt))
+ if(!stunned)obj.rotation.y+=delta*(1-Math.exp(-10*dt))
  const range=dist(a,player)
  a.marker.scale.setScalar(clamp(range*.12,.86,3.25));a.marker.scale.y*=.245
  a.marker.position.y=2.104-.558*a.duck
@@ -719,6 +747,7 @@ function bot(a,dt){
  p.rotation.y=-.246+step*(.185+.088*sprint)*power*(1-.59*a.focus)+a.pulse*.05
  p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank+step*.056*sprint,-.31,.31)
  p.position.x=0
+ if(stunned){p.rotation.z=.15*Math.sin(8*time+a.n);p.rotation.x+=.25}
  if(a.flinch>0){
    const jolt=Math.sin(pi*a.flinch/.19)
    p.rotation.z-=a.reactionX*.32*jolt
@@ -736,7 +765,16 @@ function fall(a){
 function human(dt){
  const pad=keys.pad
  if(pad&&(pad.rx||pad.ry))look(pad.rx*1580*dt,pad.ry*1130*dt)
- const firing=keys.fire||pad?.fire,aiming=keys.aim||pad?.aim&&slot!==MELEE
+ if(!keys.fire&&!pad?.fire)releaseRequired=false
+ if(item.throwable&&!rounds&&time>=readyAt[slot])equip(previousSlot)
+ for(let i=STUN_GUN;i<kit.length;i++){
+   if(!ammo[i]&&time>=readyAt[i]){
+     ammo[i]=1
+     if(i===slot){rounds=1;gadgetSound(i,'ready',tone)}
+   }
+ }
+ const firing=!releaseRequired&&(keys.fire||pad?.fire)
+ const aiming=!item.gadget&&slot!==MELEE&&(keys.aim||pad?.aim)
  draw=Math.max(0,draw-dt)
  if(contactAt&&time>=contactAt)strike()
  if(reload>0){if(reload>.62&&reload-dt<=.62)tone(590,170,.1,.13,'triangle');reload=Math.max(0,reload-dt);if(!reload){rounds=item.capacity;tone(135,360,.13,.21,'triangle')}}
@@ -871,7 +909,10 @@ function human(dt){
  // foreground clear of the centre marker without changing the world camera.
  gun.root.scale.setScalar(fit)
  gun.root.position.y-=.19*(1-fit)*hip
- if(slot===MELEE){
+ if(item.gadget){
+   const charge=rounds?1:item.throwable?0:clamp(1-(readyAt[slot]-time)/item.delay,0,1)
+   gadgetPose(gun,slot,clamp((time-actionStart)/.48,0,1),charge)
+ }else if(slot===MELEE){
    const gloves=player.faction===4
    const phase=clamp((time-swingStart)/item.delay,0,1)
    const arc=Math.sin(pi*clamp(phase/.52,0,1))
@@ -910,7 +951,7 @@ function human(dt){
    gun.root.position.y-=.062*hip
    gun.root.position.z-=.08
  }
- gun.flash.visible=kick>.61
+ if(!item.gadget)gun.flash.visible=kick>.61
  gun.flash.material.rotation=time*53
 
 }
@@ -934,11 +975,17 @@ function updateHud(){
  const scoped=slot===SNIPER&&aim>.73&&!player.dead
  $('scope').hidden=!scoped
  $('hud').classList.toggle('scoped',scoped)
- number('rounds',melee?'∞':rounds)
- number('model',reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
+ const charging=item.gadget&&!item.throwable&&!rounds
+ const left=Math.max(0,readyAt[slot]-time)
+ number('rounds',melee?'∞':charging?left.toFixed(1)+'s':rounds)
+ number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
- $('ticks').firstElementChild.style.width=100*(melee?clamp(1-player.cd/item.delay,0,1):rounds/item.capacity)+'%'
- $('ticks').firstElementChild.style.background=melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white'
+ $('ticks').firstElementChild.style.width=100*(charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):rounds/item.capacity)+'%'
+ $('ticks').firstElementChild.style.background=item.colour||(melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white')
+ for(let i=STUN_GRENADE;i<kit.length;i++){
+   const button=$('kit').children[i]
+   button.classList.toggle('spent',ammo[i]===0)
+ }
  number('streak',streak);number('bestStreak',bestStreak)
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
  vitals.display(player.hp,player.dead)
@@ -1003,6 +1050,7 @@ export function tick(dt){
  environment.flicker=settings.flicker
  environment.animate?.(time)
  effects.update(time)
+ gadgets.update(time)
  if(settings.blood)blood.update(time)
  for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE||active===SQUARE,a.dead,a.upper,environment.shadowTime)
  for(const o of environment.fine){
@@ -1016,7 +1064,7 @@ export function tick(dt){
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver()){
-   effects.clear();blood.clear();props.fx.reset()
+   effects.clear();blood.clear();gadgets.clear();props.fx.reset()
    film.objective(stash)
    if(!series.record(scores)){
      finish(scores,tags,deaths,stash,bestStreak,null,series)
@@ -1035,6 +1083,7 @@ function simulate(dt){
  effects.advance(time+dt,dt)
  vitals.tick(dt,player.hp,walk,run,player.dead)
  time+=dt;clock=Math.max(0,clock-dt)
+ gadgets.advance(time,dt,actors)
  if(props.tick(dt,actors)){navigation();for(const a of actors)a.route=null}
  ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;kick=Math.max(0,kick-dt*9)
  ring(dt)

@@ -1,4 +1,4 @@
-import {kit} from './kit.js'
+import {kit,PISTOL,SHOTGUN,SNIPER,STUN_GRENADE,GRENADE,SMOKE_GRENADE,STUN_GUN,TASER} from './kit.js'
 import {money,cash,owns,order,pending,collect,orderCount,completion,drawBonus,winBonus,sessionOnly} from './progression.js'
 
 export function shopButton(){
@@ -15,23 +15,49 @@ export function saveNote(){
  return sessionOnly?'Storage unavailable. Progress lasts until this tab reloads.':'Saved in this browser · Shared across all crews'
 }
 
+const effects={
+ [PISTOL]:kit[PISTOL].points+' base damage',
+ [SHOTGUN]:'Spread damage',
+ [SNIPER]:'High zoom',
+ [STUN_GRENADE]:'Briefly freezes rivals',
+ [GRENADE]:'Area damage',
+ [SMOKE_GRENADE]:'Hides you from bots',
+ [STUN_GUN]:'Contact stun · cooldown',
+ [TASER]:'Ranged stun · recharges'
+}
+
+// The allocation is separate from the purchase, which stays unlocked.
+function shelfCard(slot){
+ const {name,capacity,icon,throwable,gadget}=kit[slot]
+ const kind=throwable?'single':gadget?'electric':'standard'
+ const allocation=throwable?capacity+' PER LIFE':slot===STUN_GUN?'UNLIMITED':slot===TASER?'1 CHARGE':capacity+' PER LOAD'
+ return `<article class="${kind}">
+   <div class="illustration">
+     <span aria-hidden="true">${String(slot+1).padStart(2,'0')}</span>
+     <svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="${icon}"/></svg>
+     <b id="allocation-${slot}">${allocation}</b>
+   </div>
+   <div class="offer">
+     <h3>${name}</h3>
+     <div class="effect" id="effect-${slot}">${effects[slot]}</div>
+     <div class="availability"><small id="availability-${slot}"></small><div class="funding"><i></i></div></div>
+     <button data-buy="${slot}" aria-describedby="effect-${slot} allocation-${slot} availability-${slot}"></button>
+   </div>
+ </article>`
+}
+
 export function shop(dialog,atCounter,onPurchase){
  const offers=kit.map((item,i)=>item.price?i:null).filter(i=>i!==null)
  dialog.insertAdjacentHTML('beforeend',`
    <div class="striped"></div>
    <div class="wallet"><div><small>AVAILABLE CASH</small><strong id="funds"></strong></div>
    <div class="terms">Finish a match <b>${money(completion)}</b><br>Win <b>+${money(winBonus)}</b> &nbsp; Draw <b>+${money(drawBonus)}</b></div></div>
-   <div class="stock">${offers.map(i=>`<article>
-     <div class="illustration"><span>0${i+1}</span><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="${kit[i].icon}"/></svg></div>
-     <div class="offer"><h3>${kit[i].name}</h3><small></small>
-     <div class="funding"><i></i></div>
-     <button data-buy="${i}"></button></div>
-   </article>`).join('')}</div>
+   <div class="stock" role="region" aria-label="Shop stock" tabindex="0">${offers.map(shelfCard).join('')}</div>
    <div id="shopStatus" role="status"></div><div id="saveNote"></div>`)
  function update(note){
    dialog.querySelector('#funds').textContent=money(cash())
    dialog.querySelector('#saveNote').textContent=saveNote()
-   const hint=atCounter?'Collect to equip. Yours to keep across all crews.':'Order here, then visit the £ counter behind your starting point. Press X on Xbox, F on keyboard or tap to collect.'
+   const hint=atCounter?'Collect to equip. Yours to keep across all crews.':'Order once. Collect at the £ counter behind your starting point with X on Xbox, F on keyboard or a tap.'
    dialog.querySelector('#shopStatus').textContent=note||hint
    for(const i of offers){
      const {name,price}=kit[i],owned=owns(i),paid=pending(i),due=price-cash()
@@ -46,7 +72,8 @@ export function shop(dialog,atCounter,onPurchase){
      button.setAttribute('aria-label',name+' '+button.textContent)
      button.onclick=()=>{
        const success=atCounter?collect(i):order(i)
-       update(success?name+' paid for. Collect at the £ counter behind your starting point.':'')
+       const note=atCounter?name+' collected.':name+' paid for. Collect at the £ counter behind your starting point.'
+       update(success?note:'')
        onPurchase(success&&atCounter?i:null)
      }
    }

@@ -95,6 +95,10 @@ function menu(state,dir,hit,actions){
    if(hit(0)||hit(9))$('depart').click()
    return
  }
+ if(state==='shop'&&dir&&focused===$('close')){
+   root.querySelector('.stock').scrollBy(0,dir==='ArrowDown'||dir==='ArrowRight'?115:-115)
+   return
+ }
  if(state==='controls'&&dir){
    root.scrollBy(0,dir==='ArrowDown'||dir==='ArrowRight'?105:-105)
    return
