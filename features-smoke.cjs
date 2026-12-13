@@ -45,7 +45,31 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    const shot=async name=>{if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:93})}
    await p.click('#play')
    assert.equal(await p.locator('.stop').count(),0)
+   // The two leads share one poster. Their shoulders meet between 65.7%
+   // and 67.5% of its width. Keep that whole strip outside both portraits.
+   async function checkPortraits(){
+     const [police,roadmen]=await p.locator('.team:nth-child(-n+2)').evaluateAll(async cards=>Promise.all(cards.map(async card=>{
+       const img=card.querySelector('img')
+       await img.decode()
+       const box=card.getBoundingClientRect(),art=img.getBoundingClientRect()
+       const left=(box.left+card.clientLeft-art.left)/art.width
+       const label=document.createRange()
+       label.selectNodeContents(card.querySelector('div'))
+       return {left,right:left+card.clientWidth/art.width,top:(box.top+card.clientTop-art.top)/art.height,
+         bottom:(label.getBoundingClientRect().top-art.top)/art.height}
+     })))
+     const size=JSON.stringify(p.viewportSize())
+     assert.ok(police.left<.47&&police.right>.59&&police.right<.657,'Police crop '+size)
+     assert.ok(roadmen.left>.675&&roadmen.left<.73&&roadmen.right>.88,'Roadmen crop '+size)
+     for(const face of [police,roadmen])assert.ok(face.top<.073&&face.bottom>.28,'Face above label '+size)
+   }
+   for(const [width,height] of [[1366,561],[390,844],[844,390],[1250,700]]){
+     await p.setViewportSize({width,height})
+     await checkPortraits()
+     await shot('crews-'+width)
+   }
    await p.locator('.team').nth(0).click()
+   await checkPortraits()
    assert.equal(await p.locator('.stop').count(),0)
    await p.locator('.team').nth(1).click()
    const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK']
@@ -55,6 +79,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    assert.equal(await p.textContent('#district'),'CAMDEN VALE TUBE')
    await p.keyboard.press('Escape')
    assert.equal(await p.locator('.chosen').textContent(),'POLICE')
+   await checkPortraits()
    await p.locator('.team').nth(1).click()
    // The keyboard and Xbox selector use the same diagram neighbours.
    for(const [key,id] of [['ArrowLeft',7],['ArrowRight',6],['ArrowRight',5],['ArrowLeft',6],['ArrowLeft',7],['ArrowUp',4],['ArrowDown',3]]){

@@ -1,4 +1,4 @@
-# Gangs of London 1.40.0
+# Gangs of London 1.40.1
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
@@ -247,7 +247,7 @@ Open **Controls** to see the bindings. **Look sensitivity** affects the right st
 
 ## London map selection in 1.23
 
-Press **Play Now**, choose your crew and pick your rivals. Choose a stop on the London network, then press **Start Match**. Each stop shows a view of the level and its match rules. Tap the name or marker, or use the arrow keys to move between stops. Use **Crews** or Escape to change your rivals without losing your side.
+Press **Play Now**, [choose your crew](docs/crew-select.jpg) and pick your rivals. Choose a stop on the London network, then press **Start Match**. Each stop shows a view of the level and its match rules. Tap the name or marker, or use the arrow keys to move between stops. Use **Crews** or Escape to change your rivals without losing your side.
 
 - **Round stops** start Team Deathmatch at Crown Arcade, Brixton High Street, Camden Vale Tube, Chinatown or Trafalgar Square. Chinatown is selected for your first match.
 - **Yellow diamonds** mark Grahame Rise, Hyde Park and Westfield Car Park. Choose **Raid** or **Defend** for Stash Run.
@@ -523,7 +523,7 @@ Run `node controller-smoke.cjs` with the same Playwright setup to exercise a sim
 
 Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 
-Run `node features-smoke.cjs` to check crew selection, all eight stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
+Run `node features-smoke.cjs` to check Police and Roadmen portrait framing, crew selection, all eight stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 
 Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all six crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
 
