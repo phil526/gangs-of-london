@@ -32,9 +32,9 @@ window.sim=()=>{
      material.onBeforeCompile(shader)
      for(const {value} of Object.values(shader.uniforms))if(value?.isTexture)images.add(value.image?.id)
    }
-   const expected=[['marble_01'],['red_brick_03','asphalt_02','concrete_pavement_02'],['terrazzo_tiles'],['brick_pavement_02','red_brick_03'],['concrete_floor_worn_02','concrete_pavement_02','red_brick_03']][id]
+   const expected=[['marble_01'],['red_brick_03','asphalt_02','concrete_pavement_02'],['terrazzo_tiles'],['brick_pavement_02','red_brick_03'],['concrete_floor_worn_02','concrete_pavement_02','red_brick_03'],['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02']][id]
    for(const stem of expected)for(const suffix of ['','_n'])if(!images.has('tex-'+stem+suffix))throw Error('Unbound material on '+id+' '+stem+suffix)
-   if([0,1,4].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
+   if([0,1,4,5].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
    console.log('Surface materials verified on map '+id)
  }
  // Grahame Rise uses an asymmetric objective and a wider navigation grid.
@@ -95,7 +95,7 @@ window.sim=()=>{
  if(renderer.getContext().getError()||!stashView.root.visible)throw Error('Estate rendering')
  start([0,1],3)
  if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 20'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
- for(let venue of [0,1,2,3]){
+ for(let venue of [0,1,2,3,5]){
    start([1,2],venue);checkStage(venue)
    const other=actors[3]
    const rim=$('bloodRim')
@@ -141,7 +141,7 @@ window.sim=()=>{
    console.log('Crossing '+sx+' '+sz+' peak '+maxY+' final '+player.y+' '+player.z+' bots '+botHeight)
    if(maxY<4.8||player.y>0||player.z*sz> -12||botHeight<4.8)throw Error('Crossing failed')
  }
- for(let venue of [0,1,2,3]){
+ for(let venue of [0,1,2,3,5]){
   start([1,0],venue)
   keys.Space=true;keys.KeyW=true;keys.ShiftLeft=true
   for(let k=0;k<30;k++)simulate(.01)
@@ -154,12 +154,13 @@ window.sim=()=>{
   for(let i=0;i<q.length;i++)for(const n of grid[q[i]].edges)if(!visited.has(n)){visited.add(n);q.push(n)}
   if(visited.size!==grid.filter(x=>x.open).length)throw Error('Isolated ground zone')
   const baseline=[1718,1818,1596,1572][venue] // Connected metre grid in v1.12
-  if(visited.size<baseline*1.2)throw Error('Arena expansion below 20%')
+  if(venue===5&&(visited.size<4000||free(0,8)||free(-9,-6)||free(9,-6)))throw Error('Square geometry')
+  if(venue!==5&&visited.size<baseline*1.2)throw Error('Arena expansion below 20%')
   for(const side of [-1,1]){
     if(!q.some(i=>grid[i].z*side>=54))throw Error('Outer end of arena missing')
     for(let z=38;z<=openingZ;z+=.25)if(!free(0,z*side))throw Error('Opening lane obstructed')
   }
-  console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)')
+  console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+(baseline?' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)':' (Trafalgar Square)'))
  }
  for(let i=0;i<factions.length;i++){
    start([i,(i+1)%factions.length],i%4)
@@ -360,6 +361,21 @@ window.sim=()=>{
    if(stash&&(scores.some(Boolean)||call))throw Error('Stash objective changed')
  }
  console.log('Killstreak tiers, deaths, respawn, rematch and both modes verified')
+ // A player death opens a finite replay. The simulation continues underneath.
+ for(const venue of [0,1,2,3,4,5]){
+   start([0,1],venue)
+   const killer=actors[3]
+   for(const a of actors)a.cd=99
+   for(let i=0;i<60;i++)simulate(.01)
+   damage(killer,player,100)
+   for(let i=0;i<50;i++)simulate(.01)
+   updateHud()
+   if($('killcam').hidden||$('killerName').textContent!==names[1][0]||killer.stats.kills!==1||player.stats.deaths!==1)throw Error('Replay source '+venue)
+   for(let i=0;i<220;i++)simulate(.01)
+   updateHud()
+   if(!$('killcam').hidden||player.dead||player.hp!==100||killer.stats.kills!==1)throw Error('Replay release '+venue)
+ }
+ console.log('Kill Cam timing, responsible opponent and score integrity verified on all maps')
  // Check the actual foreground transforms, including a cancelled animation.
  for(const team of [0,1,2,3,4,5]){
    start([team,(team+1)%6],0)
@@ -447,7 +463,7 @@ window.sim=()=>{
    if(rounds!==25||Math.abs(gun.root.position.z-rest)>.0001||Math.abs(gun.hand.rotation.z)>.006)throw Error('Recovery after burst on '+venue)
    return {peak,roll,shake}
  }
- for(let venue=0;venue<4;venue++){
+ for(const venue of [0,1,2,3,5]){
    const hipMotion=measureShake(venue,false,.01),fineMotion=measureShake(venue,false,.005),aimMotion=measureShake(venue,true,.01)
    if(!(hipMotion.peak>.07&&hipMotion.peak<.13&&hipMotion.roll>.025&&hipMotion.shake>.0004&&
      aimMotion.peak<hipMotion.peak*.5&&aimMotion.shake<hipMotion.shake*.5&&
@@ -507,7 +523,7 @@ window.sim=()=>{
  console.log('Chinatown lights, lanes, restaurant doors, glazing, table and cups verified')
  const actions=[new Set(),new Set()]
  let panels=0
- for(let venue of [0,1,2,3])for(let i=0;i<factions.length;i++)for(let j=0;j<factions.length;j++){
+ for(let venue of [0,1,2,3,5])for(let i=0;i<factions.length;i++)for(let j=0;j<factions.length;j++){
  if(i===j)continue
  start([i,j],venue)
  if(player.faction!==i||actors[3].faction!==j||actors.length!==6)throw Error('wrong side')

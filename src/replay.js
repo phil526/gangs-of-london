@@ -1,0 +1,130 @@
+import * as T from 'three'
+import {factions} from './factions.js'
+import {riflePose,followWrists} from './poses.js'
+
+// A bounded history of the last life. Sample on the simulation clock, not
+// the render clock. The terminal frame is always the exact lethal event.
+const frames=56,interval=1/25
+const history=Array.from({length:frames},()=>({t:0,people:Array.from({length:6},()=>({}))}))
+const camera=new T.PerspectiveCamera(61,1,.035,180)
+const $=id=>document.getElementById(id)
+const mix=T.MathUtils.lerp
+let count=0,head=0,next=0,killer=-1,start=0,end=0
+const frame=i=>history[(head-count+i+frames)%frames]
+
+export function resetReplay(){
+ count=head=next=0;killer=-1
+ $('hud').classList.remove('replaying')
+ $('killcam').hidden=true
+}
+export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,source=null){
+ if(!source&&(actors[0].dead||t<next))return
+ const snap=history[head]
+ snap.t=t
+ for(let i=0;i<actors.length;i++){
+   const a=actors[i],o=snap.people[i]
+   o.x=a.x;o.y=a.y+(i?0:altitude);o.z=a.z;o.eye=eye(a)
+   o.heading=i?a.char.a.rotation.y:yaw+Math.PI
+   o.dead=!!a.dead;o.kick=i?a.pulse:shot
+ }
+ snap.pitch=pitch;snap.walk=walk;snap.run=run;snap.pace=pace;snap.low=low
+ head=(head+1)%frames;count=Math.min(frames,count+1);next=t+interval
+ if(!source)return
+ killer=actors.indexOf(source)
+ if(killer<=0){killer=-1;return}
+ end=t;start=Math.max(frame(0).t,end-1.82)
+ for(let n=count-2;n>=0;n--)if(frame(n).people[killer].dead){start=frame(n+1).t;break}
+ const crew=factions[source.faction]
+ $('killerName').textContent=crew.names[source.n]
+ $('killerCrew').textContent=crew.name
+ $('killerCrew').style.color=crew.color
+}
+export function skipReplay(){killer=-1}
+export function replayHUD(dead){
+ const show=killer>=0&&dead>0&&dead<=2.31
+ $('hud').classList.toggle('replaying',show)
+ $('killcam').hidden=!show
+ if(show){
+   $('replayProgress').style.transform='scaleX('+(1-dead/2.31)+')'
+   $('respawnIn').textContent=dead.toFixed(1)+'s'
+ }
+ return show
+}
+function interpolate(a,b,f){
+ const delta=b.heading-a.heading
+ return {x:mix(a.x,b.x,f),y:mix(a.y,b.y,f),z:mix(a.z,b.z,f),eye:mix(a.eye,b.eye,f),
+   heading:a.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f,kick:mix(a.kick,b.kick,f)}
+}
+function poseVictim(a,body,left,right,f,fall,now,outside){
+ const {char}=a,{p,legs,knees,feet}=char
+ const prop=key=>mix(left[key],right[key],f)
+ const pace=prop('pace'),walk=prop('walk'),run=prop('run'),low=prop('low')
+ char.a.position.set(body.x,body.y,body.z)
+ char.a.rotation.set(0,body.heading,0)
+ p.position.set(0,.89-.42*low-.51*fall+.022*Math.cos(pace*2)*walk,-.09*low)
+ p.rotation.set(.086+.27*run+.5*low-.73*fall,-.25,.39*fall)
+ for(let i=0;i<2;i++){
+   const step=Math.sin(pace+i*Math.PI)*walk
+   const bend=.22+.51*Math.abs(step)+low+.92*fall
+   legs[i].position.y=p.position.y
+   legs[i].rotation.set(-.5*bend+.54*step,0,(i?1:-1)*(.1+.27*fall))
+   knees[i].rotation.x=bend
+   feet[i].rotation.x=-legs[i].rotation.x-bend
+ }
+ char.lod(4,0,walk,pace,1,prop('pitch'),body.kick,fall,low,run,now)
+ char.project(char,outside,false,a.upper)
+}
+
+// Only the render pass sees historical positions. The round, scores and
+// respawn clock keep running and no second damage event is generated.
+export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside){
+ const elapsed=2.31-actors[0].dead
+ const now=mix(start,end,Math.min(1,elapsed/1.94))
+ let i=0
+ while(i<count-2&&frame(i+1).t<now)i++
+ const left=frame(i),right=frame(Math.min(i+1,count-1))
+ const f=(now-left.t)/Math.max(.00001,right.t-left.t)
+ const pose=n=>interpolate(left.people[n],right.people[n],f)
+ const from=pose(killer),target=pose(0),fall=T.MathUtils.smoothstep(elapsed,1.94,2.31)
+ camera.aspect=aspect;camera.updateProjectionMatrix()
+ camera.position.set(from.x,from.eye,from.z)
+ camera.lookAt(target.x,target.eye-.17-.24*fall,target.z)
+ const hidden=[],saved=[]
+ for(const o of scene.children)if(o.visible&&o!==stage){hidden.push(o);o.visible=false}
+ const victim=actors[0]
+ const gun=models[actors[killer].faction]
+ const live=hands.children.find(o=>o.isGroup&&o.visible)
+ try{
+   for(let n=0;n<actors.length;n++){
+     if(n===killer||left.people[n].dead||right.people[n].dead)continue
+     const a=actors[n],body=pose(n),root=a.char.a
+     if(n&&a.dead)continue
+     saved.push([a,root.position.clone(),root.rotation.clone(),a.marker.visible])
+     root.visible=true;a.marker.visible=false
+     if(!n)poseVictim(victim,body,left,right,f,fall,now,outside)
+     else{root.position.set(body.x,body.y,body.z);root.rotation.y=body.heading}
+   }
+   renderer.clear();renderer.render(scene,camera)
+   // Opponents carry the standard model in their own crew colours.
+   if(live)live.visible=false
+   const pulse=elapsed>=1.94?Math.exp(-17*(elapsed-1.94)):from.kick
+   const fit=Math.min(1,aspect*1.17)
+   gun.root.visible=true
+   gun.root.scale.setScalar(fit)
+   gun.root.position.set(Math.min(.327,.224*aspect),-.184-.19*(1-fit),-.911+.052*pulse)
+   gun.root.rotation.set(.079+.082*pulse,.285,-.045)
+   gun.weapon.scale.setScalar(1)
+   riflePose(gun,0,1,0,0,0,0);followWrists(gun)
+   gun.flash.visible=pulse>.65&&elapsed<2.04
+   gun.flash.material.rotation=now*43
+   renderer.clearDepth();renderer.render(hands,eye)
+ }finally{
+   gun.root.visible=false;gun.flash.visible=false
+   if(live)live.visible=true
+   for(const [a,position,rotation,marker] of saved){
+     a.char.a.position.copy(position);a.char.a.rotation.copy(rotation)
+     a.char.a.visible=false;a.marker.visible=marker
+   }
+   for(const o of hidden)o.visible=true
+ }
+}

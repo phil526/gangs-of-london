@@ -1,3 +1,6 @@
+import {capture,drawReplay,resetReplay,replayHUD} from './replay.js'
+import {setupScores,recordKill,refreshScores} from './scores.js'
+import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
 import {owns,money,pending,streakBonus} from './progression.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
@@ -216,7 +219,7 @@ function spawn(a){
  a.marker.visible=true
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
- vitals.reset();viewMotion.reset()
+ resetReplay();vitals.reset();viewMotion.reset()
  slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
@@ -231,14 +234,14 @@ function setMap(index){
  if(active===index)return
  if(active>=0)scene.remove(maps[active].stage)
  blockers.length=0
- radius=index===ESTATE?estateWidth:15;gridWidth=radius*2-1
+ radius=index===ESTATE||index===SQUARE?estateWidth:15;gridWidth=radius*2-1
  if(!maps[index]){
    const stage=new T.Scene()
-   ;[arcade,buildWorld,tube,chinatown,estate][index](stage,effects.lights)
+   ;[arcade,buildWorld,tube,chinatown,estate,square][index](stage,effects.lights)
    if(index<2)atmosphere(stage,index)
    counters(stage,index===2?tubeHeight(54):0)
    bakeStage(stage)
-   if(index<2||index===ESTATE)sunlight(renderer,stage,!index,index===ESTATE)
+   if(index<2||index===ESTATE||index===SQUARE)sunlight(renderer,stage,!index,index===ESTATE||index===SQUARE)
    stage.userData.afterBake?.()
    if(index!==2)districtLighting(stage,effects.lights,index,blockers)
    const destructibles=breakables(stage)
@@ -247,8 +250,8 @@ function setMap(index){
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
- $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate'][index]
- hands.children[0].intensity=[.61,.68,.31,.49,.74][index]
+ $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar'][index]
+ hands.children[0].intensity=[.61,.68,.31,.49,.74,.82][index]
  props=maps[index].destructibles
 }
 function navigation(){
@@ -258,7 +261,7 @@ function navigation(){
 
  coverWorld={spots:shelterPoints(blockers.filter(b=>!b.gone),free,ground),actors,clearWalk,sight,eye:eyeHeight}
 }
-export function start(match,map=0,defend=false){
+export function start(match,map=0,defend=false,venueLabel=''){
  setMap(map)
  props.reset();navigation()
  effects.clear();blood.clear()
@@ -281,6 +284,7 @@ export function start(match,map=0,defend=false){
  })
  coverWorld.actors=actors
  player=actors[0];slot=SW9
+ setupScores(actors,venueLabel,active===ESTATE?'STASH RUN':'TEAM DEATHMATCH')
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
@@ -387,6 +391,8 @@ function damage(a,b,value){
    if(!b.cover&&!b.riding&&!b.flank)b.startle=.42
  }
  if(b.hp)return
+ if(b===player)capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a)
+ recordKill(a,b)
  tagged(a)
  if(b!==player)startFall(b,a,free)
  b.dead=2.6;b.marker.visible=false
@@ -849,15 +855,17 @@ function updateHud(){
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
  vitals.display(player.hp,player.dead)
  $('hud').classList.toggle('out',player.dead>0)
+ replayHUD(player.dead)
  if(player.dead)message('DOWN\nBACK IN '+Math.ceil(player.dead),.15)
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
+ refreshScores(actors,scores,$('time').textContent)
  shopHint(player,$('shopPrompt'))
  drawRadar()
 }
 function drawRadar(){
- map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(stash?4.7:7,stash?4.7:7);map.rotate(yaw);map.translate(-player.x,-player.z)
+ map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(radius>15?4.7:7,radius>15?4.7:7);map.rotate(yaw);map.translate(-player.x,-player.z)
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
  map.fillRect(-radius,-halfLength,2*radius,fullLength);map.strokeRect(-radius,-halfLength,2*radius,fullLength)
  map.strokeStyle='#dbd7eb72'
@@ -880,7 +888,7 @@ function drawRadar(){
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
  const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
- map.font='bold 17px B';map.fillText(stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ map.font='bold 17px B';map.fillText(active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.
@@ -907,13 +915,15 @@ export function tick(dt){
  environment.animate?.(time)
  effects.update(time)
  if(settings.blood)blood.update(time)
- for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE,a.dead,a.upper)
+ for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE||active===SQUARE,a.dead,a.upper)
  for(const o of environment.fine){
    const b=o.geometry.boundingSphere
    o.visible=b.center.distanceTo(cam.position)<b.radius+(software&&slow>=1?12:26)
  }
  updateHud()
- if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
+ if(!$('killcam').hidden){
+   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active===ESTATE||active===SQUARE)
+ }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver())finish(scores,tags,deaths,stash,bestStreak)
@@ -945,6 +955,7 @@ function simulate(dt){
  if(a===player)human(dt);else bot(a,dt)
  if(Math.max(...scores)>=20)break
  }
+ capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick)
  if(stash){
    stash.step(dt,clock)
    if(stash.winner!==null)scores[stash.winner]=1

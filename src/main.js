@@ -1,3 +1,5 @@
+import {skipReplay} from './replay.js'
+import {toggleScores,scoreboard,scoresOpen,pollSelect} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
@@ -10,7 +12,7 @@ const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
 const tubeLabel=stationName.toUpperCase()+' TUBE'
 let venue=3,defend=false
-const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE']
+const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE']
 const lettering=document.fonts.load("48px Han").catch(()=>[])
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
 const home=$('home'),hud=$('hud'),scene=$('scene'),shade=$('shade'),dialog=$('dialog')
@@ -61,7 +63,7 @@ let saved=60
 $('sound').onclick=()=>{if(settings.volume){saved=settings.volume;settings.volume=0}else settings.volume=saved;soundIcon();beep()}
 $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{panel('display','FULLSCREEN','<p>Fullscreen is unavailable in this view. Open the downloaded game in a browser window for fullscreen play.</p>')}}
 function panel(name,title,body,close=true){
- state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
+ scoreboard(false);state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
  dialog.innerHTML=(close?'<button aria-label="Close" id="close">✕</button>':'')+'<h2>'+title+'</h2>'+body
  if(name==='paused'||name==='over')addArcadeLink(dialog)
  if(close)$('close').onclick=back
@@ -93,7 +95,7 @@ function openShop(){
  })
 }
 function menu(){stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
-function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>In Team Deathmatch, on your fifth kill, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
+function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Open the live scoreboard with Tab, controller Select or a tap on the score. Kill Cam replays the last moments before you went down. Press Space or tap Skip to dismiss it.</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>In Team Deathmatch, on your fifth kill, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
 function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,10,50][i]+'" max="'+[100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
  const effects=$('effects')
  function mode(){effects.textContent='LIGHTING   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
@@ -155,7 +157,7 @@ function begin(i){
  setTimeout(async()=>{
  if(venue===3)await lettering
  if(!initialised){init(finish);initialised=true}
- start(i,venue,defend);home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+ start(i,venue,defend,venuesList[venue]);home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
  },60)
 }
 function pause(){
@@ -185,11 +187,22 @@ $('shopPrompt').onclick=()=>{if(state==='playing'&&nearCounter())openShop()}
 $('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='playing')pause()}
 window.onblur=()=>{if(state==='playing')pause()}
+$('skipReplay').onclick=skipReplay
+$('board').onclick=()=>{if(state==='playing')toggleScores()}
+$('scores').onclick=()=>scoreboard(false)
 document.onkeydown=e=>{
+ if(state==='playing'&&(e.code==='Tab'||e.key==='Select'||e.code==='Select'||(e.target===$('board')&&e.code==='Enter'))){
+   e.preventDefault()
+   if(!e.repeat)toggleScores()
+   return
+ }
+ if(state==='playing'&&scoresOpen()&&e.code==='Escape'){scoreboard(false);return}
  if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){
  if(state==='playing')pause();else if(state==='paused')resume();else if(!['over','loading','home'].includes(state))back()
- }else if(state==='playing'){keys[e.code]=1
+ }else if(state==='playing'){
+ if(e.code==='Space'&&!$('killcam').hidden){skipReplay();e.preventDefault();return}
+ keys[e.code]=1
  if(e.code==='KeyF'&&nearCounter())openShop()
  if(/^Digit[1-5]$/.test(e.code))equip(Number(e.code.at(-1))-1)
  if(e.code==='KeyV')equip(4)
@@ -222,5 +235,5 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
 let last=0
-function frame(t){requestAnimationFrame(frame);if(state==='playing')tick(Math.max(0,Math.min(.25,(t-last)*.001)));else if(!home.hidden)animate(t);last=t}
+function frame(t){requestAnimationFrame(frame);pollSelect(state==='playing');if(state==='playing')tick(Math.max(0,Math.min(.25,(t-last)*.001)));else if(!home.hidden)animate(t);last=t}
 requestAnimationFrame(frame)

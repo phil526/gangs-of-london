@@ -46,7 +46,7 @@ const lines=[
  ]
 ]
 const level=[1,.90,.97,1,.98,.97]
-const names=['arcade','street','tube','chinatown','street']
+const names=['arcade','street','tube','chinatown','street','street']
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
 const buffers=new Map(),active=new Set()
@@ -117,7 +117,7 @@ export function fireSound(a,slot=0){
  const s=sound(key,v,pitch,pan,fx,false,close?0:14000/(1+.09*d))
  if(!s)return false
  // The tiled station has a longer echo than the arcade.
- if(venue!==1&&d<18){
+ if(venue!==1&&venue!==5&&d<18){
    const echo=ac.createDelay(.2)
    echo.delayTime.value=(venue===2?.129:.082)+d*.001
    const damp=ac.createGain()
@@ -216,7 +216,7 @@ function shout(team,reply){
 export function mixMatch(yaw,time){
  angle=yaw
  if(!ac||!playing)return
- if(!bed)bed=sound(names[venue],[.054,.092,.18,.125,.078][venue],1,0,fx,true,0,venue===2?time%36:0)
+ if(!bed)bed=sound(names[venue],[.054,.092,.18,.125,.078,.096][venue],1,0,fx,true,0,venue===2?time%36:0)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*3].faction+'0'))return

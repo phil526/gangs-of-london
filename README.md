@@ -1,8 +1,16 @@
-# Gangs of London 1.20.0
+# Gangs of London 1.21.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. You play alongside two bots against three others. All locations are fictional.
+Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Trafalgar Square, Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. You play alongside two bots against three others. The levels are fictional adaptations of London locations.
+
+## Trafalgar Square, Kill Cam and scoreboard in 1.21
+
+Select **Play Now → Trafalgar Square**, then pick your crew and rivals. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Busman’s has a counter at each end.
+
+Press **Select** on a standard gamepad (Back or View on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The six player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
+
+In both modes, **Kill Cam** shows the last moments of your life from the opponent’s viewpoint during the usual 2.6-second respawn. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **Space** or tap **Skip** to dismiss it. This leaves the respawn timer unchanged.
 
 ## Killstreaks in 1.20
 
@@ -22,7 +30,7 @@ Cash, uncollected orders and unlocked items are saved in this browser for the cu
 
 ## Districts in 1.18
 
-The five levels use seven [CC0 surface scans](materials/README.md) with colour and normal maps. The game embeds them in the standalone HTML. Brick courses and paving keep their scale across different sized buildings and streets. Both graphics modes use these textures. Adaptive lighting also adds a cooler tone in shadow and softer highlights.
+The six levels use seven [CC0 surface scans](materials/README.md) with colour and normal maps. The game embeds them in the standalone HTML. Brick courses and paving keep their scale across different sized buildings and streets. Both graphics modes use these textures. Adaptive lighting also adds a cooler tone in shadow and softer highlights.
 
 | Map | What to look for |
 | --- | --- |
@@ -34,7 +42,7 @@ The five levels use seven [CC0 surface scans](materials/README.md) with colour a
 
 ## First-person animation in 1.17
 
-The pistol now sits low near the centre of the screen. Both gloved hands rise into view with folded sleeves in your crew’s colours. The left hand opens, moves away and settles back during the reload. The SW9 has its own turn, sprint swing and draw animation. These changes affect the first-person view across all five maps. Controls, shot timing, damage and reload durations are unchanged.
+The pistol now sits low near the centre of the screen. Both gloved hands rise into view with folded sleeves in your crew’s colours. The left hand opens, moves away and settles back during the reload. The SW9 has its own turn, sprint swing and draw animation. These changes affect the first-person view across all six maps. Controls, shot timing, damage and reload durations are unchanged.
 
 ## Grahame Rise · Stash Run in 1.16
 
@@ -94,15 +102,15 @@ The materials use fine grain, patches of wear, contact shadows and highlights th
 
 ## Shared presentation in 1.12
 
-All four venues share Chinatown’s warm highlights and cool shadows. The light changes with the setting, from Crown Arcade’s glass roof and Brixton’s daylight to the fluorescent Tube stairs and the lanterns over Chinatown. Flashes briefly light nearby surfaces and the player’s hands. Impacts throw sparks and drifting smoke. Characters flinch in the direction of the hit.
+All six venues share Chinatown’s warm highlights and cool shadows. The light changes with the setting, from Crown Arcade’s glass roof and Brixton’s daylight to the fluorescent Tube stairs and the lanterns over Chinatown. Flashes briefly light nearby surfaces and the player’s hands. Impacts throw sparks and drifting smoke. Characters flinch in the direction of the hit.
 
 The hands kick back and settle after each shot, with a small delay in the wrist and sleeve. Shaking builds during bursts and when your pulse rises. Aiming steadies the animation. These movements leave your aim point and hit detection unchanged.
 
-The lower-left monitor shows health and a simulated pulse. Sprinting and taking damage increase the pulse and breathing rate. A double heartbeat becomes audible as the pulse rises. The Effects slider controls its volume. A red tint at the edge of the screen indicates the direction of a hit. Getting tagged out rolls the camera to floor level until respawn.
+The lower-left monitor shows health and a simulated pulse. Sprinting and taking damage increase the pulse and breathing rate. A double heartbeat becomes audible as the pulse rises. The Effects slider controls its volume. A red tint at the edge of the screen indicates the direction of a hit. Getting tagged out starts a camera roll before Kill Cam takes over.
 
 ## Blood effects
 
-Open **Settings** from the title screen or pause menu to switch **Blood effects** on or off. The default is on. The game remembers the choice in this browser when local storage is available. Turning blood off clears the splashes on characters and at the screen edges across all four maps. The directional warning and health display stay active.
+Open **Settings** from the title screen or pause menu to switch **Blood effects** on or off. The default is on. The game remembers the choice in this browser when local storage is available. Turning blood off clears the splashes on characters and at the screen edges across all six maps. The directional warning and health display stay active.
 
 ## Chinatown in 1.10
 
@@ -170,6 +178,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 - src/index.html contains the UI and responsive styles.
 - src/main.js handles menus and input.
+- src/square.js builds Trafalgar Square and animates the fountains.
+- src/replay.js stores a short history in memory and renders Kill Cam.
+- src/scores.js tracks the six players, displays live scores and reads gamepad Select.
 - src/factions.js defines faction names, player aliases, colours and finishes.
 - src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
 - src/game.js contains the simulation, bots, scoring and effects.
@@ -209,11 +220,13 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 120 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests also verify Kill Cam timing and scoring on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all five maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
+Run `node features-smoke.cjs` to check the Trafalgar Square menu, keyboard, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the four new equipment hotkeys and attacks, the sprint heartbeat on all four Team Deathmatch maps, Grahame Rise ambience and role selection, sound controls and pause behaviour.
+Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all six maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
+
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the four new equipment hotkeys and attacks, the sprint heartbeat on all four Team Deathmatch maps, Grahame Rise ambience and role selection, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. There is no networked matchmaking. See [surface credits](materials/README.md) for the Poly Haven assets.
 

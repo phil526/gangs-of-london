@@ -1,0 +1,108 @@
+// Exercise the production menu, controls, replay renderer and live scoreboard.
+// A deterministic simulation clock lets the test inspect individual frames.
+const {chromium}=require('playwright'),fs=require('fs'),esbuild=require('esbuild'),assert=require('node:assert/strict')
+const fixture=`
+window.step=n=>{
+ for(let i=0;i<n;i++)simulate(.01)
+ tick(.01)
+ return [player.dead,player.hp,player.char.a.visible,gun.root.visible,models[1].root.visible]
+}
+window.lineup=()=>{
+ for(const a of actors)a.cd=99
+ player.x=0;player.z=-10;yaw=Math.PI
+ for(let i=0;i<205;i++){
+   actors[3].x=0;actors[3].z=-i*.013
+   simulate(.01)
+ }
+ damage(player,actors[4],100)
+ damage(player,actors[5],100)
+ step(0)
+}
+window.down=()=>{actors[3].pulse=1;damage(actors[3],player,100);return step(65)}
+window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
+`
+;(async()=>{
+ const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
+   name:'fixture',setup(build){
+     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+       .replace("if(state==='playing')tick(","if(state==='playing'&&!window.manual)tick(")}))
+   }
+ }]})).outputFiles[0].text
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+ try{
+   const p=await browser.newPage({viewport:{width:1250,height:700},hasTouch:true})
+   p.setDefaultTimeout(120000)
+   const errors=[]
+   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+   await p.addInitScript(()=>{
+     window.manual=true
+     HTMLElement.prototype.requestPointerLock=()=>{}
+     Object.defineProperty(navigator,'getGamepads',{value:()=>[null,{buttons:Array.from({length:9},(_,i)=>({pressed:i===8&&window.selectDown}))}]})
+   })
+   await p.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'}))
+   await p.goto('http://localhost:3000/index.html')
+   const shot=async name=>{if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:93})}
+   await p.click('#play')
+   assert.equal(await p.locator('.venues button').count(),6)
+   await p.getByRole('button',{name:'TRAFALGAR SQUARE',exact:true}).click()
+   await p.locator('.team').nth(0).click()
+   await p.locator('.team').nth(1).click()
+   await p.waitForSelector('#hud:not([hidden])')
+   await p.evaluate(()=>lineup())
+   const table=p.locator('#scoreTeams tbody tr')
+   const row=i=>table.nth(i).locator('td').allTextContents()
+   const board=p.locator('#scores')
+   await p.keyboard.press('Tab')
+   await p.evaluate(()=>step(1))
+   assert.ok(await board.isVisible())
+   assert.match(await p.textContent('#scoreVenue'),/TRAFALGAR SQUARE/)
+   assert.equal(await table.count(),6)
+   assert.deepEqual(await row(0),['2','0','2','2'])
+   const before=await p.textContent('#scoreClock')
+   await p.evaluate(()=>step(104))
+   assert.notEqual(await p.textContent('#scoreClock'),before)
+   await shot('scores40')
+   await p.keyboard.press('Tab')
+   assert.ok(await board.isHidden())
+   const press=on=>p.evaluate(async down=>{
+     window.selectDown=down
+     for(let n=0;n<4;n++)await new Promise(resolve=>requestAnimationFrame(resolve))
+   },on)
+   await press(true);assert.ok(await board.isVisible())
+   await press(false);assert.ok(await board.isVisible())
+   await press(true);assert.ok(await board.isHidden())
+   await press(false)
+   console.log('Trafalgar menu, live scores, Tab and held gamepad Select passed')
+   const state=await p.evaluate(()=>down())
+   assert.deepEqual(state.slice(1),[0,false,true,false])
+   assert.ok(await p.isVisible('#killcam'))
+   assert.equal(await p.textContent('#killerName'),'Big Gaz')
+   assert.equal(await p.textContent('#killerCrew'),'ROADMEN')
+   await shot('replay40')
+   await p.evaluate(()=>step(158))
+   await shot('shot40')
+   await p.keyboard.press('Space')
+   assert.ok((await p.evaluate(()=>step(0)))[0]>0)
+   assert.ok(await p.isHidden('#killcam'))
+   assert.deepEqual(await p.evaluate(()=>step(50)),[0,100,false,true,false])
+   await p.tap('#board')
+   await p.evaluate(()=>step(0))
+   assert.deepEqual(await row(0),['2','1','0','2'])
+   assert.deepEqual(await row(3),['1','0','1','1'])
+   assert.deepEqual(await p.locator('#scoreTeams caption b').allTextContents(),['2','1'])
+   for(const [width,height] of [[390,844],[844,390]]){
+     await p.setViewportSize({width,height})
+     assert.ok(await p.locator('#scores section').evaluate(el=>el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight))
+     await shot('scores40-'+width)
+   }
+   await p.tap('#closeScores')
+   assert.ok(await board.isHidden())
+   await p.evaluate(()=>rematch())
+   await p.tap('#board')
+   await p.evaluate(()=>step(0))
+   assert.deepEqual(await row(0),['0','0','0','0'])
+   assert.deepEqual(errors,[])
+   console.log('Replay render, skip, respawn, touch, phone layouts and rematch passed')
+ }finally{await browser.close()}
+})()

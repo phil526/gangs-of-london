@@ -255,7 +255,7 @@ export function districtLighting(stage,lights,venue,walls){
          relativeHeight-=.4*(clamp(22.-court,0.,5.)+clamp(15.-court,0.,5.));
        `:''}
        outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,relativeHeight,groundAO);
-       ${venue===1||venue===4?`
+       ${venue===1||venue===4||venue===5?`
          // Break up painted road stripes and catch light on the raised aggregate.
          if(relativeHeight>=0.&&relativeHeight<.037&&surface.y>.9){
            vec3 grit=texture2D(wear,districtPos.xz*.63).rgb;
@@ -264,7 +264,7 @@ export function districtLighting(stage,lights,venue,walls){
          }`:''}
        ${venue===3?'':`
        // Warm pools of shop light break up the cool ambient shadows.
-       float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':'7.5'});
+       float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':venue===5?'23.8':'7.5'});
        float lamp=exp(-.54*front-.61*abs(districtPos.y-2.65));
        float band=.5+.5*cos(districtPos.z*.7854);
        vec3 shop=mix(vec3(.12,.56,.82),vec3(1.28,.48,.16),smoothstep(.08,.93,band));
@@ -282,7 +282,7 @@ export function districtLighting(stage,lights,venue,walls){
          float streak=.5+.5*cos(reflected.y*.7854+grain*.8);
          vec3 neon=mix(vec3(.01,.18,.29),vec3(.43,.16,.055),streak);
          float fresnel=pow(1.-abs(view.y),4.);
-         ${venue===1||venue===4?`
+         ${venue===1||venue===4||venue===5?`
          // Puddles catch the light through gaps in the terraces.
          float sunlight=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(-.68,1.,-.59)))),16.);
          outgoingLight*=1.-.24*wet;

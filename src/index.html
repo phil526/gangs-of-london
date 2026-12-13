@@ -215,15 +215,14 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #roles button{font:18px D;padding:6px 15px;border:1px solid #ffc44891;color:var(--y);background:#0c192a}
 #roles [aria-pressed=true]{background:var(--y);color:#101820}
 #roles span{margin-left:8px}
-.venues button:last-of-type{border-color:#ffd05498}
-.venues button:last-of-type:before{content:'◆ ';font-size:.78em}
+.venues button:nth-of-type(5){border-color:#ffd05498}
+.venues button:nth-of-type(5):before{content:'◆ ';font-size:.78em}
 .venues button{padding-inline:clamp(5px,.7vw,12px);white-space:nowrap}
 #objective{position:absolute;top:calc(2.1% + 4.06em);left:50%;transform:translateX(-50%);background:#081620e5;color:var(--y);border-bottom:2px solid currentColor;display:flex;align-items:center;gap:.67em;font:clamp(14px,1.28vw,22px) D;letter-spacing:.06em;padding:.36em .88em;border-radius:3px;white-space:nowrap}
 #objective i{display:block;width:.87em;height:1em;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%);background:currentColor}
 @media(max-width:1100px){.venues span{display:none}}
 @media(max-width:600px){
  .venues{display:grid;grid-template-columns:1fr 1fr;gap:4px}
- .venues button:last-of-type{grid-column:1/-1}
  #roles button{font-size:15px;padding:6px}
  #roles span{margin:0}
  #objective{font-size:12px;top:calc(2% + 49px)}
@@ -350,6 +349,60 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #matchBest{color:var(--y)}
 @media(max-height:460px),(max-width:600px){.streakPanel{font-size:9px;letter-spacing:.035em}}
 @media(max-height:550px){#ribbon{top:58%}#shopPrompt{bottom:25%}.matchStats{margin:8px 0;padding:5px 0}.matchStats b{font-size:23px}}
+.venues{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.venues button{white-space:normal;height:100%;min-height:39px;line-height:1.08;padding:6px 3px}
+.venues span{display:none}
+@media(max-width:680px){.venues{grid-template-columns:repeat(3,1fr)}}
+@media(max-height:560px) and (orientation:landscape){.venues{grid-template-columns:repeat(6,1fr)}.venues button{min-height:29px;padding:2px}}
+#board{pointer-events:auto;cursor:pointer}
+#board:focus-visible{outline:2px solid var(--y)}
+#scores{background:#020a12a8;display:grid;place-items:center;z-index:3;pointer-events:auto}
+#scores section{background:#0a151dec;width:min(900px,95vw);padding:clamp(14px,2.4vw,32px);border:1px solid #82989e70;box-shadow:0 14px 65px #0007;max-height:96dvh;overflow:auto}
+#scores header,#scores aside{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#scores header{font:italic clamp(25px,3.5vw,47px)/1 D}
+#scoreClock{color:#ffd352}
+#scoreVenue,#scores aside{font:clamp(10px,1vw,14px) B;letter-spacing:.08em;color:#b2c3cb;margin-top:8px}
+#scoreTeams{margin:18px 0}
+#scoreTeams table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:clamp(12px,1.4vw,17px);margin:12px 0}
+#scoreTeams caption{padding:.2em .6em;background:linear-gradient(90deg,color-mix(in srgb,var(--crew) 24%,transparent),#ffffff09);border-left:4px solid var(--crew);font:italic clamp(22px,2vw,32px) D;color:var(--crew);text-align:left}
+#scoreTeams caption b{float:right;color:white}
+#scoreTeams th:first-child{text-align:left;width:38%;padding-left:2.2em}
+#scoreTeams th,#scoreTeams td{text-align:center;padding:.45em .16em;font-weight:normal;border-bottom:1px solid #fff2}
+#scoreTeams thead{font-size:.77em;color:#b8c7cf}
+#scoreTeams tbody th{position:relative}
+#scoreTeams tbody th:before{content:"";width:.5em;height:.5em;background:var(--crew);border-radius:50%;position:absolute;left:1em;top:50%;transform:translateY(-50%)}
+#scoreTeams .down th:before{background:transparent;box-shadow:0 0 0 1px #99a6ac}
+#scoreTeams .down th{color:#a7afb4}
+#scoreTeams .self{background:#ffcf1914;color:#ffdd5a}
+#scoreTeams small{background:var(--y);color:#0a161d;font-size:.68em;padding:.13em .38em;margin-left:.5em}
+#closeScores{border:1px solid #ffffff69;border-radius:3px;padding:9px 16px;color:white}
+@media(max-height:610px) and (orientation:landscape){
+ #scoreTeams{display:flex;gap:13px;margin:5px 0}
+ #scores section{padding:12px}
+ #scoreTeams table{font-size:12px}
+ #scoreTeams thead{font-size:9px}
+ #scoreTeams th:first-child{width:36%;padding-left:1.2em}
+ #scoreTeams tbody th:before{left:.28em}
+ #scoreTeams caption{font-size:20px}
+}
+@media(max-width:440px){
+ #scoreTeams thead{font-size:9px}
+ #scoreTeams th:first-child{padding-left:1.2em}
+ #scoreTeams tbody th:before{left:.28em}
+}
+#hud.replaying>:not(#killcam):not(#board):not(#pause){display:none!important}
+#killcam{background:linear-gradient(#020913a3,transparent 22% 76%,#040a14cb);border-block:clamp(8px,2vh,22px) solid #05080b}
+.replayBadge{position:absolute;top:3%;left:3%;font:italic clamp(16px,1.65vw,27px) D;letter-spacing:.04em}
+.replayBadge:before{content:'';display:inline-block;background:#ff4646;width:.51em;height:.51em;border-radius:50%;margin-right:.52em}
+.replayFocus{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:8px;height:8px;border:2px solid white;border-radius:50%;box-shadow:0 0 4px #222}
+.replayInfo{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1em;background:#0a131deb;width:min(500px,91%);padding:.85em 1em;border-bottom:3px solid #ffffff4b}
+.replayInfo small,.respawn{font:12px B;letter-spacing:.08em}
+.replayInfo b{display:block;font:italic clamp(23px,2.3vw,32px)/1.05 D;text-transform:uppercase}
+.respawn{text-align:right;margin-left:auto}
+.respawn b{color:var(--y)}
+#skipReplay{pointer-events:auto;padding:12px 18px;border:1px solid #ffffff73}
+#replayProgress{position:absolute;bottom:-3px;left:0;height:3px;background:var(--y);width:100%;transform-origin:left}
+@media(max-width:710px){.replayBadge{top:15%;font-size:15px}.replayInfo{font-size:12px}}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>
@@ -360,22 +413,30 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BUSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.20.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.21.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
 <canvas class="full" id="bloodRim" width="960" height="540" aria-hidden="true" hidden></canvas>
 <div id="objective" hidden><i></i><span></span></div>
+<div id="killcam" class="full" hidden>
+<div class="replayBadge">KILL CAM &nbsp; / &nbsp; REPLAY</div>
+<div class="replayFocus"></div><div class="replayInfo"><div><small id="killerCrew"></small><b id="killerName"></b></div><div class="respawn">RESPAWN <b id="respawnIn"></b></div><button id="skipReplay">SKIP</button><i id="replayProgress"></i></div>
+</div>
 <div id="scope" hidden><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="99"/><circle cx="100" cy="100" r="5"/><path d="M0 100H98M102 100H200M100 0V98M100 102V200M80 98V102M90 98V102M110 98V102M120 98V102M98 80H102M98 90H102M98 110H102M98 120H102"/><path stroke-width="1.5" d="M0 100H65M135 100H200M100 135V200"/></svg></div>
 <button id="shopPrompt" hidden></button>
 <div id="kit" role="group" aria-label="Equipment"></div>
-<canvas id="map" width="300" height="300"></canvas><div id="board"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small id="rule">FIRST TO 20</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div></div>
+<canvas id="map" width="300" height="300"></canvas><div id="board" role="button" tabindex="0" aria-controls="scores" aria-label="Scoreboard" title="Scoreboard · Tab / Select"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small id="rule">FIRST TO 20</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div></div>
 <div id="banter" hidden><b></b><span></span></div><div id="feed"></div><div id="health"><div class="streakPanel"><span>KILLSTREAK</span><b id="streak">0</b><span>BEST</span><b id="bestStreak">0</b></div>
 <canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small id="capacity"></small></div><div id="ticks"><i></i></div><span id="model"></span></div>
 <button id="phone" hidden><small>SW9 &nbsp; / &nbsp; INCOMING CALL</small><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><path d="M16 31l7 6 8-16 3 19 8-12 6 4"/></svg><b>RUSH HOUR</b><span>DOUBLE POINTS<br>12 SECONDS</span><em>ANSWER &nbsp; [E]</em></button>
 <div id="direction" hidden></div><div id="ribbon"></div><div id="reticle"></div><div id="hit" hidden></div><div id="msg"></div><button id="pause" aria-label="Pause" class="square"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5V19M16 5V19"/></svg></button>
 <div id="touch" hidden><button id="slide" style="left:max(23%,174px);bottom:45%">SLIDE</button><button id="jump" style="left:7%;bottom:61%">JUMP</button><div id="stick"><i></i></div><button style="right:6%;bottom:28%;width:76px;height:76px" id="fire">FIRE</button><button style="right:max(18%,104px);bottom:20%" id="aim">AIM</button><button style="right:5%;bottom:max(53%,190px)" id="reload">LOAD</button></div>
 </div>
+<div class="full" id="scores" hidden><section aria-label="Live scoreboard">
+<header>SCOREBOARD <span id="scoreClock"></span></header><div id="scoreVenue"></div>
+<div id="scoreTeams"></div><aside>LIVE &nbsp; / &nbsp; SELECT · TAB <button id="closeScores">CLOSE</button></aside>
+</section></div>
 <section id="shade" class="full" hidden><div id="dialog"></div></section>
 <div hidden id="surfaces">@surfaces</div>
 <script type="application/json" id="samples">@audioBank</script>
