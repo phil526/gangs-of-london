@@ -28,8 +28,7 @@ export function resetPose(a){
 // Choose a clear direction in the actor's local space. Each transition
 // starts at the current stride, including the tucked pose at a wall.
 export function startFall(a,source,free){
- const {a:root,p,legs,knees,feet}=a.char
- const yaw=root.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw)
+ const yaw=a.char.a.rotation.y,cos=Math.cos(yaw),sin=Math.sin(yaw)
  const dx=a.x-source.x,dz=a.z-source.z
  const drive=(dx*sin+dz*cos)/Math.max(.1,Math.hypot(dx,dz))
  const choices=[['back',0,-1],['trip',0,1],['left',-1,0],['right',1,0],['fold',a.n%2?1:-1,0]]
@@ -45,10 +44,14 @@ export function startFall(a,source,free){
    if(weight>best){best=weight;pick={name,x,z}}
  }
  a.lastFall=pick.name
- a.fallPose={...pick,yaw,hip:p.position.clone(),spine:p.rotation.clone(),
+ a.fallPose=fallStart(a,pick)
+ a.cover=null
+}
+export function fallStart(a,pick){
+ const {a:root,p,legs,knees,feet}=a.char
+ return {...pick,yaw:root.rotation.y,hip:p.position.clone(),spine:p.rotation.clone(),
    legs:legs.map((l,k)=>[l.rotation.x,l.rotation.z,knees[k].rotation.x,feet[k].rotation.x,feet[k].rotation.z]),
    focus:a.focus,motion:a.motion,duck:a.duck,sprint:a.running,side:pick.x||((a.team+a.n)%2?1:-1)}
- a.cover=null
 }
 export function animateFall(a,range,time){
  const {a:root,p,legs,knees,feet,shade}=a.char

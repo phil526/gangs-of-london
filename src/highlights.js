@@ -1,0 +1,184 @@
+import * as T from 'three'
+import {posePlayer,baseRespawn} from './replay.js'
+import {animateFall,fallStart,resetPose} from './motion.js'
+import {factions} from './factions.js'
+
+// Keep the last few seconds and at most one highlight per player. Clips
+// reference immutable samples, so simultaneous plays share the same history.
+// This runs through respawns and Kill Cam, independently of the local player.
+const mix=T.MathUtils.lerp,ease=T.MathUtils.smoothstep
+export const replaySeconds=5.4,decisiveMoment=4
+const lead=decisiveMoment/2
+function sample(a){
+ if(a.dead)return null
+ const {a:root,p,legs,knees,feet}=a.char
+ return {x:a.x,y:a.y,z:a.z,heading:root.rotation.y,upper:a.upper,
+   phase:a.phase,motion:a.motion,duck:a.duck,run:a.running,focus:a.focus,look:a.look,kick:a.pulse,
+   joints:[p.position.x,p.position.y,p.position.z,p.rotation.x,p.rotation.y,p.rotation.z,
+     ...legs.flatMap((l,i)=>[l.rotation.x,l.rotation.z,knees[i].rotation.x,feet[i].rotation.x,feet[i].rotation.z])]}
+}
+export function highlights(actors){
+ const recent=[],plays=new Map(),stops=new Map(),defence=new Map()
+ let next=0
+ function record(t,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim){
+   const people=actors.map(sample)
+   if(people[0])Object.assign(people[0],{heading:yaw+Math.PI,y:actors[0].y+altitude,phase:pace,motion:walk,run,duck:low,look:pitch,kick})
+   const snap={t,people,pitch,walk,run,pace,low,carrier:actors.indexOf(stash?.carrier)}
+   // Multiple eliminations can happen within a single simulation step.
+   if(recent.at(-1)?.t===t)recent.pop()
+   recent.push(snap);next=t+1/30
+   while(recent.length>1&&recent[1].t<t-lead)recent.shift()
+   if(!killer)return
+   if(stash&&victim.team!==stash.raid)defence.set(victim,recent.slice())
+   const stop=stash?.carrier===victim
+   if(stop)stops.set(killer,(stops.get(killer)||0)+1)
+   const streak=killer.stats.streak,prev=plays.get(killer)
+   if(prev&&(prev.stop!==stop?prev.stop:prev.streak>streak))return
+   plays.set(killer,{stop,streak,frames:recent.slice(),victim:actors.indexOf(victim),
+     fall:victim.fallPose?{...victim.fallPose}:null})
+ }
+ function select(scores,stash){
+   const winner=scores[0]===scores[1]?null:Number(scores[1]>scores[0])
+   const extracted=stash&&stash.winner===stash.raid
+   const side=actors.filter(a=>winner===null||a.team===winner)
+   side.sort((a,b)=>(stops.get(b)||0)-(stops.get(a)||0)||b.stats.kills-a.stats.kills||
+     b.stats.best-a.stats.best||a.stats.deaths-b.stats.deaths||Number(!!a.dead)-Number(!!b.dead))
+   const star=extracted?stash.carrier:side[0]
+   const mvp=actors.indexOf(star)
+   const play=extracted?null:plays.get(star)
+   if(winner===null&&!play)return null
+   const {frames,victim=-1,fall}=play||{frames:star.dead&&defence.get(star)||recent.slice()}
+   // Never interpolate a teleport from the previous life.
+   const last=frames.at(-1)
+   let first=frames.length-1
+   while(first>0&&frames[first-1].people[mvp])first--
+   const start=Math.max(last.t-lead,frames[first].t)
+   const label=extracted?'STASH EXTRACTED':play?.stop?'CARRIER STOPPED':
+     play?'ELIMINATED '+nameOf(actors[victim]):'STASH DEFENDED'
+   return {scores,winner,star,mvp,frames,start,end:last.t,victim,fall,label,side}
+ }
+ return {record,select,due:t=>t>=next}
+}
+export function nameOf(a){return factions[a.faction].names[a.n].toUpperCase()}
+
+function poseBot(char,left,right,f,body,t){
+ const {p,legs,knees,feet}=char
+ const j=i=>mix(left.joints[i],right.joints[i],f)
+ p.position.set(j(0),j(1),j(2));p.rotation.set(j(3),j(4),j(5))
+ for(let k=0;k<2;k++){
+   const i=6+k*5
+   legs[k].position.set(k?.101:-.101,p.position.y,p.position.z)
+   legs[k].rotation.set(j(i),0,j(i+1))
+   knees[k].rotation.x=j(i+2)
+   feet[k].rotation.set(j(i+3),0,j(i+4))
+ }
+ char.lod(4,0,body.motion,body.phase,body.focus,body.look,body.kick,0,body.duck,body.run,t)
+}
+
+// Begin on the MVP, then cut to the reverse angle for the decisive moment.
+// Shorten the camera boom in tight spaces and keep the focus on screen.
+const camera=new T.PerspectiveCamera(48,1,.045,180)
+function track(subject,other,aspect,t,wall,reverse){
+ const shot=reverse?t-3:t
+ const yaw=other?Math.atan2(other.x-subject.x,other.z-subject.z):subject.heading
+ const theta=yaw+(reverse?.24-.16*shot:other?2.36+.174*shot:2.31-.24*shot)
+ const height=subject.y+1.22-.42*subject.duck
+ const dy=(reverse?.17:other?.1:.27)+.11*Math.cos(t*.85)
+ const range=reverse?2.85+.18*shot:other?2.51-shot*.17:3.84-.054*shot
+ const clearance=a=>Math.min(range,wall(subject,Math.sin(a),Math.cos(a),dy,height)-.17)
+ // Switch shoulders if a wall would put the lens inside the subject.
+ let angle=theta,arm=clearance(angle)
+ if(arm<1.05){
+   for(const a of [2*yaw-theta,yaw+1.55,yaw-1.55,yaw,yaw+Math.PI]){
+     const d=clearance(a)
+     if(d>arm){angle=a;arm=d}
+     if(arm>=range)break
+   }
+ }
+ arm=Math.max(.34,arm)
+ const x=Math.sin(angle),z=Math.cos(angle)
+ const w=Math.min(1,arm/1.8)*Math.min(1,aspect)
+ const offset=other&&!reverse&&Math.cos(angle-yaw)<0?w*(.64+.12*shot):0
+ const drop=reverse?ease(t,decisiveMoment,5.26):0
+ camera.aspect=aspect
+ camera.fov=48+Math.max(0,2-arm)*16+Math.max(0,1-aspect)*25
+ camera.updateProjectionMatrix()
+ camera.position.set(subject.x+x*arm,height+dy*arm,subject.z+z*arm)
+ camera.lookAt(subject.x+Math.sin(yaw)*offset,height-.07-.74*drop,subject.z+Math.cos(yaw)*offset)
+ camera.rotateZ(.025*Math.sin(shot*1.32))
+}
+
+// Use the existing district and cached cast after play has stopped. Only
+// model transforms are animated here. No AI, scoring or combat is run.
+export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,blood){
+ const {frames,mvp,victim,fall,start,end}=clip
+ let reaction
+ for(const a of actors){resetPose(a);a.marker.visible=false}
+ const visible=scene.children.filter(o=>o.visible&&o!==stage)
+ for(const o of visible)o.visible=false
+ if(stashView){stashView.root.visible=true;stashView.marker.visible=false}
+ return {
+   close(){
+     blood?.clear()
+     for(const a of actors)a.char.a.visible=false
+     for(const o of visible)o.visible=true
+   },
+   frame(elapsed,aspect){
+     const t=Math.max(start,end+Math.min(0,elapsed-decisiveMoment)*.5)
+     const after=Math.max(0,(elapsed-decisiveMoment)*.5)
+     let n=0
+     while(n<frames.length-1&&frames[n+1].t<=t)n++
+     const left=frames[n],right=frames[Math.min(n+1,frames.length-1)]
+     const f=(t-left.t)/Math.max(.00001,right.t-left.t)
+     const bodies=actors.map((a,i)=>{
+       const l=left.people[i],r=right.people[i]
+       const {char}=a,root=char.a
+       root.visible=!!(l&&r)
+       if(!root.visible)return null
+       const delta=r.heading-l.heading
+       const body={heading:l.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f}
+       for(const key of ['x','y','z','motion','phase','duck','run','focus','look','kick'])body[key]=mix(l[key],r[key],f)
+       body.kick*=Math.exp(-after*12)
+       root.position.set(body.x,body.y,body.z);root.rotation.set(0,body.heading,0)
+       if(i)poseBot(char,l,r,f,body,t+after)
+       else posePlayer(a,body,left,right,f,0,t+after,outside)
+       if(i===victim&&elapsed>=decisiveMoment){
+         // Play out the knockdown even when this point ended the match.
+         reaction??=fall?{...fall}:fallStart({...a,motion:body.motion,duck:body.duck,running:body.run},{name:'back',x:0,z:-1})
+         animateFall({char,phase:body.phase,fallPose:reaction,dead:baseRespawn-after},4,t+after)
+       }
+       if(i||after&&i===victim)char.project(char,outside,i===victim&&after,l.upper)
+       return body
+     })
+     const star=bodies[mvp],target=bodies[victim]
+     if(blood&&reaction){
+       if(!reaction.hit){
+         blood.burst(star,target,target.y+1.3-target.duck*.565,end)
+         reaction.hit=true
+       }
+       blood.update(end+after)
+     }
+     const reverse=elapsed>=3&&!!target
+     track(reverse?target:star,reverse?star:target,aspect,elapsed,wall,reverse)
+     if(stashView){
+       const b=bodies[left.carrier],bag=stashView.bag
+       bag.visible=!!b
+       if(b){
+         bag.position.set(b.x-.39*Math.sin(b.heading),b.y+.8-.38*b.duck,b.z-.39*Math.cos(b.heading))
+         bag.rotation.y=b.heading
+       }
+     }
+     // Don't let passers-by cover the lens.
+     for(const a of actors){
+       const p=a.char.a.position
+       if(Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<.32)a.char.a.visible=false
+     }
+     stage.userData.animate?.(t+after)
+     for(const o of stage.userData.fine){
+       const b=o.geometry.boundingSphere
+       o.visible=b.center.distanceTo(camera.position)<b.radius+23
+     }
+     return camera
+   }
+ }
+}

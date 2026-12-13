@@ -95,13 +95,13 @@ function openShop(){
    }
  })
 }
-function menu(){stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
+function menu(){lastMatch=null;stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
  const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
  let xbox=padActive
  panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
-   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it.</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>In Team Deathmatch, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
+   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>In Team Deathmatch, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
    $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X switches roles.</p>':'')+
@@ -166,7 +166,7 @@ function resume(){
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
 function begin(i){
- match=i;beep();lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
+ lastMatch=null;match=i;beep();lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
  setTimeout(async()=>{
  if(venue===3)await lettering
  if(!initialised){init(finish);initialised=true}
@@ -182,18 +182,31 @@ function pause(){
 // Keep the payout separate from rendering. Returning from the shop can
 // reopen the same results many times without crediting another match.
 let lastMatch
-function finish(scores,tags,deaths,stash,bestStreak=0){
+function finish(scores,tags,deaths,stash,bestStreak=0,show=null){
  if(state!=='playing')return
- lastMatch={scores,tags,deaths,stash,bestStreak,payout:payMatch(scores,bestStreak)}
+ lastMatch={show,scores,tags,deaths,stash,bestStreak,payout:payMatch(scores,bestStreak)}
  updateCash()
- stopAudio();resetKeys();document.exitPointerLock?.()
- results()
+ scoreboard(false);stopAudio();resetKeys();hud.hidden=true;drag=null
+ if(show)watchFinale()
+ else results()
+ document.exitPointerLock?.()
 }
+function watchFinale(){
+ dismiss();state='finale'
+ lastMatch.show.begin()
+ last=performance.now()
+}
+function advance(skipAll=false){
+ if(state==='finale'&&lastMatch.show.advance(skipAll))results()
+}
+$('advance').onclick=()=>advance()
 function results(){
- const {scores,tags,deaths,stash,bestStreak,payout}=lastMatch
+ const {scores,tags,deaths,stash,bestStreak,payout,show}=lastMatch
+ const watch=show?'<button class="back" id="watchAgain">▶ &nbsp; WATCH AGAIN &nbsp; / &nbsp; MVP '+show.name+'</button>':''
  const result=stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p><button class="cta" id="again">REMATCH</button><button class="back" id="quit">MAIN MENU</button>',false)
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p><button class="cta" id="again">REMATCH</button>'+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
  $('openShop').onclick=openShop
+ if(show)$('watchAgain').onclick=watchFinale
  $('again').onclick=()=>begin(match);$('quit').onclick=menu
 }
 $('shopPrompt').onclick=()=>{if(state==='playing'&&nearCounter())openShop()}
@@ -204,6 +217,11 @@ $('skipReplay').onclick=skipReplay
 $('board').onclick=()=>{if(state==='playing')toggleScores()}
 $('scores').onclick=()=>scoreboard(false)
 document.onkeydown=e=>{
+ if(state==='finale'){
+   e.preventDefault()
+   if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))advance(e.code==='Escape')
+   return
+ }
  if(state==='playing'&&(e.code==='Tab'||e.key==='Select'||e.code==='Select'||(e.target===$('board')&&e.code==='Enter'))){
    e.preventDefault()
    if(!e.repeat)toggleScores()
@@ -247,7 +265,14 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  let b=stick.getBoundingClientRect(),x=e.clientX-b.left-50,y=e.clientY-b.top-50,r=Math.max(35,Math.hypot(x,y))
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
-const padActions={pause,resume,back,shop:openShop}
+const padActions={pause,resume,back,shop:openShop,advance}
 let last=0
-function frame(t){requestAnimationFrame(frame);pollController(state,t,padActions);if(state==='playing')tick(Math.max(0,Math.min(.25,(t-last)*.001)));else if(!home.hidden)animate(t);last=t}
+function frame(t){
+ requestAnimationFrame(frame);pollController(state,t,padActions)
+ const dt=Math.max(0,Math.min(.25,(t-last)*.001))
+ if(state==='playing')tick(dt)
+ else if(state==='finale'){if(lastMatch.show.draw(dt))results()}
+ else if(!home.hidden)animate(t)
+ last=t
+}
 requestAnimationFrame(frame)

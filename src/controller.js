@@ -51,7 +51,7 @@ function items(state){
 }
 function guide(state){
  const help=$('padHelp')
- help.hidden=['playing','loading'].includes(state)
+ help.hidden=['playing','loading','finale'].includes(state)
  if(help.hidden)return
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='network'&&!$('roles').hidden)hints.push(['X','Change role'])
@@ -183,11 +183,15 @@ export function pollController(state,t,actions){
    centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
    lastScreen=state;sprinting=false;direction=''
    focus(null);guide(state)
-   if(!['loading','playing'].includes(state)){
+   if(!['loading','playing','finale'].includes(state)){
      const list=items(state)
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
    if(state==='controls')$('dialog').scrollTop=0
+ }
+ if(state==='finale'){
+   if(hit(0)||hit(1))actions.advance(hit(1))
+   return
  }
  if(state==='playing'){
    Object.assign(analog,{x,y,rx,ry})

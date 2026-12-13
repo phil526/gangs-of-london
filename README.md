@@ -1,6 +1,18 @@
-# Gangs of London 1.24.0
+# Gangs of London 1.25.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Match winners and MVP replay in 1.25
+
+After the final point or whistle, the five winners celebrate together for 5.8 seconds. The MVP takes the centre spot. The game then shows a 5.4-second slow-motion replay before opening the results and shop.
+
+- **Team Deathmatch** gives MVP to the winner with the most kills, breaking ties by best streak and then fewer deaths. The replay shows the last elimination of their longest streak.
+- **Stash Run** gives MVP to the player who extracts the bag. If the defence wins, carrier stops come first, followed by the same tiebreakers as Team Deathmatch. A defence without an elimination shows the MVP on patrol.
+- **Draws** go straight to the best play from either side. A scoreless draw goes straight to results.
+
+Press **A** on Xbox, **Space** or **Enter**, or tap the button to advance one scene. **B** or **Escape** skips straight to results. **Watch Again** plays the sequence from the start. Cash is paid once when the match ends.
+
+The replay uses a short in-memory recording of player positions and poses. It reconstructs the action in third person, including the final knockdown. Breakable scenery keeps its end-of-match state. Master volume, effects volume and blood settings carry over.
 
 ## Xbox controller in 1.24
 
@@ -212,6 +224,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/network.js draws the six-stop diagram and handles selection. The game embeds the six level views from stops/ during the build. Each JPEG filename corresponds to its venue ID.
 - src/square.js builds Trafalgar Square and animates the fountains.
 - src/replay.js stores a short history in memory and renders Kill Cam.
+- src/highlights.js selects the winning play and animates the replay camera. src/finale.js handles transitions between the celebration, replay and results.
+- src/podium.js stages the crew against the district backdrop. src/emotes.js animates their victory poses.
 - src/scores.js tracks the ten players and displays live scores.
 - src/controller.js polls standard gamepads, maps sticks and buttons to game actions, manages menu focus and pauses on disconnect.
 - src/factions.js defines faction names, player aliases, colours and finishes.
@@ -256,6 +270,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, match actions, shop collection, replay skip, disconnect and keyboard fallback.
+
+Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 
 Run `node features-smoke.cjs` to check crew selection, all six stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 

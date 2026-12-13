@@ -491,6 +491,65 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  .gamepad .transit .venues{min-height:69dvh}
 }
 @media(orientation:portrait){.gamepad .transit .venues{min-height:200px}}
+/* Broadcast overlay. Name plates follow the projected feet of the cast. */
+#finale{--unit:min(1vh, .68vw);letter-spacing:.1em;font:clamp(11px,calc(1.68 * var(--unit)),23px) B;overflow:hidden;background:radial-gradient(ellipse 82% 85% at 50% 44%,transparent 44%,#0106148a),linear-gradient(0deg,#040b18 0%,transparent 21%);text-shadow:0 .16em .6em #070c17}
+#finale.film{background:linear-gradient(180deg,#030916 0 4.6%,#03091696 4.7%,transparent 28% 61%,#030916c4 95%,#030916 95.1%),radial-gradient(ellipse 74% 80% at 50% 45%,transparent 26%,#03081694)}
+#finale:before{content:"";pointer-events:none;position:absolute;inset:0;opacity:0;background:linear-gradient(110deg,transparent 14%,#ffcf19 14% 17%,#081423 17% 76%,var(--crew) 76% 86%,transparent 86%);animation:cutIn .38s ease-in-out}
+@keyframes cutIn{0%{transform:translateX(-40%);opacity:1}50%{opacity:1}100%{transform:translateX(120%);opacity:0}}
+#champions,#slowMo{position:absolute;inset:0}
+#champions header{position:absolute;inset:3.6% 0 auto;text-align:center}
+#champions header div{display:flex;gap:1.12em;align-items:center;justify-content:center;color:var(--y);letter-spacing:.32em}
+#champions header div:before,#champions header div:after{content:"";height:2px;width:7em;background:linear-gradient(90deg,transparent,var(--y))}
+#champions header div:after{transform:rotate(180deg)}
+#champions svg{width:1.9em;height:1.9em}
+#winnerName{display:block;font:calc(10 * var(--unit))/.99 D;transform:skew(-8deg);letter-spacing:.015em;text-shadow:0 .06em .25em #06101c}
+#filmVenue{display:flex;align-items:center;gap:.7em;position:absolute;left:3.4%;top:5%;font-size:.9em;letter-spacing:.17em;color:#e0e8f9}
+#filmVenue:before{content:"";width:.53em;height:.53em;border:.26em solid var(--crew);border-radius:50%}
+#finalScore{position:absolute;top:4.5%;right:3.4%;display:flex;gap:.85em;align-items:center;font-size:.9em;letter-spacing:.17em}
+#finalScore strong{font:italic 2.2em/1 D;letter-spacing:.05em}
+#lineup span{position:absolute;transform:translate(-50%,.64em) skew(-7deg);background:linear-gradient(110deg,#0c192bee,#08101dec);color:#fff;padding:.23em .9em .3em;letter-spacing:.046em;font:clamp(13px,calc(2.55 * var(--unit)),38px)/1 D;white-space:nowrap;border-bottom:2px solid var(--crew)}
+#lineup .star{color:#091423;background:var(--y);border-color:#fff3a2;font-size:clamp(15px,calc(3 * var(--unit)),46px);text-shadow:none}
+#lineup .star:before{content:"★";font:bold .67em sans-serif;margin-right:.65em;vertical-align:10%}
+#starRibbon{position:absolute;bottom:4.6%;left:3.4%;display:flex;align-items:center;gap:.98em}
+#starRibbon strong,#filmName{font:italic 2.1em/1 D;letter-spacing:.03em}
+#starRibbon b,#slowMo b{font:1.54em/1 D;color:#041223;background:var(--y);padding:.18em .6em;transform:skew(-8deg);text-shadow:none}
+#starStats{color:#d0d9ea;border-left:1px solid #fff6;padding-left:1.04em}
+#advance{position:absolute;right:3.4%;bottom:3.3%;padding:.68em 1.8em;color:#091629;background:var(--y);clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);font:clamp(14px,calc(2.35 * var(--unit)),38px)/1 D;letter-spacing:.055em;min-width:8em}
+#advance:after{content:"››";font:bold 1.3em/.7 Arial;letter-spacing:-.04em}
+#advance:hover,#advance:focus-visible{background:white}
+.gamepad #advance:before{content:"A";color:#aff581;background:#101b23;border-radius:50%;display:grid;place-items:center;width:1.45em;height:1.45em;font:.78em D}
+#filmBar{position:absolute;inset:auto 0 0;height:max(3px,.48vh);background:var(--y);transform-origin:left}
+#slowMo header,#slowMo aside{position:absolute;top:8.1%;left:3.4%;display:flex;align-items:center;gap:.8em;letter-spacing:.15em}
+#slowMo aside{left:auto;right:3.4%;background:#07101ed4;padding:.5em 1em;border-left:3px solid var(--crew)}
+#slowMo header:before{content:"";height:.82em;width:.82em;border-radius:50%;background:#ff4148;box-shadow:0 0 1.15em #ff433e}
+#slowMo article{position:absolute;left:3.4%;bottom:10%;display:grid;justify-items:start;gap:.25em;border-left:.33em solid var(--crew);padding-left:1.1em}
+#filmName{font-size:clamp(31px,calc(7 * var(--unit)),124px)}
+#filmCrew{color:var(--crew);letter-spacing:.18em}
+#moment{position:absolute;top:16%;right:3.4%;font:italic 1.9em D;transform:translateX(40px);transition:transform .2s,opacity .2s;opacity:0;color:var(--y)}
+#moment.show{transform:none;opacity:1}
+.film #advance{bottom:10%}
+#watchAgain{color:var(--y);font-size:13px}
+@media(max-aspect-ratio:1/1){
+ #finale{--unit:min(1.35vw,.8vh)}
+ #champions header{top:10%}
+ #finalScore{top:4.1%}
+ #starRibbon{bottom:17%;left:50%;font-size:clamp(9px,1.55vh,16px);transform:translateX(-50%);white-space:nowrap;flex-wrap:wrap;justify-content:center;min-width:80%}
+ #starStats{border:none;padding:0;flex-basis:100%;text-align:center}
+ #advance,.film #advance{right:50%;transform:translateX(50%);bottom:7%;font-size:19px}
+ #lineup span{font-size:clamp(10px,2.95vw,19px);padding:.25em .45em}
+ #lineup .star{font-size:clamp(12px,3.5vw,22px)}
+ #lineup .star:before{margin-right:.28em}
+ #slowMo article{bottom:18%}
+ #moment{top:14%}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #starStats{display:none}
+ #lineup span{transform:translate(-50%,.22em) skew(-7deg)}
+ #advance{padding:.55em 1.6em}
+ #starRibbon{bottom:4%;font-size:9px}
+ #finalScore,#filmVenue{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){#finale:before{animation:none}}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>
@@ -503,7 +562,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BUSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.24.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.25.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
@@ -527,6 +586,20 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <header>SCOREBOARD <span id="scoreClock"></span></header><div id="scoreVenue"></div>
 <div id="scoreTeams"></div><aside>LIVE &nbsp; / &nbsp; VIEW · TAB <button id="closeScores">CLOSE</button></aside>
 </section></div>
+<section class="full" id="finale" aria-label="Match highlights" hidden>
+ <div id="champions">
+  <div id="filmVenue"></div><div id="finalScore"><span></span><strong></strong></div>
+  <header><div><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M7 2h14v4q0 8-7 10-7-2-7-10Z M7 4H2q0 8 7 8M21 4h5q0 8-7 8M14 16v5M9 22h10"/></svg>MATCH WINNERS</div><strong id="winnerName"></strong></header>
+  <div id="lineup"></div>
+  <div id="starRibbon"><b>MVP</b><strong id="starName"></strong><span id="starStats"></span></div>
+ </div>
+ <div id="slowMo" hidden>
+  <header>MVP REPLAY</header><aside>0.5× &nbsp; SLOW MOTION</aside>
+  <article><span id="filmCrew"></span><strong id="filmName"></strong></article>
+  <div id="moment"></div>
+ </div>
+ <button id="advance"></button><i id="filmBar"></i>
+</section>
 <section id="shade" class="full" hidden><div id="dialog"></div></section>
 <div hidden id="surfaces">@surfaces@stops</div>
 <script type="application/json" id="samples">@audioBank</script>

@@ -58,7 +58,7 @@ function interpolate(a,b,f){
  return {x:mix(a.x,b.x,f),y:mix(a.y,b.y,f),z:mix(a.z,b.z,f),eye:mix(a.eye,b.eye,f),
    heading:a.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f,kick:mix(a.kick,b.kick,f)}
 }
-function poseVictim(a,body,left,right,f,fall,now,outside){
+export function posePlayer(a,body,left,right,f,fall,now,outside){
  const {char}=a,{p,legs,knees,feet}=char
  const prop=key=>mix(left[key],right[key],f)
  const pace=prop('pace'),walk=prop('walk'),run=prop('run'),low=prop('low')
@@ -104,7 +104,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
      if(n&&a.dead)continue
      saved.push([a,root.position.clone(),root.rotation.clone(),a.marker.visible])
      root.visible=true;a.marker.visible=false
-     if(!n)poseVictim(victim,body,left,right,f,fall,now,outside)
+     if(!n)posePlayer(victim,body,left,right,f,fall,now,outside)
      else{root.position.set(body.x,body.y,body.z);root.rotation.y=body.heading}
    }
    renderer.clear();renderer.render(scene,camera)

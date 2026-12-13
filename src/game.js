@@ -1,3 +1,5 @@
+import {highlights} from './highlights.js'
+import {finale} from './finale.js'
 import {capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {setupScores,recordKill,refreshScores} from './scores.js'
 import {square,SQUARE} from './square.js'
@@ -14,7 +16,7 @@ import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
 import {startFall,animateFall,resetPose} from './motion.js'
-let coverWorld
+let coverWorld,film,venueName
 import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
 import {optics,sunlight,districtLighting} from './light.js'
@@ -313,6 +315,7 @@ export function start(match,map=0,defend=false,venueLabel=''){
  })
  coverWorld.actors=actors
  player=actors[0];slot=SW9
+ venueName=venueLabel
  setupScores(actors,venueLabel,active===ESTATE?'STASH RUN':'TEAM DEATHMATCH')
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
@@ -327,6 +330,8 @@ export function start(match,map=0,defend=false,venueLabel=''){
  if(stashView)stashView.root.visible=!!stash
  $('objective').hidden=!stash
  $('rule').textContent=stash?'STASH RUN':'FIRST TO 20'
+ film=highlights(actors)
+ recordFrame()
  beginAudio(actors,active)
  updateHud()
 }
@@ -409,6 +414,9 @@ export function skipReplay(){
  // returns control on the next simulation step through the usual spawn path.
  player.dead=Math.max(Number.EPSILON,player.dead-extraReplay)
 }
+function recordFrame(killer,victim){
+ film.record(time,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim)
+}
 function damage(a,b,value){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
@@ -431,6 +439,7 @@ function damage(a,b,value){
  recordKill(a,b)
  tagged(a)
  if(b!==player)startFall(b,a,free)
+ recordFrame(a,b)
  b.dead=b===player?playerRespawn:baseRespawn;b.marker.visible=false
  if(!stash)scores[a.team]=Math.min(20,scores[a.team]+(a===player&&rush>0?2:1))
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
@@ -943,7 +952,7 @@ export function tick(dt){
    frameCount=frameCost=0
  }}
  let w=innerWidth,h=innerHeight,scale=autoScale*settings.quality*.01*Math.min(1.5,devicePixelRatio,Math.sqrt((software?525000:2600000)/(w*h)))
- if(renderer.domElement.width!==Math.floor(w*scale)||renderer.domElement.height!==Math.floor(h*scale)){
+ if(cam.aspect!==w/h||renderer.domElement.width!==Math.floor(w*scale)||renderer.domElement.height!==Math.floor(h*scale)){
  renderer.setSize(w*scale,h*scale,false);cam.aspect=eye.aspect=w/h;cam.updateProjectionMatrix();eye.updateProjectionMatrix()}
  const count=Math.max(1,Math.ceil(dt*100))
  for(let i=0;i<count;i++){
@@ -966,7 +975,12 @@ export function tick(dt){
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
- if(matchOver())finish(scores,tags,deaths,stash,bestStreak)
+ if(matchOver()){
+   effects.clear();blood.clear();props.fx.reset()
+   const show=finale(film.select(scores,stash),{renderer,scene,actors,stage:maps[active].stage,
+     venue:active,wall,stashView:stash?stashView:null,settings,software,resolveScene,blood,venueLabel:venueName})
+   finish(scores,tags,deaths,stash,bestStreak,show)
+ }
 }
 function matchOver(){return stash?stash.winner!==null:clock<=0||Math.max(...scores)>=20}
 function simulate(dt){
@@ -1000,4 +1014,5 @@ function simulate(dt){
    stash.step(dt,clock)
    if(stash.winner!==null)scores[stash.winner]=1
  }
+ if(film.due(time)||matchOver())recordFrame()
 }

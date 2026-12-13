@@ -78,9 +78,12 @@ export function syncAudio(){
  fx.gain.setTargetAtTime(settings.effectsVolume/100*(speaking&&settings.voices ? .46 : 1),ac.currentTime,.045)
  if(!settings.captions)caption.hidden=true
 }
-function sound(key,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0){
+function sound(key,...args){
  const buffer=buffers.get(key)
  if(!playing||!buffer)return
+ return playBuffer(buffer,...args)
+}
+function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0){
  const source=ac.createBufferSource(),gain=ac.createGain()
  source.buffer=buffer;source.playbackRate.value=rate;source.loop=loop
  gain.gain.value=volume
@@ -241,4 +244,54 @@ export function heartbeat(strength){
    buffers.set('pulse',pulseBuffer)
  }
  sound('pulse',.26*strength,1+strength*.13)
+}
+
+// Cache one short waveform per cue. Use the normal effects bus and active
+// source list so advancing the film cuts the music without restarting a match.
+export function finaleCue(event){
+ if(!ac||!settings.volume||!settings.effectsVolume)return
+ if(!buffers.has(event))buffers.set(event,scoreCue(event))
+ playBuffer(buffers.get(event),.8)
+}
+function scoreCue(event){
+ const hz=16000,seconds={winners:5.4,replay:5.4,impact:1.4}[event]
+ const buffer=ac.createBuffer(1,seconds*hz,hz),wave=buffer.getChannelData(0)
+ const sin=cycles=>Math.sin(2*Math.PI*cycles)
+ function layer(start,length,voice){
+   const first=Math.round(start*hz),end=Math.min(wave.length,first+Math.round(length*hz))
+   for(let i=first;i<end;i++){
+     const t=(i-first)/hz
+     wave[i]+=voice(t)*Math.min(1,t*500,(end-i-1)/480)
+   }
+ }
+ const thump=t=>sin(50*t+2.7*(1-Math.exp(-45*t)))*Math.exp(-15*t)
+ const noise=()=>Math.random()*2-1
+ if(event==='winners'){
+   // Swung two-step drums, clipped electric piano chords and a sub bass reply.
+   const beat=60/132
+   for(const i of [0,2.54,4,5.79,6.54,8])layer(i*beat,.36,t=>.38*thump(t))
+   for(const i of [1,3,5,7])layer(i*beat,.25,t=>(.23*noise()+.11*sin(189*t))*Math.exp(-26*t))
+   for(let i=0;i<8;i++)layer((i+.54)*beat,.11,t=>.092*noise()*Math.exp(-40*t))
+   for(const [i,bass,notes] of [
+     [0,77.78,[311,392,466,587]],[1.54,87.31,[349,440,523,587]],
+     [3.54,98,[294,392,466,698]],[6,87.31,[349,440,523,784]],
+     [8,58.27,[294,466,698,880]]
+   ]){
+     const tail=i===8?1.7:.8
+     layer(i*beat,tail,t=>.23*sin(t*bass)*Math.exp(-3*t))
+     for(const f of notes)layer(i*beat,tail,t=>.076*sin(t*f+.2*sin(2*f*t))*Math.exp(-5*t/tail))
+   }
+ }else{
+   // Let the tape wind down before the impact. The animation triggers
+   // its own accent so a slow render frame cannot make the hit play early.
+   let air=0
+   const drop=event==='impact'
+   layer(0,seconds,t=>{
+     air+=.16*(noise()-air)
+     if(drop)return .47*thump(t)+(.21*air+.28*sin(41*t+8*(1-Math.exp(-5*t))))*Math.exp(-3.9*t)
+     const sweep=Math.exp(-4*t)+Math.exp(-3*Math.abs(3.93-t))
+     return .26*air*sweep+.1*(sin(55*t)+sin(55.7*t))*Math.min(1,t*7)*Math.exp(-.43*t)
+   })
+ }
+ return buffer
 }

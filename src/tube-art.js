@@ -370,7 +370,9 @@ export function tileDamage(stage){
    update(now){
      for(const puff of clouds)if(puff.visible){
        const t=(now-puff.userData.start)*2.3
-       puff.visible=t<1
+       // A replay can jump back before this puff was created. Negative
+       // ages would otherwise scale it up across the whole camera.
+       if(t<0||t>=1){puff.visible=false;continue}
        puff.material.opacity=.72*Math.max(0,1-t)
        puff.scale.setScalar(.24+t*.94)
      }

@@ -112,6 +112,29 @@ function crewHair(h,t,id,style){
  }
  if(luxe&&id!==1)box(h,0,1.656,.124,.029,.006,.006,gold)
 }
+// A cheer follows the curve of the face. Only the podium cast needs it.
+function cheer(p,y){
+ let mouth
+ return amount=>{
+   if(!amount&&!mouth)return
+   if(!mouth){
+     mouth=group()
+     for(const [width,h,top,bottom,z,colour] of [[.048,.011,.004,-.028,.124,0x4a1822],[.039,.006,0,-.011,.125,cream]]){
+       const shape=new T.Shape()
+       shape.moveTo(-width,h)
+       shape.quadraticCurveTo(0,2*top-h,width,h)
+       shape.quadraticCurveTo(0,2*bottom-h,-width,h)
+       const g=new T.ShapeGeometry(shape),points=g.attributes.position
+       for(let i=0;i<points.count;i++)points.setZ(i,z-4.7*points.getX(i)**2)
+       g.computeVertexNormals()
+       box(mouth,0,0,0,1,1,1,colour,g)
+     }
+     batch(mouth);mouth.position.y=y;p.add(mouth)
+   }
+   mouth.visible=amount>0
+   mouth.scale.y=amount||1
+ }
+}
 function portrait(p,index,t,id,hair){
  const style=looks[t-4]?.[id]
  const skin=style?.skin??[0xeaa176,0x995b3d,0xd59972,0xe5a174][index]
@@ -162,6 +185,7 @@ function portrait(p,index,t,id,hair){
    orb(p,0,1.623,.115,.029,.065,.034,skin).rotation.x=-.22
    orb(p,0,1.607,.131,t===2?.049:.042,.034,.035,skin)
    const y=t===2?1.554:1.56
+   p.userData.cheer=cheer(p,y)
    const smirk=id===2||t>=3
    const curved=new T.CatmullRomCurve3([[-.036,y-.003,.113],[-.016,y,.119],[.012,y,.119],[.037,y+(smirk?.009:-.004),.112]].map(v=>new T.Vector3(...v)))
    box(p,0,0,0,1,1,1,0x59282a,new T.TubeGeometry(curved,12,.0038,6))
@@ -540,6 +564,27 @@ function upperRig(t,id,near,base){
    part.scale.y=D.length()/.29
    part.quaternion.setFromUnitVectors(axis,D.normalize())
  }
+ function elbow(upper,lower){
+   D.subVectors(B,A)
+   const len=D.length()
+   D.normalize()
+   pole.addScaledVector(D,-pole.dot(D)).normalize()
+   E.copy(A).lerp(B,.5).addScaledVector(pole,Math.sqrt(Math.max(.001,.295**2-len*len*.25)))
+   place(upper,A,E);place(lower,E,B)
+ }
+ // Only the applauding player needs a pair of open gloves.
+ function openGlove(s){
+   const glove=group(),cloth=t===4?cream:ink
+   orb(glove,0,.019,0,.069,.123,.119,cloth)
+   for(let i=0;i<4;i++){
+     const h=[.079,.094,.105,.097][i],z=(i-1.5)*.025
+     orb(glove,0,.054+h*.42,z,.034,h,.03,cloth).rotation.x=z*1.8
+     orb(glove,s*.026,.038,z,.023,.067,.024,navy)
+   }
+   orb(glove,-s*.015,.047,.054,.04,.095,.043,cloth).rotation.x=.65
+   batch(glove);rig.add(glove)
+   return glove
+ }
  const loose=new T.Vector3()
  function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose){
    const pass=Math.sin(phase),sway=motion*(1-attack),breath=.009*Math.sin(phase*2+id)
@@ -553,9 +598,21 @@ function upperRig(t,id,near,base){
    grip.rotation.y+=-.9*duck-.37*run
    grip.rotation.z+=.48*duck+run*.29
    grip.rotation.x+=run*.27-.11*duck+idle
-   grip.visible=!pose?.released
+   grip.visible=!pose?.released&&!pose?.hands
    const release=Math.max(fall,run)
-   for(const {s,wrist,palm,upper,lower} of chains){
+   for(const chain of chains){
+     const {s,wrist,palm,upper,lower}=chain
+     palm.visible=!pose?.clap
+     if(chain.open)chain.open.visible=!palm.visible
+     if(pose?.hands){
+       const hand=pose.hands[s>0?1:0]
+       const glove=palm.visible?palm:(chain.open??=openGlove(s))
+       A.set(s*.192,1.327,.023)
+       B.copy(hand.position);pole.copy(hand.pole)
+       glove.position.copy(B);glove.rotation.copy(hand.rotation)
+       elbow(upper,lower)
+       continue
+     }
      A.set(s*.192,1.327+.021*attack+.013*s*pass*motion,.023+.024*attack-.033*s*pass*run)
      B.copy(wrist).applyQuaternion(grip.quaternion).add(grip.position)
      // Release the free arm through a run, both arms through a fall.
@@ -571,14 +628,9 @@ function upperRig(t,id,near,base){
      }
      palm.position.copy(B);palm.quaternion.copy(grip.quaternion)
      palm.rotation.x+=s*.44*release
-     D.subVectors(B,A)
-     const len=D.length()
-     D.normalize()
      pole.set(s*(.53+.19*Math.cos(phase)*motion+.89*fall),-1+.53*fall,-.45-.48*run)
      if(pose?.x===s&&fall>.7)pole.x=-s*.24
-     pole.addScaledVector(D,-pole.dot(D)).normalize()
-     E.copy(A).lerp(B,.5).addScaledVector(pole,Math.sqrt(Math.max(.001,.295**2-len*len*.25)))
-     place(upper,A,E);place(lower,E,B)
+     elbow(upper,lower)
    }
  }
  return {animate,grip,skin}
@@ -646,7 +698,7 @@ function upper(t,id,near){
  const neck=group();neck.position.y=1.493;head.position.y=-1.493;neck.add(head);p.add(neck);neck.scale.set(1.134,1.055,1.104);neck.position.y=1.49;neck.position.z=.025
  const {animate:pose,grip,skin}=upperRig(t,id,near,p)
  const fabric=near?accessory(p,t,id):null
- return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression}
+ return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression,cheer:head.userData.cheer}
 }
 export function character(t,n){
  const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[]
@@ -688,10 +740,11 @@ export function character(t,n){
    hi.p.visible=near;lo.p.visible=!near
    const active=near?hi:lo
    active.expression?.(time,turn,look,fall)
+   active.cheer?.(pose?.smile||0)
    active.fabric?.(motion,phase,turn,duck,run,time,fall)
    active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose)
-   if(!pose)loose.visible=smudge.visible=false
-   if(pose&&!pose.released){
+   if(!pose||pose.hands)loose.visible=smudge.visible=false
+   else if(!pose.released){
      // Store the hand transform in character space before letting go.
      const m=new T.Matrix4()
      for(let part=active.grip;part!==a;part=part.parent){
@@ -703,6 +756,10 @@ export function character(t,n){
    active.neck.rotation.set((-p.rotation.x*.76-attack*look*.64+.032*motion*Math.sin(phase*2))*(1-fall)+fall*(pose?.z===-1?-.275:.065)+.13*duck,
       -p.rotation.y+turn+.135*Math.sin(time*3+id)*(1-attack)*duck+.43*fall*(pose?.side||1),
       -p.rotation.z*.64*(1-fall)-.126*attack-.112*fall-.44*fall*(pose?.x||0))
+   if(pose?.hands){
+     active.neck.rotation.x+=pose.nod
+     active.neck.rotation.z+=pose.tilt
+   }
    belt.position.copy(p.position);belt.position.y-=.009;belt.rotation.copy(p.rotation);belt.rotation.y*=.55
  }
  lod(4)
