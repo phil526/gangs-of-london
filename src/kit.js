@@ -4,7 +4,7 @@ export const STUN_GRENADE=5,GRENADE=6,SMOKE_GRENADE=7,STUN_GUN=8,TASER=9
 export const SKORPION=10,SAWN_OFF=11,CROSSBOW=12
 export const slotKeys='1234567890ZXB'
 const gadget={capacity:1,lift:0,zoom:0,load:1,gadget:true}
-const orb={...gadget,throwable:true,delay:.56}
+const orb={...gadget,capacity:3,throwable:true,delay:.56}
 export const kit=[
  {name:'SW9',capacity:30,delay:.105,load:1.36,points:36,zoom:24,lift:1,
   icon:'M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z'},
@@ -44,13 +44,14 @@ export function kitBar(element,onPick,owns,pending){
  const slots=kit.map(({icon},i)=>{
    const button=document.createElement('button')
    button.innerHTML='<b>'+slotKeys[i]+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
+   if(kit[i].throwable)button.append(document.createElement('small'))
    button.setAttribute('aria-keyshortcuts',slotKeys[i])
    if(kit[i].colour)button.style.setProperty('--item',kit[i].colour)
    button.onclick=()=>onPick(i)
    element.append(button)
    return button
  })
- return (slot,faction)=>{
+ return (slot,faction,ammo)=>{
    const special=signatures[faction],item=slot===MELEE?special:kit[slot]
    slots[MELEE].querySelector('path').setAttribute('d',special.icon)
    slots.forEach((el,i)=>{
@@ -59,10 +60,16 @@ export function kitBar(element,onPick,owns,pending){
      el.setAttribute('aria-pressed',i===slot)
      el.setAttribute('aria-disabled',locked)
      el.title=locked?label+(pending(i)?' · Collect at Bossman’s':' · Locked · £'+kit[i].price):label
+     if(kit[i].throwable){
+       const count=el.lastElementChild
+       count.hidden=locked
+       count.textContent=locked?'':ammo[i]
+       if(!locked)el.title+=' · '+ammo[i]+' left'
+     }
      el.setAttribute('aria-label',el.title)
    })
    document.querySelector('#stock path').setAttribute('d',item.icon)
-   document.getElementById('capacity').textContent=slot===MELEE||item.gadget?'':'/ '+item.capacity
+   document.getElementById('capacity').textContent=slot===MELEE||item.gadget&&!item.throwable?'':'/ '+item.capacity
    document.getElementById('ticks').style.setProperty('--unit',100/(item.capacity||1)+'%')
    document.getElementById('hud').dataset.slot=slot
    document.getElementById('fire').textContent=item.throwable?'THROW':item.gadget?'ZAP':slot===MELEE?'STRIKE':'FIRE'

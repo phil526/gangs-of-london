@@ -1,6 +1,20 @@
-# Gangs of London 1.40.2
+# Gangs of London 1.41.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Next Match and the Hyde Park playground in 1.41
+
+| Next Match | On the play fort |
+| --- | --- |
+| ![Results with Rematch and Next Match](docs/next-match.jpg) | ![Hyde Park rope bridge from the upper landing](docs/park-bridge.jpg) |
+
+On the results screen, choose **Next Match** to go straight into a match on a different random map. The game picks two different crews and, for Stash Run, chooses Raid or Defend. Your round count, scoring preferences and lighting settings carry over. **Rematch** keeps the current map, crews and role. Between rounds of a series you still play **Next Round**.
+
+In **Hyde Park**, follow the new green fingerposts past the flower beds and the bandstand mosaic. Look up for gulls over the Serpentine. Walk into either ladder on the fence side of the play fort to climb. Stop to hold your position, reverse to descend or cross the rope bridge and take the red slide down. You can still walk underneath. If you drop the stash up there, it lands on reachable ground at the ladder, under the bridge or by the slide exit.
+
+Break any of the 52 sections of rose hedge to open a path for either team. Leaves and petals scatter, and the section grows back after 18 seconds when the gap is clear of players and dropped bags.
+
+**Bossman’s** now supplies three grenades per unlocked type each life, including for existing owners. The kit bar tracks your remaining standard, stun and smoke grenades separately.
 
 ## Westfield vehicles and the Stash Run carrier in 1.40
 
@@ -114,7 +128,7 @@ Order five new items from **Bossman’s Off Licence**. Collect prepaid orders at
 | 9 | Stun gun | £850 | A short-range electric stun with a 2.6-second recharge. |
 | 0 | Taser | £1,000 | A longer-range stun with a five-second recharge. |
 
-You get one of each unlocked grenade per life. After the throw you switch back to your previous regular slot. Both electric items recharge while you carry other equipment. A crossed-out icon means the item is spent or recharging. The mouse wheel and Xbox bumpers skip locked and spent grenades.
+You get three of each unlocked grenade per life. Each press throws one. After the third you switch back to your previous regular slot. Both electric items recharge while you carry other equipment. A crossed-out icon means the item is spent or recharging. The mouse wheel and Xbox bumpers skip locked and spent grenades.
 
 ## Open World · West End in 1.32
 
@@ -409,7 +423,7 @@ Try the glass screens on the way out of the market or food hall, then follow the
 | --- | --- |
 | Cups, drinks and vases | 10 seconds |
 | Glass panels | 13 seconds |
-| Tables, chairs and benches | 18 seconds |
+| Tables, chairs, benches and Hyde Park hedge sections | 18 seconds |
 
 These timers count match time. Objects wait until the space is clear and a tabletop item waits for its supporting table. Rematches reset the scenery immediately. Buildings, stalls, vehicle bodies and structural railings stay in place. Debris is decorative and fades after a few seconds.
 
@@ -466,7 +480,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/chinatown.js builds the West End street, restaurants, market and alleys.
 - src/chinatown-art.js draws the gate, signs, lanterns, lights and wet paving.
 - fonts/han.woff contains the Chinese characters used on signs, subset from Noto Serif CJK TC Bold under the SIL Open Font License in fonts/LICENSE.
-- src/venues.js defines Stash Run membership. src/hyde-park.js, src/park-landscape.js and src/park-playground.js build the park and animate its scenery.
+- src/venues.js defines Stash Run membership. src/hyde-park.js, src/park-landscape.js, src/park-details.js and src/park-playground.js build the park and animate its scenery. src/park-fort.js defines the climb, bridge and slide.
 - src/westfield.js and src/westfield-art.js build the parking decks. src/decks.js handles ramp transitions, floor visibility and route guidance. src/venue-audio.js creates the park ambience and car park acoustics.
 - src/estate.js builds Grahame Rise and calculates floor heights and stair visibility.
 - src/westfield-cars.js builds the fleet. src/parking.js connects the vehicles to collisions and hazard lights. src/vehicle-glass.js adds broken edges. src/car-alarm.js generates the shared alarm sound and flash timing.
@@ -509,6 +523,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
+Run `node next-match-smoke.cjs` to check the random map and crew choices, results controls, rewards, rematches and series progression. Run `node playground-smoke.cjs` for the climb, bridge, slide, drops and respawn. Run `node hedge-smoke.cjs` for individual hedge sections, open routes, debris and regrowth.
+
 Run `node westfield-smoke.cjs` to check individual panes, frame fragments, the car body, both parking decks, alarm triggers, lights and reset. Run `node car-alarm-smoke.cjs` to check the generated chirps, matching light pulses, distance, deck separation, simultaneous alarms, mute, pause and rematch.
 
 Run `node stash-maps-smoke.cjs` with the same browser setup to check the two new Stash Run locations, all four ramps, floor separation, cover, player routes, carrier motion, bag drops and returns, the defence clock, Kill Cam timing and unassisted bot extractions for both teams.
@@ -535,7 +551,7 @@ Run `node features-smoke.cjs` to check Police and Roadmen portrait framing, crew
 
 Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all six crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
 
-Run `node gadget-smoke.cjs` to check the extra equipment slots, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
+Run `node gadget-smoke.cjs` to check the extra equipment slots, three-throw inventory, overlapping throws, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
 
 Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all eight maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 
@@ -543,7 +559,7 @@ Run `node series-smoke.cjs` to check configurable targets, scoring modes, contro
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all eight maps, and dialogue spacing with frequent kills and a round change.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 51 built-in recordings, the six new synthesised action and reload cues, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 51 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. There is no networked matchmaking. See [surface credits](materials/README.md) for the Poly Haven assets.
 

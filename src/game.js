@@ -19,6 +19,7 @@ import {gadgetSound} from './gadget-audio.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
 import {isStash,HYDE_PARK,WESTFIELD} from './venues.js'
+import {fortMove,fortHint,fortClearance,fortLimit,ladderPose,deckY as fortHeight} from './park-fort.js'
 import {hydePark} from './hyde-park.js'
 import {westfield} from './westfield.js'
 import {parkingEffects,carSurface} from './parking.js'
@@ -103,6 +104,7 @@ function free(x,z,upper=false){
 }
 function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):0}
 function shift(a,dx,dz,dt=0){
+ if(active===HYDE_PARK&&a===player&&fortMove(a,dx,dz,dt))return
  if(!active&&(a===player||a.riding)&&deckMove(a,dx,dz,dt))return
  if(active===WESTFIELD){
    if(dx)deckStep(a,a.x+dx,a.z,free)
@@ -124,6 +126,7 @@ function sight(a,b,eye=eyeHeight(a)){
 }
 function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false,contact=null){
  let max=active===WESTFIELD?deckLimit(a,dx,dz,dy,eyeY):active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
+ if(active===HYDE_PARK)max=fortLimit(a,dx,dz,dy,eyeY,max)
  let parked,vehicleAt
  if(!active&&dy){
    const t=((dy>0?4.2:4.84)-eyeY)/dy
@@ -251,7 +254,7 @@ const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9]
 const wingRoute=[11,9,9,12.5,16.5,14,16,14]
 function spawn(a){
  resetCover(a);resetPose(a)
- a.stunUntil=0
+ a.stunUntil=0;a.fort=false;a.chute=0
  const sign=a.team?-1:1
  const lateral=a.n%2?-1:1,wing=a.n>=3
  const startX=!a.n?0:lateral*(wing?wingStart[active]:isStash(active)?4.5:2.55)
@@ -446,9 +449,9 @@ export function nearCounter(){return player&&!player.dead&&atShop(player)}
 export function pickup(i){
  if(!nearCounter()||!owns(i))return
  equip(i)
- message(kit[i].name+' COLLECTED',1.3)
+ message(kit[i].name+(kit[i].throwable?' ×'+kit[i].capacity:'')+' COLLECTED',1.3)
 }
-export function refreshKit(){showSlot(slot,player.faction)}
+export function refreshKit(){showSlot(slot,player.faction,ammo)}
 function selectModel(){
  const team=player.faction
  if(gun)gun.root.visible=false
@@ -603,7 +606,10 @@ function propHit(source,eye,dx,dy,dz,limit){
  }else{
    if(!recorded){tone(207,39,.226,volume,'triangle');tone(540,105,.081,volume*.34,'sawtooth')}
    navigation()
-   for(const a of actors)a.route=null
+   for(const a of actors){
+     a.route=null
+     if(a.cover?.spot.b.gone)a.cover=null
+   }
  }
  return hit
 }
@@ -655,7 +661,8 @@ function shoot(){
  readyAt[slot]=time+player.cd
  if(item.gadget){
    actionStart=time
-   ammo[slot]=rounds=0
+   ammo[slot]=--rounds
+   if(item.throwable)refreshKit()
    releaseRequired=true
    gadgets.activate(slot,actors,yaw,pitch,time)
    return
@@ -907,15 +914,22 @@ function human(dt){
    vx+=(sx*drift+.16*dx-vx)*accel
    vz+=(sz*drift+.16*dz-vz)*accel
  }else{vx+=(dx-vx)*accel;vz+=(dz-vz)*accel}
- const ox=player.x,oz=player.z
+ const ox=player.x,oz=player.z,oy=player.y,sliding=player.chute
  shift(player,vx*dt,vz*dt,dt)
  if(ox===player.x)vx=0
  if(oz===player.z)vz=0
- const travel=Math.hypot(player.x-ox,player.z-oz)
- if(keys.Space&&grounded){rise=4.8;grounded=false}
+ const travel=Math.hypot(player.x-ox,player.z-oz,player.fort?player.y-oy:0)
+ if(player.chute||sliding){
+   vx=vz=0
+   if(!sliding)tone(360,102,.68,.044,'triangle')
+   if(!player.chute){damp+=14;landing=.73;tone(91,33,.13,.11,'triangle')}
+ }
+ const headroom=active===HYDE_PARK?fortClearance(player):Infinity
+ if(keys.Space&&grounded&&headroom>.15){rise=4.8;grounded=false}
  keys.Space=false
  if(!grounded){
    rise-=dt*15.8;altitude+=dt*rise
+   if(altitude>headroom){altitude=headroom;rise=0}
    if(altitude<=0){altitude=rise=0;grounded=true;damp+=24;landing=1;tone(90,28,.14,.16,'triangle')}
  }
  landing*=Math.exp(-dt*13)
@@ -923,14 +937,15 @@ function human(dt){
  drop+=damp*dt
  if(firing&&player.cd<=0&&!reload)shoot()
  const ease=1-Math.exp(-12*dt)
- const motion=Math.min(1,travel/Math.max(dt*4.3,.0001))
+ const motion=player.chute?0:Math.min(1,travel/Math.max(dt*4.3,.0001))
  walk+=((grounded&&!slide?motion:0)-walk)*ease
  run+=((sprint&&!slide?motion:0)-run)*ease
  breathing(run,dt,time)
  tilt+=((vx*Math.cos(yaw)-vz*Math.sin(yaw))*.18-tilt)*ease
  drift*=1-ease;nod*=1-ease
- if(grounded&&!slide){
-   const stride=travel/(1.42+.4*run-.48*low)
+ if(grounded&&!slide&&!player.chute&&!sliding){
+   const climbing=player.fort&&Math.abs(player.y-oy)>Math.abs(player.x-ox)
+   const stride=travel/(climbing?.8:1.42+.4*run-.48*low)
    pace+=stride*pi;steps-=stride
    if(steps<0&&travel>.001){steps+=1;if(!footsteps(run))tone(87+run*21,36,.104,.08+run*.037,'triangle')}
  }
@@ -943,6 +958,11 @@ function human(dt){
    const lift=Math.sin(pi*clamp(stash.age/.5,0,1))
    cam.position.y-=.084*lift+.012*run*Math.cos(bob-.55)
    cam.rotation.z+=.017*lift+.006*run*Math.sin(pace-.5)
+ }
+ if(player.chute){
+   const lean=Math.sin(Math.PI*Math.min(1,player.chute))
+   cam.position.y-=.43*lean*(1-low)
+   cam.rotation.z+=.072*lean
  }
  cam.rotation.z+=vitals.tilt*.058
  cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
@@ -1063,6 +1083,12 @@ function human(dt){
    gun.root.position.y-=.062*hip
    gun.root.position.z-=.08
  }
+ if(player.fort){
+   const reach=ladderPose(player)*hip
+   gun.root.position.y-=.17*reach
+   gun.root.rotation.x-=.31*reach
+   gun.root.rotation.z+=.084*reach*Math.cos(7*pi*player.y/fortHeight)
+ }
  if(!item.gadget)gun.flash.visible=slot!==CROSSBOW&&kick>.61
  gun.flash.material.rotation=time*53
 
@@ -1117,6 +1143,9 @@ function updateHud(){
  if(stash)stash.display(player,yaw,time,$('objective'))
  refreshScores(actors,scores,$('time').textContent)
  shopHint(player,$('shopPrompt'),usingPad)
+ const hint=active===HYDE_PARK&&fortHint(player)
+ $('fortHint').hidden=!hint
+ if(hint)number('fortHint',hint)
  drawRadar()
 }
 function drawRadar(){
@@ -1210,7 +1239,7 @@ function simulate(dt){
  time+=dt;clock=Math.max(0,clock-dt)
  gadgets.advance(time,dt,actors)
  bolt.advance(dt)
- if(props.tick(dt,actors)){navigation();for(const a of actors)a.route=null}
+ if(props.tick(dt,actors,stash?.drop)){navigation();for(const a of actors)a.route=null}
  ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;kick=Math.max(0,kick-dt*9)
  ring(dt)
  bursts=bursts.filter(b=>{if(time<b.t)return true;scene.remove(b.m);return false})

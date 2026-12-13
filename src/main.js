@@ -2,6 +2,7 @@ import {openDrive} from './drive.js'
 import {slotKeys} from './kit.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
+import {isStash} from './venues.js'
 import {pollController,padActive,bindings} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
@@ -124,7 +125,7 @@ function controls(){
  let xbox=padActive
  panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
    '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouching at a sprint starts a slide and keeps you low when it ends.</p>'+
-   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Grenades refill on respawn. The two electric items recharge automatically.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
+   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Each grenade purchase equips three of that type when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
    $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X changes the time of day. In Stash Run, use X to change roles and Y to change the time.</p>':'')+
@@ -271,14 +272,38 @@ function advance(skipAll=false){
  if(state==='finale'&&lastMatch.show.advance(skipAll))results()
 }
 $('advance').onclick=()=>advance()
+function randomMatch(previousMap,random=Math.random){
+ // Starting one slot past skip gives every other option equal odds.
+ const pick=count=>Math.floor(random()*count)
+ const other=(count,skip)=>(skip+1+pick(count-1))%count
+ const map=other(venuesList.length,previousMap)
+ const side=pick(factions.length)
+ return {map,crews:[side,other(factions.length,side)],defend:isStash(map)&&random()<.5}
+}
 function results(){
  const {scores,tags,deaths,stash,bestStreak,payout,show,series}=lastMatch
  const watch=show?'<button class="back" id="watchAgain">▶ &nbsp; WATCH AGAIN &nbsp; / &nbsp; MVP '+show.name+'</button>':''
+ const actions=`<div class="matchActions">
+   <button class="cta" id="again" aria-label="Rematch" aria-describedby="sameTeams">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+     <span>REMATCH<small id="sameTeams">Same map &amp; crews</small></span>
+   </button>
+   <button class="cta" id="nextMatch" aria-label="Next Match" aria-describedby="newTeams">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c6 0 7-12 13-12h3m-3-3 3 3-3 3"/></svg>
+     <span>NEXT MATCH<small id="newTeams">Random map &amp; crews</small></span>
+   </button>
+ </div>`
  const result=series?'<p class="gold">ROUND WINS   /   BEST OF '+series.rounds+'</p>':stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p><button class="cta" id="again">REMATCH</button>'+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
  $('openShop').onclick=openShop
  if(show)$('watchAgain').onclick=watchFinale
  $('again').onclick=()=>begin(match);$('quit').onclick=menu
+ $('nextMatch').onclick=()=>{
+   const next=randomMatch(venue)
+   venue=next.map;defend=next.defend
+   begin(next.crews)
+ }
+ $('again').focus({preventScroll:touch})
 }
 $('shopPrompt').onclick=()=>{if(state==='playing'&&nearCounter())openShop()}
 $('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true

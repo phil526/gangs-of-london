@@ -32,7 +32,7 @@ const effects={
 // The allocation is separate from the purchase, which stays unlocked.
 function shelfCard(slot){
  const {name,capacity,icon,throwable,gadget}=kit[slot]
- const kind=throwable?'single':gadget?'electric':'standard'
+ const kind=throwable?'throwable':gadget?'electric':'standard'
  const featured=[SKORPION,SAWN_OFF,CROSSBOW].includes(slot)
  const allocation=throwable?capacity+' PER LIFE':slot===STUN_GUN?'UNLIMITED':slot===TASER?'1 CHARGE':capacity+' PER LOAD'
  return `<article class="${kind}${featured?' featured':''}">
@@ -78,7 +78,8 @@ export function shop(dialog,atCounter,onPurchase){
      button.setAttribute('aria-label',name+' '+button.textContent)
      button.onclick=()=>{
        const success=atCounter?collect(i):order(i)
-       const note=atCounter?name+' collected.':name+' paid for. Collect at the £ counter behind your starting point.'
+       const bundle=name+(kit[i].throwable?' ×'+kit[i].capacity:'')
+       const note=atCounter?bundle+' collected.':bundle+' paid for. Collect at the £ counter behind your starting point.'
        update(success?note:'')
        onPurchase(success&&atCounter?i:null)
      }

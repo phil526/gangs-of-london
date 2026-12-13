@@ -331,11 +331,32 @@ export function fireSound(a,slot=0){
  }
  return true
 }
+// Two brushes through the leaves, broken up by a few dry twig snaps.
+function hedgeRustle(){
+ const rate=24000,b=ac.createBuffer(1,rate*.36,rate),wave=b.getChannelData(0)
+ function brush(at,length,level,hz=0){
+   const start=Math.round(at*rate),count=Math.round(length*rate)
+   let fast=0,slow=0
+   for(let i=0;i<count;i++){
+     const t=i/rate,u=i/count
+     fast+=(.82-.37*u)*(Math.random()*2-1-fast)
+     slow+=.17*(fast-slow)
+     const snap=hz?.51*Math.sin(2*Math.PI*hz*t):0
+     const env=hz?Math.min(1,t*1800)*(1-u)**4:Math.sin(Math.PI*u)**2
+     wave[start+i]+=level*env*(fast-slow+snap)
+   }
+ }
+ brush(0,.149,.68);brush(.072,.288,.39)
+ brush(.007,.044,.86,745);brush(.049,.032,.52,1220);brush(.159,.061,.48,517)
+ return b
+}
 export function breakSound(hit){
  if(!playing||!ac||!settings.effectsVolume||!settings.volume)return false
  const glass=hit.kind==='glass',cup=hit.kind==='cup',pot=hit.kind==='pot'
  const d=dist(hit.hit,listener)
- return !!sound(glass||cup||pot?'glass':'wood',(pot?.65:cup?.42:.72)/(1+d*.08),
+ const key=hit.kind==='hedge'?'hedge':glass||cup||pot?'glass':'wood'
+ if(key==='hedge'&&!buffers.has(key))buffers.set(key,hedgeRustle())
+ return !!sound(key,(pot?.65:cup?.42:.72)/(1+d*.08),
    (pot?.76:cup?1.64:hit.kind==='chair'?1.21:1)*(.93+Math.random()*.14),bearing(hit.hit)*.85,deck?.input||fx)
 }
 export function footsteps(run){

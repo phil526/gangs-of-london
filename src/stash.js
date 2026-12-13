@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cyl,box,group,pi,shadow} from './world.js'
+import {fortDrop} from './park-fort.js'
 import {stashBag} from './stash-bag.js'
 import {estateHeight} from './estate.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
@@ -67,7 +68,7 @@ export function stashRound(raid,actors,view,announce,venue=4){
  const parking=venue===WESTFIELD,park=venue===HYDE_PARK
  const side=raid?-1:1,base={x:0,z:43*side}
  const home=parking?{x:0,z:-29*side,y:DECK,upper:true}:{x:0,z:-34*side}
- const inReach=(a,p)=>distance(a,p)<1.48&&(!parking||Math.abs(a.y-p.y)<1.3)
+ const inReach=(a,p)=>distance(a,p)<1.48&&(!parking&&!park||Math.abs((a.y??0)-(p.y??0))<1.3)
  const raiders=actors.filter(a=>a.team===raid)
  const {bag,pad,marker,shade}=view
  shade.visible=false
@@ -86,7 +87,7 @@ export function stashRound(raid,actors,view,announce,venue=4){
    if(state.carrier)state.age+=dt
    if(state.carrier?.dead){
      const a=state.carrier
-     state.drop={...dropped(a),upper:a.upper,angle:a.char.a.rotation.y}
+     state.drop={...dropped(park&&a.fort?fortDrop(a):a),upper:a.upper,angle:a.char.a.rotation.y}
      state.carrier=null;state.remaining=12
      announce('STASH DROPPED')
    }

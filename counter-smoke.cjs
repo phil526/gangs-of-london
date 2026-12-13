@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  p.setDefaultTimeout(150000)
  const prepaid=[
    [1,'PISTOL',12],[10,'SKORPION',24],[11,'SAWN-OFF',2],[12,'CROSSBOW',1],
-   [5,'STUN GRENADE'],[6,'GRENADE'],[7,'SMOKE GRENADE'],[8,'STUN GUN'],[9,'TASER']
+   [5,'STUN GRENADE',3],[6,'GRENADE',3],[7,'SMOKE GRENADE',3],[8,'STUN GUN'],[9,'TASER']
  ]
  await p.addInitScript(()=>{if(!localStorage.getItem('gangs-of-london.armoury.v1'))localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:7550,owned:[]}))})
  await p.route('**/gangs-of-london/',r=>r.fulfill({contentType:'text/html',path:'index.html'}))
@@ -25,6 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.click('#depart')
  await p.waitForSelector('#pulse')
  console.log('Playing in Chinatown')
+ assert.equal(await p.locator('#kit small:visible').count(),0)
  for(const [,name] of prepaid){
    assert.equal(await p.locator('#kit [aria-disabled=true][aria-label="'+name+' · Collect at Bossman’s"]').count(),1,name+' must stay locked until pickup')
  }
@@ -46,7 +47,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
    assert.equal(await p.textContent(buy),'COLLECT')
    await p.click(buy)
    await p.waitForSelector('#hud[data-slot="'+i+'"]')
-   assert.equal(await p.locator('#kit [aria-pressed=true]').getAttribute('aria-label'),name)
+   const picked=p.locator('#kit [aria-pressed=true]')
+   const stack=name.endsWith('GRENADE')
+   assert.equal(await picked.getAttribute('aria-label'),stack?name+' · 3 left':name)
+   if(stack)assert.equal(await picked.locator('small').innerText(),'3')
    if(capacity){
      assert.equal(await p.textContent('#capacity'),'/ '+capacity)
      await p.waitForFunction(n=>document.querySelector('#rounds').textContent===String(n),capacity)

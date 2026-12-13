@@ -9,8 +9,13 @@ import {gadgetSound} from './gadget-audio.js'
 export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended}){
  const fx=gadgetFX(scene,settings)
  const airborne=[],clouds=[],pool=new Map()
+ // Only return a model to the pool once its own animation is finished.
+ function recycle({slot,mesh}){
+   mesh.visible=false
+   pool.get(slot).push(mesh)
+ }
  function clear(){
-   for(const {mesh} of airborne)mesh.visible=false
+   airborne.forEach(recycle)
    airborne.length=clouds.length=0
    fx.clear()
  }
@@ -32,11 +37,12 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    fx.stun(a,a.stunUntil,slot)
  }
  function launch(slot,p,yaw,pitch,now){
-   if(!pool.has(slot)){
-     const mesh=orbModel(slot)
-     scene.add(mesh);pool.set(slot,mesh)
+   if(!pool.has(slot))pool.set(slot,[])
+   let mesh=pool.get(slot).pop()
+   if(!mesh){
+     mesh=orbModel(slot)
+     scene.add(mesh)
    }
-   const mesh=pool.get(slot)
    mesh.visible=false
    mesh.position.set(p.x,eyeHeight(p)-.12,p.z)
    const speed=14*Math.cos(pitch)
@@ -80,7 +86,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      const bottom=floor(p)+.13
      if(p.y<=bottom||move<step||now-orb.launch>1.8){
        p.y=Math.max(p.y,bottom)
-       mesh.visible=false
+       recycle(orb)
        airborne.splice(i,1)
        burst(orb.slot,p.clone(),now,actors)
      }else mesh.visible=true

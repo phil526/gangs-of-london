@@ -91,7 +91,7 @@
  font:11px/1.12 B;
  letter-spacing:.06em;
 }
-.shop .stock .single{--sky:#85402f;--base:#411f21}
+.shop .stock .throwable{--sky:#85402f;--base:#411f21}
 .shop .stock .electric{--sky:#355678;--base:#172c41}
 .shop .stock .owned{border-color:#70d7b5aa}
 .shop .stock .paid{border-color:#dc6b50}

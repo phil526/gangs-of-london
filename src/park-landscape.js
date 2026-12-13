@@ -13,6 +13,45 @@ const west=[[2,10],[10,12],[16,18],[17,27],[10,35],[0,39]]
 function spline(points){
  return new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)))
 }
+
+// Paint the wheels and frame in the tangent frame of each travel lane.
+// Elongate the symbol so it is legible at a shallow viewing angle.
+function cycleMark(c){
+ c.save();c.translate(0,1.38);c.scale(.968,1.59)
+ c.strokeStyle='#ffedcb';c.lineWidth=.062;c.beginPath()
+ for(const x of [-.293,.293]){
+   c.moveTo(x+.171,.087);c.arc(x,.087,.171,0,tau)
+ }
+ c.stroke()
+ c.stroke(new Path2D('M-.293 .087 L-.108 -.14 .174 -.14 -.044 .087 Z M-.044 .087 L-.135 -.23 M-.224 -.23 L-.072 -.23 M.293 .087 L.147 -.257 .259 -.257'))
+ c.restore()
+}
+
+// Concentric stone courses and an eight-point mosaic echo the octagonal
+// bandstand. The outer ring is flush with the connecting gravel paths.
+function apron(c){
+ c.save();c.translate(-2.5,0)
+ c.fillStyle='#bf9f78';c.beginPath();c.arc(0,0,4.933,0,tau);c.fill()
+ c.lineCap='butt'
+ const ring=(r,w,col)=>{
+   c.lineWidth=w;c.strokeStyle=col;c.beginPath();c.arc(0,0,r,0,tau);c.stroke()
+ }
+ ring(4.168,1.317,'#977658')
+ for(let i=0;i<48;i++){
+   c.rotate(pi/24)
+   for(const r of [3.76,4.17,4.58]){
+     c.lineWidth=.38
+     c.strokeStyle=['#d3b892','#e7c99f','#d7b488','#edd3ad'][Math.floor(noise(i+r)*4)]
+     c.beginPath();c.arc(0,0,r,.006,pi/24-.006);c.stroke()
+   }
+   if(i%6)continue
+   c.fillStyle='#8a573c';c.fill(new Path2D('M-.54 4.13 L0 3.67 .54 4.13 0 4.63Z'))
+   c.fillStyle='#31574b';c.fill(new Path2D('M-.38 4.13 L0 3.81 .38 4.13 0 4.47Z'))
+   c.fillStyle='#f9cd72';c.fill(new Path2D('M-.16 4.13 L0 3.99 .16 4.13 0 4.28Z'))
+ }
+ ring(4.827,.096,'#765541');ring(4.928,.099,'#f5dfb6')
+ c.restore()
+}
 function lawn(root){
  const map=paint(1024,2048,(c,w,h)=>{
    // One canvas keeps all the path joints flush, even at a grazing angle.
@@ -30,16 +69,24 @@ function lawn(root){
    const tracks=[[loop,2.4],[east,2.7],[west,2.7],[[[-18,0],[-8,0],[0,0],[7,0]],3], [walk,5.1]]
    for(const [points,width] of tracks){
      const curve=spline(points)
+     const samples=Array.from({length:201},(_,i)=>[curve.getPoint(i/200),curve.getTangent(i/200)])
      function line(off,thick,colour){
        c.lineWidth=thick;c.strokeStyle=colour;c.beginPath()
-       for(let i=0;i<=200;i++){
-         const p=curve.getPoint(i/200),t=curve.getTangent(i/200)
-         c.lineTo(p.x+off*t.z,p.z-off*t.x)
-       }
+       for(const [p,t] of samples)c.lineTo(p.x+off*t.z,p.z-off*t.x)
        c.stroke()
      }
-     line(0,width+.37,'#667444');line(0,width+.21,'#dcd0a4');line(0,width,'#cab087')
-     line(0,width-.31,'#e1ca9f')
+     line(0,width+.72,'#44562766');line(0,width+.54,'#847055')
+     line(0,width,'#b99b72');line(0,width-.21,'#ddc196')
+     line(-.09,width-.72,'#e5cba3')
+     // A narrow run of individually jointed setts follows either curve.
+     c.save();c.lineCap='butt'
+     for(const s of [-1,1]){
+       const edge=s*(width/2+.127)
+       c.setLineDash([.556,.061]);line(edge,.211,'#d9ba91')
+       c.setLineDash([.556,1.295]);line(edge,.211,'#bda079')
+       c.setLineDash([.556,.061]);line(edge-.069*s,.061,'#f1dcaf')
+     }
+     c.restore()
      // Small clusters of fallen leaves collect on the gravel margins.
      for(let k=0;k<32;k++){
        const t=noise(k+57),a=curve.getPoint(t),b=curve.getTangent(t)
@@ -53,26 +100,33 @@ function lawn(root){
        c.restore()
      }
      if(points!==walk)continue
-     line(.99,2.72,'#b76e4f')
+     line(.99,2.72,'#b4654d')
      for(const x of [.37,1.61]){
        line(x,.45,'#863e3125')
        line(x-.04,.134,'#71322223')
      }
      for(const x of [-.24,2.23])line(x,.078,'#f7dfa9')
      c.setLineDash([.71,1.09]);line(1,.072,'#f7dfa9');c.setLineDash([])
-     for(const t of [.199,.38,.61,.801]){
+     for(const t of [.117,.244,.38,.61,.755,.883]){
        const p=curve.getPoint(t),dir=curve.getTangent(t)
        c.save();c.translate(p.x,p.z);c.rotate(-Math.atan2(dir.x,dir.z))
        for(const s of [-1,1]){
-         c.save();c.translate(1+s*.61,0);c.scale(s,s)
+         c.save();c.translate(1+s*.61,0);c.scale(-s,-s)
          c.fillStyle='#ffefd0';c.fill(new Path2D('M-.33 0L0 -.5 .33 0 .1 -.12 .1 .51 -.1 .51 -.1 -.12Z'))
+         cycleMark(c)
          c.restore()
        }
        c.restore()
      }
+     // Chips in the painted markings and grit gathered near the shoulders.
+     for(let i=0;i<3400;i++){
+       const [p,t]=samples[i%201],d=.99+(noise(4*i)-.5)*2.68
+       const along=noise(i+6)-.5
+       c.fillStyle=i%4?'#843b2444':'#fff5c544'
+       c.fillRect(p.x+t.z*d+t.x*along,p.z-t.x*d+t.z*along,.059,.048+noise(i)*.073)
+     }
    }
-   c.fillStyle='#cfb892';c.beginPath();c.arc(-2.5,0,4.8,0,tau);c.fill()
-   c.strokeStyle='#e8d9b5';c.lineWidth=.15;c.stroke()
+   apron(c)
  })
  map.name='park grass'
  const ground=new T.Mesh(new T.PlaneGeometry(56,112),new T.MeshLambertMaterial({map}))
@@ -131,17 +185,30 @@ function roseHedge(){
 }
 function wildflowers(bloom){
  const map=paint(384,256,c=>{
-   for(let i=0;i<235;i++){
-     const x=14+noise(i)*356,h=34+noise(i+77)*169,d=(noise(i+30)-.5)*83
+   for(let i=0;i<193;i++){
+     const x=19+noise(i)*346,h=(35+noise(i+77)*157)*(bloom?.77:1),d=(noise(i+30)-.5)*83
      c.fillStyle=['#567837','#437440','#a6b83c','#78863f','#afbf57'][i%5]
      c.beginPath();c.moveTo(x,256);c.quadraticCurveTo(x+d*.3,256-h*.8,x+d,256-h);c.lineTo(x+9,256);c.fill()
-     if(!bloom||i%8)continue
-     c.save();c.translate(x+d,256-h)
-     c.fillStyle=['#ffb31b','#ffeddd','#ff5390','#d8273c','#ee7b56'][(i+bloom)%5]
-     for(let j=0;j<6;j++){
-       c.rotate(pi/3);c.beginPath();c.ellipse(0,7,5,8,0,0,tau);c.fill()
+   }
+   // Buttercups and daisies, with taller spikes of purple salvia.
+   if(!bloom)return
+   for(let i=0;i<25;i++){
+     const x=29+noise(i+155)*322,h=80+noise(i+67)*123,d=(noise(i+28)-.5)*45
+     c.strokeStyle='#648634';c.lineWidth=4
+     c.beginPath();c.moveTo(x,256);c.quadraticCurveTo(x,256-h*.7,x+d,256-h);c.stroke()
+     c.save();c.translate(x+d,256-h);c.rotate(-d*.012)
+     if(i%3){
+       c.fillStyle=i%2?'#ffbf21':'#fffbe3'
+       for(let j=0;j<8;j++){
+         c.rotate(pi/4);c.beginPath();c.ellipse(0,9,4.7,9,0,0,tau);c.fill()
+       }
+       c.fillStyle='#e58b19';c.beginPath();c.arc(0,0,6.8,0,tau);c.fill()
+     }else{
+       for(let j=0;j<11;j++){
+         c.fillStyle=['#7543b1','#b58aff','#8b53d0','#efcbff'][j%4]
+         c.beginPath();c.ellipse((j%2?1:-1)*(8-j*.69),17-5.9*j,9-j*.45,9.2,j%2?.55:-.55,0,tau);c.fill()
+       }
      }
-     c.fillStyle='#ffc335';c.beginPath();c.arc(0,0,5,0,tau);c.fill()
      c.restore()
    }
  })
@@ -236,9 +303,15 @@ export function landscape(stage,root){
  const turf=lawn(root),bank=serpentine(stage,root)
  const grass=wildflowers(0),flowers=wildflowers(1),distant=woodland()
  const rootBark=new T.IcosahedronGeometry(.5,0)
- const quad=new T.PlaneGeometry()
+ const quad=new T.PlaneGeometry(),tuft=quad.clone()
+ // Small blades catch skylight from both faces. Let the upper leaves
+ // fan out and vary the height so the stems do not meet on one axis.
+ for(let i=0;i<4;i++)tuft.attributes.normal.setXYZ(i,0,.67,.742)
  function bunch(x,z,w,h,mat,y=0){
-   for(let i=0;i<3;i++)box(root,x,y+h*.49,z,w,h,1,mat,quad).rotation.y=i*pi/3+x*7
+   for(let i=0;i<3;i++){
+     const a=i*tau/3+x*7,d=w*.106,v=h*(.77+.238*noise(x+z+4*i))
+     box(root,x+d*Math.sin(a),y+v*.455,z+d*Math.cos(a),w,v,1,mat,tuft).rotation.set(.21+.08*i,a,0,'YXZ')
+   }
  }
  function plane(x,z,s){
    tree(root,x,z,s)
@@ -270,12 +343,29 @@ export function landscape(stage,root){
  }
  const {width,height}=turf.image
  const pixels=turf.image.getContext('2d').getImageData(0,0,width,height).data
+ function onGrass(x,z){
+   if(x>7&&Math.abs(z+2)<13)return false
+   const k=4*(Math.floor((x+24.5)*width/56)+width*Math.floor((z+56)*height/112))
+   return pixels[k]<pixels[k+1]
+ }
  for(let i=0;i<320;i++){
    const x=47*noise(i+4)-23.5,z=111*noise(6*i+6)-55.5
-   if(x>7&&Math.abs(z+2)<13)continue
-   const k=4*(Math.floor((x+24.5)*width/56)+width*Math.floor((z+56)*height/112))
-   if(pixels[k]>=pixels[k+1])continue
+   if(!onGrass(x,z))continue
    bunch(x,z,.33+.37*noise(i),.089+.11*noise(i+5),i%8?grass:flowers)
+ }
+ // Drifts on the verges grow parallel to the path, separated by stretches
+ // of mown grass. Test against the painted footprint at junctions.
+ for(const [track,edge] of [[walk,3.45],[loop,2.19],[east,2.31],[west,2.31]]){
+   const curve=spline(track),count=track===walk?18:track===loop?11:6
+   for(let j=0;j<count;j++){
+     const t=(j+.57)/count,p=curve.getPoint(t),d=curve.getTangent(t)
+     for(let i=-2;i<=2;i++){
+       const k=5*j+i,r=(j%2?1:-1)*(edge+.42*noise(k))
+       const x=p.x+d.z*r+.486*i*d.x,z=p.z-d.x*r+.486*i*d.z
+       if(!onGrass(x,z)||Math.hypot(x+2.5,z)<5.24)continue
+       bunch(x,z,.81+.279*noise(k),.48+.139*noise(k+44)-.065*Math.abs(i),i===-2||i===2?grass:flowers)
+     }
+   }
  }
  function prepare(){
    for(const mesh of root.children){

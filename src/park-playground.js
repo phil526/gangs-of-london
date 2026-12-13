@@ -2,6 +2,8 @@
 // the deck so the route between the two towers works in either direction.
 import * as T from 'three'
 import {batch,blockers,box,cyl,group,paint,pi} from './world.js'
+import {towerX,towers,centreZ,deckY,bridgeHeight,chute} from './park-fort.js'
+import {plank} from './timber.js'
 import {fixture} from './streetlights.js'
 
 const sides=[-1,1],oak=0xb66b38,pine=0xe89e56,honey=0xcf8240,bark=0x723c25
@@ -119,14 +121,20 @@ function wheel(p){
  disc(p,0,3.22,.26,.14,.05,red)
 }
 function tower(stage,root,z,first){
- const x=16.8,p=at(root,x,0,z),colour=first?red:blue
- block(x,z,2.64,2.64,3.53)
+ const x=towerX,p=at(root,x,0,z),colour=first?red:blue
+ block(x,z,2.64,2.64,deckY)
  for(const s of sides)for(const t of sides){
    box(p,s*1.21,2.25,t*1.21,.25,4.5,.25,pine)
    for(const y of [.17,2.35,4.22])box(p,s*1.21,y,t*1.21,.29,.25,.29,blue)
  }
  box(p,0,2.355,0,2.83,.21,2.83,bark)
  box(p,0,2.47,0,2.87,.067,2.87,yellow)
+ // Planked landings, inset coach bolts and rafters seen from inside.
+ for(let j=-5;j<=5;j++){
+   plank(p,0,2.495,j*.245,2.72,.041,.238,5+j)
+   for(const k of sides)cyl(p,1.027*k,2.517,j*.245,.038,.006,.038,ink)
+ }
+ for(const k of [-1,0,1])plank(p,0,4.334,k*1.04,2.84,.094,.126,k+1)
  for(let i=0;i<4;i++){
    const face=at(p,0,0,0,i*pi/2)
    face.translateZ(1.212)
@@ -158,16 +166,28 @@ function tower(stage,root,z,first){
  // The far side has a gently angled ladder with alternating painted rungs.
  const rise=2.51,run=.97
  for(const s of sides)beam(p,2.28,.05,s*.65,1.31,rise,s*.65,.142,bark,true)
- for(let j=0;j<7;j++)box(p,2.28-run*j/7,.175+rise*j/7,0,.185,.126,1.29,j%2?pine:yellow)
+ for(let j=0;j<7;j++){
+   const u=2.28-run*j/7,y=.175+rise*j/7
+   box(p,u,y,0,.185,.126,1.29,j%2?pine:yellow)
+   for(const s of sides){
+     box(p,u+.093,y,s*.455,.01,.108,.089,blue)
+     cyl(p,u,y,s*.718,.073,.04,.073,ink).rotation.x=pi/2
+   }
+ }
+ for(const s of sides){
+   beam(p,1.47,2.21,s*.622,1.47,3.17,s*.622,.077,yellow)
+   beam(p,1.47,3.17,s*.622,1.205,3.17,s*.622,.077,yellow)
+   beam(p,1.47,2.215,s*.622,1.205,2.215,s*.622,.077,yellow)
+ }
  block(x+1.8,z,1.06,1.46,2.21)
 }
 
 function bridge(root){
- const p=at(root,16.8,0,-.6),height=t=>2.46-.204*Math.sin(pi*t)
+ const p=at(root,towerX,0,centreZ),height=bridgeHeight
  for(let j=0;j<16;j++){
    const a=j/16,b=(j+1)/16,z=-2.41+a*4.82,Z=-2.41+b*4.82
    const y=height(a),Y=height(b)
-   box(p,0,(y+Y)/2,(z+Z)/2,1.86,.15,.285,j%2?oak:pine).rotation.x=-Math.atan2(Y-y,Z-z)
+   plank(p,0,(y+Y)/2,(z+Z)/2,1.86,.15,.285,j).rotation.x=-Math.atan2(Y-y,Z-z)
    for(const s of sides){
      const x=s*.835
      beam(p,x,y+.98,z,x,Y+.98,Z,.088,blue)
@@ -190,10 +210,7 @@ function bridge(root){
 // Sweep one continuous, rolled-edge trough down the bend. The local frame
 // follows the grade but keeps both lips level across the width of the slide.
 function slide(root){
- const curve=new T.CatmullRomCurve3([
-   [15.52,2.505,-4.4],[14.86,2.455,-4.4],[14.16,2.16,-4.51],
-   [13.13,1.36,-4.95],[11.86,.599,-5.42],[10.77,.348,-5.54],[9.72,.282,-5.5]
- ].map(v=>new T.Vector3(...v)))
+ const curve=chute
  const profile=[[-.696,.312],[-.594,.312],[-.55,.069],[-.424,0],[.424,0],
    [.55,.069],[.594,.312],[.696,.312],[.694,-.02],[.524,-.122],[-.524,-.122],[-.694,-.02]]
  const pos=[],uv=[],normals=[],indices=[],lips=[[],[]],n=profile.length
@@ -338,7 +355,7 @@ function seesaw(root){
 
 export function playground(stage,root){
  surface(root)
- tower(stage,root,-4.4,true);tower(stage,root,3.2,false)
+ tower(stage,root,towers[0],true);tower(stage,root,towers[1],false)
  slide(root);scramble(root);bridge(root);seesaw(root)
  const seats=swings(stage,root),spinner=roundabout(stage,root)
  return time=>{

@@ -62,15 +62,54 @@ function debrisPool(stage){
  const shards=new T.InstancedMesh(tri,new T.MeshPhongMaterial({side:T.DoubleSide,shininess:55,specular:0xe5f9ff,transparent:true,opacity:.88,depthWrite:false,emissive:0x1c323b}),limit)
  const wood=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),limit)
  const pools=[wood,shards]
- let porcelain
+ let porcelain,leaves
  function addPool(obj){
    stage.add(obj);obj.frustumCulled=false;obj.count=0;obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
    obj.setColorAt(0,hue);obj.instanceColor.setUsage(T.DynamicDrawUsage)
    return obj
  }
  pools.forEach(addPool)
+ // Fold each blade along the midrib. The same shape, rounded out and
+ // shortened, catches the light on a tumbling petal.
+ function uproot({bounds,block},hit,dir){
+   if(!leaves){
+     const blade=new T.BufferGeometry()
+     blade.setAttribute('position',new T.Float32BufferAttribute([
+       0,0,-.56, -.42,.19,-.08, -.31,.13,.28, 0,0,.54, .31,.13,.28, .42,.19,-.08, 0,0,0
+     ],3))
+     blade.setIndex([6,0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0])
+     blade.computeVertexNormals()
+     leaves=addPool(new T.InstancedMesh(blade,new T.MeshLambertMaterial({side:T.DoubleSide}),limit))
+     pools.push(leaves)
+   }
+   const greens=[0xb4d34e,0x4c8d3a,0x248058,0x87b535,0x77aa40]
+   const petals=[0xff6379,0xffe3ac,0xeb2741,0xff955c]
+   const {x,z,w,d,h}=block
+   for(let j=0;j<80;j++){
+     const leaf=j<58,rose=j<20,twig=j>=58&&j<69
+     const pos=new T.Vector3(x+w*(rand()-.5),h*(rose?.93:leaf||twig?.48:.03)+rand()*.42*h,z+d*(rand()-.5))
+     pos.y=Math.min(pos.y,bounds.max.y)
+     pos.lerp(hit,rand()*.46)
+     const v=pos.clone().sub(hit).normalize().multiplyScalar(1.1+rand()*1.8)
+     v.addScaledVector(dir,rand()*3-1.7)
+     v.y=rand()*2.65+(leaf?1.55:.28)
+     const length=.11+rand()*.094
+     const scale=rose?new T.Vector3(length*.69,.091,length*.61):
+       leaf?new T.Vector3(length*.61,.106,length):
+       twig?new T.Vector3(length*1.94,.022,.027):new T.Vector3(length,.045+rand()*.067,length*.67)
+     const tint=rose?petals[j%4]:leaf?greens[j%5]:twig?j%2?0x613b28:0x956634:j%2?0xe6d6b4:0xb9a27e
+     particles.push({pos,v,scale,leaf,tint,mesh:leaf?leaves:wood,life:3.7+rand()*1.95,
+       rot:new T.Euler(rand()*3,rand()*6,rand()*5,'YXZ'),turn:new T.Vector3(rand()*12,rand()*15,rand()*13-7),
+       floor:leaf?.027+rand()*.014:scale.y*.5+.021})
+   }
+ }
  function burst(item,hit,dir){
    const {kind,bounds}=item
+   if(kind==='hedge'){
+     uproot(item,hit,dir)
+     if(particles.length>limit)particles.splice(0,particles.length-limit)
+     return
+   }
    const glass=kind==='glass'||kind==='cup'
    const pot=kind==='pot'
    // Solid, opaque slivers of glaze. Allocate only on the first broken pot.
@@ -121,7 +160,14 @@ function debrisPool(stage){
      particles[n++]=q
      const {pos,v,scale,turn,rot,support,shelf,mesh}=q
      const prevY=pos.y
-     v.y-=12.8*dt;pos.addScaledVector(v,dt)
+     if(q.leaf&&v.y){
+       // Leaves drift back and forth after the initial outward spray.
+       v.y=Math.max(-1.65,v.y-7.7*dt)
+       const drag=Math.exp(-1.34*dt)
+       v.x=v.x*drag+dt*3*Math.sin(q.life*6)
+       v.z=v.z*drag+dt*2*Math.cos(rot.y)
+     }else v.y-=12.8*dt
+     pos.addScaledVector(v,dt)
      rot.x+=turn.x*dt;rot.y+=turn.y*dt;rot.z+=turn.z*dt
      // Dropped crockery bounces on an intact table. It falls away when
      // it clears the rim or the table itself breaks.
@@ -134,7 +180,7 @@ function debrisPool(stage){
      }else if(stage.userData.debrisHeight)floor+=stage.userData.debrisHeight(pos,prevY)
      if(pos.y<=floor){
        pos.y=floor
-       if(v.y<-.88){v.y*=-.29;v.x*=.64;v.z*=.64;turn.multiplyScalar(.69)}
+       if(v.y<-.88&&!q.leaf){v.y*=-.29;v.x*=.64;v.z*=.64;turn.multiplyScalar(.69)}
        else{
          v.set(0,0,0);turn.set(0,0,0);rot.x=q.glass?-Math.PI/2:0;rot.z=0
        }
@@ -165,6 +211,11 @@ export function collectProps(stage,root){
 
 export function breakables(stage){
  const pieces=[],groups=new Map(),attached=new Map()
+ function instance(part){
+   const {obj}=part,key=obj.material.uuid+' '+obj.geometry.uuid
+   if(!groups.has(key))groups.set(key,[])
+   groups.get(key).push(part)
+ }
  for(const obj of stage.userData.parts){
    const {kind,size}=obj.userData.breakable
    const matrix=obj.matrixWorld.clone()
@@ -183,11 +234,13 @@ export function breakables(stage){
      p.block={x:center.x,z:center.z,w,d,h,prop:true}
      blockers.push(p.block)
    }
-   if(local&&(kind==='glass'||kind==='pot')){
-     const key=obj.material.uuid+' '+obj.geometry.uuid
-     if(!groups.has(key))groups.set(key,[])
-     groups.get(key).push(p)
-   }else stage.add(obj)
+   if(kind==='hedge'){
+     // The foliage and its planter share one hit test and one blocker.
+     // Render matching sections across the whole garden together.
+     p.layers=obj.children.map(obj=>({obj,matrix:obj.matrixWorld.clone()}))
+     p.layers.forEach(instance)
+   }else if(local&&(kind==='glass'||kind==='pot'))instance(p)
+   else stage.add(obj)
  }
  for(const p of pieces){
    const parent=attached.get(p.obj.userData.breakable.support)
@@ -199,17 +252,18 @@ export function breakables(stage){
    m.computeBoundingSphere()
    stage.add(m)
  }
- // These contact shadows must disappear with their pots, so they can't be
- // baked into the paving. Give the whole market a single batch instead.
- const pots=pieces.filter(p=>p.kind==='pot')
+ // Contact shadows must disappear with the planter or pot.
+ const grounded=pieces.filter(p=>p.kind==='pot'||p.kind==='hedge')
  let contacts
- if(pots.length){
+ if(grounded.length){
    const stamp=shadow(stage,0,0,1,1)
    stamp.removeFromParent()
-   contacts=new T.InstancedMesh(stamp.geometry,stamp.material,pots.length)
-   pots.forEach((p,i)=>{
+   contacts=new T.InstancedMesh(stamp.geometry,stamp.material,grounded.length)
+   grounded.forEach((p,i)=>{
      const d=p.bounds.getSize(point).x*1.24
-     stamp.scale.set(d,d,1);stamp.position.copy(p.obj.position);stamp.position.y+=.006
+     if(p.layers)stamp.scale.set(p.block.w*1.84,p.block.d*1.94,1)
+     else stamp.scale.set(d,d,1)
+     stamp.position.copy(p.obj.position);stamp.position.y+=p.layers?.026:.006
      stamp.updateMatrix()
      p.contact=stamp.matrix.clone();p.shadowSlot=i
      contacts.setMatrixAt(i,p.contact)
@@ -218,8 +272,18 @@ export function breakables(stage){
  }
  const fx=debrisPool(stage),ray=new T.Ray(),localRay=new T.Ray()
  const broken=new Set(),picker=new T.Raycaster(),hits=[]
+ const growth=new T.Matrix4()
+ function grow(p,amount){
+   p.growth=amount
+   for(const {model,slot,matrix} of p.layers){
+     growth.copy(matrix).scale(point.set(1,amount,1))
+     model.setMatrixAt(slot,amount?growth:zero)
+     model.instanceMatrix.needsUpdate=true
+   }
+ }
  function toggle(p,show){
-   if(p.model){
+   if(p.layers)grow(p,+show)
+   else if(p.model){
      p.model.setMatrixAt(p.slot,show?p.matrix:zero)
      p.model.instanceMatrix.needsUpdate=true
    }else p.obj.visible=show
@@ -274,12 +338,24 @@ export function breakables(stage){
    smash(target,hit,ray.direction)
    return {distance:nearest/ratio,kind:target.kind,hit,vehicle:target.obj.userData.vehicle}
  }
- function tick(dt,actors){
+ function tick(dt,actors,drop){
    let changed=false
    for(const p of broken){
      p.cool=Math.max(.001,p.cool-dt)
-     if(p.cool>.001||p.parent?.cool)continue
-     if(actors.some(a=>a.dead<=0&&a.y<p.bounds.max.y+.2&&a.y+1.95>p.bounds.min.y&&a.x>p.bounds.min.x-.48&&a.x<p.bounds.max.x+.48&&a.z>p.bounds.min.z-.48&&a.z<p.bounds.max.z+.48))continue
+     if(p.cool>(p.layers?.34:.001)||p.parent?.cool)continue
+     const {min,max}=p.bounds
+     const occupied=a=>a.y<max.y+.2&&a.y+1.95>min.y&&a.x>min.x-.48&&a.x<max.x+.48&&a.z>min.z-.48&&a.z<max.z+.48
+     if(actors.some(a=>a.dead<=0&&occupied(a))||drop&&occupied(drop)){
+       if(p.layers){
+         if(p.growth)grow(p,0)
+         p.cool=.34
+       }
+       continue
+     }
+     if(p.cool>.001){
+       grow(p,T.MathUtils.smoothstep(.34-p.cool,0,.34))
+       continue
+     }
      p.cool=0;toggle(p,true);broken.delete(p)
      if(p.block)changed=true
    }

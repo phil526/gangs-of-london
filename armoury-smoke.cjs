@@ -110,7 +110,9 @@ const money=n=>'£'+n.toLocaleString('en-GB')
      for(const [i,name,price] of extras){
        const buy='[data-buy="'+i+'"]'
        assert.equal(await page.getAttribute(buy,'aria-label'),name+' ORDER · '+money(price))
+       if(name.endsWith('GRENADE'))assert.equal(await read('#allocation-'+i),'3 PER LIFE')
        await click(buy)
+       if(name.endsWith('GRENADE'))assert.ok((await read('#shopStatus')).startsWith(name+' ×3 paid for.'))
        balance-=price
        assert.equal(await read('#funds'),money(balance))
        assert.ok(await page.isDisabled(buy))

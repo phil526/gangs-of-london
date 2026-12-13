@@ -7,6 +7,7 @@ import {wind} from './landmarks.js'
 import {fixture} from './streetlights.js'
 import {fragile,glazing,collectProps} from './breakables.js'
 import {landscape} from './park-landscape.js'
+import {parkDetails} from './park-details.js'
 import {playground} from './park-playground.js'
 
 export {HYDE_PARK} from './venues.js'
@@ -125,25 +126,43 @@ function bandstand(stage,root){
  }
 }
 
-function roseBed(root,x,z,width,height,hedge){
- const p=at(root,x,z)
- wall(x,z,width,1.57,height)
- box(p,0,.29,0,width,.58,1.55,stone)
- box(p,0,.6,0,width+.126,.13,1.695,cream)
- box(p,0,.659,0,width-.161,.088,1.408,0x604836)
- box(p,0,(height+.58)*.5,0,width-.22,height-.62,1.32,hedge)
- for(let j=-3;j<=3;j++){
-   const u=j*width/7
-   for(const s of sides){
-     box(p,u,.292,.783*s,width*.12,.28,.039,0xab997e)
-     const v=height+.032*Math.cos(j*2.12+z+s),k=.466*s
-     box(p,u,v-.036,k,width*.231,.251,.604,[0x688c38,0x57944a,0x91ae44][(j+3)%3],cap)
+function roseBed(root,x,z,width,height,park){
+ // Each planter travels with its flowers. Share three variations across
+ // both ends of the garden, sampling successive strips of the rose print.
+ const tiles=park.tiles??=[]
+ if(!tiles.length)for(let j=0;j<3;j++){
+   const p=group(),foliage=new T.BoxGeometry()
+   const uv=foliage.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setX(i,(j+uv.getX(i))/3)
+   box(p,0,.29,0,1.59,.58,1.55,stone)
+   box(p,0,.6,0,1.6,.13,1.69,cream)
+   box(p,0,.659,0,1.595,.088,1.408,0x604836)
+   box(p,0,1.1,0,1.6,.92,1.32,park.hedge,foliage)
+   for(const s of sides)for(let b=0;b<2;b++){
+     const u=.8*b-.4,v=1.56+.035*Math.cos(j*2.12+s+b),k=.443*s
+     box(p,u,.292,.783*s,.687,.28,.039,0xab997e)
+     box(p,u,v-.036,k,.97,.268,.656,[0x688c38,0x57944a,0x91ae44][(j+b)%3],cap)
      for(let i=0;i<2;i++){
-       const t=j*2.16+i*2.87+z*s
-       box(p,u+.211*Math.sin(t),v+.062+.053*Math.cos(t),k+.143*Math.sin(3*t),.143,.156,.139,[0xdc2140,0xffd68a,0xf65b76][(i+j+3)%3],cap)
+       const t=j*2.16+i*2.87+3.1*b+s
+       const a=u+.227*Math.sin(t),h=v+.073+.048*Math.cos(t),c=k+.181*Math.sin(3*t)
+       box(p,a,h,c,.164,.154,.157,[0xdc2140,0xffd68a,0xf65b76][(i+j+b)%3],cap)
+       box(p,a,h+.037,c+.05*s,.081,.077,.074,0xffae42,cap)
      }
    }
+   batch(p)
+   tiles.push(p)
  }
+ // Leave a full navigation grid column, including the walking radius,
+ // in the middle opening of a three-section bed.
+ const edge=(width-1.8)*.5
+ const spans=width<4?[width*.5,width*.5]:[edge,1.8,edge]
+ let left=x-width*.5
+ spans.forEach((w,i)=>{
+   const p=tiles[i].clone()
+   p.position.set(left+w*.5,0,z);p.scale.set(w/1.6,height/1.56,1)
+   root.add(fragile(p,'hedge',[w,1.57,height]))
+   left+=w
+ })
 }
 function board(root,x,z,side){
  const p=at(root,x,z,side>0?pi:0)
@@ -278,10 +297,10 @@ export function hydePark(stage){
    fixture(stage,10.8,2.5,27.04*s,6.9,'#ffc868',.72)
    for(const [x,z,w,h] of [[-15.8,40,4.7,1.68],[14.4,41,5.1,1.42],[5.23,33.08,3.82,1.56],[-9.35,31,4.3,1.65],
      [-14.1,18.5,4.13,1.28],[2.62,23,4.32,1.81],[-17.82,5,3.87,1.25],[20.77,17,3.82,1.78]]){
-     roseBed(root,x,s*z,w,h,park.hedge)
+     roseBed(root,x,s*z,w,h,park)
    }
-   roseBed(root,s>0?-6.14:-6.9,s*13.22,4.236,1.67,park.hedge)
-   roseBed(root,5.75,s*13.54,3.19,1.21,park.hedge)
+   roseBed(root,s>0?-6.14:-6.9,s*13.22,4.236,1.67,park)
+   roseBed(root,5.75,s*13.54,3.19,1.21,park)
    for(const [x,z,yaw,loose] of [[-6.8,43,pi/2],[6.8,43,-pi/2,true],[-14.39,36,-pi/2],[-21.46,26,-pi/2],
      [18.8,31,-pi/2,true],[-6.72,23,pi/2,true],[-11.33,15,-pi/2],[-20.27,10,-pi/2,true],[-12.36,4,pi/2],
      [6.37,6.5,-pi/2],[5.4,19,-pi/2],[21.63,47,-pi/2]]){
@@ -291,11 +310,12 @@ export function hydePark(stage){
      lantern(stage,root,x,z*s)
    }
  }
+ const details=parkDetails(stage,root)
  collectProps(stage,root);batch(root,true);park.prepare()
  stage.userData.afterBake=park.bank.mount
  stage.userData.animate=t=>{
    wind.value=t
    park.bank.move(t)
-   play(t)
+   play(t);details(t)
  }
 }

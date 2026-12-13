@@ -52,7 +52,10 @@ function items(state){
  if(state==='teams')return [...document.querySelectorAll('.team')]
  const list=[...$('dialog').querySelectorAll('input,select,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
  if(!list.length&&$('close'))list.push($('close'))
- if(state==='over')return [$('again'),...list.filter(b=>b!==$('again'))]
+ if(state==='over'){
+   const actions=[$('again'),$('nextMatch')]
+   return [...actions,...list.filter(b=>!actions.includes(b))]
+ }
  return list
 }
 function guide(state){
