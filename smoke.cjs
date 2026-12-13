@@ -146,6 +146,32 @@ window.sim=()=>{
  if(puffs.some(o=>o.visible)||props.pieces.some(p=>p.cool)||free(4.1,6.53))throw Error('Station cleanup')
  if(fx.lights.burst.w>.001||fx.lights.impact.w>.001)throw Error('Lingering Tube glow')
  console.log('Tube stairs, occlusion, tile chips, glass, seating and cleanup verified')
+ // Sample the actual rendered transforms over a burst and a full recovery.
+ function measureShake(zoom,dt){
+   start([0,1],2)
+   for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
+   keys.aim=zoom
+   for(let j=0;j<80;j++)simulate(.01)
+   const rest=gun.root.position.z
+   const grip=new T.Vector3(-.09,-.16,-.39)
+   let peak=0,roll=0,shake=0
+   for(let j=0;j<Math.round(1.8/dt);j++){
+     keys.fire=j*dt<.52
+     simulate(dt)
+     const contact=grip.clone().applyQuaternion(gun.hand.quaternion).add(gun.hand.position)
+     if(contact.distanceTo(grip)>1e-6||yaw||pitch)throw Error('Hand contact or aim drift')
+     peak=Math.max(peak,gun.root.position.z-rest)
+     roll=Math.max(roll,Math.abs(gun.hand.rotation.z))
+     if(j*dt>.53&&j*dt<.78)shake+=dt*Math.abs(gun.root.rotation.x-.079*(1-aim))
+   }
+   if(rounds!==25||Math.abs(gun.root.position.z-rest)>.0001||Math.abs(gun.hand.rotation.z)>.006)throw Error('Tube recovery after burst')
+   return {peak,roll,shake}
+ }
+ const hipMotion=measureShake(false,.01),fineMotion=measureShake(false,.005),aimMotion=measureShake(true,.01)
+ if(!(hipMotion.peak>.07&&hipMotion.peak<.13&&hipMotion.roll>.025&&hipMotion.shake>.0004&&
+   aimMotion.peak<hipMotion.peak*.5&&aimMotion.shake<hipMotion.shake*.5&&
+   Math.abs(fineMotion.peak-hipMotion.peak)<.004))throw Error('Tube motion response '+JSON.stringify([hipMotion,fineMotion,aimMotion]))
+ console.log('Tube kick, wrist contact, aim stability, shake and recovery verified')
  start([0,1],2)
  for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
  if(vitals.rate!==72||!$('hud').classList.contains('underground'))throw Error('Tube monitor missing')

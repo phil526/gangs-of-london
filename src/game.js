@@ -10,7 +10,7 @@ let resolveScene
 import {bakeStage} from './static.js'
 import {chinatown} from './chinatown.js'
 import {foregroundTint} from './finish.js'
-import {stationEffects,monitor} from './underground.js'
+import {stationEffects,monitor,handMotion} from './underground.js'
 import {tube,tubeHeight,tubeLimit} from './tube.js'
 import {arcade} from './arcade.js'
 import {factions} from './factions.js'
@@ -201,13 +201,13 @@ function spawn(a){
  a.marker.visible=true
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
- vitals.reset()
+ vitals.reset();viewMotion.reset()
  slide=slideLock=low=shock=rebound=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;rounds=30;drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
  }
 }
 const maps=[]
 let active=-1,props,station
-const vitals=monitor()
+const vitals=monitor(),viewMotion=handMotion()
 function setMap(index){
  if(active===index)return
  if(active>=0)scene.remove(maps[active].stage)
@@ -357,7 +357,10 @@ function propHit(source,eye,dx,dy,dz,limit){
  return hit
 }
 function shoot(){
- rounds--;player.cd=.105;player.guard=0;kick=1;rebound+=22;if(!fireSound(player))pop(.53)
+ rounds--;player.cd=.105;player.guard=0;kick=1
+ if(station)viewMotion.kick(time)
+ else rebound+=22
+ if(!fireSound(player))pop(.53)
  let dx=-Math.sin(yaw),dz=-Math.cos(yaw),dy=Math.tan(pitch)
  let closest=Math.min(wall(player,dx,dz,dy,eyeHeight(player),true),dy<0?-(1.59+player.y+altitude-low*.61)/dy:95),victim
  for(let a of actors){
@@ -647,6 +650,7 @@ function human(dt){
    foregroundTint.setRGB(bounce+warmth*.59,bounce+warmth*.27,bounce+warmth*.075)
    lamps.intensity=.71-.47*well+warmth
    lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
+   viewMotion.pose(dt,time,gun,cam,aim,load,vitals)
    gun.root.rotation.z+=vitals.tilt*.124
    gun.root.position.y-=.049*Math.abs(vitals.tilt)
  }

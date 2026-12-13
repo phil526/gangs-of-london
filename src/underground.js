@@ -181,3 +181,56 @@ export function monitor(){
  }
  return {reset,hit,tick,display,get rate(){return bpm},get tilt(){return side*roll},get sway(){return Math.sin(breath)*(.002+.000078*(bpm-72))},get side(){return side}}
 }
+
+// The camera follows a small part of the movement. The hands take the
+// sharper impulse and the wrist trails it. All offsets are presentation only.
+export function handMotion(){
+ const grip=new T.Vector3(-.09,-.16,-.39),offset=new T.Vector3()
+ let last=-Infinity,twist=0,stress=0,index=0
+ function reset(){
+   last=-Infinity
+   twist=stress=index=0
+ }
+ function kick(now){
+   // Preserve the tail of the previous movement across closely spaced beats.
+   twist*=Math.exp(-14*(now-last))
+   twist+=Math.sin(++index*2.4)*.83+.17
+   stress=Math.min(1,stress+.36)
+   last=now
+ }
+ function pose(dt,now,gun,cam,aim,load,vitals){
+   const t=now-last
+   stress*=Math.exp(-dt*3.9)
+   const strain=clamp((vitals.rate-80)/68,0,1)+Math.abs(vitals.tilt)*.6
+   // A fast lift, a softer return past neutral and a delayed wrist follow-through.
+   const snap=t<.5?Math.exp(-t*22)*(.45*Math.cos(33*t)+1.68*Math.sin(33*t)):0
+   const follow=t<.5?Math.exp(-t*15)*Math.sin(26*t):0
+   const roll=twist*follow
+   const steady=1-.63*aim
+   const pulse=stress*.85+strain
+   // Continuous overlapping frequencies avoid frame-by-frame random jitter.
+   const tremor=(.0015+.008*pulse)*steady*(1-.75*load)
+   const x=tremor*(Math.sin(now*41)+.55*Math.sin(now*57.3))
+   const y=tremor*(Math.cos(now*47.3)+.48*Math.sin(now*32))
+   const lift=steady*(snap+.25*follow)
+   const rock=steady*roll
+   gun.root.position.z+=.089*lift
+   gun.root.position.y+=.021*lift+.48*y
+   gun.root.position.x+=.025*rock+.65*x
+   gun.root.rotation.x+=.103*lift+y
+   gun.root.rotation.y+=.034*rock+x
+   gun.root.rotation.z+=.081*rock+.027*lift+1.4*x-.61*y
+   cam.rotation.x+=.015*lift
+   cam.rotation.z+=.012*rock
+
+   // Rotate around the gloved palm so the watch and sleeve can move
+   // independently without pulling the fingertips away during the animation.
+   const wrist=(1-load)*steady
+   offset.copy(grip).applyQuaternion(gun.hand.quaternion)
+   gun.hand.rotation.x+=wrist*(.097*follow-.056*snap)+y
+   gun.hand.rotation.z+=wrist*(.086*roll-.04*snap)+1.8*x
+   gun.hand.position.add(offset)
+   gun.hand.position.sub(offset.copy(grip).applyQuaternion(gun.hand.quaternion))
+ }
+ return {reset,kick,pose}
+}
