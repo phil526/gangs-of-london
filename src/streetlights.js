@@ -8,9 +8,8 @@ export function fixture(stage,x,y,z,radius,color='#ff9c43',halo=1){
  lamps.push({x,y,z,radius,color,halo})
 }
 
-export function streetLights(stage){
- const lamps=stage.userData.fixtures
- if(!lamps)return
+export function streetLights(stage,lamps=stage.userData.fixtures){
+ if(!lamps?.length)return
  const canvas=document.createElement('canvas')
  canvas.width=52*6;canvas.height=fullLength*6
  const ctx=canvas.getContext('2d')

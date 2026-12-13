@@ -3,7 +3,7 @@ import {shadowDrift} from './sky.js'
 
 export const times=['day','evening','night']
 // Keep each venue's original lighting for a player's first visit.
-export const defaults=['day','day','day','night','day','day']
+export const defaults=['day','day','day','night','day','day','day','day']
 
 // The main light, bounced light, background and atmospheric haze describe
 // a single scene. Dynamic actors and static architecture use the same rig.
@@ -33,7 +33,15 @@ const presets=[
  // Trafalgar Square, open sky over pale stone.
  [null,
   rig(0xdeb9c0,0xd69475,1.58,2.21,0xffb366,0xf2aa78,0xc69079,.0105,.61),
-  rig(0xa1bde0,0x878695,1.04,1.07,0x8cb5ff,0x0f1d39,0x28364b,.014,.45)]
+  rig(0xa1bde0,0x878695,1.04,1.07,0x8cb5ff,0x0f1d39,0x28364b,.014,.45)],
+ // Hyde Park. Warm light through the canopy, green bounce from the lawn.
+ [null,
+  rig(0xdbc2cb,0xc3a376,1.64,2.34,0xffb964,0xffbc80,0xbe8f73,.011,.61),
+  rig(0xa3c7ed,0x778e89,1.25,1.19,0xa0caff,0x0b1b32,0x253e50,.015,.48)],
+ // Westfield. Cool concrete and open sky above the fluorescent lower deck.
+ [null,
+  rig(0xc6c1db,0xbd9e91,1.73,2.16,0xffa961,0xf5a170,0xad7c78,.011,.62),
+  rig(0xacc8ee,0x7d8ba9,1.34,1.24,0x9ebeff,0x0d1d36,0x243754,.014,.53)]
 ]
 
 export function prepareLight(stage,venue){
@@ -41,7 +49,7 @@ export function prepareLight(stage,venue){
  const sun=stage.children.find(o=>o.isDirectionalLight)
  const hemi=stage.children.find(o=>o.isHemisphereLight)
  const original=rig(hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity,sun.color.getHex(),
-   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82][venue],sun.position.toArray())
+   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76][venue],sun.position.toArray())
  // Uniform objects stay bound to the cached meshes across rematches.
  const lights=data.architecture={
    skyBounce:{value:new T.Color()},groundBounce:{value:new T.Color()},

@@ -1,5 +1,5 @@
 import {factions,teamSize} from './factions.js'
-import {ESTATE} from './estate.js'
+import {isStash} from './venues.js'
 import {bindTimeOfDay} from './time-menu.js'
 
 // The diagram and the real buttons share an 800 × 520 coordinate system.
@@ -9,8 +9,10 @@ const stops=[
  [568,435,'Brixton High Street','Double-deckers, market stalls and narrow pavements beneath the railway.'],
  [450,95,'Camden Vale Tube','Two ticket halls and six stairways lead to the platform below.'],
  [310,225,'Chinatown','Lanterns light the market, restaurant interiors and back lanes.'],
- [144,85,'Grahame Rise'],
- [415,312,'Trafalgar Square','Twin fountains flank the approach to Nelson’s Column and the National Gallery.']
+ [144,85,'Grahame Rise','Take the stash from North Court back to South Court.','Protect the stash in South Court until time runs out.'],
+ [415,312,'Trafalgar Square','Twin fountains flank the approach to Nelson’s Column and the National Gallery.'],
+ [216,312,'Hyde Park','Take the stash past the bandstand to your park gate.','Guard the stash by the gate as raiders cross the jogging path.'],
+ [90,274,'Westfield Car Park','Bring the stash down the ramps from the upper level.','Guard the upper level and watch the four ramps at Westfield London.']
 ]
 const lines=[
  // Each path is followed by the short platform marks on the same line.
@@ -32,20 +34,21 @@ const lines=[
 const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="none" aria-hidden="true">
  <rect width="800" height="520" fill="#f7f7f3"/>
  <path fill="#e7eaed" d="M0 0H286L62 224H0ZM800 314L594 520H800Z"/>
+ <path fill="#d7eddc" d="M123 319L176 266H263L282 285V365L234 413H172L123 364Z"/>
  <path d="M-15 349H50Q65 349 76 360L143 427Q154 438 170 438H207Q222 438 233 427L260 400Q271 389 286 389H522Q537 389 548 378L577 349Q588 338 603 338H653Q668 338 679 327L709 297Q720 286 735 286H815" stroke="#94d5ed" stroke-width="17"/>
  <text class="river" x="432" y="394" fill="#24567c" font-size="14" letter-spacing="1">River Thames</text>
  ${lines.map(([color,line,ticks])=>`<path stroke="${color}" stroke-width="9" d="${line}"/><path stroke="${color}" stroke-width="5" d="${ticks}"/>`).join('')}
  <g fill="#fff" stroke="#132338" stroke-width="3">
- ${[[223,225],[310,312],[415,225],[552,225],[552,312],[415,163],[223,120],[613,312],[223,257],[144,220],[391,435],[627,95],[90,274],[450,137],[666,95]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}
+ ${[[223,225],[310,312],[415,225],[552,225],[552,312],[415,163],[223,120],[613,312],[223,257],[144,220],[391,435],[627,95],[450,137],[666,95]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}
  </g>
  <g fill="#263d64" transform="translate(749 42)"><text y="-7" font-size="16" text-anchor="middle">N</text><path d="M0 0L-9 25L0 20L9 25Z"/></g>
 </svg>`
 // Adjacent destinations in the diagram, ordered by venue ID.
 export const neighbour={
- ArrowUp:   [2,5,2,2,4,3],
- ArrowDown: [1,1,3,5,3,1],
- ArrowLeft: [3,5,4,4,4,3],
- ArrowRight:[0,1,0,0,2,1]
+ ArrowUp:   [2,5,2,2,4,3,3,4],
+ ArrowDown: [1,1,3,5,3,1,1,6],
+ ArrowLeft: [3,5,4,7,7,6,7,7],
+ ArrowRight:[0,1,0,0,2,1,5,6]
 }
 const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
 
@@ -62,7 +65,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    <button id="changeCrews" aria-label="Back to crews">${arrow} CREWS</button></header>
    <div class="journey"><section class="venues" aria-label="London map">
    ${diagram}
-   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop ${[1,5].includes(i)?'below':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
+   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,5,6].includes(i)?' below':''}${isStash(i)?' stash':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
    <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span></div>
    </section>
    <section class="destination">
@@ -103,7 +106,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  }
  const roundButtons=[$('fewerRounds'),$('moreRounds')],targetButtons=[$('lowerTarget'),$('higherTarget')]
  function rules(){
-   const stash=venue===ESTATE
+   const stash=isStash(venue)
    $('roundLabel').textContent=options.rounds===1?'ROUNDS':'BEST OF'
    $('roundCount').textContent=options.rounds
    $('goalLabel').textContent=stash?(defend?'HOLD THE STASH':'GET THE STASH'):'FIRST TO '
@@ -142,14 +145,15 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  $('scoring').onclick=()=>{options.kills=!options.kills;rules();beep()}
  function select(i){
    venue=i
-   const stash=i===ESTATE
+   const stash=isStash(i)
    buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
    roles.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===defend))
    $('roles').hidden=!stash
    preview()
    $('district').textContent=names[i]
    $('mode').textContent=teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
-   $('detail').textContent=stash?(defend?'Protect the stash in South Court until time runs out.':'Take the stash from North Court back to South Court.'):stops[i][3]
+   const [,,,description,defence]=stops[i]
+   $('detail').textContent=stash&&defend?defence:description
    rules()
  }
  buttons.forEach((button,i)=>{

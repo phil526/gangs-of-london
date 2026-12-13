@@ -37,7 +37,7 @@ export function startFall(a,source,free){
    const X=x*cos+z*sin,Z=z*cos-x*sin
    let weight=Math.random()+drive*z*.28+(name==='fold'?a.duck*.74:0)+(name==='trip'?a.running*.8:0)
    if(name===a.lastFall)weight-=.9
-   if(!a.upper){
+   if(free){
      if(!free(a.x+X*1.23,a.z+Z*1.23))weight-=5
      if(!free(a.x-X*.67,a.z-Z*.67))weight-=1.5
    }else weight-=Math.abs(Z)*2

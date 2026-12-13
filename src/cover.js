@@ -1,15 +1,16 @@
 // Each edge gets a sheltered position and one or two places to reappear.
 // Destinations use the same collision radius as walking.
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function shelterPoints(blockers,free,ground=()=>0){
+export function shelterPoints(blockers,free,ground=()=>0,{upper=false,minHeight=1.34}={}){
  const points=[]
  for(const b of blockers){
-   if(b.stair||b.h<1.34||Math.min(b.w,b.d)<.36||b.w>12)continue
+   const height=b.h-(upper?ground(b.z):0)
+   if(b.stair||height<minHeight||Math.min(b.w,b.d)<.36||b.w>12)continue
    for(const [nx,nz] of [[0,1],[0,-1],[1,0],[-1,0]]){
      const span=(nx?b.d:b.w)*.5
      if(span<.48)continue
      const pad=(nx?b.w:b.d)*.5+.79
-     function point(t){return {x:b.x+nx*pad+nz*t,z:b.z+nz*pad-nx*t,y:ground(b.z+nz*pad-nx*t)}}
+     function point(t){return {x:b.x+nx*pad+nz*t,z:b.z+nz*pad-nx*t,y:ground(b.z+nz*pad-nx*t),upper}}
      const low=b.h-ground(b.z)<1.57
      for(const side of [-1,1]){
        const hide=point(side*Math.max(0,span-.62))
@@ -17,7 +18,7 @@ export function shelterPoints(blockers,free,ground=()=>0){
        if(!free(hide.x,hide.z))continue
        const open=free(edge.x,edge.z)
        if(!low&&!open)continue
-       points.push({b,nx,nz,hide,edge:open?edge:null,low,side})
+       points.push({b,nx,nz,hide,edge:open?edge:null,low,side,head:height<1.34?1.03:1.27})
      }
    }
  }
@@ -29,21 +30,22 @@ export function resetCover(a){
 // Verify the actual prop obscures the lowered pose. No invulnerability is
 // granted by the animation or by the bot state.
 function screened(slot,other,eye){
- const {hide,b,nx,nz}=slot
+ const {hide,b,nx,nz,head}=slot
  const facing=(hide.x-other.x)*nx+(hide.z-other.z)*nz
  if(facing<=1.05)return false
  const t=.8/facing
  const x=hide.x+(other.x-hide.x)*t,z=hide.z+(other.z-hide.z)*t
- return Math.abs((x-b.x)*nz+(z-b.z)*nx)<(nx?b.d:b.w)*.5-.16&&hide.y+1.27+(eye(other)-hide.y-1.27)*t<b.h
+ return Math.abs((x-b.x)*nz+(z-b.z)*nx)<(nx?b.d:b.w)*.5-.16&&hide.y+head+(eye(other)-hide.y-head)*t<b.h
 }
 function choose(a,enemy,world){
- const {spots,actors,eye,clearWalk,sight}=world
+ const {actors,eye,clearWalk,sight}=world
+ const spots=a.upper?world.roof:world.spots
  let best=null,score=12
  for(const spot of spots){
    const {hide,edge,side,low}=spot
    const d=gap(a,hide)
    if(d>10.5||d>score+1||!screened(spot,enemy,eye))continue
-   if(actors.some(o=>o!==a&&!o.dead&&((o.cover&&gap(o.cover.hide,hide)<1.3)||gap(o,hide)<.84)))continue
+   if(actors.some(o=>o!==a&&!o.dead&&o.upper===a.upper&&((o.cover&&gap(o.cover.hide,hide)<1.3)||gap(o,hide)<.84)))continue
    if(!clearWalk(a,hide))continue
    const rise=low&&sight(hide,enemy,hide.y+1.62)
    if(!rise&&(!edge||!clearWalk(hide,edge)||!sight(edge,enemy,edge.y+1.62)))continue
@@ -62,7 +64,7 @@ export function moveForCover(a,enemy,visible,d,dt,world){
  a.startle=Math.max(0,a.startle-dt)
  const pushed=a.pressure
  a.pressure=null
- if(a.upper||a.riding||a.roaming)return null
+ if(a.riding||a.roaming||(a.upper&&!world.roof))return null
  if(!a.cover&&a.waitCover<=0&&((visible&&d<30&&d>3)||pushed)){
    a.cover=choose(a,pushed||enemy,world)
    a.waitCover=.38+Math.random()*.25

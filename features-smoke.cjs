@@ -48,20 +48,48 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.locator('.team').nth(0).click()
    assert.equal(await p.locator('.stop').count(),0)
    await p.locator('.team').nth(1).click()
-   assert.equal(await p.locator('.stop').count(),6)
+   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK']
+   assert.equal(await p.locator('.stop').count(),names.length)
    assert.equal(await p.textContent('#district'),'CHINATOWN')
    await p.keyboard.press('ArrowUp')
    assert.equal(await p.textContent('#district'),'CAMDEN VALE TUBE')
    await p.keyboard.press('Escape')
    assert.equal(await p.locator('.chosen').textContent(),'POLICE')
    await p.locator('.team').nth(1).click()
-   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE']
+   // The keyboard and Xbox selector use the same diagram neighbours.
+   for(const [key,id] of [['ArrowLeft',7],['ArrowRight',6],['ArrowRight',5],['ArrowLeft',6],['ArrowLeft',7],['ArrowUp',4],['ArrowDown',3]]){
+     await p.keyboard.press(key)
+     assert.equal(await p.textContent('#district'),names[id])
+   }
+   await p.evaluate(()=>document.fonts.ready)
+   for(const [width,height] of [[320,568],[568,320],[390,844],[844,390],[1250,700]]){
+     await p.setViewportSize({width,height})
+     const blocked=await p.locator('.stop').evaluateAll(buttons=>{
+       const map=document.querySelector('.venues').getBoundingClientRect()
+       return buttons.filter(button=>[...button.children].some(el=>{
+         const r=el.getBoundingClientRect()
+         return r.left<map.left||r.right>map.right||r.top<map.top||r.bottom>map.bottom||
+           !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+       })).map(button=>button.textContent)
+     })
+     assert.deepEqual(blocked,[],'Clipped or obstructed stops at '+width+' × '+height)
+     if(width===320)for(const [i,name] of names.entries()){
+       await p.locator('.stop').nth(i).tap()
+       assert.equal(await p.textContent('#district'),name)
+     }
+   }
    const time=()=>p.getAttribute('#timeOfDay [aria-pressed=true]','data-mode')
    for(let i=0;i<names.length;i++){
      await p.getByRole('button',{name:names[i],exact:true}).tap()
      assert.equal(await p.textContent('#district'),names[i])
      assert.equal(await p.locator('.stop[aria-pressed=true]').count(),1)
-     assert.equal(await p.isVisible('#roles'),i===4)
+     const stash=[4,6,7].includes(i)
+     assert.equal(await p.isVisible('#roles'),stash)
+     assert.equal(await p.innerText('#mode'),'5V5 / '+(stash?'STASH RUN':'TEAM DEATHMATCH'))
+     for(const id of ['lowerTarget','higherTarget','scoring']){
+       assert.equal(await p.isHidden('#'+id),stash)
+       assert.equal(await p.isDisabled('#'+id),stash)
+     }
      assert.equal(await time(),i===3?'night':'day')
      assert.ok(await p.isHidden('#eveningPreview'))
      for(const mode of ['day','evening','night']){
@@ -76,17 +104,25 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      assert.equal(await time(),'random')
      assert.ok(await p.isVisible('#eveningPreview'))
      assert.ok(await p.isVisible('#nightPreview'))
-     if(i===4){
+     if(stash){
+       await p.tap('#roles button:first-child')
+       assert.equal(await p.textContent('#target'),'GET THE STASH')
+       const raid=await p.textContent('#detail')
        await p.tap('#roles button:nth-child(2)')
-       assert.match(await p.textContent('#target'),/HOLD/)
+       assert.equal(await p.textContent('#target'),'HOLD THE STASH')
+       assert.notEqual(await p.textContent('#detail'),raid)
      }
    }
    await p.tap('#timeOfDay [data-mode=evening]')
-   await p.locator('.stop').nth(4).tap()
+   await p.locator('.stop').nth(6).tap()
    assert.equal(await time(),'random')
-   await p.locator('.stop').nth(5).tap()
+   await p.locator('.stop').nth(7).tap()
    assert.equal(await time(),'evening')
+   await p.locator('.stop').nth(5).tap()
+   assert.equal(await time(),'random')
+   await p.tap('#timeOfDay [data-mode=evening]')
    assert.match(await p.textContent('#mode'),/5V5.*TEAM DEATHMATCH/)
+   console.log('Eight Tube stops, phone touch targets, time previews and three Stash Run role selectors passed')
    await p.tap('#depart')
    await p.waitForSelector('#hud:not([hidden])')
    assert.equal(await p.getAttribute('#scene','data-time-of-day'),'evening')

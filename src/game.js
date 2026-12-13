@@ -18,6 +18,10 @@ import {gadgetModel,gadgetPose} from './gadget-models.js'
 import {gadgetSound} from './gadget-audio.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
+import {isStash,HYDE_PARK,WESTFIELD} from './venues.js'
+import {hydePark} from './hyde-park.js'
+import {westfield} from './westfield.js'
+import {DECK,isRamp,deckHeight,deckBarriers,deckStep,deckLimit,linkRamps,debrisHeight} from './decks.js'
 import {stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
 import {breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
@@ -92,12 +96,18 @@ function pop(vol){
  s.connect(f).connect(g).connect(ac.destination);s.start();tone(165,39,.17,vol*.67)
 }
 let radius=15,gridWidth=29,stash=null,stashView
-function free(x,z){
- return Math.abs(x)<radius-.25&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
+function free(x,z,upper=false){
+ if(active===WESTFIELD&&(upper?Math.abs(z)>=40:isRamp(x,z)))return false
+ return Math.abs(x)<radius-.25&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
 }
 function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):0}
 function shift(a,dx,dz,dt=0){
  if(!active&&(a===player||a.riding)&&deckMove(a,dx,dz,dt))return
+ if(active===WESTFIELD){
+   if(dx)deckStep(a,a.x+dx,a.z,free)
+   if(dz)deckStep(a,a.x,a.z+dz,free)
+   return
+ }
  if(free(a.x+dx,a.z))a.x+=dx
  if(free(a.x,a.z+dz))a.z+=dz
  if(active===2||active===ESTATE)a.y=ground(a.z)
@@ -111,7 +121,7 @@ function sight(a,b,eye=eyeHeight(a)){
  return !gadgets.blocks(a,b,eye,other)&&wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(other-eye)/r,eye)>r
 }
 function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
- let max=active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
+ let max=active===WESTFIELD?deckLimit(a,dx,dz,dy,eyeY):active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
  if(!active&&dy){
    const t=((dy>0?4.2:4.84)-eyeY)/dy
    if(t>0&&Math.abs(a.z+dz*t)<1.95&&Math.abs(a.x+dx*t)<7.5)max=t
@@ -121,13 +131,15 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
  let x=(b.x-a.x)/(dx||.00001),z=(b.z-a.z)/(dz||.00001),w=b.w*.5/Math.abs(dx||.00001),d=b.d*.5/Math.abs(dz||.00001)
  let enter=Math.max(0,x-w,z-d),exit=Math.min(x+w,z+d)
  if(enter>exit||enter>=max)continue
- if(shot&&b.car&&eyeY+dy*enter>1.04){
+ const base=b.deck===1?DECK:0
+ if(base&&eyeY+dy*enter<base)continue
+ if(shot&&b.car&&eyeY+dy*enter>base+1.04){
    // The narrower upper body is recessed from the bumper.
    const u=(b.z-.13-a.z)/(dz||.00001)
    const side=.874/Math.abs(dx||.00001),end=1.376/Math.abs(dz||.00001)
    const at=Math.max(0,x-side,u-end)
    if(at<=Math.min(x+side,u+end)&&eyeY+dy*at<=b.h)max=Math.min(max,at)
-   if(dy<0&&eyeY+dy*exit<=1.04)max=Math.min(max,(1.04-eyeY)/dy)
+   if(dy<0&&eyeY+dy*exit<=base+1.04)max=Math.min(max,(base+1.04-eyeY)/dy)
    continue
  }
  if(eyeY+dy*enter<=b.h)max=enter
@@ -138,11 +150,12 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
 // Reuse the queue for all agents. Choose the furthest clear point on the
 // short route so diagonal movement does not alternate between grid axes.
 const gridCells=(2*estateWidth-1)*(2*gridZ+1)
-const previous=new Int16Array(gridCells),queue=new Int16Array(gridCells)
+const previous=new Int16Array(gridCells*2),queue=new Int16Array(gridCells*2)
 function clearWalk(a,b){
+ if(active===WESTFIELD&&!!a.upper!==!!b.upper)return false
  const dx=b.x-a.x,dz=b.z-a.z
  for(const o of blockers){
-   if(o.gone)continue
+   if(o.gone||o.deck!=null&&o.deck!==Number(!!a.upper))continue
    const tx=(o.x-a.x)/(dx||1e-7),tz=(o.z-a.z)/(dz||1e-7)
    const hx=(o.w*.5+.36)/Math.abs(dx||1e-7),hz=(o.d*.5+.36)/Math.abs(dz||1e-7)
    if(Math.max(0,tx-hx,tz-hz)<=Math.min(1,tx+hx,tz+hz))return false
@@ -151,7 +164,10 @@ function clearWalk(a,b){
 }
 function path(a,target){
  if(clearWalk(a,target))return target
- const index=p=>(Math.round(clamp(p.z,-gridZ,gridZ))+gridZ)*gridWidth+Math.round(clamp(p.x,1-radius,radius-1))+radius-1
+ const index=p=>{
+   const upper=active===WESTFIELD&&p.upper,edge=upper?39:gridZ
+   return (upper?gridCells:0)+(Math.round(clamp(p.z,-edge,edge))+gridZ)*gridWidth+Math.round(clamp(p.x,1-radius,radius-1))+radius-1
+ }
  const from=index(a)
  let to=index(target)
  if(!grid[to].open&&grid[to].edges.length)to=grid[to].edges[0]
@@ -160,7 +176,12 @@ function path(a,target){
   let i=queue[n]
   if(i===to){
    while(i!==from){
-    if(previous[i]===from||dist(a,grid[i])<7&&clearWalk(a,grid[i]))return grid[i]
+    const point=grid[i]
+    if(previous[i]===from&&active===WESTFIELD&&a.upper&&!point.upper){
+      // Cross the seam before stopping to repath at the bottom of a ramp.
+      return {x:point.x,z:point.z+Math.sign(point.z)*.65}
+    }
+    if(previous[i]===from||dist(a,point)<7&&clearWalk(a,point))return point
     i=previous[i]
    }
    return target
@@ -217,16 +238,16 @@ function actorBadge(a){
  a.marker.material.map.colorSpace=T.SRGBColorSpace;a.marker.material.map.needsUpdate=true
 }
 // The outer pair starts in clear lanes on both ends of each street or hall.
-const wingStart=[9.5,11.25,11.75,12.5,9,9.5]
-const wingRoute=[11,9,9,12.5,16.5,14]
+const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9]
+const wingRoute=[11,9,9,12.5,16.5,14,16,14]
 function spawn(a){
  resetCover(a);resetPose(a)
  a.stunUntil=0
  const sign=a.team?-1:1
  const lateral=a.n%2?-1:1,wing=a.n>=3
- const startX=!a.n?0:lateral*(wing?wingStart[active]:active===ESTATE?4.5:2.55)
+ const startX=!a.n?0:lateral*(wing?wingStart[active]:isStash(active)?4.5:2.55)
  Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:startX*sign,z:(wing?45.5:a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
- if(time>0&&active!==ESTATE){
+ if(time>0&&!isStash(active)){
  const places=[]
  for(const z of [18.9,26.9,34.7,42.5,openingZ])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
    if(!free(x,z*sign))continue
@@ -258,7 +279,7 @@ function spawn(a){
    a.waypoint={x:sign*stairX,z:sign*12.8}
  }
  a.roaming=a!==player;a.limit=time+(time===0?9:6.5)
- if(active===ESTATE){
+ if(isStash(active)){
    a.roaming=false
    a.z=sign*(time>0?46:wing?45:47)
  }
@@ -296,16 +317,20 @@ function setMap(index){
  if(active===index)return applyTimeOfDay()
  if(active>=0)scene.remove(maps[active].stage)
  blockers.length=0
- radius=index===ESTATE||index===SQUARE?estateWidth:15;gridWidth=radius*2-1
+ radius=index>=ESTATE?estateWidth:15;gridWidth=radius*2-1
  if(!maps[index]){
    const stage=new T.Scene()
    stage.userData.timeOfDay={value:0}
-   ;[arcade,buildWorld,tube,chinatown,estate,square][index](stage,effects.lights)
+   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield][index](stage,effects.lights)
+   if(index===WESTFIELD){
+     deckBarriers(blockers)
+     stage.userData.debrisHeight=debrisHeight
+   }
    if(index<2)atmosphere(stage,index)
    counters(stage,index===2?tubeHeight(54):0)
    prepareLight(stage,index)
    bakeStage(stage)
-   if(index<2||index===ESTATE||index===SQUARE)sunlight(renderer,stage,!index,index===ESTATE||index===SQUARE)
+   if(index<2||index>=ESTATE)sunlight(renderer,stage,!index,index>=ESTATE)
    stage.userData.afterBake?.()
    if(index!==2)districtLighting(stage,effects.lights,index,blockers)
    const data=stage.userData,animate=data.animate
@@ -317,16 +342,31 @@ function setMap(index){
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
- $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar'][index]
+ $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar','hyde-park','westfield'][index]
  applyTimeOfDay()
  props=maps[index].destructibles
 }
 function navigation(){
  grid=[]
- for(let z=-gridZ;z<=gridZ;z++)for(let x=1-radius;x<radius;x++)grid.push({x,z,edges:[],open:free(x,z)})
- grid.forEach((p,i)=>{for(let j of [i-1,i+1,i-gridWidth,i+gridWidth])if(grid[j]?.open&&Math.abs(grid[j].x-p.x)<2)p.edges.push(j)})
+ const layers=active===WESTFIELD?[false,true]:[false]
+ for(const upper of layers)for(let z=-gridZ;z<=gridZ;z++)for(let x=1-radius;x<radius;x++){
+   grid.push({x,z,upper,edges:[],open:free(x,z,upper)})
+ }
+ grid.forEach((p,i)=>{
+   for(const j of [i-1,i+1,i-gridWidth,i+gridWidth]){
+     const q=grid[j]
+     if(q?.open&&p.upper===q.upper&&Math.abs(q.x-p.x)<2)p.edges.push(j)
+   }
+ })
+ if(active===WESTFIELD)linkRamps(grid,gridCells,gridWidth,gridZ)
 
- coverWorld={spots:shelterPoints(blockers.filter(b=>!b.gone),free,ground),actors,clearWalk,sight,eye:eyeHeight}
+ // In the park a fully crouched character can also use a bench back.
+ const spots=shelterPoints(blockers.filter(b=>!b.gone&&b.deck!==1),free,ground,
+   active===HYDE_PARK?{minHeight:1.1}:undefined)
+ // Parked cars on the roof must never be selected as shelter from below.
+ const roof=active===WESTFIELD?shelterPoints(blockers.filter(b=>!b.gone&&b.deck===1),
+   (x,z)=>!isRamp(x,z)&&free(x,z,true),()=>DECK,{upper:true}):null
+ coverWorld={spots,roof,actors,clearWalk,sight,eye:eyeHeight}
 }
 export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false){
  if(!continuing)series=newSeries(rules)
@@ -357,17 +397,17 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  const status='ROUND '+(series.history.length+1)+' / '+series.rounds+'   ·   WINS '+series.wins.join(' – ')
  $('roundStatus').hidden=!multi
  $('roundStatus').textContent=multi?status:''
- const mode=active===ESTATE?'STASH RUN':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
+ const mode=isStash(active)?'STASH RUN':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
  setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
- if(active===ESTATE){
+ if(isStash(active)){
    stashView??=stashVisuals(scene)
    stash=stashRound(defend?1:0,actors,stashView,t=>{
      message(t,1.45);tone(440,920,.28,.14,'triangle')
      for(const a of actors)a.route=null
-   })
+   },active)
  }else stash=null
  if(stashView)stashView.root.visible=!!stash
  $('objective').hidden=!stash
@@ -491,7 +531,10 @@ function damage(a,b,value){
  if(b===player)capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a)
  recordKill(a,b)
  tagged(a)
- if(b!==player)startFall(b,a,free)
+ if(b!==player){
+   const clear=active===WESTFIELD?(x,z)=>free(x,z,b.upper):b.upper?null:free
+   startFall(b,a,clear)
+ }
  recordFrame(a,b)
  b.dead=b===player?playerRespawn:baseRespawn;b.marker.visible=false
  if(!stash)scores[a.team]=Math.min(series.target,scores[a.team]+(a===player&&!series.kills&&rush>0?2:1))
@@ -644,7 +687,9 @@ function bot(a,dt){
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
- const cover=stash||stunned?null:moveForCover(a,target,visible,d,dt,coverWorld)
+ const committed=stash&&(active===ESTATE||a===stash.carrier||stash.drop||active===WESTFIELD&&isRamp(a.x,a.z))
+ if(committed){a.cover=null;a.pressure=null;a.startle=0}
+ const cover=committed||stunned?null:moveForCover(a,target,visible,d,dt,coverWorld)
  if(cover){
    target=cover.enemy;d=Math.max(.01,dist(a,target))
    visible=cover.engage&&sight(a,target)
@@ -685,7 +730,7 @@ function bot(a,dt){
  if(!fireSound(a))pop(.115/(1+dist(a,player)*.11))
  if(good)damage(a,target,target===player?13:21)
  }}
- if(stash){
+ if(stash&&!cover){
    const goal=stash.goal(a)
    if(!a.route||a.repath<=time||dist(a,a.route)<.31&&dist(a,goal)>.5){
      a.route=path(a,goal);a.repath=time+.36
@@ -748,7 +793,7 @@ function bot(a,dt){
    const fore=length*a.strideZ+side*.23*crouch
    const lateral=length*a.strideX+side*(.061+crouch*.071)
    const footZ=a.z+fore*cos-lateral*sin
-   const terrain=a.upper?elevation(footZ)-a.y:ground(footZ)-ground(a.z)
+   const terrain=a.upper?(active===WESTFIELD?deckHeight(a.x,footZ):elevation(footZ))-a.y:ground(footZ)-ground(a.z)
    const down=p.position.y-.081-lift-terrain
    const reach=Math.min(.828,Math.hypot(down,fore,lateral))
    const bend=Math.acos(clamp((reach*reach-.428**2-.401**2)/(2*.428*.401),-1,1))
@@ -1038,20 +1083,23 @@ function drawRadar(){
  }
  map.strokeStyle='#fff6edc4';map.fillStyle='#f6f0ff26'
  for(let b of blockers){
- if(b.gone)continue
+ if(b.gone||b.deck!=null&&b.deck!==+player.upper)continue
  map.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);map.strokeRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)}
  map.setLineDash([.4,.86]);map.strokeStyle='#fef4d54d'
  if(active===2){map.strokeStyle='#ffcd32';map.strokeRect(-14.3,-11,.1,22)}
  else if(active<2)for(let s of [-1,1])map.strokeRect(s*6,-halfLength,s*.2,fullLength)
  map.setLineDash([])
  for(let a of actors)if(!a.dead&&a!==player){
+ if(active===WESTFIELD&&Math.abs(player.y-a.y)>2.4)continue
  map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
- markShops(map)
+ if(active!==WESTFIELD||!player.upper)markShops(map)
  stash?.radar(map)
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
  const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
- map.font='bold 17px B';map.fillText(active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ const park=player.x>8&&player.z>=-14&&player.z<=10?'PLAYGROUND':player.x<-12?'SERPENTINE':Math.abs(player.z)<12?'BANDSTAND':player.z>0?'SOUTH GATE':'NORTH GATE'
+ const parking=isRamp(player.x,player.z)?'RAMP':player.upper?'P2   /   ROOF':'P1   /   LOWER'
+ map.font='bold 17px B';map.fillText(active===HYDE_PARK?park:active===WESTFIELD?parking:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.
@@ -1080,14 +1128,14 @@ export function tick(dt){
  effects.update(time)
  gadgets.update(time)
  if(settings.blood)blood.update(time)
- for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE||active===SQUARE,a.dead,a.upper,environment.shadowTime)
+ for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active>=ESTATE,a.dead,a.upper,environment.shadowTime)
  for(const o of environment.fine){
    const b=o.geometry.boundingSphere
    o.visible=b.center.distanceTo(cam.position)<b.radius+(software&&slow>=1?12:26)
  }
  updateHud()
  if(!$('killcam').hidden){
-   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active===ESTATE||active===SQUARE,settings.blood?blood:null)
+   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null)
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}

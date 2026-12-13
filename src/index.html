@@ -406,20 +406,23 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 .venues svg.network{position:absolute;inset:0;width:100%;height:100%;stroke:none;stroke-linecap:butt}
 .venues .stop{display:grid;position:absolute;place-items:center;transform:translate(-50%,-50%);width:46px;height:46px;z-index:1;font:clamp(11px,2.65cqw,24px)/1 B;letter-spacing:-.02em;color:#0a2255}
 .stop i,.mapKey span:before{content:"";width:1.3em;height:1.3em;border:.21em solid #101727;box-shadow:0 0 0 .1em #fff;background:white;border-radius:50%}
-.stop[data-stop="4"] i,.mapKey span:last-child:before{border-radius:.15em;transform:rotate(45deg);background:#ffd031}
+.stop.stash i,.mapKey span:last-child:before{border-radius:.15em;transform:rotate(45deg);background:#ffd031}
+.stop.stash{--label-gap:1.24em}
 .stop[data-stop="2"] span{left:calc(50% + .6em)}
 .stop[data-stop="0"] span{left:calc(50% - 2em);bottom:calc(50% + 1.1em)}
 .stop[data-stop="3"] span{margin-right:1.4em}
-.stop span{position:absolute;bottom:calc(50% + .83em);white-space:nowrap;background:#f7f7f3;padding:.25em .4em .28em;border-radius:.2em}
-.stop.below span{bottom:auto;top:calc(50% + .83em)}
+.stop[data-stop="7"] span{left:calc(50% - 3.55em)}
+.stop span{position:absolute;bottom:calc(50% + var(--label-gap,.83em));white-space:nowrap;background:#f7f7f3;padding:.25em .4em .28em;border-radius:.2em}
+.stop.below span{bottom:auto;top:calc(50% + var(--label-gap,.83em))}
 .stop[aria-pressed=true] i{background:var(--y);box-shadow:0 0 0 .13em white,0 0 0 .34em #122848,0 0 0 .57em #ffc8008a}
 .stop[aria-pressed=true] span{background:#0e2447;color:#fff;box-shadow:0 .14em 0 #ffcb13,0 .24em .48em #08173240}
-.stop:hover span,.stop:focus-visible span{color:#061b3c;background:#ffcf19;box-shadow:0 .14em 0 #0e2447}
+body:not(.gamepad) .stop:hover span,.stop:focus-visible span{color:#061b3c;background:#ffcf19;box-shadow:0 .14em 0 #0e2447}
 .stop:focus-visible{outline:none}
-.stop:hover i{background:var(--y)}
+body:not(.gamepad) .stop:hover i{background:var(--y)}
 @container (max-width:530px){
  .network .river{display:none}
  .stop[data-stop="0"] span{left:auto}
+ .stop[data-stop="7"] span{left:auto;width:5.4em;white-space:normal}
 }
 @media(max-width:360px){
  .transit header .roundel{display:none}
@@ -703,7 +706,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.38.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.39.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>

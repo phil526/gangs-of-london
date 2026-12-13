@@ -16,6 +16,18 @@ window.visit=id=>{
  check(env.damage.hit(from,to,0)&&marks()===1,'Ground strike on map '+id)
  env.damage.reset()
  check(!marks(),'Map reset '+id)
+ if(id===6||id===7){
+   check(env.sunMap&&env.lampHalos,'Missing outdoor lighting on map '+id)
+   check(!env.lampHalos.visible,'Outdoor lights active by day on map '+id)
+   env.relight(2)
+   check(env.lampHalos.visible,'Missing night lights on map '+id)
+   env.relight(0)
+   if(id===7){
+     const at=(x,y,z)=>env.damage.hit(new T.Vector3(x,y+1.4,z),new T.Vector3(x,y,z),0)
+     check(at(.3,4.5,36)&&at(14,2.25,29)&&marks()===2,'Missing roof or ramp surface')
+     env.damage.reset()
+   }
+ }
  if(id===2){
    let shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>'}
    stage.getObjectsByProperty('isMesh',true).find(m=>m.material.map?.name==='tile').material.onBeforeCompile(shader)
@@ -102,7 +114,7 @@ window.view=(from,to,damage=false)=>{
      await p.evaluate(args=>view(...args),args)
      if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:94})
    }
-   for(const id of [2,1,3,5,0,4,2]){
+   for(const id of [2,1,3,5,0,4,6,7,2]){
      assert.equal(await p.evaluate(id=>visit(id),id),id)
      console.log('District checks passed on map '+id)
      if(id===2){
@@ -120,6 +132,15 @@ window.view=(from,to,damage=false)=>{
        await shot('shards',[0,1.5,3.25],[0,1.63,0],true)
      }
      if(id===5)await shot('route24',[13,1.6,38],[18.64,2,29])
+     if(id===6){
+       await shot('bandstand',[0,1.6,16],[-2.5,3,0])
+       await shot('playground',[1,1.6,-1],[15,2.3,-2])
+     }
+     if(id===7){
+       await shot('westfield-entrance',[-1,1.6,-49],[12,1.6,-41])
+       await shot('westfield-roof',[-9,6.1,15],[18,6,-1])
+       await shot('westfield-lower',[2,1.6,-24],[-3,1.7,-8])
+     }
    }
    assert.deepEqual(errors,[])
  }finally{await browser.close()}

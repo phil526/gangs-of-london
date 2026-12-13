@@ -1,5 +1,7 @@
 import {factions,teamSize} from './factions.js'
 import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
+import {HYDE_PARK,WESTFIELD} from './venues.js'
+import {venueBed,birdsong,deckImpulse,deckSound} from './venue-audio.js'
 
 // The same index selects both the recording and its optional caption.
 const lines=[
@@ -47,7 +49,12 @@ const lines=[
  ]
 ]
 const level=[1,.90,.97,1,.98,.97]
-const names=['arcade','street','tube','chinatown','street','street']
+// Loop, base level, passing traffic level and its low-pass cutoff.
+const ambience={
+ 0:['arcade',.054,.046,930],1:['street',.092,.17,7000],2:['tube',.18,.148,5400],
+ 3:['chinatown',.125,.08,3000],4:['street',.078,.068,1600],5:['street',.096,.126,4900],
+ [HYDE_PARK]:['hyde-park',.16,.046,1050],[WESTFIELD]:['westfield',0,.116,2450]
+}
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
 const buffers=new Map(),active=new Set()
@@ -64,6 +71,7 @@ export function loadAudio(context,options){
  fx.connect(master);voices.connect(master)
  music=ac.createGain();music.connect(master)
  syncAudio()
+ if(playing)prepareAmbience()
  const bank=JSON.parse(document.getElementById('samples').textContent)
  unlocked=Promise.all(Object.entries(bank).map(async ([key,source])=>{
    try{
@@ -179,16 +187,42 @@ export function playerHurt(fatal,t){
 // A moving source passes across the stereo field over the existing bed.
 // The train follows Camden Vale's 36-second cycle. Traffic is more distant
 // inside the arcade and in the estate courtyards.
-let nextPass,panSide
-const passing=[.046,.17,.148,.08,.068,.126]
+let nextPass,panSide,nextCall,phrase,deck,impulse
+// Warm the filters during match loading, before the first gameplay frame.
+function prepareAmbience(){
+ if(!ac||venue!==HYDE_PARK&&venue!==WESTFIELD)return
+ const [name]=ambience[venue]
+ if(!buffers.has(name))buffers.set(name,venueBed(ac,venue===HYDE_PARK))
+ if(venue===WESTFIELD)deck=deckSound(ac,fx,impulse??=deckImpulse(ac))
+}
 function city(time){
+ const [name,level,passing,cutoff]=ambience[venue]
+ const park=venue===HYDE_PARK
+ if(!bed){
+   if(park||deck){
+     bed=sound(name,0,1,0,fx,true,0,time%buffers.get(name).duration)
+     if(park)bed.level.setTargetAtTime(level,ac.currentTime,.11)
+   }else bed=sound(name,level,1,0,fx,true,0,venue===2?time%36:0)
+ }
+ deck?.update(listener,bed)
+ if(park&&time>=nextCall){
+   nextCall=time+9+Math.random()*10
+   phrase=(phrase+1+Math.floor(Math.random()*2))%3
+   if(settings.volume&&settings.effectsVolume){
+     const key='robin'+phrase
+     if(!buffers.has(key))buffers.set(key,birdsong(ac,phrase))
+     const pan=bearing([{x:-17,z:-21},{x:16,z:8},{x:-14,z:39}][phrase])
+     sound(key,.048,.94+.12*Math.random(),.72*pan)
+   }
+ }
  if(time<nextPass)return
  const train=venue===2
  nextPass=time+(train?36:20+Math.random()*13)
  if(!settings.volume||!settings.effectsVolume)return
  panSide*=-1
  const pan=panSide*Math.cos(angle)*.72||.01
- const node=sound(train?'rail':'passby',passing[venue],train?1:.94+Math.random()*.12,pan,fx,false,[930,7000,5400,3000,1600,4900][venue])
+ const rate=train?1:(deck?.76:.94)+Math.random()*.12
+ const node=sound(train?'rail':'passby',passing,rate,pan,deck?.input||fx,false,cutoff)
  if(node?.pan){
    node.pan.setValueAtTime(pan,ac.currentTime)
    node.pan.linearRampToValueAtTime(-pan,ac.currentTime+node.buffer.duration/node.playbackRate.value)
@@ -279,10 +313,10 @@ export function fireSound(a,slot=0){
  const v=volume*(key==='crack'?.69:slot===SAWN_OFF?.84:1)
  if(slot===2)sound('snap',.26,.86)
  if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
- const s=sound(key,v,pitch,pan,fx,false,close?0:14000/(1+.09*d))
+ const s=sound(key,v,pitch,pan,deck?.input||fx,false,close?0:14000/(1+.09*d))
  if(!s)return false
  // The tiled station has a longer echo than the arcade.
- if(venue!==1&&venue!==5&&d<18){
+ if(venue!==1&&venue!==5&&venue!==HYDE_PARK&&venue!==WESTFIELD&&d<18){
    const echo=ac.createDelay(.2)
    echo.delayTime.value=(venue===2?.129:.082)+d*.001
    const damp=ac.createGain()
@@ -296,10 +330,11 @@ export function breakSound(hit){
  const glass=hit.kind==='glass',cup=hit.kind==='cup',pot=hit.kind==='pot'
  const d=dist(hit.hit,listener)
  return !!sound(glass||cup||pot?'glass':'wood',(pot?.65:cup?.42:.72)/(1+d*.08),
-   (pot?.76:cup?1.64:hit.kind==='chair'?1.21:1)*(.93+Math.random()*.14),bearing(hit.hit)*.85)
+   (pot?.76:cup?1.64:hit.kind==='chair'?1.21:1)*(.93+Math.random()*.14),bearing(hit.hit)*.85,deck?.input||fx)
 }
 export function footsteps(run){
- return !!sound('step'+(++step%2),.12+run*.055,.97+run*.13+Math.random()*.1,step%2 ? .16 : -.16)
+ return !!sound('step'+(++step%2),.12+run*.055,.97+run*.13+Math.random()*.1,step%2 ? .16 : -.16,
+   deck?.input||fx,false,venue===HYDE_PARK?3400:0)
 }
 export function cancelReload(){
  if(active.has(reload))release(reload,.03)
@@ -337,8 +372,10 @@ export function stopAudio(roundEnd=false){
  breath=reaction=null;exertion=nextGrunt=0
  for(const node of active){
    if(node===tail)release(node,.95)
+   else if(node===bed&&(venue===HYDE_PARK||venue===WESTFIELD))release(node,.03)
    else{node.stop();active.delete(node)}
  }
+ deck?.stop();deck=null
  bed=speaking=exchange=null
  caption.hidden=true;syncAudio()
 }
@@ -346,6 +383,7 @@ export function beginAudio(team,map,continuing=false){
  stopAudio()
  actors=team;listener=team[0];venue=map;angle=0
  nextPass=map===2?8.5:6+Math.random()*5;panSide=1
+ if(map===HYDE_PARK){nextCall=1.8+Math.random()*2;phrase=Math.floor(Math.random()*3)}
  // Carry the cooldown and unused lines across rounds of the same match.
  const opening=4+Math.random()*1.8
  if(continuing)quiet=Math.max(quiet,opening)
@@ -354,6 +392,7 @@ export function beginAudio(team,map,continuing=false){
 }
 export function resumeAudio(){
  if(playing)return
+ prepareAmbience()
  playing=true
  next=(ac?.currentTime||0)+quiet
 }
@@ -410,7 +449,6 @@ export function mixMatch(yaw,time){
  angle=yaw
  if(!ac||!playing)return
  city(time)
- if(!bed)bed=sound(names[venue],[.054,.092,.18,.125,.078,.096][venue],1,0,fx,true,0,venue===2?time%36:0)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*teamSize].faction+'0'))return

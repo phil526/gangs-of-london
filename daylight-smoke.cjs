@@ -5,8 +5,10 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
 const modes=['day','evening','night']
 const views=[
  [0,2,24,1,4,0],[-3,2,22,1,4,0],[2,1.7,9,-3,1.8,-5],
- [-1,2,36,1,5,18],[2,2.1,41,0,6,21],[-5,2,38,0,8,8]
+ [-1,2,36,1,5,18],[2,2.1,41,0,6,21],[-5,2,38,0,8,8],
+ [0,1.6,16,-2.5,3,0],[-9,6.1,15,18,6,-1]
 ]
+const lowerDeck=[2,1.6,-24,-3,1.7,-8]
 const fixture=`
 window.preferences=()=>settings.timeOfDay
 window.advanceClock=()=>{
@@ -31,8 +33,9 @@ window.randomRound=(roll,continuing)=>{
  finally{delete window.timeRoll}
  return window.lightingState()
 }
-const referenceFrames=[]
-window.districtFrame=([x,y,z,tx,ty,tz],reset)=>{
+const framesByView=[[],[]]
+window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
+ const referenceFrames=framesByView[index]
  if(reset)referenceFrames.length=0
  $('hud').hidden=true
  for(const a of actors)a.char.a.visible=false
@@ -86,11 +89,15 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset)=>{
      await p.click('#timeOfDay [data-mode="'+mode+'"]')
      assert.equal(await selected(),mode)
    }
-   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','day','night','day','day'])
+   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','day','night','day','day','day','day'])
    await p.evaluate(()=>localStorage.setItem('gangs-of-london.station-lighting','evening'))
    await p.reload()
-   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','evening','night','day','day'])
-   const saved=['night','evening','random','day','evening','night']
+   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','evening','night','day','day','day','day'])
+   const previous=['night','evening','random','day','evening','night']
+   await p.evaluate(times=>localStorage.setItem('gangs-of-london.time-of-day',JSON.stringify(times)),previous)
+   await p.reload()
+   assert.deepEqual(await p.evaluate(()=>preferences()),[...previous,'day','day'])
+   const saved=[...previous,'night','evening']
    await p.click('#settings')
    assert.equal(await p.inputValue('#timeMap'),'3')
    for(const [map,mode] of saved.entries()){
@@ -100,7 +107,7 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset)=>{
    await p.click('#close')
    await p.reload()
    assert.deepEqual(await p.evaluate(()=>preferences()),saved)
-   console.log('Default times, migration from Camden Vale and six independent saved choices passed')
+   console.log('Default times, Camden Vale and six-stop save upgrades, and eight independent choices passed')
    await p.evaluate(()=>Promise.all([document.fonts.load('48px Han'),document.fonts.load('40px D')]))
    for(const [map,view] of views.entries()){
      await p.click('#play')
@@ -121,7 +128,7 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset)=>{
        await p.click('#close');await p.click('#continue')
        assert.deepEqual(await p.evaluate(()=>worldState()),state)
      }
-     const light=[]
+     const light=[],underground=[]
      for(const mode of modes){
        if(mode!=='day')await change(mode)
        assert.deepEqual(await p.evaluate(()=>lightingState()),expect(mode))
@@ -130,13 +137,21 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset)=>{
        light.push(luminance)
        assert.ok(luminance>12&&luminance<245,'Unusable exposure on map '+map+' at '+mode+' ('+luminance+')')
        assert.ok(differences.every(n=>n>3),'Indistinct WebGL lighting on map '+map+' at '+mode+' ('+differences+')')
+       if(map===7){
+         const lower=await p.evaluate(args=>districtFrame(...args),[lowerDeck,mode==='day',1])
+         if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/7-lower-'+mode+'.jpg',quality:92})
+         assert.ok(lower.luminance>25&&lower.luminance<220,'Unusable lower deck at '+mode+' ('+lower.luminance+')')
+         assert.ok(lower.differences.every(n=>n>3),'Indistinct lower deck lighting at '+mode+' ('+lower.differences+')')
+         underground.push(lower.luminance)
+       }
      }
      console.log('Map',map,'day / evening / night luminance',light.map(n=>n.toFixed(1)).join(' / '))
      assert.ok(light[0]>light[2]+5,'Expected night to be dimmer than day on map '+map)
-     if(map===2){
+     if(underground.length)console.log('Lower deck day / evening / night luminance',underground.map(n=>n.toFixed(1)).join(' / '))
+     if(map===2||map>=6){
        await change('day')
        const restored=await p.evaluate(v=>districtFrame(v,false),view)
-       assert.ok(restored.differences[0]<1,'Camden Vale daytime failed to return')
+       assert.ok(restored.differences[0]<1,'Daytime failed to return on map '+map)
      }
      await change('random')
      for(const [index,mode] of modes.entries()){
@@ -147,8 +162,8 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset)=>{
      assert.equal((await p.evaluate(()=>worldState())).id,state.id)
      await p.keyboard.press('p');await p.click('#quit')
    }
-   assert.deepEqual(await p.evaluate(()=>preferences()),Array(6).fill('random'))
+   assert.deepEqual(await p.evaluate(()=>preferences()),Array(views.length).fill('random'))
    assert.deepEqual(errors,[])
-   console.log('All 18 looks, live pause changes, cached stages, clock, scores, broken glass and Random round continuity passed')
+   console.log('All 24 looks, both decks, live pause changes, cached stages, clock, scores, broken glass and Random round continuity passed')
  }finally{await browser.close()}
 })()

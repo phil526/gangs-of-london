@@ -2,15 +2,16 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
 
 // Render the real mixer with no recordings loaded. The new cues should be
 // audible even before the first asynchronous MP3 decode has completed.
-async function stockAudio(p){
+async function offlineAudio(p){
  const bundle=await esbuild.build({stdin:{resolveDir:process.cwd(),contents:`
    export * from './src/audio.js'
    export * from './src/kit.js'
+   export * from './src/venues.js'
  `},bundle:true,globalName:'audio',write:false})
  await p.setContent('<div id="banter"></div><script type="application/json" id="samples">{}</script>')
  await p.addScriptTag({content:bundle.outputFiles[0].text})
  await p.evaluate(async()=>{
-   const rate=44100,ac=new OfflineAudioContext(2,rate*10,rate)
+   const rate=44100,ac=new OfflineAudioContext(2,rate*17,rate)
    const settings={volume:100,effectsVolume:100,voices:0,music:0}
    await audio.loadAudio(ac,settings)
    const player={faction:0,x:0,z:0},buffers=new Set(),events=[],checks=[]
@@ -48,14 +49,32 @@ async function stockAudio(p){
    })
    at(9,()=>audio.reloadSound(1,SAWN_OFF))
    at(9.25,()=>audio.stopAudio())
+   at(10,()=>{
+     if(buffers.size!==6)throw Error('Expected exactly six cached arcade cues')
+     audio.beginAudio([player],audio.HYDE_PARK)
+     audio.mixMatch(0,0)
+   })
+   at(11,()=>{settings.effectsVolume=0;audio.syncAudio()})
+   at(11.6,()=>{settings.effectsVolume=100;audio.syncAudio();audio.mixMatch(0,4)})
+   at(12.7,()=>audio.stopAudio())
+   at(13.1,()=>{audio.resumeAudio();audio.mixMatch(0,5)})
+   at(14,()=>{audio.beginAudio([player],audio.WESTFIELD);audio.mixMatch(0,0)})
+   at(15,()=>{player.y=4.5;audio.mixMatch(0,1)})
+   at(16,()=>{audio.fireSound(player,SKORPION)})
+   at(16.04,()=>audio.stopAudio())
    const [render]=await Promise.all([ac.startRendering(),...events])
-   if(buffers.size!==6)throw Error('Expected exactly six cached arcade cues')
-   const peak=(from,to)=>render.getChannelData(0).subarray(from*rate,to*rate).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
-   if(!(peak(0,10)<1))throw Error('Arcade cue clipped or produced invalid samples')
+   const samples=(from,to)=>render.getChannelData(0).subarray(from*rate,to*rate)
+   const peak=(from,to)=>samples(from,to).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
+   const power=(from,to)=>samples(from,to).reduce((m,x)=>m+x*x,0)/((to-from)*rate)
+   if(!(peak(0,17)<1))throw Error('Clipped or invalid audio samples')
    for(const [from,to,name] of checks)if(peak(from,to)<.015)throw Error('Silent cue '+name)
    if(peak(8.05,8.9)>.0001||peak(9.4,10)>.0001)throw Error('Interrupted reload continued playing')
+   if(peak(10.5,11)<.015||peak(13.5,14)<.015)throw Error('Park ambience missing before or after pause')
+   if(peak(11.45,11.59)>.0001||peak(12.8,13.1)>.0001||peak(16.2,17)>.0001)throw Error('Ambience or echo leaked during mute or pause')
+   const lower=power(14.5,15),roof=power(15.5,16)
+   if(!(lower>roof*1.5&&roof>.00001))throw Error('Car park ambience did not follow elevation')
  })
- console.log('Six arcade cues, playback rates, mute, reload cancellation and pause verified')
+ console.log('Six arcade cues, park and deck ambience, playback rates, mute, reload cancellation and pause verified')
 }
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
@@ -65,7 +84,7 @@ async function stockAudio(p){
  const errs=[]
  p.on('pageerror',e=>{errs.push(e.message);console.log(e.message)})
  p.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,100))})
- await stockAudio(p)
+ await offlineAudio(p)
  await p.addInitScript(()=>{
  // This suite exercises every sound. The gameplay suite earns these slots.
  localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:0,
@@ -169,17 +188,19 @@ async function stockAudio(p){
    console.log('Sprint heartbeat verified on map '+venue)
    await p.click('#quit');await p.waitForSelector('#home')
  }
- await p.click('#play')
- await p.locator('.team').nth(0).click();await p.locator('.team').nth(1).click()
- await p.locator('.venues button').nth(4).click()
- await p.getByRole('button',{name:'DEFEND',exact:true}).click()
- await p.evaluate(()=>window.sources.length=0)
- await p.click('#depart')
- await p.waitForSelector('#objective:has-text("DEFEND THE STASH")')
- await p.waitForFunction(()=>window.sources.some(a=>a.loop))
- await p.keyboard.press('p')
- await p.click('#quit');await p.waitForSelector('#home')
- console.log('Grahame Rise defence, ambience and pause verified')
+ for(const [map,seconds] of [['GRAHAME RISE',9.75],['HYDE PARK',19],['WESTFIELD CAR PARK',17]]){
+   await p.click('#play')
+   await p.locator('.team').nth(0).click();await p.locator('.team').nth(1).click()
+   await p.getByRole('button',{name:map,exact:true}).click()
+   await p.getByRole('button',{name:'DEFEND',exact:true}).click()
+   await p.evaluate(()=>window.sources.length=0)
+   await p.click('#depart')
+   await p.waitForSelector('#objective:has-text("DEFEND THE STASH")')
+   await p.waitForFunction(len=>window.sources.some(a=>a.loop&&Math.abs(a.len-len)<.1),seconds)
+   await p.keyboard.press('p')
+   await p.click('#quit');await p.waitForSelector('#home')
+   console.log(map+' defence, ambience and pause verified')
+ }
  await p.click('#play')
  await p.locator('.team').nth(0).click();await p.locator('.team').nth(1).click()
  await p.getByRole('button',{name:'TRAFALGAR SQUARE',exact:true}).click()

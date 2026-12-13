@@ -2,6 +2,8 @@ import {streetLights} from './streetlights.js'
 import {addRelief,reflectiveFloor} from './materials.js'
 import {shadowDrift} from './sky.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
+import {HYDE_PARK,WESTFIELD} from './venues.js'
+import {DECK,isRamp} from './decks.js'
 import * as T from 'three'
 
 // Keep depth for the architecture and actors. The foreground has its own
@@ -229,8 +231,10 @@ export function actorShadow(root){
  root.add(mesh)
  const v=new T.Vector3()
  return (char,outdoors,dead,upper,phase=0)=>{
-   mesh.visible=!upper
-   if(upper)return
+   // Westfield's flat roof receives shadows. Keep the planar projection
+   // off the sloping ramps and the arcade's open gallery edges.
+   mesh.visible=!upper||outdoors&&!isRamp(root.position.x,root.position.z)
+   if(!mesh.visible)return
    const yaw=root.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw)
    const [x,z]=shadowDrift(!outdoors,phase)
    const X=(x*c-z*s)*root.scale.y/root.scale.x,Z=(x*s+z*c)*root.scale.y/root.scale.z
@@ -255,13 +259,76 @@ export function actorShadow(root){
  }
 }
 
+// Park lanterns warm the gravel paths and the underside of the canopy.
+// The lawn stays matte, even at grazing angles.
+const parkLighting=`
+ if(localHour>.5){
+   vec3 pool=texture2D(poolMap,.5+districtPos.xz/${contactUV}).rgb;
+   float lamp=(localHour>1.5?1.:.47)*(1.-smoothstep(2.6,7.5,relativeHeight));
+   float incidence=.6+.4*max(0.,surface.y);
+   outgoingLight+=pool*lamp*incidence*(.42+.58*groundAO)*(.19+outgoingLight*.85);
+ }
+`
+
+// The ramps are open to the sky. Use the same rise and run as the playable
+// surface. Above the ceiling the pillars and cars have their own contact map.
+const deckSurface=`
+ vec2 bay=abs(districtPos.xz);
+ bool ramp=bay.x>11.&&bay.x<17.&&bay.y>=18.&&bay.y<40.;
+ bool rooftop=districtPos.y>=${DECK}-.06&&bay.y<40.;
+ if(ramp)relativeHeight-=${DECK}*(40.-bay.y)/22.;
+ else if(rooftop)relativeHeight-=${DECK};
+ if(rooftop||ramp)groundAO=texture2D(upperContact,.5+districtPos.xz/${contactUV}).r;
+`
+const deckLighting=`
+ vec2 floorUV=.5+districtPos.xz/${contactUV};
+ float cover=(1.-smoothstep(4.18,${DECK},districtPos.y))*(1.-smoothstep(38.5,40.,bay.y));
+ if(ramp)cover=0.;
+ float incidence=.52+.48*max(0.,surface.y);
+ vec3 fluorescent=texture2D(tubeMap,floorUV).rgb;
+ // Cool indirect light stays on all day, even under the central slab.
+ vec3 bounced=vec3(.105,.146,.185)+fluorescent*incidence;
+ float occlusion=.36+.64*groundAO;
+ float spill=ramp?.74*(1.-smoothstep(.74,2.1,relativeHeight)):cover;
+ outgoingLight+=bounced*(.17+.67*outgoingLight)*spill*occlusion;
+ if(localHour>.5){
+   float intensity=(localHour>1.5?1.:.46)*(1.-smoothstep(2.,7.,relativeHeight));
+   vec3 lamps=texture2D(poolMap,floorUV).rgb;
+   outgoingLight+=lamps*intensity*incidence*(1.-cover)*occlusion*(.19+.74*outgoingLight);
+ }
+ if(abs(relativeHeight)<.045&&surface.y>.9){
+   vec3 grit=texture2D(wear,districtPos.xz*vec2(.17,.32)).rgb;
+   float finish=.27+.73*smoothstep(.19,.78,grit.r*.7+grit.b*.3);
+   float fresnel=pow(1.-abs(sight.y),3.);
+   if(cover>0.){
+     // Project a reflected view ray onto the light fittings. Smear the
+     // reflection in worn concrete instead of drawing a second sharp lamp.
+     vec2 hit=districtPos.xz-sight.xz*(3.65/max(.12,sight.y))+.58*(grit.gb-.5);
+     vec3 glare=texture2D(tubeMap,.5+hit/${contactUV}).rgb;
+     outgoingLight+=glare*glare*finish*(.12+.36*fresnel)*groundAO*cover;
+   }else{
+     float glint=pow(max(0.,dot(reflect(-sight,surface),keyDirection)),23.);
+     vec3 tint=localHour<.5?vec3(.52,.62,.71):localHour<1.5?vec3(.82,.28,.09):vec3(.11,.17,.26);
+     outgoingLight+=tint*finish*(glint*.49+fresnel*.059)*groundAO;
+   }
+ }
+`
+
 // Apply short-lived light to the baked architecture and paving. Preserve
 // the existing sunlight, lantern and reflection shaders on each material.
 // Camden Vale shades its curved tiles directly in stationLighting.
 export function districtLighting(stage,lights,venue,walls){
- const pools=streetLights(stage)
+ const carPark=venue===WESTFIELD,park=venue===HYDE_PARK
+ const lamps=stage.userData.fixtures??[]
+ const tubes=carPark&&streetLights(stage,lamps.filter(l=>l.y<DECK))
+ const pools=streetLights(stage,carPark?lamps.filter(l=>l.y>=DECK):lamps)
  if(pools)stage.userData.lampHalos=pools.lights
- const contact=contacts(walls)
+ const contact=contacts(carPark?walls.filter(w=>w.deck!==1):walls)
+ const upperContact=carPark&&contacts(walls.filter(w=>w.deck!==0))
+ // contacts() draws positive Z down the canvas. Match the orientation
+ // of the light pools, which have positive Z at high V.
+ if(park||carPark)contact.flipY=false
+ if(carPark)upperContact.flipY=false
  const materials=new Set(),floors=new Set()
  stage.traverse(o=>{
    if(!o.isMesh||o.isInstancedMesh||!o.material.isMeshBasicMaterial)return
@@ -273,11 +340,16 @@ export function districtLighting(stage,lights,venue,walls){
    mat.customProgramCacheKey=()=>key+'-district-'+venue+'-'+(mat.map?.name||'')+'-'+floors.has(mat)
    mat.onBeforeCompile=shader=>{
      original(shader)
-     if(pools){
-       shader.uniforms.poolMap={value:pools.map}
+     if(pools||carPark){
+       shader.uniforms.poolMap={value:pools?.map??null}
        shader.uniforms.localHour=stage.userData.timeOfDay
        shader.uniforms.keyDirection=stage.userData.architecture.lightDir
        shader.fragmentShader='uniform sampler2D poolMap; uniform float localHour; uniform vec3 keyDirection;\n'+shader.fragmentShader
+     }
+     if(carPark){
+       shader.uniforms.upperContact={value:upperContact}
+       shader.uniforms.tubeMap={value:tubes?.map??null}
+       shader.fragmentShader='uniform sampler2D tubeMap,upperContact;\n'+shader.fragmentShader
      }
      shader.uniforms.contact={value:contact}
      shader.uniforms.wear={value:wearMap()}
@@ -290,11 +362,15 @@ export function districtLighting(stage,lights,venue,walls){
        vec3 sight=normalize(cameraPosition-districtPos);
        float groundAO=texture2D(contact,.5+districtPos.xz/${contactUV}).r;
        float relativeHeight=districtPos.y;
+       ${carPark?deckSurface:''}
        ${venue===4?`
          float court=abs(districtPos.z);
          relativeHeight-=.4*(clamp(22.-court,0.,5.)+clamp(15.-court,0.,5.));
        `:''}
-       outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,relativeHeight,groundAO);
+       ${park&&mat.map?.name==='park grass'?`
+         vec2 grassWear=texture2D(wear,districtPos.xz*.17).rg;
+         outgoingLight*=groundAO*(.82+.26*grassWear.r+.12*grassWear.g);
+       `:'outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,relativeHeight,groundAO);'}
        ${venue===1||venue===4||venue===5?`
          // Break up painted road stripes and catch light on the raised aggregate.
          if(relativeHeight>=0.&&relativeHeight<.037&&surface.y>.9){
@@ -302,7 +378,7 @@ export function districtLighting(stage,lights,venue,walls){
            if(relativeHeight>.006)outgoingLight*=.3+.62*smoothstep(.27,.59,grit.r*.56+grit.g*.44);
            outgoingLight*=.71+.49*texture2D(wear,districtPos.xz*.068).r;
          }`:''}
-       ${!pools?'':`
+       ${carPark?deckLighting:!pools?'':park?parkLighting:`
        // Warm pools of shop light break up the cool ambient shadows.
        float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':venue===5?'23.8':'7.5'});
        float lamp=exp(-.54*front-.61*abs(districtPos.y-2.65));
