@@ -21,7 +21,7 @@ export function atmosphere(scene,outdoors){
    beacons.push({lamp,wash,j})
  }
  const seed=[]
- for(let i=0;i<480;i++)seed.push((Math.random()-.5)*29,Math.random()*10,Math.random()*77-38)
+ for(let i=0;i<620;i++)seed.push((Math.random()-.5)*29,Math.random()*10,Math.random()*109-54.5)
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(seed,3))
  const motes=new T.Points(geo,new T.PointsMaterial({map:pulse,transparent:true,depthWrite:false,size:.056,color:0xfff1c4,opacity:.74,blending:T.AdditiveBlending}))

@@ -1,3 +1,4 @@
+import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
 import * as T from 'three'
 import {box,paint,pi} from './world.js'
 
@@ -195,22 +196,18 @@ export function stationArt(){
 // The ceiling strips are regularly spaced. Sample the closest fixture and
 // its reflection in the floor instead of rendering dozens of dynamic lights.
 export function stationLighting(root,walls,lights){
- const shade=paint(384,1024,c=>{
-   c.fillStyle='white';c.fillRect(0,0,384,1024)
-   c.fillStyle='#333';c.shadowColor='#111';c.shadowBlur=15
-   for(const {x,z,w,d} of walls)c.fillRect(192+(x-w/2)*12.8,512+(z-d/2)*12.8,w*12.8,d*12.8)
- })
- shade.colorSpace=T.NoColorSpace
+ const shade=contacts(walls)
  for(const o of root.children){
    if(!o.isMesh||!o.material.vertexColors)continue
    const m=o.material,type=m.map?.name
    m.side=T.DoubleSide
    m.onBeforeCompile=shader=>{
      shader.uniforms.contact={value:shade}
+     shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
      shader.uniforms.impactGlow={value:lights.impact}
      shader.vertexShader='varying vec3 room;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n room=position;')
-     shader.fragmentShader='varying vec3 room; uniform sampler2D contact; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     shader.fragmentShader=finishGLSL+'varying vec3 room; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
        float z=abs(room.z);
        float base=.375*(clamp(z-11.,0.,6.)+clamp(z-19.,0.,6.));
        float h=room.y-base;
@@ -228,12 +225,13 @@ export function stationLighting(root,walls,lights){
        float centre=clamp(floor(flight/3.),0.,1.)*3.+1.5;
        float axial=(z>17.&&z<19.)?z-18.:flight-centre;
        vec2 cell=stairs?vec2(lane,sign(room.z)*axial):mod(room.xz+vec2(3.,0.),6.)-3.;
-       float well=exp(-dot(cell,cell)*(stairs?.235:.31));
-       float ao=texture2D(contact,vec2(.5)+room.xz/vec2(30.,-80.)).r;
-       float grime=.5+.25*sin(room.x*7.+room.z*4.)+.25*sin(room.z*9.-room.x*8.);
+       vec2 litArea=stairs?cell:cell*vec2(.65,1.);
+       float well=exp(-dot(litArea,litArea)*(stairs?.235:.262));
+       float ao=texture2D(contact,vec2(.5)+room.xz/${contactUV}).r;
+       float grime=texture2D(wear,room.xz*.27+vec2(.0,h*.18)).r;
        float entrance=exp(-.54*min(abs(z-11.),abs(z-25.)));
        float landing=exp(-1.35*abs(z-18.));
-       float pool=stairs?.123+.11*well+.20*entrance+.064*landing:.23+.89*well;
+       float pool=stairs?.134+.133*well+.20*entrance+.064*landing:.21+.81*well;
        float lampHeight=stairs?4.34:4.66;
        float gap=abs(h-lampHeight);
        float strip=stairs?abs(cell.x):abs(cell.y);
@@ -253,8 +251,10 @@ export function stationLighting(root,walls,lights){
        ambient+=vec3(1.,.91,.75)*wallLamp*corridor;
        float kiosk=exp(-.57*pow(abs(abs(room.x)-11.8),2.)-.9*abs(h-3.36));
        if(z>26.&&z<39.)ambient+=vec3(.02,1.07,1.)*kiosk;
-       float shade=mix(.13+.87*ao,1.,smoothstep(0.,1.75,h));
-       diffuseColor.rgb*=ambient*shade;
+       float counter=exp(-.55*abs(abs(room.x)-7.)-.75*abs(z-44.)-.48*abs(h-2.45));
+       ambient+=vec3(.52,1.24,1.03)*counter;
+       diffuseColor.rgb=finishMaterial(diffuseColor.rgb*ambient,room,N,V,h,ao);
+       diffuseColor.rgb*=mix(.43+.57*ao,1.,smoothstep(.0,1.7,h));
        ${type==='tile'?`
          // A shallow bevel and streaks of worn glaze break up reflections.
          vec2 tiles=uv*vec2(8.,16.)/2.7;
@@ -269,6 +269,9 @@ export function stationLighting(root,walls,lights){
          ray+=lineAxis*clamp(dot(reflected*length(ray)-ray,lineAxis),-1.32,1.32);
          float glint=max(0.,dot(reflected,normalize(ray)));
          float polish=pow(glint,92.)*.69+pow(glint,13.)*.128;
+         // Glazed edges and dirt held in the recessed grout.
+         float lip=dot(bevel,vec2(.065,.17));
+         diffuseColor.rgb*=1.+lip-.176*max(abs(bevel.x),abs(bevel.y));
          // Pick up the light from the landing on the lips of the tiles.
          if(stairs){
            vec3 end=normalize(vec3(-lane,3.2-h,sign(room.z)*((z<18.?11.:25.)-z)));
@@ -280,10 +283,11 @@ export function stationLighting(root,walls,lights){
        ${type==='stone'?`
          float speckle=texture2D(map,room.xz/1.74).r;
          vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.15,.62)*(grime+speckle*3.);
-         diffuseColor.rgb*=.68;
+         diffuseColor.rgb*=.96;
          vec2 off=abs(mod(refl+vec2(3.,0.),6.)-3.);
-         float streak=exp(-max(0.,off.x-1.56)*1.7-off.y*off.y*.82);
-         diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.147-V.y*.12)*ao*grime*(stairs?.04:1.);
+         float streak=exp(-max(0.,off.x-1.56)*2.24-off.y*off.y*2.1);
+         streak*=1.-smoothstep(6.,24.,length(refl-room.xz));
+         diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.215-V.y*.154)*ao*(grime+.14)*(stairs?.04:1.);
          if(z>26.)diffuseColor.rgb+=vec3(.003,.069,.059)*exp(-.52*abs(abs(refl.x)-11.))*ao;
        `:''}
        // Inlaid diamond band on the sloping walls.

@@ -25,7 +25,7 @@ export function bakeStage(stage){
       color.setXYZ(j,color.getX(j)*(c.r+sun.color.r*direct),color.getY(j)*(c.g+sun.color.g*direct),color.getZ(j)*(c.b+sun.color.b*direct))
       x+=position.getX(j);z+=position.getZ(j)
     }
-    const key=(g.attributes.small?.getX(i)?1000:0)+(position.count<14000?0:Math.floor((z/3+40)/13.5)*8+Math.floor((x/3+20)/14))
+    const key=(g.attributes.small?.getX(i)?1000:0)+(position.count<14000?0:Math.floor((z/3+56)/13.5)*8+Math.floor((x/3+20)/14))
     if(!tiles.has(key))tiles.set(key,[])
     tiles.get(key).push(i,i+1,i+2)
   }

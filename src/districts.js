@@ -1,3 +1,4 @@
+import {halfLength} from './bounds.js'
 import {fragile,glazing} from './breakables.js'
 import {display} from './ambience.js'
 import * as T from 'three'
@@ -31,7 +32,7 @@ function stall(root,x,z,n,indoor){
  solid(x,z,4.12,2.72,indoor?1.16:1.53)
 }
 function station(p,indoor){
- let z=-39.76
+ const z=.24-halfLength
  // Station frontage with a glazed fanlight and a tiled base.
  box(p,0,4,z,17,8,.46,indoor?iron:0x733f32)
  for(let n=-2;n<=2;n++){
@@ -98,6 +99,9 @@ function station(p,indoor){
  c.fillStyle='#091523';c.fillRect(0,0,w,h);c.fillStyle='#ffb747';c.font='bold 36px monospace'
  ;['18:10  VICTORIA      2 MIN','18:17  OXFORD CIRCUS 9 MIN','18:21  EUSTON       13 MIN'].forEach((s,i)=>c.fillText(s,44,60+68*i))})
  const m=new T.Mesh(new T.PlaneGeometry(4.1,1.37),new T.MeshBasicMaterial({map:board}));m.position.set(0,2.94,-31.84);p.add(m)
+ const reverse=m.clone()
+ reverse.position.z=-32.16;reverse.rotation.y=pi;p.add(reverse)
+ for(const h of [2.236,3.644])box(p,0,h,-32,4.27,.057,.36,brass)
  for(let s of [-1,1]){
    cyl(p,s*1.94,1.32,-32,.099,2.69,.099,iron)
    solid(s*1.94,-32,.18,.18,4)

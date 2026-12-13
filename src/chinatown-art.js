@@ -1,3 +1,4 @@
+import {fullLength,halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,paint,pi,group} from './world.js'
 
@@ -205,26 +206,26 @@ export function lanterns(stage,anchors){
  return step
 }
 export function streetFloor(stage,walls){
- const map=paint(1536,3840,(c,w,h)=>{
+ const map=paint(1152,36*fullLength,(c,w,h)=>{
    c.fillStyle='#171a2a';c.fillRect(0,0,w,h)
    for(let y=0;y<h;y+=16)for(let x=-(y%32?16:0);x<w;x+=32){
-     const light=Math.random()*7+(Math.abs(x-768)>207?29:24)
+     const light=Math.random()*7+(Math.abs(x-576)>155?29:24)
      c.fillStyle='hsl(224,18%,'+light+'%)';c.fillRect(x,y,31,15)
      c.fillStyle='#c0caec26';c.fillRect(x,y,31,1)
    }
-   c.translate(w/2,h/2);c.scale(48,48)
+   c.translate(w/2,h/2);c.scale(36,36)
    for(const s of [-1,1]){
-     for(let z=-40;z<40;z++){
+     for(let z=-halfLength;z<halfLength;z++){
        c.fillStyle='#777382';c.fillRect(s*4.23,z,.27,.978)
        c.fillStyle='#222539';c.fillRect(s*4.23,z,.045,.994)
      }
-     for(let z=-36;z<=36;z+=8){
+     for(let z=-52;z<=52;z+=8){
        c.fillStyle='#141729';c.fillRect(s*4.23,z,.275,.48)
        for(let n=0;n<9;n++){c.fillStyle='#66656f';c.fillRect(s*4.23,z+n*.054,.275,.021)}
      }
    }
    c.globalCompositeOperation='lighter'
-   for(let z=-37;z<=39;z+=6.55)for(const x of [-13,-6,0,6,13]){
+   for(let z=-50;z<=54;z+=6.55)for(const x of [-13,-6,0,6,13]){
      const glow=c.createRadialGradient(x,z,0,x,z,5.5)
      glow.addColorStop(0,Math.abs(x)>10?'#264870b0':x===0?'#ef501541':Math.sin(z*x)>0?'#ff74286e':'#107fa576')
      glow.addColorStop(1,'#00000000')
@@ -238,13 +239,13 @@ export function streetFloor(stage,walls){
  const mat=new T.MeshBasicMaterial({map,transparent:true,opacity:.84})
  mat.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-     vec2 p=vMapUv*vec2(32.,80.);
+     vec2 p=vMapUv*vec2(32.,112.);
      float grain=fract(8231.45*sin(dot(floor(p*57.),vec2(.34,5.12))));
      float puddle=sin(p.x*4.4+sin(p.y*5.))+sin(p.y*3.6+p.x)+.63*sin(p.x*7.85-p.y*6.6);
      diffuseColor.a=.96-(.18+.19*grain)*smoothstep(-1.1,.95,puddle+grain*.44);
      #include <opaque_fragment>`)
  }
- const floor=new T.Mesh(new T.PlaneGeometry(32,80),mat)
+ const floor=new T.Mesh(new T.PlaneGeometry(32,fullLength),mat)
  floor.name="wet paving";floor.rotation.x=-pi/2;floor.renderOrder=-3
  stage.add(floor)
 }

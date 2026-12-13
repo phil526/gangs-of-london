@@ -1,3 +1,5 @@
+import {stationBays} from './quarters.js'
+import {halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,round,group,batch,blockers,pi,paint} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
@@ -14,7 +16,7 @@ const breaks=[-25,-19,-17,-11,11,17,19,25]
 export function tubeLimit(x,z,y,dx,dz,dy){
  let nearest=95
  for(let i=0;i<=breaks.length;i++){
-   const a=breaks[i-1]??-40,b=breaks[i]??40
+   const a=breaks[i-1]??-halfLength,b=breaks[i]??halfLength
    const slope=(tubeHeight(b)-tubeHeight(a))/(b-a)
    // Clip high sight lines where the sloping vault meets a landing.
    if(dz&&i>0){
@@ -214,15 +216,16 @@ export function tube(stage,lights){
  }
  function hall(s){
    const p=at(root,0,rise,0,s>0?0:pi)
-   floor(p,0,0,32.5,30,15)
-   box(p,0,5.18,32.5,30,.22,15,ceiling)
-   wall(p,0,2.58,40,30,5.16,pi);trim(p,0,0,39.98,30)
-   block(0,s*40,30,.15)
+   const depth=halfLength-25,mid=25+depth/2
+   floor(p,0,0,mid,30,depth)
+   box(p,0,5.18,mid,30,.22,depth,ceiling)
+   wall(p,0,2.58,halfLength,30,5.16,pi);trim(p,0,0,halfLength-.02,30)
+   block(0,s*halfLength,30,.15)
    for(let i=-5;i<=5;i++){
      const x=i*2.5
-     if(Math.abs(i)===4)roundel(at(p,x,0,39.94,pi),0,1.96,0,2.25)
+     if(Math.abs(i)===4)roundel(at(p,x,0,halfLength-.06,pi),0,1.96,0,2.25)
      else if(!i){
-       const m=at(p,x,0,39.915,pi)
+       const m=at(p,x,0,halfLength-.085,pi)
        box(m,0,1.52,0,2.258,3.04,.142,iron)
        for(const k of sides){
          box(m,k*.52,1.41,.08,1.012,2.82,.071,0x394957)
@@ -231,11 +234,11 @@ export function tube(stage,lights){
        }
        panel(m,0,3.34,.05,1.64,.405,'↑    Way out','#096b52','white')
        art.clock(m,0,4.21,.071)
-     }else poster(p,x,1.86,39.91,pi,(i+8)%4,1.65)
+     }else poster(p,x,1.86,halfLength-.09,pi,(i+8)%4,1.65)
    }
    for(const k of sides){
-     wall(p,15*k,2.58,32.5,15,5.16,-k*pi/2);trim(p,15*k,0,32.5,15,pi/2)
-     block(15*k,32.5*s,.15,15)
+     wall(p,15*k,2.58,mid,depth,5.16,-k*pi/2);trim(p,15*k,0,mid,depth,pi/2)
+     block(15*k,mid*s,.15,depth)
      ticketBank(k*13.73,s)
      column(k*6,33*s,rise)
      for(const x of [1.31,3.94,6.57,9.2]){
@@ -260,8 +263,8 @@ export function tube(stage,lights){
        poster(p,X+k*.79,1.84,25.095,0,((x+10)/10+(k>0?1:2))%4,1.23)
      }
    }
-   for(let x=-12;x<=12;x+=6)for(let z=27;z<=39;z+=6)light(p,x,4.78,z,3.9,pi/2)
-   for(let z=28;z<=38;z+=5)box(p,0,4.97,z,30,.23,.38,iron)
+   for(let x=-12;x<=12;x+=6)for(let z=27;z<halfLength;z+=6)light(p,x,4.78,z,3.9,pi/2)
+   for(let z=28;z<halfLength;z+=5)box(p,0,4.97,z,30,.23,.38,iron)
  }
  function platform(){
    floor(root,0,0,0,30,22)
@@ -343,6 +346,7 @@ export function tube(stage,lights){
    hall(s)
  }
  platform()
+ stationBays(root,art,rise)
  collectProps(stage,root)
  batch(root,true)
  stationLighting(root,blockers,lights)

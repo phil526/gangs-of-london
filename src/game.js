@@ -1,3 +1,4 @@
+import {halfLength,fullLength,gridZ,gridWidth,gridCells,openingZ} from './bounds.js'
 import {loadAudio,syncAudio,beginAudio,fireSound,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
@@ -50,7 +51,7 @@ function pop(vol){
  s.connect(f).connect(g).connect(ac.destination);s.start();tone(165,39,.17,vol*.67)
 }
 function free(x,z){
- return Math.abs(x)<14.75&&Math.abs(z)<39.35&&!blockers.some(b=>!b.gone&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
+ return Math.abs(x)<14.75&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
 }
 function ground(z){return active===2?tubeHeight(z):0}
 function shift(a,dx,dz,dt=0){
@@ -93,7 +94,7 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false){
 }
 // Reuse the queue for all agents. Choose the furthest clear point on the
 // short route so diagonal movement does not alternate between grid axes.
-const previous=new Int16Array(29*79),queue=new Int16Array(29*79)
+const previous=new Int16Array(gridCells),queue=new Int16Array(gridCells)
 function clearWalk(a,b){
  const dx=b.x-a.x,dz=b.z-a.z
  for(const o of blockers){
@@ -106,7 +107,7 @@ function clearWalk(a,b){
 }
 function path(a,target){
  if(clearWalk(a,target))return target
- const index=p=>Math.round(clamp(p.z,-39,39))*29+Math.round(clamp(p.x,-14,14))+1145
+ const index=p=>(Math.round(clamp(p.z,-gridZ,gridZ))+gridZ)*gridWidth+Math.round(clamp(p.x,-14,14))+14
  const from=index(a)
  let to=index(target)
  if(!grid[to].open&&grid[to].edges.length)to=grid[to].edges[0]
@@ -173,10 +174,10 @@ function actorBadge(a){
 function spawn(a){
  resetCover(a);resetPose(a)
  const sign=a.team?-1:1
- Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?30.15:34.8)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,stun:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
+ Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,stun:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
  if(time>0){
  const places=[]
- for(const z of [18.9,26.9,34.7])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
+ for(const z of [18.9,26.9,34.7,42.5,openingZ])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
    if(!free(x,z*sign))continue
    const p={x,z:z*sign}
    let safe=16,space=4
@@ -196,7 +197,7 @@ function spawn(a){
    a.flank=true
    a.waypoint={x:sign*stairX,z:sign*12.8}
  }
- a.roaming=a!==player;a.limit=time+6.5
+ a.roaming=a!==player;a.limit=time+(time===0?9:6.5)
  if(a.n===0&&a!==player&&time===0)a.x=a.waypoint.x
  a.y=ground(a.z)
  a.char.lod(4);a.char.legs.forEach((leg,i)=>{leg.rotation.set(-.12,0,(i?1:-1)*.12);a.char.knees[i].rotation.x=.28});a.char.p.position.y=.89;a.char.a.rotation.set(0,a.team?0:pi,0);a.char.p.rotation.set(0,0,0)
@@ -226,7 +227,7 @@ function setMap(index){
    bakeStage(stage)
    if(index<2)sunlight(renderer,stage,!index)
    stage.userData.afterBake?.()
-   if(index!==2)districtLighting(stage,effects.lights,index)
+   if(index!==2)districtLighting(stage,effects.lights,index,blockers)
    const destructibles=breakables(stage)
    maps[index]={stage,destructibles,walls:[...blockers]}
  }else blockers.push(...maps[index].walls)
@@ -239,8 +240,8 @@ function setMap(index){
 }
 function navigation(){
  grid=[]
- for(let z=-39;z<=39;z++)for(let x=-14;x<=14;x++)grid.push({x,z,edges:[],open:free(x,z)})
- grid.forEach((p,i)=>{for(let j of [i-1,i+1,i-29,i+29])if(grid[j]?.open&&Math.abs(grid[j].x-p.x)<2)p.edges.push(j)})
+ for(let z=-gridZ;z<=gridZ;z++)for(let x=-14;x<=14;x++)grid.push({x,z,edges:[],open:free(x,z)})
+ grid.forEach((p,i)=>{for(let j of [i-1,i+1,i-gridWidth,i+gridWidth])if(grid[j]?.open&&Math.abs(grid[j].x-p.x)<2)p.edges.push(j)})
 
  coverWorld={spots:shelterPoints(blockers.filter(b=>!b.gone),free,ground),actors,clearWalk,sight,eye:eyeHeight}
 }
@@ -381,7 +382,7 @@ function brew(dt){
  if(mug.visible){
  const p=mug.position
  mug.rotation.z+=dt*6;velocity.y-=14*dt;p.addScaledVector(velocity,dt)
- if((!active&&p.y<4.98&&p.y>4.1&&Math.abs(p.x)<7.5&&Math.abs(p.z)<1.95)||p.y<ground(p.z)+.18||Math.abs(p.x)>15||Math.abs(p.z)>39.45||blockers.some(b=>!b.gone&&p.y<b.h+.15&&Math.abs(p.x-b.x)<b.w*.5+.14&&Math.abs(p.z-b.z)<b.d*.5+.14)||actors.some(a=>a.team!==player.team&&!a.dead&&dist(a,p)<.73&&Math.abs(p.y-a.y-1+.27*a.duck)<1-.27*a.duck)){
+ if((!active&&p.y<4.98&&p.y>4.1&&Math.abs(p.x)<7.5&&Math.abs(p.z)<1.95)||p.y<ground(p.z)+.18||Math.abs(p.x)>15||Math.abs(p.z)>halfLength-.55||blockers.some(b=>!b.gone&&p.y<b.h+.15&&Math.abs(p.x-b.x)<b.w*.5+.14&&Math.abs(p.z-b.z)<b.d*.5+.14)||actors.some(a=>a.team!==player.team&&!a.dead&&dist(a,p)<.73&&Math.abs(p.y-a.y-1+.27*a.duck)<1-.27*a.duck)){
  mug.visible=false;p.y=Math.max(p.y,.15)
  tone(1350,240,.21,.29);pop(.24)
  for(let a of actors)if(a.team!==player.team&&!a.dead&&Math.hypot(dist(a,p),p.y-a.y-.8)<4.7&&a.guard<=0){
@@ -680,11 +681,11 @@ function updateHud(){
 function drawRadar(){
  map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(7,7);map.rotate(yaw);map.translate(-player.x,-player.z)
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
- map.fillRect(-15,-40,30,80);map.strokeRect(-15,-40,30,80)
+ map.fillRect(-15,-halfLength,30,fullLength);map.strokeRect(-15,-halfLength,30,fullLength)
  map.strokeStyle='#dbd7eb72'
- if(active<2)for(let i=0;i<10;i++)for(let s of [-1,1]){
-   map.strokeRect(s*15,-40+i*8,s*(i%2?5:7),8)
-   if(i<4)map.strokeRect(-15+i*7.5,s*40,7.5,s*(i%2?5:6))
+ if(active<2)for(let i=0;i<fullLength/8;i++)for(let s of [-1,1]){
+   map.strokeRect(s*15,-halfLength+i*8,s*(i%2?5:7),8)
+   if(i<4)map.strokeRect(-15+i*7.5,s*halfLength,7.5,s*(i%2?5:6))
  }
  map.strokeStyle='#fff6edc4';map.fillStyle='#f6f0ff26'
  for(let b of blockers){
@@ -692,13 +693,14 @@ function drawRadar(){
  map.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);map.strokeRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)}
  map.setLineDash([.4,.86]);map.strokeStyle='#fef4d54d'
  if(active===2){map.strokeStyle='#ffcd32';map.strokeRect(-14.3,-11,.1,22)}
- else if(active<2)for(let s of [-1,1])map.strokeRect(s*6,-40,s*.2,80)
+ else if(active<2)for(let s of [-1,1])map.strokeRect(s*6,-halfLength,s*.2,fullLength)
  map.setLineDash([])
  for(let a of actors)if(!a.dead&&a!==player){
  map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
- map.font='bold 17px B';map.fillText(active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
+ map.font='bold 17px B';map.fillText(Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.

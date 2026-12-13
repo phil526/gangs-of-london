@@ -1,3 +1,5 @@
+import {lanternCourts} from './quarters.js'
+import {fullLength,halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,orb,group,batch,blockers,paint,pi,sign} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
@@ -208,7 +210,9 @@ export function chinatown(stage){
      const x=k*1.92,y=6.03+3*j
      box(p,x,y,.045,1.37,2.148,.145,0xbfa68f)
      panel(p,x,y,.141,1.175,1.965,windowMaps[+(Math.sin(i*22+j*11+k*42)>.48)])
+     box(p,x,y,.173,1.234,.063,.094,ink)
      box(p,x,y-1.12,.118,1.546,.137,.432,cream)
+     for(const a of sides)box(p,x+a*.528,y-1.273,.096,.164,.19,.258,0xb89a82)
      box(p,x,y+1.113,.115,1.533,.164,.222,cream)
    }
    for(const k of sides){
@@ -286,6 +290,14 @@ export function chinatown(stage){
          box(q,0,1.961,0,4.54,3.92,.146,ink)
          panel(q,0,2.47,k*.082,2.45,.799,plates[+(mid>0)],k<0?pi:0)
          box(q,0,3.15,k*.126,2.33,.071,.25,bulb)
+         // Ribbed stall shutters, conduit and a perforated brass sill.
+         const face=at(q,0,0,k*.087,k<0?pi:0)
+         for(let j=-7;j<=7;j++)box(face,j*.265,1.001,0,.065,1.758,.042,slate)
+         for(const y of [.107,1.956,3.684])box(face,0,y,.02,4.479,.093,.089,wood)
+         for(const a of sides){
+           cyl(face,a*1.835,2.819,.065,.072,1.619,.072,gold)
+           for(let j=0;j<5;j++)box(face,a*(1.35+j*.112),.252,.053,.069,.166,.053,gold)
+         }
        }
      }else restaurant(s)
      for(const k of sides){
@@ -296,8 +308,8 @@ export function chinatown(stage){
      }
    }
    // Service lanes, loading bays, drainpipes and lit back doors.
-   block(s*15.17,0,.39,80)
-   for(let i=0;i<10;i++){
+   block(s*15.17,0,.39,fullLength)
+   for(let i=-2;i<12;i++){
      const p=at(root,s*15,0,-36+i*8,-s*pi/2)
      upper(p,8,i+4)
      box(p,0,2.177,-.526,8,4.365,1.044,0x3a3947)
@@ -325,6 +337,9 @@ export function chinatown(stage){
    phone(root,s*5.67,s*25.1)
    dining(root,s*5.23,-s*16.86)
    dining(root,s*5.09,-s*31.95)
+   dining(root,s*4.78,s*49.3)
+   planters(root,s*4.89,-s*46,1.51,3.37)
+   archLight(root,s*3.7,s*52.27)
    // Stagger the two approaches and interrupt the centre sight line.
    planters(root,s*1.19,-s*15.64,2.38,1.24)
    for(const z of [-8.12,8.12]){
@@ -337,8 +352,8 @@ export function chinatown(stage){
  stall(root,anchors)
  for(const s of sides){
    steam.push([s*1.19,1.91,.62])
-   const p=at(root,0,0,40*s,s>0?pi:0)
-   block(0,40*s,30,.155)
+   const p=at(root,0,0,halfLength*s,s>0?pi:0)
+   block(0,halfLength*s,30,.155)
    for(let j=-2;j<=2;j++){
      const q=at(p,j*6,0,0)
      upper(q,6,6+j)
@@ -355,8 +370,8 @@ export function chinatown(stage){
      }
    }
  }
- for(const z of [-37,-32,-27,-22,-17,-12,-7,-3,3,8,13,26,31,37]){
-   const height=x=>5.63+1.16*(x/7)**2+.34*Math.sin(z)
+ for(const z of [-52,-47,-42,-37,-32,-27,-22,-17,-12,-7,-3,3,8,13,26,31,37,42,47,52]){
+   const height=x=>(Math.abs(z)===42?6.94:5.63)+1.16*(x/7)**2+.34*Math.sin(z)
    for(let i=-5;i<=5;i++){
      const x=i*1.26
      anchors.push([x,height(x),z,Math.abs(i)%2?.69:.91])
@@ -365,6 +380,7 @@ export function chinatown(stage){
    }
    rod(root,[-7,height(-7),z],[-6.3,height(-6.3),z],.03,ink)
  }
+ lanternCourts(root,anchors)
  collectProps(stage,root)
  batch(root,true)
  nightLighting(root)

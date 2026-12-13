@@ -1,3 +1,5 @@
+import {arcadeBays} from './quarters.js'
+import {fullLength,halfLength} from './bounds.js'
 import {collectProps,fragile,glazing} from './breakables.js'
 import {vaultedGallery,boutique,leafCutouts} from './streetscape.js'
 import {arcadeDetails,windowDressing} from './landmarks.js'
@@ -22,16 +24,16 @@ function label(p,x,y,z,w,h,word,bg,fg='#fff7dd',angle=0){
  },angle)
 }
 function floorMap(){
- return paint(1280,3200,(c,w,h)=>{
- c.translate(w/2,h/2);c.scale(40,40)
- c.fillStyle='#777081';c.fillRect(-16,-40,32,80)
- for(let x=-16;x<16;x++)for(let z=-40;z<40;z++){
+ return paint(1152,36*fullLength,(c,w,h)=>{
+ c.translate(w/2,h/2);c.scale(36,36)
+ c.fillStyle='#777081';c.fillRect(-16,-halfLength,32,fullLength)
+ for(let x=-16;x<16;x++)for(let z=-halfLength;z<halfLength;z++){
  c.fillStyle='rgba(216,222,233,'+(.135+Math.random()*.12)+')';c.fillRect(x,z,.993,.993)}
  for(let i of [-8.2,-8,-3.9,3.9,8,8.2]){
- c.fillStyle='#b59455';c.fillRect(i,-40,.045,80)}
- for(let z of [-14,0,14])for(let r of [3.4,3.52,3.8]){
+ c.fillStyle='#b59455';c.fillRect(i,-halfLength,.045,fullLength)}
+ for(let z of [-46,-14,0,14,46])for(let r of [3.4,3.52,3.8]){
  c.beginPath();c.arc(0,z,r,0,2*pi);c.strokeStyle='#b09566';c.lineWidth=r===3.52?.08:.025;c.stroke()}
- for(const z of [-14,0,14]){
+ for(const z of [-46,-14,0,14,46]){
    c.save();c.translate(0,z)
    for(let i=0;i<96;i++){
      c.rotate(pi/48);c.fillStyle=i%4?'#b4976d70':'#795f38ad'
@@ -53,10 +55,10 @@ function floorMap(){
  for(let side of [-1,1]){
  let grad=c.createLinearGradient(side*6.95,0,side*15.3,0)
  grad.addColorStop(0,'#29213600');grad.addColorStop(.08,'#44354516');grad.addColorStop(.9,'#29284028');grad.addColorStop(1,'#3b243566')
- c.fillStyle=grad;c.fillRect(side>0?6.95:-15.3,-40,8.35,80)}
+ c.fillStyle=grad;c.fillRect(side>0?6.95:-15.3,-halfLength,8.35,fullLength)}
  c.lineWidth=.016
  for(let k=0;k<500;k++){
-   let u=Math.random()*32-16,v=Math.random()*80-40
+   let u=Math.random()*32-16,v=Math.random()*fullLength-halfLength
    c.beginPath();c.moveTo(u,v)
    for(let j=0;j<23;j++){
      u+=.066+Math.random()*.082;v+=.057+.22*(Math.random()-.5)
@@ -114,6 +116,15 @@ export function arcade(scene){
  boutique(p,s*w*.232,n,ac)
  box(p,s*w*.292,2.92,.104,w*.365,.055,.061,gold)
  }
+ // Fascia mouldings and a warm row of lights behind the shop glass.
+ for(const k of [-1,1]){
+   box(p,0,3.77+k*.441,.219,w-.47,.038,.072,gold)
+   box(p,k*(w/2-.38),2.12,.195,.082,4.09,.085,bronze)
+ }
+ for(let i=-2;i<=2;i++){
+   cyl(p,i*w/6,3.24,-.683,.426,.16,.426,bronze)
+   cyl(p,i*w/6,3.139,-.683,.342,.048,.342,ceiling)
+ }
  box(p,0,3.77,.07,w-.45,.94,.25,ac)
  label(p,0,3.76,.21,w-.62,.81,stores[n%stores.length],paints[n%6])
  if(n%3===1)for(let k=0;k<16;k++){
@@ -159,6 +170,17 @@ export function arcade(scene){
  box(root,x,4.2,z,1.23,8.4,1.23,ivory)
  for(let [y,w,h,col] of [[.14,1.52,.28,bronze],[.51,1.39,.49,stone],[.82,1.43,.08,gold],[3.98,1.39,.1,gold],[4.12,1.61,.21,stone],[4.31,1.84,.17,ivory],[8.13,1.48,.19,gold],[8.34,1.76,.27,ivory]])box(root,x,y,z,w,h,w,col)
  for(let s of [-1,1])for(let k of [-1,1])box(root,x+s*.602,2.38,z+k*.602,.065,3.13,.065,gold)
+ // Fluted pilasters and stepped bronze collars on the central gallery.
+ for(const k of [-1,1]){
+   for(let i=-3;i<=3;i++){
+     cyl(root,x+i*.151,2.376,z+k*.618,.064,2.738,.064,stone)
+     cyl(root,x+k*.618,2.376,z+i*.151,.064,2.738,.064,stone)
+   }
+ }
+ for(const y of [.915,3.829]){
+   box(root,x,y,z,1.31,.08,1.31,bronze)
+   box(root,x,y+.065,z,1.34,.048,1.34,gold)
+ }
  solid(x,z,1.44,1.44,8.4)
  }
  function banner(x,z,n){
@@ -172,26 +194,26 @@ export function arcade(scene){
  },side<0?pi:0)
  }
  for(let s of [-1,1]){
- for(let i=0;i<10;i++)shop(15.32*s,-36+i*8,-s*pi/2,i+(s>0?6:0))
- for(let i=0;i<4;i++)shop(-11.49+i*7.66,s*40.32,s>0?pi:0,i+4,7.66)
+ for(let i=-2;i<12;i++)shop(15.32*s,-36+i*8,-s*pi/2,(i+12)%12+(s>0?6:0))
+ for(let i=0;i<4;i++)shop(-11.49+i*7.66,s*(halfLength+.32),s>0?pi:0,i+4,7.66)
  for(let z of [-16,-8,0,8,16])pillar(s*7.5,z)
  for(let z of [-12,0,12])palm(11.15*s,z,3.25)
  for(let z of [-15,15])palm(s*6.05,z,4.45)
  for(let z of [-10,10])banner(s*6.05,z,s*z>0)
  // Upper rail and gallery lighting
- box(root,s*11.47,4.56,0,8.17,.57,80.6,ivory)
- box(root,s*7.39,4.76,0,.12,.078,80.6,gold)
- box(root,s*7.43,5.95,0,.102,.092,80.6,bronze)
- box(root,s*7.44,5.39,0,.08,.06,80.6,gold)
- for(let i=-53;i<=53;i++)box(root,s*7.43,5.37,i*.75,.05,1.1,.049,gold)
- for(let z=-38;z<=38;z+=4){
+ box(root,s*11.47,4.56,0,8.17,.57,fullLength+.6,ivory)
+ box(root,s*7.39,4.76,0,.12,.078,fullLength+.6,gold)
+ box(root,s*7.43,5.95,0,.102,.092,fullLength+.6,bronze)
+ box(root,s*7.44,5.39,0,.08,.06,fullLength+.6,gold)
+ for(let i=-74;i<=74;i++)box(root,s*7.43,5.37,i*.75,.05,1.1,.049,gold)
+ for(let z=-54;z<=54;z+=4){
  box(root,s*11,4.254,z,.16,.042,2.46,ceiling)
  box(root,s*14.34,4.255,z,.14,.04,2.43,ceiling)}
- box(root,s*7.55,8.57,0,.56,.34,81,stone)
- box(root,s*11.49,8.79,0,8.37,.21,81,ivory)
- box(root,s*3.84,10.42,0,8.43,.05,81,new T.MeshBasicMaterial({color:0x8eacd6})).rotation.z=-s*.427
- for(let z=-39;z<=39;z+=3)box(root,s*3.8,10.31,z,8.45,.16,.102,ivory).rotation.z=-s*.427
- for(let k=1;k<=4;k++)box(root,s*k*1.83,12.01-k*.83,0,.081,.11,81,bronze)
+ box(root,s*7.55,8.57,0,.56,.34,fullLength+1,stone)
+ box(root,s*11.49,8.79,0,8.37,.21,fullLength+1,ivory)
+ box(root,s*3.84,10.42,0,8.43,.05,fullLength+1,new T.MeshBasicMaterial({color:0x8eacd6})).rotation.z=-s*.427
+ for(let z=-54;z<=54;z+=3)box(root,s*3.8,10.31,z,8.45,.16,.102,ivory).rotation.z=-s*.427
+ for(let k=1;k<=4;k++)box(root,s*k*1.83,12.01-k*.83,0,.081,.11,fullLength+1,bronze)
  for(let z of [-20,-4,4,20]){
  const x=s*10
  const bench=group();root.add(bench);bench.position.set(x,0,z)
@@ -240,6 +262,7 @@ export function arcade(scene){
  }
  extensions(root,true)
  arcadeDetails(scene,root)
+ arcadeBays(root)
  collectProps(scene,root)
  // Keep the main silhouettes in the reflection and skip shelf details.
  const proxy=group()
@@ -265,7 +288,7 @@ export function arcade(scene){
     shader.fragmentShader='varying vec3 showroom;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float lobby=smoothstep(6.9,11.,abs(showroom.x));
     float occlusion=1.-.46*exp(-max(0.,showroom.y)*2.1);
-    float wallshade=smoothstep(13.75,17.8,abs(showroom.x)) + smoothstep(38.9,42.3,abs(showroom.z));
+    float wallshade=smoothstep(13.75,17.8,abs(showroom.x)) + smoothstep(54.9,58.3,abs(showroom.z));
     float under=exp(-abs(4.18-showroom.y)*2.5)*lobby;
 
 
@@ -280,6 +303,6 @@ export function arcade(scene){
  const copy=new T.Mesh(o.geometry,new T.MeshBasicMaterial({vertexColors:true,fog:true}))
  mirror.add(copy)}
  mirror.scale.y=-1
- const floor=new T.Mesh(new T.PlaneGeometry(32,80),new T.MeshBasicMaterial({map:floorMap(),transparent:true,opacity:.77}))
+ const floor=new T.Mesh(new T.PlaneGeometry(32,fullLength),new T.MeshBasicMaterial({map:floorMap(),transparent:true,opacity:.77}))
  floor.name='marble';floor.rotation.x=-pi/2;floor.renderOrder=-2;scene.add(floor)
 }

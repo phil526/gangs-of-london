@@ -1,3 +1,4 @@
+import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
 import * as T from 'three'
 
 // Keep depth for the architecture and actors. The foreground has its own
@@ -83,7 +84,7 @@ export function sunlight(renderer,stage,indoors){
  const depth=new T.ShaderMaterial({
    side:T.DoubleSide,colorWrite:false,uniforms:{ray:{value:ray}},
    vertexShader:`uniform vec2 ray;
-   void main(){gl_Position=vec4((position.xz+ray*position.y)/vec2(21.,44.),.94-position.y*.055,1.);}`,
+   void main(){gl_Position=vec4((position.xz+ray*position.y)/vec2(21.,60.),.94-position.y*.055,1.);}`,
    fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
  })
  const materials=new Set()
@@ -112,7 +113,7 @@ export function sunlight(renderer,stage,indoors){
         return smoothstep(-.0021,-.0005,texture2D(sunMap,uv).x-d);
       }
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 proj=(worldP.xz+driftSun*worldP.y)/vec2(42.,88.)+.5;
+      vec2 proj=(worldP.xz+driftSun*worldP.y)/vec2(42.,120.)+.5;
       vec3 normalP=normalize(cross(dFdx(worldP),dFdy(worldP)));
       float distSun=.97-worldP.y*.0275-.0026*(1.-abs(normalP.y));
       vec2 offset=vec2(.00067,.00034);
@@ -196,7 +197,8 @@ export function actorShadow(root){
 // Apply short-lived light to the baked architecture and paving. Preserve
 // the existing sunlight, lantern and reflection shaders on each material.
 // Camden Vale shades its curved tiles directly in stationLighting.
-export function districtLighting(stage,lights,venue){
+export function districtLighting(stage,lights,venue,walls){
+ const contact=contacts(walls)
  const materials=new Set()
  stage.traverse(o=>{
    if(!o.isMesh||o.isInstancedMesh||!o.material.isMeshBasicMaterial)return
@@ -207,11 +209,17 @@ export function districtLighting(stage,lights,venue){
    mat.customProgramCacheKey=()=>key+'-district-'+venue
    mat.onBeforeCompile=shader=>{
      original(shader)
+     shader.uniforms.contact={value:contact}
+     shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
      shader.uniforms.impactGlow={value:lights.impact}
      shader.vertexShader='varying vec3 districtPos;\n'+shader.vertexShader.replace(
        '#include <begin_vertex>','#include <begin_vertex>\n districtPos=(modelMatrix*vec4(transformed,1.)).xyz;')
-     shader.fragmentShader='varying vec3 districtPos; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.fragmentShader=finishGLSL+'varying vec3 districtPos; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       vec3 surface=normalize(cross(dFdx(districtPos),dFdy(districtPos)));
+       vec3 sight=normalize(cameraPosition-districtPos);
+       float groundAO=texture2D(contact,.5+districtPos.xz/${contactUV}).r;
+       outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,districtPos.y,groundAO);
        ${venue===3?'':`
        // Warm pools of shop light break up the cool ambient shadows.
        float front=abs(abs(districtPos.x)-${venue===0?'9.5':'7.5'});
@@ -223,17 +231,28 @@ export function districtLighting(stage,lights,venue){
        // Stretched reflections under the glazed roof and on damp asphalt.
        if(abs(districtPos.y)<.025){
          vec2 ground=districtPos.xz;
-         float grain=fract(846.17*sin(dot(floor(ground*61.),vec2(.63,5.6))));
-         float wet=smoothstep(-.66,1.1,sin(ground.x*3.7+sin(ground.y*5.))+sin(ground.y*3.4+ground.x)+grain*.7);
-         vec3 view=normalize(cameraPosition-districtPos);
+         vec3 grit=texture2D(wear,ground*vec2(.183,.279)).rgb;
+         float grain=grit.g;
+         float wet=smoothstep(.2,.68,grit.r*.71+grit.b*.29);
+         vec3 view=sight;
          vec2 reflected=ground-view.xz*3.8/max(.13,view.y);
          float shine=exp(-.26*abs(abs(reflected.x)-10.));
          float streak=.5+.5*cos(reflected.y*.7854+grain*.8);
          vec3 neon=mix(vec3(.01,.18,.29),vec3(.43,.16,.055),streak);
-         outgoingLight+=wet*(.28+.72*grain)*(neon*shine+vec3(.065,.08,.14)*pow(1.-abs(view.y),4.));
+         float fresnel=pow(1.-abs(view.y),4.);
+         ${venue===1?`
+         // Puddles catch the sunset through gaps in the terraces.
+         float sunset=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(-.47,.55,-.9)))),16.);
+         outgoingLight*=1.-.51*wet;
+         outgoingLight+=vec3(1.,.48,.22)*sunset*wet*(grain+.24)*groundAO;
+         `:`
+         float vein=abs(grit.r+.064*grit.b+.03*grit.g-.535);
+         outgoingLight*=.82+.29*grit.r+.08*grit.g-.119*exp(-vein*82.);
+         diffuseColor.a*=1.-.146*wet*fresnel;
+         `}
+         outgoingLight+=groundAO*wet*(.28+.72*grain)*(neon*shine+vec3(.065,.08,.14)*fresnel);
        }`}
        vec3 df=burst.xyz-districtPos,di=impactGlow.xyz-districtPos;
-       vec3 surface=normalize(cross(dFdx(districtPos),dFdy(districtPos)));
        float flare=burst.w*max(0.,dot(surface,normalize(df))+.24)/(1.+dot(df,df));
        float spark=impactGlow.w/(1.+6.*dot(di,di));
        outgoingLight+=(vec3(1.,.42,.085)*flare+vec3(1.,.64,.29)*spark)*(.29+outgoingLight);

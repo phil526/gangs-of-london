@@ -1,10 +1,23 @@
-# Gangs of London 1.12.0
+# Gangs of London 1.13.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
 Choose Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+
+## Larger arenas in 1.13
+
+Each arena now measures **30 × 112 metres**, up from 30 × 80. The extra 16 metres at each end bring the total footprint to 3,360 m², a 40% increase. The streets, stairs and central crossings keep their original scale. Both teams start in the new areas. The minimap shows the district as you move between them.
+
+| Arena | New areas | Scenery |
+| --- | --- | --- |
+| Crown Arcade | Winter Garden and Book Market | Brass arches, pendant lights, flower and book displays, fluted columns and reflected roof trusses |
+| Brixton High Street | Electric Row and Station Yard | Glazed bus shelters, zebra crossings with amber beacons, record kiosks, weathered brickwork and wet asphalt |
+| Camden Vale Tube | Booking Hall and North Exit | Tiled ticket counters, poster bays, tactile strips, ceiling conduits and pools of fluorescent light |
+| Chinatown | Lantern Court and Moon Court | Lacquered pavilions, fretwork, hanging lanterns, outdoor tables and additional routes to the service lanes |
+
+The materials use fine grain, patches of wear, contact shadows and highlights that move with the camera. The shop glass uses a projected reflection. The arcade and Chinatown reflect selected scenery in their floors.
 
 ## Shared presentation in 1.12
 
@@ -34,7 +47,7 @@ Bright fluorescent ticket halls lead into shadowed stairwells. The curved tile g
 
 ## Other maps
 
-All four arenas cover 30 × 80 metres. Crown Arcade runs from the food hall past the central gallery to Crown Terminus. Brixton High Street connects the market to the station. Crown Arcade has a second route across the middle. Walk onto an escalator from its lower landing to reach the gallery, change lanes on the bridge and descend at the far side. You can ride the steps in one direction or walk against them. The minimap identifies the current district. Your character’s watch shows health and match time.
+Crown Arcade runs from the food hall past the central gallery to Crown Terminus. Brixton High Street connects the market to the station. Crown Arcade has a second route across the middle. Walk onto an escalator from its lower landing to reach the gallery, change lanes on the bridge and descend at the far side. You can ride the steps in one direction or walk against them. The minimap identifies the current district. Your character’s watch shows health and match time.
 
 The default Adaptive lighting mode adds soft contact shadows, glow and edge smoothing. It scales down under sustained load. Select Performance in Settings to skip these screen effects. Both modes use automatic render scaling, with projected sunlight on the outdoor maps and fluorescent lighting underground.
 
@@ -88,6 +101,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
 - src/game.js contains the simulation, bots, scoring and effects.
 - src/breakables.js tracks destructible objects, shot intersections, debris, collision changes and respawn timers.
+- src/bounds.js defines the arena length, navigation grid dimensions and opening position.
+- src/quarters.js builds the new landmarks, seating, shelters and ticket counters.
+- src/surfaces.js generates the wear texture, contact shadows and shared surface shader.
 - src/world.js builds the street, shared geometry and textures.
 - src/chinatown.js builds the West End street, restaurants, market and alleys.
 - src/chinatown-art.js draws the gate, signs, lanterns, lights and wet paving.
@@ -114,7 +130,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, the sprint heartbeat on all four maps, sound controls and pause behaviour.
 

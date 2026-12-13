@@ -1,3 +1,5 @@
+import {streetBays} from './quarters.js'
+import {fullLength,halfLength} from './bounds.js'
 import {collectProps,fragile} from './breakables.js'
 import {paving as streetMarkings,localShop,flowerBox,urbanGarden,leafCutouts} from './streetscape.js'
 import {tree,foliage,streetDetails,wind} from './landmarks.js'
@@ -70,7 +72,13 @@ export function buildWorld(scene){
  let map=paint(512,512,(c,w,h)=>{
  c.fillStyle=color;c.fillRect(0,0,w,h)
  if(brick)for(let y=0;y<32;y++)for(let x=-1;x<15;x++){
- c.fillStyle=rand()<.5?'rgba(55,27,26,'+rand()*.34+')':'rgba(255,214,155,'+rand()*.21+')';c.fillRect(x*36+y%2*18,y*16,35,15)}
+ const u=x*36+y%2*18,v=y*16
+ c.fillStyle=rand()<.5?'rgba(55,27,26,'+rand()*.43+')':'rgba(255,214,155,'+rand()*.22+')'
+ c.fillRect(u,v,35,15)
+ c.fillStyle='#f5d0a43a';c.fillRect(u,v,35,1.35)
+ c.fillStyle='#2411146b';c.fillRect(u,v+14,35,1.25);c.fillRect(u,v,1,15)
+ for(let k=0;k<6;k++)c.fillRect(u+rand()*32,v+rand()*12,.5+rand()*2,rand()*2)
+ }
  else if(color==='#b1a698'){c.strokeStyle='#776d65';for(let i=0;i<8;i++)for(let j=0;j<8;j++)c.strokeRect(i*64,j*64,64,64)}
  else{
    for(let i=0;i<8;i++){
@@ -82,7 +90,7 @@ export function buildWorld(scene){
    for(let i=0;i<620;i++){c.fillStyle=rand()>.5?'#cccac620':'#0f102439';c.fillRect(rand()*w,rand()*h,rand()*2,rand()*2)}
  }
  let im=c.getImageData(0,0,w,h);for(let i=0;i<im.data.length;i+=4){let n=rand()*24-12;for(let j=0;j<3;j++)im.data[i+j]+=n}c.putImageData(im,0,0)})
- map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(brick?3:6,brick?4:10)
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(brick?3:6,brick?4:14)
  return new T.MeshLambertMaterial({map})
  }
  const glass=new T.MeshLambertMaterial({map:paint(512,256,(c,w,h)=>{
@@ -93,7 +101,7 @@ export function buildWorld(scene){
  c.transform(1,0,-.52,1,0,0);c.fillStyle='#fff9df20';c.fillRect(135,0,69,h);c.fillRect(218,0,16,h);c.fillRect(484,0,28,h)
  })})
  const bricks=['#aa5840','#ad7358','#965345','#c58960','#945343'].map(c=>surface(c,true))
- box(root,0,-.09,0,32,.18,82,surface('#545867'))
+ box(root,0,-.09,0,32,.18,fullLength+2,surface('#545867'))
  const paving=surface('#b1a698')
  function solid(x,z,w,d,h){blockers.push({x,z,w,d,h});shadow(root,x,z,w*1.75+1,d*1.5+1)}
  const shops=['CHICKEN PALACE','BOSS BARBERS','OFF LICENCE','BRIXTON SOCIAL','NEWS & FOOD','FISH & CHIPS','SOUTH LONDON FC','24/7 LOCAL','HIGH ST PIZZA','THE CROWN','BRIXTON BAKES','KICKS']
@@ -104,7 +112,16 @@ export function buildWorld(scene){
  let h=10+Math.floor(rand()*3)*3,colour=colours[i%6]
  box(p,0,h/2,-3.1,8,h,6,bricks[i%5])
  box(p,0,h,-3.1,8.1,.35,6.4,cream)
+ // Layered coping, gutter, brick chimney caps and rooftop aerials.
+ box(p,0,h-.31,.057,8,.112,.293,0x705a4d)
+ box(p,0,h-.171,.142,8,.126,.294,metal)
  box(p,-2,h+.5,-2,1.2,1.4,.9,bricks[0])
+ box(p,-2,h+1.214,-2,1.356,.134,1.076,0x776a5b)
+ if(i%3){
+   cyl(p,1.5,h+.92,-1,.051,2.42,.051,metal)
+   box(p,1.5,h+2.06,-1,1.68,.046,.044,metal)
+   for(let j=-3;j<=3;j++)box(p,1.5+j*.249,h+2.06,-1,.034,.034,.716+.055*j,metal)
+ }
  for(let k=-1;k<=1;k++)cyl(p,-2+k*.35,h+1.4,-2,.22,.5,.22,0x97533a)
  for(let y=5.6;y<h-1;y+=3){
  for(let k=-1;k<=1;k++){
@@ -115,7 +132,21 @@ export function buildWorld(scene){
  box(p,u,y,.11,.065,1.82,.05,white)
  box(p,u,y,.11,1.4,.08,.05,white)
  box(p,u,y-1,.08,1.8,.14,.35,cream)
- box(p,u,y+1,.03,1.7,.16,.25,cream)}}
+ box(p,u,y+1,.03,1.7,.16,.25,cream)
+ box(p,u,y+1.124,.059,1.804,.058,.317,0xb09880)
+ box(p,u,y-.912,.127,1.41,.046,.133,0x413438)
+ if((i+k+Math.floor(y))%3===0){
+   for(let j=0;j<4;j++)box(p,u,y+.837-j*.118,.107,1.278,.092,.026,0x9b826b)
+ }
+ }}
+ if(i%2===0){
+   const x=-1.24
+   box(p,x,7.064,.252,1.016,.753,.634,0xb1a18f)
+   cyl(p,x-.131,7.064,.581,.586,.052,.586,metal).rotation.x=pi/2
+   for(let j=-4;j<=4;j++)box(p,x-.131,7.064+j*.061,.621,.576,.021,.027,0x9e9d96)
+   for(let j=0;j<2;j++)box(p,x+.29+j*.062,7.064,.579,.024,.47,.027,metal)
+   for(const k of [-1,1])box(p,x+k*.398,6.645,.245,.073,.082,.732,metal)
+ }
  localShop(p,i)
  for(let k of [-1,1])if(i%3!==1)flowerBox(p,k*2.48,4.712,.31,1.611)
  box(p,0,1.72,0,7.9,3.45,.26,colour)
@@ -129,18 +160,18 @@ export function buildWorld(scene){
  if(i%3===0)for(let k=0;k<16;k++)box(p,(k-7.5)*.46,2.88,.61,.46,.1,1.1,k%2?colour:white).rotation.x=.29
  }
  for(let s of [-1,1]){
- box(root,s*11,-.039,0,10,.11,82,paving)
- for(let x of [5.42,5.65])box(root,s*x,.009,0,.105,.01,81,0xf7c338)
- for(let i=0;i<10;i++)building(s*15.7,i*8-36,-s*pi/2,i+(s===1?6:0))
- for(let i=0;i<4;i++)building(i*8-12,s*40.7,s>0?pi:0,i+3)
+ box(root,s*11,-.039,0,10,.11,fullLength+2,paving)
+ for(let x of [5.42,5.65])box(root,s*x,.009,0,.105,.01,fullLength+1,0xf7c338)
+ for(let i=-2;i<12;i++)building(s*15.7,i*8-36,-s*pi/2,(i+12)%12+(s===1?6:0))
+ for(let i=0;i<4;i++)building(i*8-12,s*(halfLength+.7),s>0?pi:0,i+3)
  for(let i=0;i<10;i++){
- let x=s*(22+rand()*17),z=rand()*70-35,h=15+rand()*17
- if(i<3){x=i*14-12;z=s*50}
+ let x=s*(22+rand()*17),z=rand()*104-52,h=15+rand()*17
+ if(i<3){x=i*14-12;z=s*66}
  box(root,x,h/2,z,8,h,8,0x948577)
  for(let y=2;y<h;y+=2.6){box(root,x,y,z,8.04,1.3,8.04,0x596070);box(root,x,y-.8,z,8.4,.24,8.4,cream)}
  for(let j=-3;j<=3;j+=2)box(root,x+j,h/2,z,1,h,8.14,0x847363)
  }
- for(let z of [-35,-19,-5,9,20,35]){
+ for(let z of [-51,-35,-19,-5,9,20,35,51]){
  const x=s*6.6; cyl(root,x,2.9,z,.14,5.8,.14,metal);cyl(root,x,.55,z,.26,1.1,.26,black)
  box(root,x-s*.68,5.84,z,1.48,.1,.14,metal);box(root,x-s*1.48,5.76,z,.86,.16,.36,black)
  box(root,x-s*1.48,5.66,z,.78,.08,.32,white)
@@ -154,8 +185,8 @@ export function buildWorld(scene){
  shadow(root,x+1,z+1,8,7)
  }
  }
- for(let z=-38;z<39;z+=4)box(root,0,.008,z,.14,.01,2.24,cream)
- for(let z of [-12,12])for(let k=-5;k<=5;k++)box(root,k,.011,z,.52,.014,2.65,white)
+ for(let z=-54;z<55;z+=4)box(root,0,.008,z,.14,.01,2.24,cream)
+ for(let z of [-41,-12,12,41])for(let k=-5;k<=5;k++)box(root,k,.011,z,.52,.014,2.65,white)
  function wheels(p,w,z,y,r){
  for(let s of [-1,1]){
  cyl(p,s*w,y,z,r,.28,r,0x151721).rotation.z=pi/2
@@ -259,6 +290,7 @@ export function buildWorld(scene){
  extensions(root,false)
  streetMarkings(root)
  streetDetails(scene,root)
+ streetBays(root)
  collectProps(scene,root)
  batch(root,true)
  leafCutouts(root)

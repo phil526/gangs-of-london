@@ -12,14 +12,38 @@ export function glazing(parent,x,y,z,w,h,angle=0){
  if(!reflection){
    const map=paint(256,384,(c,W,H)=>{
      const g=c.createLinearGradient(0,0,0,H)
-     g.addColorStop(0,'#e6ffff99');g.addColorStop(.36,'#7fcad65a');g.addColorStop(.86,'#74a7cc70');g.addColorStop(1,'#e3f7ff9a')
+     g.addColorStop(0,'#abe6f78c');g.addColorStop(.45,'#76adca2e');g.addColorStop(.82,'#5286ba49');g.addColorStop(1,'#c2e7ee91')
      c.fillStyle=g;c.fillRect(0,0,W,H)
-     c.strokeStyle='#edffffdb';c.lineWidth=4;c.strokeRect(2,2,W-4,H-4)
-     for(let i=0;i<12;i++){c.fillStyle='#ffffffba';c.fillRect(i*22,221,14,4)}
-     c.transform(1,0,-.46,1,0,0)
-     c.fillStyle='#f2fcff65';c.fillRect(165,0,37,H);c.fillRect(212,0,8,H);c.fillRect(337,0,55,H)
+     c.strokeStyle='#edffff95';c.lineWidth=3;c.strokeRect(2,2,W-4,H-4)
+     for(let i=0;i<12;i++){c.fillStyle='#ffffff96';c.fillRect(i*22,221,14,3)}
+     for(let i=0;i<600;i++){
+       c.fillStyle=i%4?'#ffffff1a':'#23324923'
+       c.fillRect(Math.random()*W,H-Math.random()**2*H,1,1+Math.random()*5)
+     }
    })
-   reflection=new T.MeshBasicMaterial({map,transparent:true,opacity:.80,depthWrite:false,side:T.FrontSide})
+   reflection=new T.MeshBasicMaterial({map,transparent:true,opacity:.73,depthWrite:false,side:T.FrontSide})
+   // Project the reflected view onto a row of light panels across the
+   // street. Adjacent panes share the same projection as the camera moves.
+   reflection.onBeforeCompile=shader=>{
+     shader.vertexShader='varying vec3 pane;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+       #include <project_vertex>
+       pane=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
+     shader.fragmentShader='varying vec3 pane;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       vec3 N=normalize(cross(dFdx(pane),dFdy(pane)));
+       vec3 V=normalize(cameraPosition-pane);
+       vec3 R=reflect(-V,N);
+       float facing=clamp(dot(N,V),.04,1.);
+       vec3 p=pane+R*6.8/facing;
+       float width=abs(N.x)>.6?p.z:p.x;
+       vec2 q=abs(fract(vec2(width*.42,p.y*.32))-.5);
+       float windowLight=(1.-smoothstep(.31,.39,q.x))*(1.-smoothstep(.24,.29,q.y));
+       float strip=1.-smoothstep(.018,.055,abs(q.y-.27));
+       vec3 light=mix(vec3(1.,.69,.35),vec3(.42,.74,1.),.5+.5*sin(floor(width*.42)*7.));
+       float grazing=pow(1.-facing,3.);
+       outgoingLight=outgoingLight*.54+light*(.42*strip+.23*windowLight)+vec3(.35,.5,.74)*grazing;
+       diffuseColor.a=min(.84,diffuseColor.a+.39*grazing+.084*windowLight+.066*strip);
+       #include <opaque_fragment>`)
+   }
  }
  const obj=box(parent,x,y,z,w,h,.022,reflection)
  obj.rotation.y=angle

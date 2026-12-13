@@ -176,7 +176,7 @@ function curve(p,pts,r,col){
 export function vaultedGallery(p){
  const lit=new T.MeshBasicMaterial({color:0xffedb0})
  for(const s of [-1,1]){
-   for(let i=-4;i<=4;i++){
+   for(let i=-6;i<=6;i++){
      const z=i*8
      flowerBox(p,s*7.31,5.046,z,2.69,-s*pi/2)
      const q=group();p.add(q);q.position.set(7.32*s,0,z);q.rotation.y=-s*pi/2

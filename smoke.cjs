@@ -58,13 +58,19 @@ window.sim=()=>{
   for(let k=0;k<30;k++)simulate(.01)
   if(altitude<.6)throw Error('jump')
   for(let k=0;k<95;k++)simulate(.01)
-  if(!grounded||Math.abs(player.z-34.8)<8)throw Error('land')
+  if(!grounded||Math.abs(player.z-openingZ)<8)throw Error('land')
   for(let k=0;k<600;k++)simulate(.01)
   console.log('Traversal '+venue+' '+player.z.toFixed(1)+'m')
   const visited=new Set(),q=[grid.findIndex(n=>n.open)]
   for(let i=0;i<q.length;i++)for(const n of grid[q[i]].edges)if(!visited.has(n)){visited.add(n);q.push(n)}
   if(visited.size!==grid.filter(x=>x.open).length)throw Error('Isolated ground zone')
-  console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length)
+  const baseline=[1718,1818,1596,1572][venue] // Connected metre grid in v1.12
+  if(visited.size<baseline*1.2)throw Error('Arena expansion below 20%')
+  for(const side of [-1,1]){
+    if(!q.some(i=>grid[i].z*side>=54))throw Error('Outer end of arena missing')
+    for(let z=38;z<=openingZ;z+=.25)if(!free(0,z*side))throw Error('Opening lane obstructed')
+  }
+  console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)')
  }
  // Exercise the same shot selection and timer path used by a live match.
  for(const venue of [0,1]){

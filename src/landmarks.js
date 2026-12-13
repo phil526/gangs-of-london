@@ -142,14 +142,14 @@ export function streetDetails(scene,p){
      }
      solid(x,z,.126,.126,3.84)
    }
-   for(let i=0;i<10;i++){
+   for(let i=-2;i<12;i++){
       const q=group();q.position.set(s*15.253,0,-36+i*8);q.rotation.y=-s*pi/2;p.add(q)
       cyl(q,-3.571,5.15,0,.117,10.3,.117,steel)
       for(let j=0;j<6;j++)cyl(q,-3.571,j*1.68+.48,0,.159,.094,.159,steel)
       box(q,-2.86,2.79,.5,.063,.047,1.21,steel)
       box(q,-2.86,2.344,.8,.096,.82,.84,brass)
-      for(let j of [-1,1])placard(q,-2.86+j*.056,2.35,.8,.723,.741,j*pi/2,poster(i%4))
-      for(let j of [-1,1])placard(q,j*2.9,1.538,.014,.71,1.17,0,poster((i+(j>0?1:2))%4))
+      for(let j of [-1,1])placard(q,-2.86+j*.056,2.35,.8,.723,.741,j*pi/2,poster((i+4)%4))
+      for(let j of [-1,1])placard(q,j*2.9,1.538,.014,.71,1.17,0,poster((i+4+(j>0?1:2))%4))
    }
  }
 }
