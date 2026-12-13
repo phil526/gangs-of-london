@@ -161,7 +161,7 @@ function streetAtlas(){
 
 // Bake soft sky fill and lamplight into the vertex colours. Static props share
 // one unlit material so each street segment costs a single draw in both views.
-function block(){
+export function block(){
  const positions=[],uv=[],colour=[],indices=[],lights=[]
  const tint=new T.Color()
  function quad(a,b,c,d,col,art=WHITE,light=1,shade=1){
@@ -202,6 +202,19 @@ function block(){
    }
  }
  const post=(x,z,y,h,r,col,tip=r)=>rod([x,y,z],[x,y+h,z],r,col,tip)
+ // Keep the flag inside the usual street batch. The top row runs along
+ // the brass pole and the remaining rows can bend independently in the wind.
+ function unionJack(z){
+   const x=-14.31,cols=10,rows=5
+   rod([x,4.72,z],[x+2.84,6.27,z],.045,brass)
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+     const u=i/cols,v=j/rows,k=positions.length/3,light=1.14-.31*v
+     positions.push(x+.24+2.54*u,4.85+1.39*u-1.84*v,z)
+     uv.push(.502+.246*u,.748-.246*v)
+     colour.push(light,light,light)
+     if(i&&j)indices.push(k-1,k,k-cols-1,k-1,k-cols-1,k-cols-2)
+   }
+ }
  function finish(){
    const geometry=new T.BufferGeometry()
    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -210,7 +223,7 @@ function block(){
    geometry.setIndex(indices)
    return {geometry,lights}
  }
- return {quad,flat,panel,box,rod,post,lights,finish}
+ return {quad,flat,panel,box,rod,post,unionJack,lights,finish}
 }
 const metal=0x344556,black=0x172332,brass=0xb38952,silver=0x93a3ac,red=0xe41e3d
 function lamp(b,x,z,accent,far){
@@ -322,13 +335,6 @@ function shelter(b,x,z){
  b.post(x+.53,z+2.73,.15,3.33,.052,silver)
  b.panel(x+.53,3.02,z+2.73,.84,.94,0,0xffffff,BUS,1.25)
 }
-function unionJack(b,z){
- const x=-14.31
- b.rod([x,4.72,z],[x+2.84,6.27,z],.045,brass)
- const edge=u=>[x+.24+2.54*u,4.85+1.39*u,z]
- const a=edge(0),d=edge(1)
- b.quad([a[0],a[1]-1.84,z],[d[0],d[1]-1.84,z+.3],d,a,0xffffff,FLAG,1.14,.73)
-}
 function tube(b,x,z){
  b.post(x,z,.15,3.25,.079,metal)
  b.post(x,z,.15,1.02,.14,black)
@@ -339,7 +345,7 @@ function tube(b,x,z){
 
 // The driver keeps left. UK edge markings and crossings repeat in the local
 // direction of travel, so both sides of the road share the same geometry.
-function halfStreet(b,horizontal,far){
+export function halfStreet(b,horizontal,far){
  const {flat,box,quad}=b
  const d=horizontal?35.5:39
  box(-12.76,.06,0,3.52,.16,d*2,0x495464)
@@ -404,7 +410,7 @@ function furniture(b,kind,far){
      }
    }else if(!far)props[type](b,x,z,param)
  })
- if(!far&&(kind%2===0||kind===1||kind===5))unionJack(b,kind===0?-22:kind===5?11:24)
+ if(!far&&(kind%2===0||kind===1||kind===5))b.unionJack(kind===0?-22:kind===5?11:24)
 }
 function makeSegment(horizontal,index,far){
  const b=block()
@@ -446,7 +452,7 @@ function endCap(){
  }
  return b.finish().geometry
 }
-function halos(scene,points){
+export function halos(scene,points){
  const c=document.createElement('canvas');c.width=c.height=64
  const ctx=c.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32)
  g.addColorStop(0,'#fffdece7');g.addColorStop(.18,'#ffeab75c')
@@ -461,6 +467,23 @@ function halos(scene,points){
 
 export function boulevard(scene,roads){
  const material=new T.MeshBasicMaterial({map:streetAtlas(),vertexColors:true,side:T.DoubleSide,alphaTest:.41})
+ const wind={value:0}
+ material.onBeforeCompile=shader=>{
+   shader.uniforms.uWind=wind
+   shader.vertexShader='uniform float uWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     // Tile 6 is the Union Flag. Opposite kerbs share this local street axis.
+     if(uv.x>.5 && uv.x<.75 && uv.y>.5 && uv.y<.75){
+       vec2 cloth=(vec2(uv.x,.75-uv.y)-vec2(.502,.002))/.246;
+       float phase=dot(modelMatrix[3].xz,vec2(.27,.38))+position.z*.11;
+       float billow=sin(uWind*2.8+phase-2.*cloth.y);
+       float ripple=sin(9.*cloth.x-4.*cloth.y+phase-uWind*5.2);
+       transformed.z+=cloth.y*(.35+.27*billow+.12*ripple);
+       transformed.y+=cloth.y*cloth.y*(.075+.06*billow+.036*ripple);
+       vColor.rgb*=1.+cloth.y*(.17*ripple+.07*billow);
+     }
+   `)
+ }
  const near=[],far=[makeSegment(false,2,true),makeSegment(true,2,true)]
  const lamps=[],points=[],segments=[],junctions=boxJunction(),edges=endCap()
  function add(geometry,x,z,yaw){
@@ -479,7 +502,8 @@ export function boulevard(scene,roads){
    }
  },(x,z,turn)=>add(edges,x,z,turn*PI/2),(x,z)=>add(junctions,x,z,0))
  halos(scene,points)
- lamps.cull=camera=>{
+ lamps.cull=(camera,time=0)=>{
+   wind.value=time
    const range=(scene.fog?.far??243)+42
    for(const {mesh,detail,distant} of segments){
      const d=mesh.position.distanceToSquared(camera.position)
@@ -487,5 +511,6 @@ export function boulevard(scene,roads){
      mesh.geometry=d<122*122?detail:distant
    }
  }
+ lamps.streetMaterial=material
  return lamps
 }

@@ -3,16 +3,17 @@
 const assert=require('node:assert/strict'),esbuild=require('esbuild')
 const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
   export * from './src/drive-sim.js'
-  export {focusHit,shoulderView} from './src/on-foot.js'
+  export {focusHit,shoulderView,floor,footClear} from './src/on-foot.js'
+  export {roadDistance} from './src/street-props.js'
   export {carSpecs} from './src/motorcars.js'
 `},format:'esm',bundle:true,write:false})
 
 ;(async()=>{
- const {focusHit,shoulderView,cityRun,route,roads,distance,newDriver,carSpecs,deliveryFee}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+ const {focusHit,shoulderView,floor,footClear,cityRun,route,roads,roadDistance,distance,newDriver,carSpecs,deliveryFee}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
  const dt=1/120,idle={throttle:0,reverse:0,steer:0,handbrake:false}
  function street({x,z}){
-   assert.ok(Math.max(Math.abs(x),Math.abs(z))<=roads.at(-1)+11,'Outside city')
-   assert.ok(roads.some(r=>Math.abs(x-r)<=11||Math.abs(z-r)<=11),'Cut through building')
+   assert.ok(Math.min(x,z)>=roads[0]-11&&Math.max(x,z)<=roads.at(-1)+11,'Outside city')
+   assert.ok(roadDistance(x,z)<=11,'Cut through building or river')
  }
  function checkRoute(p,q){
    const path=route(p,q)
@@ -35,6 +36,60 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    }
    return {s,events,run,select,reset,count,vehicle,reload,fire}
  }
+
+ // Count connected 100 m links in the actual road mask, without counting
+ // dead ends as crossings. Test both approaches to each riverside road.
+ const banks=[]
+ let network=0
+ for(const x of roads)for(const z of roads){
+   if(x<roads.at(-1)&&roadDistance(x+50,z)===0)network+=100
+   if(z<roads.at(-1)&&roadDistance(x,z+50)===0)network+=100
+   if(z>=300){
+     banks.push({x,z})
+     if(z<600&&roadDistance(x,z+50)===0)banks.push({x:x+3,z:z+50})
+   }
+ }
+ assert.equal(network,21800)
+ assert.ok(network>=14400*1.5)
+ for(const a of banks)for(const b of banks)checkRoute(a,b)
+ const river=session(),city=river.s
+ assert.equal(city.cars.length,72)
+ assert.ok(city.people.length>2500)
+ for(const car of city.cars){
+   // Check the entire loop, including the closing leg back to the start.
+   for(let i=0;i<car.path.length;i++){
+     const a=car.path[i],b=car.path[(i+1)%car.path.length],n=Math.ceil(distance(a,b))
+     for(let k=0;k<n;k++)street({x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n})
+   }
+ }
+ Object.assign(city.p,newDriver(2))
+ for(let sec=0;sec<21;sec++){
+   river.run(1,p=>({throttle:+(p.speed<11)}))
+   for(const person of city.people){
+     assert.ok(roadDistance(person.x,person.z)<14.5)
+     if(Math.abs(person.x-400)<14&&Math.abs(person.z-350)<39)assert.ok(!person.canopy)
+   }
+ }
+ assert.ok(city.p.z>510&&!city.collisions&&!city.alert)
+ assert.ok(city.cars.filter(car=>car.speed>1).length>54)
+ city.cars.length=0
+ for(const x of [300,500])for(const sign of [1,-1]){
+   Object.assign(city.p,newDriver(),{x,z:450-60*sign,yaw:sign>0?Math.PI:0})
+   river.run(3,{throttle:1})
+   assert.ok((450-city.p.z)*sign>=40,'Drove off the quay')
+   assert.ok(!footClear(city,x,450-35*sign))
+   assert.equal(floor(x,450-37*sign),.156)
+ }
+ for(const x of [400,600]){
+   Object.assign(city.p,newDriver(),{x:x+7,z:285,yaw:Math.PI})
+   assert.equal(river.vehicle(),'exit')
+   river.run(2)
+   Object.assign(city.foot,{x:x-13,z:285,yaw:Math.PI})
+   river.run(36,{forward:1,run:true})
+   assert.ok(city.foot.z>509,'Interrupted footway on '+x)
+   river.reset()
+ }
+ console.log(network+' m of roads, '+city.people.length+' pedestrians, both decks, tunnel, quays and 72 vehicle loops passed')
 
  // Drive the first job from spawn with the actual surrounding traffic.
  assert.equal(carSpecs.length,4)
@@ -102,7 +157,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  // Exercise every contact and loading bay without other vehicles between stops.
  const shift=session(),{s,run,select,count,events}=shift,bays=[]
  s.cars.length=0
- for(let lap=0;lap<3;lap++){
+ for(let lap=0;lap<4;lap++){
    const jobs=s.jobs
    assert.equal(new Set(jobs.map(j=>j.crew)).size,5)
    for(const [i,j] of jobs.entries()){
@@ -131,12 +186,12 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    assert.equal(s.jobs.filter(j=>j.done).length,0)
    assert.equal(s.done,(lap+1)*5)
  }
- assert.equal(count('drop'),15)
- assert.equal(events.filter(e=>e.name==='drop'&&e.data.complete).length,3)
+ assert.equal(count('drop'),20)
+ assert.equal(events.filter(e=>e.name==='drop'&&e.data.complete).length,4)
  assert.equal(s.earned,events.filter(e=>e.name==='drop').reduce((sum,e)=>sum+e.data.amount,0))
- assert.equal(new Set(bays.map(j=>j.name)).size,15)
+ assert.equal(new Set(bays.map(j=>j.name)).size,20)
  for(const a of [newDriver(),...bays])for(const b of bays)checkRoute(a,b)
- console.log('15 destinations, street routes, parking, payment and new circuits passed')
+ console.log('20 destinations, street routes, parking, payment and new circuits passed')
 
  const blocked=session()
  blocked.run(3,{throttle:1})

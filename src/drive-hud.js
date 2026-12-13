@@ -2,6 +2,7 @@ import {seatsNear,magazine} from './on-foot.js'
 import {carSpecs} from './motorcars.js'
 import {cash,money} from './progression.js'
 import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
+import {first,last,endsAtQuay} from './street-props.js'
 
 const {PI,cos,sin,abs}=Math,rad=PI/180
 export const driveMarkup=`
@@ -9,16 +10,20 @@ export const driveMarkup=`
  <section id="drive-load" class="full"><div class="kicker">Gangs of London</div><div class="dh">Loading West End…</div></section>
  <section id="garage" hidden class="full">
    <div id="garage-panel">
-     <div id="garage-intro"><div class="kicker">Open world &nbsp; / &nbsp; London W1</div>
-     <h2><i class="slash"></i>WEST END</h2><p>Drive or explore on foot. Stop in the ring to deliver to rival crews. Watch for police patrols.</p></div>
+     <div id="garage-intro"><div class="kicker">Open world &nbsp; / &nbsp; London</div>
+     <h2><i class="slash"></i>WEST END</h2><p>Explore from Piccadilly to London Bridge. Stop in the ring to deliver to rival crews. Watch for patrols.</p></div>
      <div id="drive-cars"></div>
+     <button id="drive-start" aria-label="Change starting location">
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
+       Start <b id="drive-origin">Piccadilly</b><span>❯</span>
+     </button>
      <div class="drive-actions"><button id="drive-back">Back</button><button id="depart-drive" class="drive-primary">Drive <span>❯❯</span></button></div>
    </div>
    <div id="drive-preview"><div class="thin" id="drive-stats"></div><b id="drive-title"></b></div>
    <div class="tools car-controls"><button id="weather"></button><button id="spin">Rotate ↻</button></div>
  </section>
  <section id="drive-hud" class="full" hidden>
-   <div id="district-tag"><div class="dh"><i class="slash"></i><b id="street-name"></b><span>WEST END</span></div>
+   <div id="district-tag"><div class="dh"><i class="slash"></i><b id="street-name"></b><span>LONDON</span></div>
      <button class="mission" id="job"><span id="mission-crew"></span><b id="mission-name"></b><span id="mission-fee"></span></button>
    </div>
    <div id="drive-nav"><b>↑</b><span></span></div>
@@ -56,26 +61,41 @@ export const driveMarkup=`
 
 function map(canvas,s,full){
  const g=canvas.getContext('2d'),p=s.focus,job=s.jobs[s.selected],size=canvas.width
- const sc=full?.74:1.38,half=size/2
+ const sc=full?(size-68)/(last-first+22):1.38,half=size/2,centre=(first+last)/2
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,size,size)
  g.translate(half,half)
  if(!full)g.rotate(-p.yaw)
  g.scale(sc,sc)
- if(!full)g.translate(-p.x,-p.z)
- g.fillStyle='#18293b';g.fillRect(-411,-411,822,822)
+ if(full)g.translate(-centre,-centre)
+ else g.translate(-p.x,-p.z)
+ g.fillStyle='#18293b';g.fillRect(first-11,first-11,last-first+22,last-first+22)
+ g.fillStyle='#165c81';g.fillRect(214,414,last-203,72)
+ g.fillStyle='#247ba2';g.fillRect(214,414,last-203,3);g.fillRect(214,483,last-203,3)
  function line(points,color,w){
    g.strokeStyle=color;g.lineWidth=w;g.beginPath()
    for(const q of points)g.lineTo(q.x,q.z)
    g.stroke()
  }
  for(const r of roads){
-   const c=abs(r)===400?'#59748b':'#435e74'
-   line([{x:r,z:-400},{x:r,z:400}],c,13)
-   line([{x:-400,z:r},{x:400,z:r}],c,13)
+   const c=r===first||r===last?'#59748b':'#435e74'
+   line([{x:r,z:first},{x:r,z:endsAtQuay(r)?400:last}],c,13)
+   if(endsAtQuay(r))line([{x:r,z:500},{x:r,z:last}],c,13)
+   line([{x:first,z:r},{x:last,z:r}],c,13)
  }
+ for(const x of [400,600]){
+   line([{x,z:411},{x,z:489}],'#bfdce9',24)
+   line([{x,z:411},{x,z:489}],'#476179',16)
+ }
+ g.setLineDash([11,6]);line([{x:400,z:310},{x:400,z:390}],'#88e9ed',10);g.setLineDash([])
  if(full){
-   g.textAlign='center';g.fillStyle='#9bafc5';g.font='21px B'
-   for(const [x,z,title] of [[-249,-149,'MAYFAIR'],[-50,-240,'SOHO'],[150,-150,'CHINATOWN'],[-47,53,'PICCADILLY'],[240,50,'COVENT GARDEN'],[50,246,'TRAFALGAR'],[247,355,'STRAND']])g.fillText(title,x,z)
+   g.textAlign='center';g.fillStyle='#adc0d2';g.font='23px B'
+   g.strokeStyle='#18293b';g.lineWidth=6;g.lineJoin='round'
+   for(const [x,z,title] of [[-249,-149,'MAYFAIR'],[-50,-240,'SOHO'],[150,-150,'CHINATOWN'],[20,53,'PICCADILLY'],[260,50,'COVENT GARDEN'],[50,246,'TRAFALGAR'],[220,355,'STRAND'],[447,154,'CITY'],[-45,557,'WATERLOO'],[262,557,'BOROUGH']]){
+     g.strokeText(title,x,z);g.fillText(title,x,z)
+   }
+   g.font='21px B';g.fillStyle='#90e9f4';g.fillText('THAMES',298,458)
+   g.strokeText('UNDERPASS',503,357);g.fillText('UNDERPASS',503,357)
+   g.fillStyle='#ffffff';g.font='italic 24px D';g.fillText('LONDON BRIDGE',501,458,157)
  }
  if(job){
    const path=route(p,job)
@@ -195,7 +215,7 @@ export function drivingHUD(root,s,touch){
    set('street-name',district(p.x,p.z))
    set('drive-cash',money(cash()));set('drive-count',s.jobs.filter(j=>j.done).length+' / 5 DROPS   ·   ×'+s.streak+' STREAK')
    $('job').style.setProperty('--team',job?.color||'#87f2ff')
-   set('mission-crew',job?job.crew+'   /   '+job.contact:'WEST END')
+   set('mission-crew',job?job.crew+'   /   '+job.contact:'LONDON')
    set('mission-name',job?.name||'Free drive')
    set('mission-fee',job?'Drop-off   ·   '+money(deliveryFee(s,job)):'Open route map')
    $('drive-hud').classList.toggle('alert',s.alert)

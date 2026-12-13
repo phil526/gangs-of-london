@@ -1,6 +1,8 @@
 // Synthesised West End street audio. Initialise on the click that enters
 // the mode, feed car controls or the player's gait to update each frame,
 // pause with the game, and dispose on exit. No match audio nodes are shared.
+import {riverBoat} from './river-traffic.js'
+
 const clamp=x=>Math.min(1,Math.max(0,x))
 const shiftSpeeds=[16,26,38,52,68,84,103] // m/s
 const redlines=[7100,8200,9050]
@@ -85,13 +87,21 @@ export function motorSound(settings){
    f.type=type;f.frequency.value=hz;f.Q.value=q
    return f
  }
- // Short, damped returns from the two sides of a city street.
+ // Short street reflections give way to a longer flutter from the tunnel
+ // walls. Fade the send so the last reflections can ring out at the exit.
  const street=filter('lowpass',2550,-3)
- for(const [seconds,amount] of [[.043,.105],[.071,.068]]){
-   const delay=ac.createDelay(.1),send=ac.createGain()
-   delay.delayTime.value=seconds;send.gain.value=amount
-   street.connect(delay).connect(send).connect(mix)
+ const tunnel=ac.createGain()
+ tunnel.gain.value=0
+ street.connect(tunnel)
+ function reflections(input,taps){
+   for(const [seconds,amount] of taps){
+     const delay=ac.createDelay(.2),send=ac.createGain()
+     delay.delayTime.value=seconds;send.gain.value=amount
+     input.connect(delay).connect(send).connect(mix)
+   }
  }
+ reflections(street,[[.043,.105],[.071,.068]])
+ reflections(tunnel,[[.027,.36],[.059,.29],[.108,.19],[.169,.12]])
  function route(out,gain,pan,reflect){
    if(pan&&ac.createStereoPanner){
      const stereo=ac.createStereoPanner()
@@ -99,9 +109,9 @@ export function motorSound(settings){
      out.connect(stereo).connect(gain)
    }else out.connect(gain)
    gain.connect(mix)
-   if(reflect)gain.connect(street)
+   if(reflect)gain.connect(reflect)
  }
- function layer(source,band,pan=0,reflect=false){
+ function layer(source,band,pan=0,reflect=null){
    const gain=ac.createGain()
    gain.gain.value=0
    route(band?source.connect(band):source,gain,pan,reflect)
@@ -114,29 +124,86 @@ export function motorSound(settings){
      else target(band.frequency,hz)
    }
  }
- function wash(type,hz,q,buf=noise){
+ function wash(type,hz,q,buf=noise,reflect=null){
    const source=ac.createBufferSource()
    source.buffer=buf
-   return layer(source,filter(type,hz,q))
+   return layer(source,filter(type,hz,q),0,reflect)
  }
  const road=wash('lowpass',650,-1),wind=wash('bandpass',330,.8)
  const spray=wash('bandpass',3200,1.4),skid=wash('bandpass',900,7)
  const drops=wash('lowpass',6700,-1,texture(ac,true))
  const throat=filter('lowpass',560,-1),pipe=filter('lowpass',980,-2)
  const left=ac.createOscillator(),right=ac.createOscillator()
- const bankA=layer(left,throat,-.29,true),bankB=layer(right,pipe,.29,true)
+ const bankA=layer(left,throat,-.29,street),bankB=layer(right,pipe,.29,street)
  const waves=[8,10,12].map(n=>[exhaust(ac,n,0),exhaust(ac,n,1)])
- const hum=layer(ac.createOscillator()),whine=layer(ac.createOscillator())
+ const hum=layer(ac.createOscillator(),null,0,tunnel),whine=layer(ac.createOscillator(),null,0,tunnel)
  // A slow high/low tone with overtones and a slightly wandering pitch.
  const sirenSource=ac.createOscillator()
  sirenSource.type='triangle'
- const sirenVoice=layer(sirenSource,filter('lowpass',2100,-2),0,true)
+ const sirenVoice=layer(sirenSource,filter('lowpass',2100,-2),0,street)
  const alternator=ac.createOscillator(),depth=ac.createGain()
  alternator.type='square';alternator.frequency.value=1.43;depth.gain.value=84
  alternator.connect(depth).connect(sirenSource.frequency);alternator.start()
 
+ // Allocate the extra layers only on the first visit to each area.
+ let river,rail
+ const ferry={}
+ function riverside(x,z,time,amount){
+   if(!amount&&!river?.active)return
+   if(!river){
+     const motor=ac.createOscillator(),horn=ac.createOscillator()
+     motor.type=horn.type='triangle'
+     river={wash:wash('lowpass',720,-2),ripples:wash('bandpass',2050,1.2),
+       motor:layer(motor),horn:layer(horn,null,-.18,street),overtone:layer(ac.createOscillator(),null,-.18,street)}
+   }
+   river.active=amount
+   // Two overlapping swells spread the hiss of the wake over the lower wash.
+   const swell=.5+.28*Math.sin(time*1.57+x*.03)+.22*Math.sin(time*2.79+z*.09)
+   let nearest=0,approach=0,call=0
+   for(let i=0;i<4;i++){
+     riverBoat(time,i,ferry)
+     const dx=x-ferry.x,dz=z-ferry.z,d=Math.hypot(dx,dz)
+     const strength=amount*clamp(1-d/119)
+     if(strength>nearest){
+       nearest=strength
+       approach=(dx*ferry.dx+dz*ferry.dz)/Math.max(1,d)
+     }
+     // A distant two-note call as the eastbound ferry clears London Bridge.
+     if(ferry.dx>0)call+=strength*clamp((6-Math.abs(ferry.x-448))/3)
+   }
+   river.wash(590+swell*420,amount*(.116+.091*swell))
+   river.ripples(1780+swell*770,amount*(.041+.066*swell*swell)+.043*nearest)
+   river.motor(67+1.18*approach+.52*Math.sin(time*7),nearest*(.062+.011*Math.sin(time*22)))
+   river.horn(137,.094*call)
+   river.overtone(205,.047*call)
+ }
+ function railway(x,z,time,inside){
+   const across=Math.abs(x-400)
+   const nearby=across<58&&Math.abs(z-350)<79
+   if(!nearby&&!rail?.active)return
+   if(!rail)rail={rumble:wash('bandpass',150,.7,noise,tunnel),wheels:wash('bandpass',1460,6,noise,tunnel)}
+   rail.active=nearby
+   target(tunnel.gain,inside)
+   let passing=0,joint=0
+   // The two 70 m trains run in opposite directions, eight seconds apart.
+   for(const side of [-1,1]){
+     const offset=((time+(side<0?8:0))%16-8)*12
+     const along=offset+side*(x-400)
+     const distance=Math.hypot(Math.max(0,Math.abs(along)-35,across-15),z-(350+36*side))
+     const strength=clamp(1-distance/43)*clamp((67-Math.abs(offset))/24)
+     if(strength>passing){
+       passing=strength
+       // Twin bogies pass in a short-long rhythm under each 14 m coach.
+       const centre=Math.abs(along-14*Math.round(along/14))
+       joint=clamp(1-Math.abs(centre-5)/1.4)**2
+     }
+   }
+   rail.rumble(140+23*joint,.22*inside+passing*(.46+.35*joint))
+   rail.wheels(1350+170*Math.sin(time*2.4),passing*(.083+.16*joint))
+ }
+
  // One-shots are scheduled on the audio clock, including on slow frames.
- function hit(type,from,to,amount,duration,offset=0,pan=0,reflect=false){
+ function hit(type,from,to,amount,duration,offset=0,pan=0,reflect=null){
    const start=ac.currentTime+offset,stop=start+duration
    const grain=type==='grit'
    const node=type==='noise'||grain?ac.createBufferSource():ac.createOscillator()
@@ -166,9 +233,9 @@ export function motorSound(settings){
    const pan=step%2?.18:-.18,run=clamp(speed/6.4)
    const pitch=.92+Math.random()*.16
    // Weight on the heel, then the rub of the sole and a lighter toe sound.
-   hit('sine',126*pitch,53,.085+.088*run,.137,0,pan)
-   hit('grit',690*pitch,245,.24+.17*run,.16,0,pan)
-   hit('grit',1950*pitch,800,.075+.095*run,.119,.052-.022*run,pan)
+   hit('sine',126*pitch,53,.085+.088*run,.137,0,pan,tunnel)
+   hit('grit',690*pitch,245,.24+.17*run,.16,0,pan,tunnel)
+   hit('grit',1950*pitch,800,.075+.095*run,.119,.052-.022*run,pan,tunnel)
    if(wet){
      hit('grit',5100*pitch,1550,.19+.13*run,.211,.014,pan)
      hit('grit',2840*pitch,4850,.10,.114,.076,pan)
@@ -201,15 +268,15 @@ export function motorSound(settings){
      hit('grit',1980,690,.149,.267,0,.07)
      hit('grit',820,2140,.113,.215,.053,-.06)
    }else if(name==='doorClose'){
-     hit('sine',138,46,.345,.296,0,.18,true)
-     hit('grit',860,210,.66,.28,0,.18,true)
+     hit('sine',138,46,.345,.296,0,.18,street)
+     hit('grit',860,210,.66,.28,0,.18,street)
      hit('grit',2670,980,.25,.083,.022,.18)
      hit('triangle',481,292,.066,.089,.026,.18)
    }else if(name==='fire'){
      const pitch=.96+Math.random()*.08
-     hit('grit',5600*pitch,680,.68,.155,0,0,true)
-     hit('triangle',211*pitch,44,.44,.255,0,0,true)
-     hit('grit',1320,260,.39,.46,.018,0,true)
+     hit('grit',5600*pitch,680,.68,.155,0,0,street)
+     hit('triangle',211*pitch,44,.44,.255,0,0,street)
+     hit('grit',1320,260,.39,.46,.018,0,street)
    }else if(name==='hit'){
      hit('sine',1320,1175,.14,.112,.042)
      hit('sine',1976,1976,.092,.135,.076)
@@ -230,13 +297,18 @@ export function motorSound(settings){
  }
 
  let model=-1,gear=0,shift=0,rpm=900,previousLoad=0,lastStep=null
- function update(dt,{speed:signed=0,throttle=0,slip:slide=0,model:index=0,rain:wet=false,siren=0,foot=null}){
+ function update(dt,{speed:signed=0,throttle=0,slip:slide=0,model:index=0,rain:wet=false,siren=0,foot=null,
+   x=0,z=0,time=ac.currentTime}){
    if(closed||paused||document.hidden)return
    volume()
    const speed=Math.abs(signed),roll=clamp(speed/42)
    const load=clamp(throttle),slip=clamp(slide),rain=wet?1:0
    const t=ac.currentTime
-   drops(6300,.18*rain)
+   const inside=clamp((14-Math.abs(x-400))/3)*clamp((39-Math.abs(z-350))/7)
+   const bank=Math.hypot(Math.max(214.5-x,0,x-850),Math.max(0,Math.abs(z-450)-35.5))
+   riverside(x,z,time,clamp(1-bank/32)*(1-inside))
+   railway(x,z,time,inside)
+   drops(6300,.18*rain*(1-.9*inside))
    sirenVoice(596+Math.sin(7*t)*7,.149*clamp(siren))
    if(foot){
      if(lastStep===null){

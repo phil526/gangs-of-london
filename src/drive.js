@@ -1,5 +1,5 @@
 import {footInput} from './foot-input.js'
-import {cityRun,clamp} from './drive-sim.js'
+import {cityRun,clamp,newDriver,starts} from './drive-sim.js'
 import {driveMarkup,drivingHUD} from './drive-hud.js'
 import {drivingScene} from './drive-scene.js'
 import {motorSound} from './motorsound.js'
@@ -14,7 +14,7 @@ export function openDrive(settings,touch,usingPad,leave){
  document.body.appendChild(root)
  const $=id=>root.querySelector('#'+id),keys=new Set(),audio=motorSound(settings)
  let mode='loading',view,started=false,camera=0,orbit=0,clock=0,elapsed=0,dirty=true,lastSize=''
- let model=preferred,pad={},padMode=usingPad,focus=0,waitTrigger=false
+ let model=preferred,pad={},padMode=usingPad,focus=0,waitTrigger=false,origin=0
  const {s,tick,select,reset,vehicle,reload,fire}=cityRun((type,data)=>{
    audio.event(type)
    if(type==='chase')hud.notice('Patrol alerted',s.selected<0?'':'Lose the pursuit before handing over',s.foot?1.65:2.5)
@@ -42,7 +42,10 @@ export function openDrive(settings,touch,usingPad,leave){
    audio.pause(mode==='map'||mode==='garage'&&started)
    focus=0
    if(mode==='map')hud.plan(padMode)
-   if(mode==='garage')hud.showCar(model,wet)
+   if(mode==='garage'){
+     $('drive-start').hidden=started
+     hud.showCar(model,wet)
+   }
    if(mode==='drive'){
      if(s.foot&&!s.transfer?.enter&&!padMode)foot.capture()
      document.activeElement?.blur()
@@ -64,6 +67,15 @@ export function openDrive(settings,touch,usingPad,leave){
    else close()
  }
  function rotate(){orbit+=Math.PI*.55;dirty=true}
+ function nextStart(){
+   if(started)return
+   origin=(origin+1)%starts.length
+   $('drive-origin').textContent=starts[origin].name
+   Object.assign(s.p,newDriver(origin))
+   select(origin?-1:0)
+   orbit=0;dirty=true;audio.event('select')
+   $('depart-drive').focus();focus=0
+ }
  function weather(){wet=!wet;dirty=true;hud.showCar(model,wet)}
  function car(i){
    const next=(i+carSpecs.length)%carSpecs.length
@@ -93,7 +105,7 @@ export function openDrive(settings,touch,usingPad,leave){
    change('drive')
  }
  function buttons(){
-   if(mode==='garage')return [$('depart-drive'),$('weather'),$('spin'),$('drive-back')]
+   if(mode==='garage')return [$('depart-drive'),$('drive-start'),$('weather'),$('spin'),$('drive-back')].filter(b=>!b.hidden)
    if(mode==='map')return [$('resume-drive'),...$('routes').querySelectorAll('button:enabled'),$('garage-link'),$('drive-reset'),$('drive-quit')].filter(b=>!b.disabled)
    return []
  }
@@ -119,6 +131,7 @@ export function openDrive(settings,touch,usingPad,leave){
      return
    }
    if(hit(1)){toggle();return}
+   if(mode==='garage'&&hit(2)){nextStart();return}
    const list=buttons()
    if(!list.length)return
    if(mode==='garage'&&(dir==='ArrowLeft'||dir==='ArrowRight'||hit(4)||hit(5))){
@@ -135,7 +148,8 @@ export function openDrive(settings,touch,usingPad,leave){
    if(k==='Escape'||k==='KeyP'){e.preventDefault();toggle();return}
    padMode=false;pad={}
    if(mode==='garage'){
-     if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();car(model+(k==='ArrowLeft'?-1:1));$('depart-drive').focus()}
+     if(k==='KeyL')nextStart()
+     else if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();car(model+(k==='ArrowLeft'?-1:1));$('depart-drive').focus()}
      else if(k==='Enter'&&!root.contains(document.activeElement)){e.preventDefault();change('drive')}
      return
    }
@@ -156,6 +170,7 @@ export function openDrive(settings,touch,usingPad,leave){
    keys.add(k)
  }
  $('drive-back').onclick=toggle
+ $('drive-start').onclick=nextStart
  $('depart-drive').onclick=()=>change('drive')
  $('garage-link').onclick=()=>change('garage')
  $('resume-drive').onclick=()=>change('drive')
@@ -205,10 +220,10 @@ export function openDrive(settings,touch,usingPad,leave){
        tick(step,input,carSpecs[model]);elapsed-=step
        if((walking&&!s.foot)||(boarding&&!s.transfer)){elapsed=0;break}
      }
-     audio.update(dt,{speed:s.p.speed,slip:s.p.slip,throttle:input.throttle||0,foot:s.transfer?.phase<.5?null:s.foot,siren:s.siren,model,rain:wet})
+     audio.update(dt,{time:s.time,x:s.focus.x,z:s.focus.z,speed:s.p.speed,slip:s.p.slip,throttle:input.throttle||0,foot:s.transfer?.phase<.5?null:s.foot,siren:s.siren,model,rain:wet})
      hud.draw(model,padMode)
    }
-   view.draw(dt,mode,model,keys.has('KeyC')||pad.rear?4:camera,wet,clock,orbit)
+   view.draw(dt,mode,model,keys.has('KeyC')||pad.rear?4:camera,wet,clock,orbit,origin)
  }
  root.dataset.mode=mode
  setTimeout(async()=>{

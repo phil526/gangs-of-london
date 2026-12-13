@@ -48,6 +48,8 @@ const tarmac={
  varying vec3 world;
  void main(){
    vec2 p=world.xz;
+   // Leave the river open below street level except for its two decks.
+   if(p.x>214.5 && abs(p.y-450.)<35.5 && abs(p.x-400.)>14.5 && abs(p.x-600.)>14.5)discard;
    vec3 view=cameraPosition-world;
    float dist=length(view);
    vec2 uv=p*.185;
@@ -65,6 +67,15 @@ const tarmac={
    image+=(texture2D(tDiffuse,ray+vec2(.0008,dy)).rgb+texture2D(tDiffuse,ray-vec2(.0008,dy)).rgb)*.29;
    vec3 col=grit*vec3(.105,.137,.202)+vec3(.005,.008,.015);
    col+=min(image,vec3(2.8))*(.10+.65*fres)*wet;
+   // Pools of light at the spacing and colour of the underpass luminaires.
+   vec2 arch=abs(p-vec2(400.,350.));
+   if(arch.x<14.5 && arch.y<42.){
+     float fade=1.-smoothstep(37.,42.,arch.y);
+     float falloff=mod(arch.y+3.,6.)-3.;
+     vec2 lamps=arch.x-vec2(8.25,2.75);
+     vec2 light=exp(-.13*lamps*lamps-.23*falloff*falloff);
+     col+=fade*(grit.r+.14)*(vec3(.43,.19,.036)*light.x+vec3(.12,.22,.31)*light.y);
+   }
    // Twin headlight beams and brake spill move with the chassis.
    vec2 rel=p-car.xy;
    vec2 local=vec2(dot(rel,vec2(-car.w,car.z)),dot(rel,car.zw));
@@ -184,7 +195,7 @@ export function cityLight(scene,renderer,lamps,software){
  const bounce=new T.DirectionalLight(0xffd8b8,1.03)
  bounce.position.set(-4,4,5)
  scene.add(fill,moon,bounce)
- const road=new Reflector(new T.PlaneGeometry(1050,1050),{shader:tarmac,multisample:0,textureWidth:512,textureHeight:288})
+ const road=new Reflector(new T.PlaneGeometry(1800,1800,36,36),{shader:tarmac,multisample:0,textureWidth:512,textureHeight:288})
  if(!hdr)road.getRenderTarget().texture.type=T.UnsignedByteType
  road.rotation.x=-Math.PI/2
  const u=road.material.uniforms
@@ -205,7 +216,9 @@ export function cityLight(scene,renderer,lamps,software){
      const mirror=road.getRenderTarget(),scale=software?.38:.57
      const {width,height}=renderer.domElement
      mirror.setSize(Math.ceil(width*scale),Math.ceil(height*scale))
-     post.render(scene,cam,+rain,time,p.speed)
+     const {x,z}=cam.position
+     const outside=Math.abs(x-400)>14.5?1:T.MathUtils.smoothstep(Math.abs(z-350),35,40)
+     post.render(scene,cam,+rain*outside,time,p.speed)
    },
    dispose(){post.dispose();road.dispose();scene.environment.dispose()}
  }

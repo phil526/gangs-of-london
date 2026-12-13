@@ -1,12 +1,11 @@
 // The orbit and centre-screen selection share one view, including any
 // shortening of the camera boom next to a shop or a passing bus.
-import {pushProps,propDistance} from './street-props.js'
+import {pushProps,propDistance,first,last,roadDistance,streetX,street as centre} from './street-props.js'
 
 const {sin,cos,abs,hypot,min,max,sign}=Math
 const clamp=(v,low,high)=>min(high,max(low,v))
-const offset=v=>v-100*Math.round(v/100)
-const kerb=(x,z)=>min(abs(offset(x)),abs(offset(z)))
-export const floor=(x,z)=>(kerb(x,z)>11||max(abs(x),abs(z))>411) ? .156 : .018
+const outside=(x,z,d)=>min(x,z)<first-d||max(x,z)>last+d
+export const floor=(x,z)=>(roadDistance(x,z)>11||outside(x,z,11)) ? .156 : .018
 export const seatsNear=(f,p)=>hypot(f.x-p.x,f.z-p.z)<3.65
 export const magazine=12
 const length=c=>c.kind==='bus'?5.25:c.kind==='van'?2.75:2.38
@@ -23,8 +22,8 @@ function body(f,c){
  f.x+=dr*a+df*b;f.z+=dr*b-df*a
 }
 function street(f){
- f.x=clamp(f.x,-413.55,413.55);f.z=clamp(f.z,-413.55,413.55)
- const dx=offset(f.x),dz=offset(f.z),edge=13.62
+ f.x=clamp(f.x,first-13.55,last+13.55);f.z=clamp(f.z,first-13.55,last+13.55)
+ const dx=f.x-streetX(f.x,f.z),dz=f.z-centre(f.z),edge=13.62
  if(min(abs(dx),abs(dz))>edge){
    if(abs(dx)<abs(dz))f.x+=sign(dx)*edge-dx
    else f.z+=sign(dz)*edge-dz
@@ -106,7 +105,7 @@ export function clearance(s,x,y,z,dx,dy,dz,limit,ignoreParked=false){
  d=propDistance(x,y,z,dx,dy,dz,d)
  for(let t=.08;t<=d;t+=.16){
    const u=x+t*dx,v=z+t*dz
-   if(kerb(u,v)>14||max(abs(u),abs(v))>414||y+t*dy<floor(u,v))return t
+   if(roadDistance(u,v)>14||outside(u,v,14)||y+t*dy<floor(u,v))return t
  }
  return d
 }

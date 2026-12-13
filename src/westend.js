@@ -224,7 +224,10 @@ function architecture(X,Z,atlas,material,display,seed){
    const a=j*turn
    const n=r>=9?3:4
    const st=pick(6),shop=pick(stores)
-   if(X===50&&Z===150&&j===3)gallery(batch,side,q)
+   // Set back the two façades behind the walls of Monument Underpass.
+   if(Z===350&&(X===350&&j===1||X===450&&j===3)){
+     front(sin(a)*(side-2),cos(a)*(side-2),a).block(0,0,0,2*q,19,3,slate)
+   }else if(X===50&&Z===150&&j===3)gallery(batch,side,q)
    else for(let i=0;i<n;i++)terrace(a,i,n,(st+i)%6,base+pick(3),frontDoor(i,shop))
    corner(a,j,st)
  }
@@ -233,7 +236,7 @@ function architecture(X,Z,atlas,material,display,seed){
  front(0,0,0).block(0,.12,side-8.1,2*side-16.2,base*3.45+6.1,2*side-16.2,0x2a3043,true)
  if(X===-50&&Z===350)clockTower(batch)
  else if(X===-50&&Z===-150)telecom(batch)
- else if(rand()<(central?.55:.66))tower(batch,pick,base)
+ else if(!(X===450&&Z===550)&&rand()<(central?.55:.66))tower(batch,pick,base)
  const mesh=batch.build()
  mesh.position.set(X,0,Z)
  if(broadcast)mesh.add(broadcast.build())
@@ -325,8 +328,8 @@ function horizon(map,uv){
      const y=i===0?89+j*4:30+42*(.5+.5*sin(k*1.724))
      const w=18+8*(.5+.5*cos(k)),d=-(297+i%3*13)
      const glass='tower'+k%4
-     if(i===0&&(j===0||j===2)){
-       const h=j===0?114:93
+     if(i===0&&j===0){
+       const h=114
        // Faceted taper, uneven crown and a lit edge on the glass spire.
        for(let tier=0;tier<4;tier++){
          const a=tier/4,b=a+.25
@@ -358,6 +361,7 @@ export function westEnd(scene,roads){
  // An extra row beyond each boundary closes the view from the perimeter.
  const positions=[roads[0]-50,...roads.map(r=>r+50)]
  for(const x of positions)for(const z of positions){
+   if(z===450&&x>200)continue
    const seed=(x+478)*91475+(z+521)*1313
    const mesh=architecture(x,z,uv,material,display.material,seed)
    blocks.push(mesh);scene.add(mesh)

@@ -248,11 +248,66 @@ export function westEndAtlas(){
  return {map,uv}
 }
 
-// Piccadilly's corner billboard has its own artwork so it can animate without
-// re-uploading the entire street atlas. The sweep runs on the GPU.
+// Two spots between radio idents on Piccadilly's wraparound display.
+function nightPosters(c){
+ function wash(a,b,d){
+   const gradient=c.createLinearGradient(0,0,1536,320)
+   gradient.addColorStop(0,a);gradient.addColorStop(.47,b);gradient.addColorStop(1,d)
+   c.fillStyle=gradient;c.fillRect(0,0,1536,512)
+ }
+ function line(text,x,y,size,col,max){
+   c.fillStyle=col;c.font=size+'px D,sans-serif';c.fillText(text,x,y,max)
+ }
+ c.save();c.translate(0,512)
+ wash('#04225c','#610981','#ff4067')
+ // An iridescent record sleeve in Soho's shop colours.
+ c.save();c.translate(353,256);c.scale(1.37,1)
+ for(let r=237;r>85;r-=6){
+   c.beginPath();c.arc(0,0,r,0,Math.PI*2)
+   c.fillStyle=r%12===3?'#2c255b':'#130f38';c.fill()
+   c.lineWidth=3;c.strokeStyle=r===237?'#fff8cc':'#59f8ef'
+   c.beginPath();c.arc(0,0,r,r*.007,r*.007+1.24);c.stroke()
+   c.beginPath();c.arc(0,0,r,r*.007+Math.PI,r*.007+4.38);c.stroke()
+ }
+ for(const [r,col] of [[90,'#fa4780'],[63,'#ffba4b'],[18,'#0b1941']]){
+   c.fillStyle=col;c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.fill()
+ }
+ c.restore()
+ line('SOHO',743,208,235,'#5dfbed',738)
+ line('SOCIAL',740,400,235,'#fff8d8',756)
+ line('L I V E     T O N I G H T',751,471,58,'#ffe381',715)
+ c.translate(0,512)
+ wash('#ff437d','#5735ac','#036cb9')
+ // Three illuminated spans and their broken reflections in the Thames.
+ c.fillStyle='#1a1f54'
+ for(let i=0;i<42;i++){
+   const x=i*37,h=24+32*Math.sin(i*31)**2
+   c.fillRect(x,372-h,35,h)
+   c.fillStyle='#ffdb80'
+   for(let y=367-h;y<350;y+=10)c.fillRect(x+5,y,15,3)
+   c.fillStyle='#1a1f54'
+ }
+ c.fillRect(0,352,1536,160)
+ for(let i=0;i<3;i++){
+   const x=i*512,col=['#ff627b','#f35aea','#4fdfff'][i]
+   c.fillStyle=col;c.beginPath();c.moveTo(x,351);c.lineTo(x+512,351);c.lineTo(x+512,456)
+   c.lineTo(x+476,456);c.quadraticCurveTo(x+256,315,x+36,456);c.lineTo(x,456);c.fill()
+   c.fillStyle='#fff3d7';c.fillRect(x,350,512,7)
+   for(let j=0;j<5;j++)c.fillRect(x+j*110+21,318,7,34)
+   c.fillStyle=col
+   for(let j=0;j<26;j++)c.fillRect(x+j*19,466+34*Math.sin(31*j)**2,26,6)
+ }
+ c.textAlign='center'
+ line('LONDON',768,151,181,'#fff8c6',1260)
+ line('BRIDGE',768,300,181,'#fff9eb',1190)
+ c.restore()
+}
+
+// Sample three stacked designs. The dissolve and travelling highlights
+// run on the GPU without uploading a new canvas on each frame.
 export function circusLights(){
  const canvas=document.createElement('canvas')
- canvas.width=1536;canvas.height=512
+ canvas.width=canvas.height=1536
  const c=canvas.getContext('2d'),g=c.createLinearGradient(0,512,1350,0)
  g.addColorStop(0,'#007cad');g.addColorStop(.38,'#12235b');g.addColorStop(.8,'#a31068');g.addColorStop(1,'#ec213c')
  c.fillStyle=g;c.fillRect(0,0,1536,512)
@@ -282,7 +337,8 @@ export function circusLights(){
  c.fillStyle='#ffbf42';c.font='43px B, sans-serif';c.fillText('W E S T    E N D    F M      /      1 0 3 . 5',591,83)
  c.fillStyle='#fffbe5';c.font='italic 212px D, sans-serif'
  c.fillText('LONDON',566,243,908);c.fillText('CALLING',566,394,913)
- for(let y=0;y<512;y+=4){c.fillStyle='#09154127';c.fillRect(0,y,1536,1)}
+ nightPosters(c)
+ for(let y=0;y<canvas.height;y+=4){c.fillStyle='#09154127';c.fillRect(0,y,1536,1)}
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const material=new T.MeshBasicMaterial({map,color:new T.Color(1.35,1.28,1.36)})
@@ -290,7 +346,12 @@ export function circusLights(){
  material.onBeforeCompile=shader=>{
    shader.uniforms.uBroadcast=timer
    shader.fragmentShader='uniform float uBroadcast;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
+      float page=mod(floor(uBroadcast/7.),3.);
+      float fade=smoothstep(5.5,7.,mod(uBroadcast,7.));
+      vec2 p=vec2(vMapUv.x,clamp(vMapUv.y,.007,.993));
+      vec4 a=texture2D(map,vec2(p.x,(2.-page+p.y)/3.));
+      vec4 b=texture2D(map,vec2(p.x,(2.-mod(page+1.,3.)+p.y)/3.));
+      diffuseColor*=mix(a,b,fade);
       float sweep = 1.-smoothstep(0.,.085,abs(vMapUv.x-.09*vMapUv.y+1.-mod(uBroadcast*.84,3.)));
       diffuseColor.rgb += vec3(.14,.17,.19)*sweep;
       diffuseColor.rgb *= .96+.04*sin(5.*uBroadcast);

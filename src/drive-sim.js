@@ -1,5 +1,5 @@
 import {factions} from './factions.js'
-import {roads} from './street-props.js'
+import {roads,first,last,street,streetX,endsAtQuay} from './street-props.js'
 import {makePeople,updatePeople,scatter} from './foot-traffic.js'
 import {startBoarding,animateBoarding} from './boarding.js'
 import {focusHit,magazine,walk} from './on-foot.js'
@@ -8,19 +8,32 @@ export {roads}
 const abs=Math.abs,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,pi=Math.PI
 export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-const street=v=>clamp(Math.round(v/100)*100,-400,400)
 const angle=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
-export const district=(x,z)=>z<-265?'Oxford Street':z>260?'The Strand':x<-160?'Mayfair':x>200?'Covent Garden':z>115?'Trafalgar Square':z<-55?(x>43?'Chinatown':'Soho'):x>56?'Leicester Square':'Piccadilly Circus'
+export function district(x,z){
+ if(abs(x-400)<15&&z>=288&&z<=391)return 'Monument Underpass'
+ if(abs(x-400)<15&&z>391&&z<500)return 'London Bridge'
+ if(z>486)return x<200?'Waterloo':x<470?'Borough Market':'Southwark'
+ if(z>413&&x>580)return 'Southwark'
+ if(z>374)return x<160?'Charing Cross':'Embankment'
+ if(x>410||x>300&&z>205)return 'City of London'
+ return z<-265?'Oxford Street':z>260?'The Strand':x<-160?'Mayfair':x>200?'Covent Garden':z>115?'Trafalgar Square':z<-55?(x>43?'Chinatown':'Soho'):x>56?'Leicester Square':'Piccadilly Circus'
+}
+
+export const starts=[
+ {name:'Piccadilly',x:-3,z:60,yaw:0},
+ {name:'London Bridge',x:403,z:408,yaw:pi,previewZ:435},
+ {name:'Underpass',x:403,z:291,yaw:pi,previewZ:346}
+]
 
 // Coordinates point to a loading bay in the left lane, not inside a block.
 // Each new circuit changes the meeting places and the crew representatives.
 const stops=[
- [[-7,-150,'Dean Street'],[150,307,'The Strand'],[207,-50,'Seven Dials']],
- [[-250,7,'Berkeley Street'],[-93,-250,'Oxford Circus'],[-150,193,'Pall Mall']],
- [[107,-50,'Gerrard Street'],[150,-207,'Shaftesbury Ave'],[307,50,'Long Acre']],
- [[-107,250,'The Mall'],[-350,-107,'Grosvenor Square'],[-293,150,'Park Lane']],
- [[250,107,'Covent Garden'],[-207,-350,'Bond Street'],[350,-307,'Neal Street']]
+ [[-7,-150,'Dean Street'],[150,307,'The Strand'],[207,-50,'Seven Dials'],[550,493,'Southwark']],
+ [[-250,7,'Berkeley Street'],[507,150,'Cheapside'],[-150,193,'Pall Mall'],[-93,-250,'Oxford Circus']],
+ [[107,-50,'Gerrard Street'],[150,-207,'Shaftesbury Ave'],[350,407,'Embankment'],[307,50,'Long Acre']],
+ [[-107,250,'The Mall'],[-350,-107,'Grosvenor Square'],[-293,150,'Park Lane'],[-50,507,'Waterloo']],
+ [[407,550,'Borough Market'],[-207,-350,'Bond Street'],[350,-307,'Neal Street'],[250,107,'Covent Garden']]
 ]
 function jobs(lap){
  return stops.map((choices,i)=>{
@@ -31,8 +44,8 @@ function jobs(lap){
 
 // A route joins the nearest street to the destination by one or two turns.
 // Use the same centre lines for satnav, police movement and the map overlay.
-export function route(p,t){
- const ax=street(p.x),az=street(p.z),bx=street(t.x),bz=street(t.z)
+function gridRoute(p,t){
+ const ax=streetX(p.x,p.z),az=street(p.z),bx=streetX(t.x,t.z),bz=street(t.z)
  const v=abs(p.x-ax)<abs(p.z-az),w=abs(t.x-bx)<abs(t.z-bz)
  const result=[p]
  const junction=(a,b)=>{
@@ -51,19 +64,35 @@ export function route(p,t){
  result.push(t)
  return result
 }
+export function route(p,t){
+ const path=gridRoute(p,t)
+ // An otherwise valid straight line can run off the end of a quay. Split
+ // just those trips at the nearer bridge or the road around the west bank.
+ for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i]
+   if((a.z<450)===(b.z<450)||!endsAtQuay(street(a.x)))continue
+   const x=[200,400,600].reduce((best,r)=>{
+     const cost=v=>abs(p.x-v)+abs(t.x-v)
+     return cost(r)<cost(best)?r:best
+   },400)
+   return [...gridRoute(p,{x,z:p.z<450?400:500}),...gridRoute({x,z:p.z<450?500:400},t)]
+ }
+ return path
+}
 function constrain(p,margin){
- const edge=11-margin,bound=400+edge
+ const edge=11-margin
  const ox=p.x,oz=p.z
- p.x=clamp(ox,-bound,bound);p.z=clamp(oz,-bound,bound)
- const dx=p.x-street(p.x),dz=p.z-street(p.z)
+ p.x=clamp(ox,first-edge,last+edge);p.z=clamp(oz,first-edge,last+edge)
+ const dx=p.x-streetX(p.x,p.z),dz=p.z-street(p.z)
  if(abs(dx)>edge&&abs(dz)>edge){
    if(abs(dx)<abs(dz))p.x+=Math.sign(dx)*edge-dx
    else p.z+=Math.sign(dz)*edge-dz
  }
  return ox!==p.x?1:oz!==p.z?2:0
 }
-export function newDriver(){
- return {x:-3,z:60,yaw:0,speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0}
+export function newDriver(start=0){
+ const {x,z,yaw}=starts[start]
+ return {x,z,yaw,speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0}
 }
 export function deliveryFee(s,job){
  const last=s.jobs.every(j=>j.done||j===job)
@@ -104,10 +133,25 @@ function drive(p,input,spec,dt){
  return 0
 }
 
+// Additional circuits in city blocks [west, north, width, height]. Vary
+// the starting distance along each loop to keep the junctions clear.
+// Optional side and fraction position oncoming vehicles for each start.
+const extensions=[
+ [2,2,2,3],[4,1,2,4],[3,-2,2,4],[4,-4,2,3],
+ [-4,3,3,2],[-1,3,3,3],[2,3,4,2],[4,-1,2,3],
+ [1,2,3,4,1,.67],[-2,4,4,2],[4,0,1,3],[-3,3,4,2],
+ [4,2,2,4,3,.33],[2,-3,4,2],[-2,5,6,1],[-4,4,4,2],
+ [-1,-2,2,3],[0,-1,2,2,3,.61],[0,1,2,2],[1,-2,3,2],
+ [-2,0,3,2],[3,-4,2,5],[-3,1,2,5],[2,2,4,4],
+ [0,3,4,2],[2,-1,2,7,1,.34],[1,4,5,2],[5,-3,1,7],
+ [3,5,3,1],[4,3,2,3],[1,1,5,2,2,.46],[1,-4,4,3]
+]
 // Left-hand traffic follows filleted rectangular circuits around several blocks.
 function circuit(i){
  const a=i%7,b=(i*3+Math.floor(i/7))%7
- const x=roads[a],z=roads[b],w=100*Math.min(8-a,2+i%3),h=100*Math.min(8-b,2+(i*5)%4)
+ const extra=extensions[i-40]
+ const [x,z,w,h]=i<40?[roads[a],roads[b],100*Math.min(8-a,2+i%3),100*Math.min(8-b,2+(i*5)%4)]:
+   extra.slice(0,4).map(v=>v*100)
  const r=9,offset=i%2?-3:3
  const left=x-offset,right=x+w+offset,top=z-offset,bottom=z+h+offset
  const points=[]
@@ -120,19 +164,25 @@ function circuit(i){
  if(i%2)points.reverse()
  const kind=['cab','saloon','van','saloon','bus','cab','saloon','police'][i%8]
  // Stagger the two coincident spawns and keep the first approach clear.
- const index=(i*11+5+(i===12||i===32?7:0))%points.length
+ const index=i<40?(i*11+5+(i===12||i===32?7:0))%points.length:6+7*(extra[4]??i%4)
  const p={...points[index],index,path:points,kind,yaw:0,speed:0,cruise:kind==='bus'?8.6:10+i%6,brake:false,pursuing:false}
  const next=points[(index+1)%points.length]
+ if(i>=40){
+   const u=extra[5]??(.13+.74*((i*17)%31)/31)
+   p.x+=(next.x-p.x)*u;p.z+=(next.z-p.z)*u
+   p.speed=p.cruise
+ }
  p.yaw=Math.atan2(next.x-p.x,p.z-next.z)
  return p
 }
 function traffic(){
- const cars=Array.from({length:40},(_,i)=>circuit(i))
+ const cars=Array.from({length:40+extensions.length},(_,i)=>circuit(i))
  // One patrol crosses the player's route as they reach the first junction.
  const officer=cars[7]
  // Give the patrol a re-entry point at every junction after a pursuit.
- officer.path=[...roads.slice().reverse().map(x=>({x,z:3})),{x:-400,z:-100},
-   ...roads.map(x=>({x,z:-203})),{x:400,z:-100}]
+ const patrol=roads.slice(0,9)
+ officer.path=[...patrol.slice().reverse().map(x=>({x,z:3})),{x:-400,z:-100},
+   ...patrol.map(x=>({x,z:-203})),{x:400,z:-100}]
  Object.assign(officer,{x:53,z:3,yaw:-pi/2,speed:10,index:3,cruise:10})
  return cars
 }
@@ -140,7 +190,7 @@ function navigate(car,target,dt){
  const points=route(car,target)
  let goal=points.slice(1).find(q=>distance(car,q)>5)||target
  // At a junction the nearest axis changes. Stay on the outgoing street.
- if(abs(car.x-street(car.x))<8&&abs(car.z-street(car.z))<8){
+ if(points.length<=4&&abs(car.x-street(car.x))<8&&abs(car.z-street(car.z))<8){
    const dx=target.x-car.x,dz=target.z-car.z
    if(abs(dx)>17&&abs(dz)>17)goal=abs(dx)>abs(dz)?{x:target.x,z:street(car.z)}:{x:street(car.x),z:target.z}
  }

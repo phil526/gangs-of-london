@@ -24,6 +24,11 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      window.openingPatrol=()=>Object.assign(s.cars[7],cityRun().s.cars[7])
      window.park=()=>Object.assign(s.p,{...s.jobs[s.selected],speed:0,yaw:0})
      window.cruise=(seconds,throttle=0)=>{for(let i=0;i<seconds/step;i++)tick(step,{throttle,reverse:0,steer:0},carSpecs[model])}
+     window.riverside=seconds=>{
+       for(let i=0;i<seconds/step;i++)tick(step,{throttle:+(s.p.speed<11),reverse:0,steer:0},carSpecs[model])
+       if(s.collisions||s.alert)throw Error('Obstructed river route')
+       window.step()
+     }
      const hud=drivingHUD`)}))
    build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
      .replace('requestAnimationFrame(frame);pollController','pollController')
@@ -89,6 +94,41 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await page.waitForSelector('#garage')
      await tick();await shot('garage')
      assert.equal(await page.locator('#drive-cars button').count(),4)
+     // Take the two new starts with touch, controller and keyboard. Drive
+     // continuously through both landmarks using the live traffic simulation.
+     if(mobile)await click('#drive-start')
+     else await press(2)
+     assert.equal((await street()).z,408)
+     if(!mobile){
+       await page.keyboard.press('l')
+       assert.equal((await street()).z,291)
+     }
+     await tick();await shot('river-garage')
+     await click('#depart-drive');await tick()
+     assert.equal((await status()).selected,-1)
+     if(!mobile){
+       await shot('approach')
+       await page.evaluate(()=>riverside(4))
+       assert.equal(await page.textContent('#street-name'),'Monument Underpass')
+       await shot('underpass')
+       await page.evaluate(()=>riverside(7.4))
+     }
+     assert.equal(await page.textContent('#street-name'),'London Bridge')
+     await shot('london-bridge')
+     await page.evaluate(()=>riverside(3.4))
+     await shot('crossing')
+     await page.evaluate(()=>{cruise(4);step()})
+     await click('#vehicle-toggle')
+     await page.evaluate(()=>{cruise(1.9);walkView(412.9,434,2.05,-.13);step()})
+     assert.ok((await street()).foot)
+     await shot('thames')
+     if(mobile)await click('#mini')
+     else await page.keyboard.press('m')
+     await tick();await shot('river-map')
+     await click('#drive-quit')
+     console.log('River garage, London Bridge and Thames footway passed')
+     await click('#openWorld');await page.waitForSelector('#garage');await tick()
+     assert.equal((await street()).z,60)
      if(!mobile){
        await press(15)
        assert.equal((await status()).model,1)

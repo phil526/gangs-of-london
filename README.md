@@ -1,6 +1,22 @@
-# Gangs of London 1.35.0
+# Gangs of London 1.36.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## London Bridge and Monument Underpass in 1.36
+
+![Looking across the Thames towards London Bridge as a ferry heads under the lights](docs/london-bridge.jpg)
+
+Choose **Open World** and tap the blue **Start** row below the cars to cycle between **Piccadilly**, **London Bridge** and **Underpass**. You can also press **L** on the keyboard or **X** on an Xbox controller. Choose **Underpass → Drive** and head straight through the tunnel, across London Bridge and into Borough Market.
+
+Piccadilly still starts with the Dean Street delivery. The two new starts open in Free Drive. Pick a paid job at any time on the route map. The first circuit now includes Borough Market. There are 20 drop-off locations over four circuits.
+
+| [Monument approach](docs/monument.jpg) | [Inside the underpass](docs/underpass.jpg) |
+| --- | --- |
+| ![A train crosses the viaduct above the north entrance](docs/monument.jpg) | ![Driving through the tunnel towards London Bridge](docs/underpass.jpg) |
+
+The fictional street grid extends east and south. Its 218 connected road sections total **21.8 km**, up from 14.4 km. The two quays have continuous footways, with crossings on London Bridge and at the eastern edge of the map. Four ferries run along the Thames. The train and ferry sounds follow their movement, and engines and footsteps echo in the tunnel.
+
+There are 2,618 pedestrians and 72 traffic vehicles across the city. Some people stop to chat or look in shop windows. Others walk together or follow the riverside. Look for the changing Piccadilly screen, fluttering flags, pigeons, drifting blossom and steam. Traffic has individual registrations, rolling wheels and turn signals. The four garage cars have matching front and rear plates, parked wipers and tunnel reflections.
 
 ## Getting in and out of cars in 1.35
 
@@ -51,7 +67,7 @@ You get one of each unlocked grenade per life. After the throw you switch back t
 
 Choose **Open World** on the title screen for a night drive around a fictional, condensed West End. **Play Now** still opens the 5v5 matches. The [garage](docs/garage.jpg) has three supercars and a dual-motor electric saloon. Choose a car, drag to look around it, switch the rain on or off and press **Drive**.
 
-Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop in the ring for just over a second to hand over the parcel. The route map lets you choose any outstanding drop or select **Free Drive** to explore. Each circuit has one meeting with each of the Roadmen, Old Boys, Triads, Travellers and Spice Boys. Finish all five for a new set of contacts and destinations. There are 15 meeting points in rotation.
+Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop in the ring for just over a second to hand over the parcel. The route map lets you choose any outstanding drop or select **Free Drive** to explore. Each circuit has one meeting with each of the Roadmen, Old Boys, Triads, Travellers and Spice Boys. Finish all five for a new set of contacts and destinations. There are now 20 meeting points in rotation.
 
 Each drop pays £100–£200 into your Bossman’s wallet. Each consecutive delivery adds £25 to the next fee, up to £100 extra per drop. The last drop of the circuit pays another £250. The map shows the full fee. Earnings are saved after each delivery. Leaving the mode ends the current run.
 
@@ -60,6 +76,7 @@ Crashes or driving over 40 mph near a patrol can start a pursuit. The speed read
 | Action | Keyboard | Xbox |
 | --- | --- | --- |
 | Open garage from title | Select Open World | X |
+| Change starting location before driving | L | X |
 | Choose car and drive | Left / right, Enter | LB / RB, A |
 | Steer | A / D or left / right | Left stick |
 | Accelerate, brake or reverse | W / S or up / down | RT / LT |
@@ -402,6 +419,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/foot-input.js handles on-foot controls. src/on-foot.js handles the shoulder view, movement and visibility. src/street-props.js shares the pavement layout between collision and rendering.
 - src/street-player.js builds and animates the playable character. src/foot-traffic.js simulates pedestrians and reactions. src/street-crowd.js animates and renders the crowd in batches. src/street-fx.js draws on-foot action effects.
 - src/drive-scene.js handles the shoulder, chase and interior views. src/drive-light.js renders the wet road, reflections and night lighting. src/westend.js, src/westend-art.js and src/boulevard.js build the city.
+- src/london-bridge.js and src/underpass.js build the Thames crossings, skyline and railway. src/river-traffic.js synchronises the boats and their sounds. src/city-life.js animates the street scenery.
 - src/motorcars.js and src/cockpit.js model the four cars and their interiors. src/fleet.js supplies traffic. src/motorsound.js synthesises engine, weather, siren, hand-off, door, footstep and action sounds.
 - src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
 - src/gadgets.js manages the five new arcade items. src/gadget-models.js draws the held items and animations. src/gadget-fx.js and src/gadget-audio.js handle visual effects and sound cues.
@@ -418,7 +436,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node drive-sim-smoke.cjs` to check all four cars, traffic spacing, 15 destinations, circuit and streak pay, police pursuits, resets, street boundaries, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering the garage, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
+Run `node drive-sim-smoke.cjs` to check all four cars, road length, both crossings on foot, quays, tunnel, pedestrian bounds, traffic loops and spacing, 20 destinations, circuit and streak pay, police pursuits, resets, street boundaries, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering all three starting locations, the full drive through the tunnel onto London Bridge, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, river and tunnel ambience, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
 
 Run `node door-smoke.cjs` with the same browser setup to render both directions on all four cars and check the return to each driving camera. Set `SNAPSHOTS` to an existing folder to save frames. With `MOTION=1` and `SNAPSHOTS` set, it records the Vesper sequence at 24 fps as numbered JPEGs with a sound cue log.
 

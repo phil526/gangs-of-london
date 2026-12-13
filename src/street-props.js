@@ -1,5 +1,12 @@
 // Shared by the street meshes and the on-foot simulation. Distances in metres.
-export const roads=Array.from({length:9},(_,i)=>(i-4)*100)
+export const roads=Array.from({length:11},(_,i)=>(i-4)*100)
+export const first=roads[0],last=roads.at(-1)
+export const street=v=>Math.max(first,Math.min(last,Math.round(v/100)*100))
+// Only the two bridge decks continue across the Thames. The other streets
+// end at the quays. Cars, the pedestrian capsule and camera share this grid.
+export const endsAtQuay=x=>x===300||x===500
+export const streetX=(x,z)=>z>400&&z<500&&x>200?Math.round(x/200)*200:street(x)
+export const roadDistance=(x,z)=>Math.min(Math.abs(x-streetX(x,z)),Math.abs(z-street(z)))
 export function streetRandom(seed){
  return ()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
 }
@@ -16,6 +23,8 @@ export function streetLayout(roads,segment,edge,junction){
    for(let axis=0;axis<2;axis++){
      if((axis?i:j)===last)continue
      const tx=x+(axis?50:0),tz=z+(axis?0:50)
+     // The bridge decks and the underpass provide their own kerbs and lights.
+     if(!axis&&(tz===450&&tx>200||tz===350&&tx===400))continue
      // A roundel, phone box and blossom frame the Piccadilly approach.
      const pattern=tx===0&&tz===50?0:(i*3+j*5+axis*2)%8
      segment(tx,tz,axis,pattern)
@@ -69,6 +78,11 @@ function indexProps(){
        }
      }
    }
+   if(kind==='bridge'){
+     for(let z=-30;z<=30;z+=15)box(-11.47,z,0,0,0,.15,.235)
+     return
+   }
+   if(kind==='tunnel')return box(-14.26,0,.58,78.44,6.4)
    if(kind===undefined)return box(-11.28,0,.105,20)
    kerb(kind,(type,x,z,length)=>{
      if(type==='railing')box(x,z,.105,length+.105)
@@ -94,6 +108,8 @@ function indexProps(){
    side(x,z,axis,kind)
    side(x,z,axis+2,oppositeKerb(kind))
  },side)
+ for(const x of [400,600])for(const turn of [0,2])side(x,450,turn,'bridge')
+ for(const turn of [0,2])side(400,350,turn,'tunnel')
 }
 
 function resolve(p,props){

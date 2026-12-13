@@ -365,6 +365,11 @@ function rig(table){
    const phase=cycle.phase,a=phase*PI*2,swing=cos(a)*walk,lean=sin(a)*walk
    const fall=smooth(down,0,.63),flinch=sin(PI*fall),rest=smooth(down,.41,.71)
    const side=id%2?1:-1,leanBack=fall*PI*.5
+   // Shoppers glance between their companion and the window. Their hands
+   // and shoulders relax as they leave the display to rejoin the footway.
+   const browse=(p.browse||0)*(1-fall),beat=time+id
+   const glance=browse?browse*sin(beat*1.19):0
+   const gesture=browse?browse*smooth(sin(beat*1.86),-.64,.69):0
    let pelvis=.944-(.032+.026*cos(2*a))*walk+.052*run*cos(2*a+1.75)
    for(let k=0;k<2;k++){
      const f=feet[k],u=(phase+.5*k)%1,t=max(0,(u-stance)/(1-stance)),arc=sin(t*PI)
@@ -377,18 +382,19 @@ function rig(table){
    base.makeRotationX(leanBack)
    base.setPosition(.022*lean*(1-fall),height-hip*cos(leanBack),-hip*sin(leanBack))
    pivot(waist,base,0,hip,0,0,.049*swing*(1-fall),-.034*lean*(1-fall))
-   const pitch=-(.032+.202*run)*(1-fall)+.097*flinch
-   pivot(chest,base,0,hip,0,pitch,(-.113*swing+.023*sin(time*2+id))*(1-fall),.039*lean*(1-fall))
-   pivot(head,m[chest],0,1.526,0,-pitch*.79+.027*sin(a*2)*(1-fall)-.179*flinch,
-     lerp(.13*sin(time*1.33+id)+.087*swing,.59*side,fall),-.021*sin(a)*(1-fall))
+   const pitch=-(.032+.202*run)*(1-fall)+.097*flinch-.041*gesture
+   pivot(chest,base,0,hip,0,pitch,(-.113*swing+.023*sin(time*2+id))*(1-fall)+.159*glance,.039*lean*(1-fall)+.017*glance)
+   pivot(head,m[chest],0,1.526,0,-pitch*.79+.027*sin(a*2)*(1-fall)-.179*flinch+.061*gesture,
+     lerp(.13*sin(time*1.33+id)+.087*swing,.59*side,fall)+.38*glance,-.021*sin(a)*(1-fall)-.083*glance)
    for(let k=0;k<2;k++){
      const s=sides[k],arm=3+5*k,leg=arm+2,ax=s*(look.style%2?.181:.207),x=s*.087
      const hold=wet&&s===1
      const wave=s*swing
-     const raise=hold?-.081:-.135-.31*run+wave*(.335+.477*run)
-     const bend=hold?1.55:.297+.116*wave+1.02*run
+     const speak=s===side?gesture:0
+     const raise=hold?-.081:-.135-.31*run+wave*(.335+.477*run)+.31*speak
+     const bend=hold?1.55:.297+.116*wave+1.02*run+1.21*speak
      pivot(arm,m[chest],ax,shoulder,0,lerp(raise,.165,fall)+.61*flinch,0,
-       s*lerp(.094+.085*run,.58+.205*s*side,fall)+s*.607*flinch)
+       s*lerp(.094+.085*run,.58+.205*s*side,fall)+s*(.607*flinch+.089*speak))
      pivot(arm+1,m[arm],ax,elbow,0,lerp(bend,.195,fall)+.428*flinch,0,lerp(-s*.11,s*.63,fall))
      if(hold){
        v.set(ax,.79,-.007).applyMatrix4(m[arm+1])

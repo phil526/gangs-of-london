@@ -1,5 +1,5 @@
 // Render all four engines and the street mix, then test the real-time mixer lifecycle.
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs')
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbuild=require('esbuild')
 ;(async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{
@@ -7,17 +7,29 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
  await p.setContent('<button>START</button>')
- await p.addScriptTag({content:fs.readFileSync('src/motorsound.js','utf8').replace('export function motorSound','function motorSound')+'\nwindow.engine=motorSound'})
+ const mixer=await esbuild.build({entryPoints:['src/motorsound.js'],bundle:true,globalName:'streetSound',write:false})
+ await p.addScriptTag({content:mixer.outputFiles[0].text})
  const data=await p.evaluate(async()=>{
-   const seconds=24,sampleRate=44100
+   // Hold each view for a second, with simulation time fixed to the ferry
+   // or train position under test. The last view omits location entirely.
+   const views=[[0,450,0],[448,410,0],[448,410,8],[400,450,8],[600,450,8],[500,490,8],
+     [400,314,0],[400,314,8],[400,386,8],[400,386,0],[0,350,4],[400,350,4],[]]
+   const seconds=24+views.length,sampleRate=44100
    const ac=new OfflineAudioContext(2,sampleRate*seconds,sampleRate)
    const Old=window.AudioContext
    window.AudioContext=function(){return ac}
    const settings={volume:60,effectsVolume:85}
-   const s=engine(settings)
+   const s=streetSound.motorSound(settings)
    const cues=new Map([[18.7,'fire'],[19.2,'hit'],[19.7,'reload'],[20.7,'fire'],[21.2,'fire'],
      [21.7,'doorOpen'],[22.15,'seat'],[22.65,'doorClose']])
    function step(t){
+     if(t>=24){
+       const [x,z,time]=views[Math.floor(t)-24]
+       // Hold the electric car's 1 kHz whine steady across the tunnel entrance.
+       const vehicle=t>=34&&t<36?{model:3,speed:(1000-380)/19,throttle:1}:{foot:{speed:0,steps:0}}
+       s.update(.05,{x,z,time,...vehicle})
+       return
+     }
      if(t>=16){
        if(t===20.5)s.pause(true)
        if(t===21)s.pause(false)
@@ -44,6 +56,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    step(0)
    for(let i=1;i<seconds*20;i++)ac.suspend(i/20).then(()=>{step(i/20);ac.resume()})
    const buf=await ac.startRendering(),samples=buf.getChannelData(0),right=buf.getChannelData(1)
+   // Isolate the ferry whistle and engine whine from water and rail noise.
+   function tone(t,hz){
+     let a=0,b=0
+     for(let i=t*sampleRate;i<(t+.4)*sampleRate;i++){
+       const phase=i*2*Math.PI*hz/sampleRate
+       a+=samples[i]*Math.sin(phase)
+       b+=samples[i]*Math.cos(phase)
+     }
+     return Math.hypot(a,b)
+   }
    // A single raindrop can be louder than a step. Check the low heel
    // thud and the higher splash separately around each ground contact.
    function contact(t){
@@ -69,7 +91,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    window.AudioContext=Old
    return {segments,dry:contact(17.2),wet:contact(18.2),street:contact(16.7),rain:contact(17.7),
-     open:contact(21.7),swing:contact(21.95),seat:contact(22.15),slam:contact(22.65)}
+     open:contact(21.7),swing:contact(21.95),seat:contact(22.15),slam:contact(22.65),
+     whistle:tone(25.5,137),wake:tone(26.5,137),outdoor:tone(34.5,1000),underpass:tone(35.5,1000)}
  })
  const {segments,dry,wet,street,rain}=data
  for(const [start,mean,peak] of segments){
@@ -89,11 +112,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  for(const [t,cue] of [[18.5,'fire'],[19,'hit'],[19.5,'reload']]){
    assert.ok(peak(t)>peak(16.5)+5,'Missing cue '+cue)
  }
+ for(const t of [26.5,27.5,28.5,29.5])assert.ok(mean(t)>mean(24.5)+4,'Missing river wash at '+t)
+ assert.ok(data.whistle>data.wake*3,'Missing ferry call')
+ assert.ok(mean(30.5)>mean(31.5)+4&&mean(32.5)>mean(33.5)+4,'Rail sounds out of sync')
+ assert.ok(data.underpass>data.outdoor*1.5,'Engine reflections missing in the tunnel')
+ assert.ok(Math.abs(mean(36.5)-mean(24.5))<2,'Location ambience lingered with no coordinates')
  await p.evaluate(()=>{
   document.querySelector('button').onclick=()=>{
     const settings={volume:60,effectsVolume:90}
-    window.live=engine(settings)
+    window.live=streetSound.motorSound(settings)
     for(let i=0;i<4;i++)live.update(.1,{model:i,speed:14,throttle:.75,slip:.18,siren:0,rain:true})
+    live.update(.1,{x:400,z:450,time:0})
+    live.update(.1,{x:400,z:314,time:0})
     for(const name of ['horn','start','drop','impact','escape','bust','select','doorOpen','seat','doorClose','fire','hit','reload'])live.event(name)
     live.pause(true)
   }
@@ -105,6 +135,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.evaluate(()=>{ live.dispose();live.dispose() })
 
  assert.deepEqual(errors,[])
- console.log("Four engines, door and seat timing, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
+ console.log("Four engines, door and seat timing, Thames and tunnel audio, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
  } finally{await b.close()}
 })()

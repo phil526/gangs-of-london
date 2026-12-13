@@ -5,7 +5,10 @@ import {cityLight} from './drive-light.js'
 import {fleetVehicle,pedestrians} from './fleet.js'
 import {boulevard} from './boulevard.js'
 import {westEnd} from './westend.js'
-import {roads,distance,clamp,newDriver} from './drive-sim.js'
+import {underpass} from './underpass.js'
+import {londonBridge} from './london-bridge.js'
+import {cityLife} from './city-life.js'
+import {roads,distance,clamp,newDriver,starts} from './drive-sim.js'
 import {streetPlayer} from './street-player.js'
 import {streetFX} from './street-fx.js'
 import {clearance,shoulderView} from './on-foot.js'
@@ -178,16 +181,19 @@ export function drivingScene(canvas,s,settings){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.075,500)
  scene.add(cam)
  const city=westEnd(scene,roads),lamps=boulevard(scene,roads),walk=pedestrians(scene),effects=streetFX(scene,settings)
+ const tunnel=underpass(scene,lamps),bridge=londonBridge(scene,lamps),life=cityLife(scene,roads)
  const light=cityLight(scene,renderer,lamps,software)
- const person=contact(scene),tail=tailLights(scene),spray=tyreSpray(scene),showroom=newDriver()
+ const person=contact(scene),tail=tailLights(scene),spray=tyreSpray(scene)
+ // Preview inside each landmark, then start the drive on the approach.
+ const showroom=starts.map(({previewZ,z},i)=>({...newDriver(i),z:previewZ??z}))
  const others=s.cars.map(({kind},i)=>{
-   const m=fleetVehicle(kind,trafficColours[i%trafficColours.length]);scene.add(m.root);return m
+   const m=fleetVehicle(kind,trafficColours[i%trafficColours.length],i);scene.add(m.root);return m
  })
  const models=[],look=new T.Vector3()
  let cabin,player,lastMode='',lastCamera=-1,viewYaw=0,quality=1,avg=.016,lastWidth=0,lastHeight=0,frames=0
  const roofLimit=(x,z)=>Math.min(abs(x-Math.round(x/100)*100),abs(z-Math.round(z/100)*100))>12.7
- function draw(dt,mode,index,camera,rain,clock,orbit){
-   const garage=mode==='garage',p=garage?showroom:s.p
+ function draw(dt,mode,index,camera,rain,clock,orbit,origin=0){
+   const garage=mode==='garage',p=garage?showroom[origin]:s.p
    if(!models[index]){
      const model=motorcar(index);models[index]=model;scene.add(model.root)
    }
@@ -265,15 +271,18 @@ export function drivingScene(canvas,s,settings){
    const maxDistance=software?125:220
    others.forEach(({root,update},i)=>{
      const c=s.cars[i]
-     root.visible=distance(focus,c)<maxDistance&&(!garage||distance(p,c)>12)
+     const d=distance(focus,c)
+     root.visible=d<maxDistance&&(!garage||d>12)
      if(!root.visible)return
      root.position.set(c.x,0,c.z);root.rotation.y=-c.yaw
-     update(s.time,c.speed,c.brake,c.pursuing&&settings.flicker)
+     update(s.time,c.speed,c.brake,c.pursuing&&settings.flicker,d,c,settings.flicker)
    })
-   city(clock,cam);lamps.cull?.(cam);walk(s.time,focus.x,focus.z,cam,s.people,rain)
+   city(clock,cam);lamps.cull(cam,clock)
+   tunnel(s.time,cam);bridge(s.time,cam);life(clock,cam,rain)
+   walk(s.time,focus.x,focus.z,cam,s.people,rain)
    effects(foot,player?.muzzle,s.time,near)
    person(s,garage)
-   spray(p,cam,clock,rain,garage)
+   spray(p,cam,clock,rain&&(abs(p.x-400)>14||abs(p.z-350)>39),garage)
    light.render(cam,p,clock,rain)
  }
  function dispose(){

@@ -107,18 +107,26 @@ function plates(root,i,length){
  const canvas=document.createElement('canvas')
  canvas.width=768;canvas.height=192
  const ctx=canvas.getContext('2d')
- ctx.fillStyle='#ffbf18';ctx.fillRect(0,0,768,192)
+ ctx.fillStyle='#ffffff';ctx.fillRect(0,0,768,192)
  ctx.fillStyle='#142238';ctx.fillRect(0,0,62,192)
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f7fbff'
  ctx.font='bold 32px sans-serif';ctx.fillText('UK',31,148)
  ctx.fillStyle='#0d131c';ctx.font='bold 143px sans-serif'
  ctx.fillText(['LD26 VSR','W1 SAB','VX12 APX','EV26 ION'][i],410,99,656)
  ctx.font='bold 13px sans-serif';ctx.fillText('W1   •   WEST END MOTORS',405,179)
+ for(const x of [82,742]){
+   ctx.beginPath();ctx.arc(x,94,7,0,2*PI);ctx.fillStyle='#475263';ctx.fill()
+   ctx.fillStyle='#b2baca';ctx.fillRect(x-5,92,10,3)
+ }
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- const plate=new T.Mesh(new T.PlaneGeometry(.46,.115),new T.MeshBasicMaterial({map}))
- plate.position.set(0,.498,length+.027)
- root.add(plate)
+ const panel=new T.PlaneGeometry(.472,.111)
+ for(const end of sides){
+   const plate=new T.Mesh(panel,new T.MeshBasicMaterial({map,color:end<0?0xf1f5ff:0xffc01c}))
+   plate.position.set(0,end<0?.421:.498,end*(length+.031))
+   if(end<0)plate.rotation.y=PI
+   root.add(plate)
+ }
 }
 
 export function motorcar(i){
@@ -131,7 +139,7 @@ export function motorcar(i){
  glass.transparent=true;glass.opacity=.946;glass.forceSinglePass=true
  // Fine highlights from the shopfronts travel over the lacquer and glass
  // as the panels turn, over the broader environment reflections.
- paint.onBeforeCompile=shader=>{
+ paint.onBeforeCompile=glass.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 V=normalize(vViewPosition);
      vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
@@ -141,6 +149,17 @@ export function motorcar(i){
      float window=exp(-abs(sin(14.*R.z+5.*R.x))*8.)*smoothstep(-.13,.15,R.y);
      outgoingLight+=vec3(.17,.26,.38)*glow+vec3(.15,.24,.37)*rim;
      outgoingLight+=(.15+.48*glow)*(window*vec3(.56,.81,1.)+shop*vec3(.61,.32,.22));
+     // Project the reflection onto the tunnel ceiling. The strips move
+     // across the bonnet, roof and glass as the car passes each fitting.
+     vec3 surface=cameraPosition-inverseTransformDirection(V,viewMatrix)*length(vViewPosition);
+     if(abs(surface.x-400.)<14. && abs(surface.z-350.)<39. && R.y>.13){
+       vec2 lamp=surface.xz+R.xz*(5.8-surface.y)/R.y-vec2(400.,350.);
+       float z=abs(mod(lamp.y+3.,6.)-3.);
+       float strip=(1.-smoothstep(1.4,2.55,z))*(1.-smoothstep(36.,39.,abs(lamp.y)));
+       vec2 dx=abs(abs(lamp.x)-vec2(2.75,8.25));
+       vec2 shine=exp(-dx*dx*6.)+.6*exp(-dx*dx*.5);
+       outgoingLight+=strip*(shine.x*vec3(.29,.46,.62)+shine.y*vec3(.62,.33,.08));
+     }
      #include <opaque_fragment>`)
  }
  paint.emissive.set(color).multiplyScalar(.085)
@@ -375,6 +394,8 @@ export function motorcar(i){
    }
  }
  box(trim,charcoal,face(0,.498,1,.01),.512,.152,.027,.013)
+ box(trim,charcoal,face(0,.421,-1,.01),.508,.14,.029,.011)
+ for(const s of sides)box(light,0xe1f1ff,face(s*.149,.565,1,.029),.068,.008,.01)
  plates(root,i,length)
  for(const s of sides){
    // Upper LED chevrons.
@@ -455,6 +476,23 @@ export function motorcar(i){
    grid(glass,tint,32,16,(u,v)=>seam(end,u*2-1,v))
    for(const v of [0,1])line(trim,black,.015,long(-1,1,18).map(u=>seam(end,u,v)))
    for(const s of sides)line(paint,color,electric?.033:.042,long(0,1,12).map(v=>seam(end,s,v)))
+ }
+ // Paired wipers parked against the curved windscreen and fine heating
+ // elements following the rear glass. Batch them with the existing trim.
+ for(const s of sides){
+   const bladePoint=(u,v)=>{
+     const [x,y,z]=seam(-1,s*.459+u,v)
+     return [x,y+.009,z-.008]
+   }
+   line(trim,black,.009,long(-.405,.403,10).map(u=>bladePoint(u,.115+.064*u)))
+   line(metal,steel,.006,[bladePoint(.32,.012),bladePoint(0,.115)])
+   oval(trim,charcoal,bladePoint(.32,.015),.044,.029,.033)
+ }
+ for(let i=1;i<=8;i++){
+   line(trim,0x382931,.0015,long(-.938,.938,18).map(u=>{
+     const [x,y,z]=seam(1,u,i/9)
+     return [x,y+.003,z+.003]
+   }))
  }
  grid(electric||blue?glass:paint,electric||blue?tint:red?charcoal:color,24,18,(u,v)=>roofline(u*2-1,v))
  for(const s of sides){
