@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {box,paint,pi} from './world.js'
 
+export const stationName='Camden Vale'
+const stationLabel=stationName.toUpperCase()
 const navy='#081f58',ivory='#fff5df',steel=0x28333b
 function text(c,label,size,x,y,width,color=ivory,font='bold Arial'){
  c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
@@ -24,16 +26,16 @@ function panel(p,x,y,z,w,h,label,bg,fg,yaw=0,pitch=0){
 function rally(c,x,y,r){
  disc(c,x,y,r,'#d80e18');disc(c,x,y,r*.68,'#fbf7ef')
  c.fillStyle=navy;c.fillRect(x-r*1.27,y-r*.264,r*2.54,r*.528)
- text(c,'B R I X T O N',r*.399,x,y+r*.022,r*2.24,'white')
+ text(c,stationLabel,r*.357,x,y+r*.022,r*2.24,'white')
 }
 // Original screen-printed travel and music posters.
 function print(n){
  return paint(768,1072,(c,w,h)=>{
    const [bg,accent,ink,title,sub]=[
      ['#ffcb72','#e63720','#142537','SOUTH BANK','CROSS THE RIVER  /  AFTER DARK'],
-     ['#15122d','#fa2741','#f9db9e','NIGHT BUS','BRIXTON    •    LIVE AT THE CROWN'],
+     ['#15122d','#fa2741','#f9db9e','NIGHT BUS',stationLabel+'    •    LIVE AT THE CROWN'],
      ['#eee4bf','#1da999','#023a45','KEW','GARDENS  •  RICHMOND  •  LONDON'],
-     ['#047090','#fbb823','#061f45','BRIXTON','THE MARKET  /  OPEN EVERY DAY']
+     ['#047090','#fbb823','#061f45',stationLabel,'THE MARKET  /  OPEN EVERY DAY']
    ][n]
    c.fillStyle=bg;c.fillRect(0,0,w,h)
    disc(c,410,446,306,accent)
@@ -160,7 +162,7 @@ export function stationArt(){
    c.fillStyle='#f7f1e4';c.fillRect(0,0,w,h)
    text(c,'Victoria line',61,240,70,440,navy)
    c.fillStyle='#169be5';c.fillRect(64,150,18,728)
-   const stations=['Seven Sisters','Finsbury Park','Highbury','King’s Cross','Euston','Warren Street','Oxford Circus','Green Park','Victoria','Pimlico','Vauxhall','Stockwell','Brixton']
+   const stations=['Seven Sisters','Finsbury Park','Highbury','King’s Cross','Euston','Warren Street','Oxford Circus','Green Park','Victoria','Pimlico','Vauxhall','Stockwell',stationName]
    stations.forEach((label,i)=>{
      const y=150+i*60
      disc(c,72,y,17,'#111');disc(c,72,y,12,'white')

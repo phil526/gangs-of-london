@@ -122,7 +122,7 @@ window.sim=()=>{
  }
  start([0,1],2)
  const station=maps[2].stage
- const train=station.getObjectByName('Brixton train')
+ const train=station.getObjectByName('Camden Vale train')
  for(const [seconds,visible,direction] of [[0,true,0],[16,true,-1],[20,false,0],[24,true,1],[36,true,0]]){
    station.userData.animate(seconds)
    if(train.visible!==visible||visible&&Math.sign(train.position.z)!==direction)throw Error('Tube train cycle')

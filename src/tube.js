@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {box,cyl,round,group,batch,blockers,pi} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
-import {stationArt,stationLighting,tileDamage} from './tube-art.js'
+import {stationName,stationArt,stationLighting,tileDamage} from './tube-art.js'
 
 // Two six-metre flights and a flat landing. Locomotion and visibility
 // share this continuous profile so the camera never snaps between treads.
@@ -272,7 +272,7 @@ export function tube(stage){
      block(s*8.9,0,3.38,.42,1.39)
      box(q,0,.68,0,3.38,1.36,.42,navy)
      for(const k of sides){
-       panel(at(q,0,0,0,k>0?0:pi),0,.77,.222,3.1,.36,'BRIXTON   •   SW9','#102e64','white')
+       panel(at(q,0,0,0,k>0?0:pi),0,.77,.222,3.1,.36,stationName.toUpperCase()+'   •   NW1','#102e64','white')
        glazing(q,k*.814,1.97,0,1.56,1.16)
      }
      for(let k=-1;k<=1;k++)box(q,k*1.63,1.98,0,.075,1.28,.1,steel)
@@ -330,7 +330,7 @@ export function tube(stage){
  batch(root,true)
  stationLighting(root,blockers)
  // Keep moving stock separate from the static station batches.
- const train=group();train.name="Brixton train"
+ const train=group();train.name=stationName+' train'
  for(let j=-2;j<=2;j++){
    const car=at(train,-15.44,0,j*13,pi/2)
    box(car,0,1.44,-1.48,12.86,3,2.77,0xf2eee6)

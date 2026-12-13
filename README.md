@@ -2,7 +2,7 @@
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-Choose Chinatown (selected by default), Brixton Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
+Choose Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
 
@@ -12,9 +12,9 @@ This West End arena takes inspiration from Wardour Street and Gerrard Street at 
 
 Take a side street to either service lane or cut through the dining rooms on either side of the stall. Each has glass screens and breakable tables, cups and chairs. Look for the red phone boxes, roast duck displays and bamboo steamers. The new sound loop mixes the existing street recording with synthesized cooking and crockery sounds.
 
-## Brixton Tube in 1.9
+## Camden Vale Tube
 
-Two ticket halls sit 4.5 metres above the platform in this fictional take on Brixton station. Follow the blue signs down one of three tiled stairways from either hall. The centre route has a divider. The outer routes lead towards the train and the opposite wall. The yellow Way out signs lead back upstairs.
+Two ticket halls sit 4.5 metres above the platform at the fictional Camden Vale station. Follow the blue signs down one of three tiled stairways from either hall. The centre route has a divider. The outer routes lead towards the train and the opposite wall. The yellow Way out signs lead back upstairs.
 
 The train arrives and leaves on a 36-second cycle. It is scenery and the tracks are outside the play area. Glass windscreens shatter, wooden benches break apart and tile hits leave chips and a puff of dust. The glass and benches return during play. The station has its own lighting, original travel posters, route diagrams and a rail loop mixing an ElevenLabs sound effect with synthesized tunnel air, wheel noise, brake tones and door chimes.
 

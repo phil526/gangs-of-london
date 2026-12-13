@@ -1,7 +1,9 @@
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
+import {stationName} from './tube-art.js'
 import {factions} from './factions.js'
 import {init,start,tick,look,press,keys,settings,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
+const tubeLabel=stationName.toUpperCase()+' TUBE'
 let venue=3
 const lettering=document.fonts.load("48px Han").catch(()=>[])
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
@@ -71,7 +73,7 @@ function options(){previous=state;panel('settings','SETTINGS',['volume','effects
 function teams(){
  previous='home';beep()
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
- panel('teams','CHOOSE YOUR SIDE','<div class="gold label">3V3 TEAM DEATHMATCH</div><div class="venues"><button>CROWN ARCADE</button><button>BRIXTON HIGH STREET</button><button>BRIXTON TUBE</button><button>CHINATOWN</button><span>4 MIN &nbsp; / &nbsp; FIRST TO 20</span></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
+ panel('teams','CHOOSE YOUR SIDE','<div class="gold label">3V3 TEAM DEATHMATCH</div><div class="venues"><button>CROWN ARCADE</button><button>BRIXTON HIGH STREET</button><button>' + tubeLabel + '</button><button>CHINATOWN</button><span>4 MIN &nbsp; / &nbsp; FIRST TO 20</span></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
  const venues=dialog.querySelectorAll('.venues button')
  function switchVenue(i){venue=i;venues.forEach((el,n)=>el.setAttribute('aria-pressed',i===n))}
  switchVenue(venue);venues.forEach((el,i)=>el.onclick=()=>{switchVenue(i);beep()})
@@ -105,7 +107,7 @@ function resume(){
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
 function begin(i){
- match=i;beep();lock();panel('loading',['CROWN ARCADE','BRIXTON HIGH STREET','BRIXTON TUBE','CHINATOWN'][venue],'<p class="gold">LOADING MATCH…</p>',false)
+ match=i;beep();lock();panel('loading',['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN'][venue],'<p class="gold">LOADING MATCH…</p>',false)
  setTimeout(async()=>{
  if(venue===3)await lettering
  if(!initialised){init(finish);initialised=true}
