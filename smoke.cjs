@@ -158,7 +158,7 @@ window.sim=()=>{
  if(!props.pieces.some(p=>p.cool&&p.kind==='bench')||!free(4.1,6.53))throw Error('Tube bench')
  player.x=12;player.z=0;pitch=0;yaw=-pi/2
  shoot()
- const fx=station.userData.effects
+ const fx=effects
  if(!fx.lights.burst.w||!fx.lights.impact.w)throw Error('Missing Tube flash or tile reflection')
  const puffs=station.children.filter(o=>o.isSprite)
  if(!puffs.some(o=>o.visible))throw Error('Missing chip dust')
@@ -168,8 +168,8 @@ window.sim=()=>{
  if(fx.lights.burst.w>.001||fx.lights.impact.w>.001)throw Error('Lingering Tube glow')
  console.log('Tube stairs, occlusion, tile chips, glass, seating and cleanup verified')
  // Sample the actual rendered transforms over a burst and a full recovery.
- function measureShake(zoom,dt){
-   start([0,1],2)
+ function measureShake(venue,zoom,dt){
+   start([0,1],venue)
    for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
    keys.aim=zoom
    for(let j=0;j<80;j++)simulate(.01)
@@ -185,37 +185,38 @@ window.sim=()=>{
      roll=Math.max(roll,Math.abs(gun.hand.rotation.z))
      if(j*dt>.53&&j*dt<.78)shake+=dt*Math.abs(gun.root.rotation.x-.079*(1-aim))
    }
-   if(rounds!==25||Math.abs(gun.root.position.z-rest)>.0001||Math.abs(gun.hand.rotation.z)>.006)throw Error('Tube recovery after burst')
+   if(rounds!==25||Math.abs(gun.root.position.z-rest)>.0001||Math.abs(gun.hand.rotation.z)>.006)throw Error('Recovery after burst on '+venue)
    return {peak,roll,shake}
  }
- const hipMotion=measureShake(false,.01),fineMotion=measureShake(false,.005),aimMotion=measureShake(true,.01)
- if(!(hipMotion.peak>.07&&hipMotion.peak<.13&&hipMotion.roll>.025&&hipMotion.shake>.0004&&
-   aimMotion.peak<hipMotion.peak*.5&&aimMotion.shake<hipMotion.shake*.5&&
-   Math.abs(fineMotion.peak-hipMotion.peak)<.004))throw Error('Tube motion response '+JSON.stringify([hipMotion,fineMotion,aimMotion]))
- console.log('Tube kick, wrist contact, aim stability, shake and recovery verified')
- start([0,1],2)
- for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
- if(vitals.rate!==72||!$('hud').classList.contains('underground'))throw Error('Tube monitor missing')
- keys.KeyW=keys.ShiftLeft=true
- for(let i=0;i<140;i++)simulate(.01)
- resetKeys()
- if(vitals.rate<105)throw Error('No pulse response to sprint')
- damage(actors[3],player,72)
- simulate(.01);updateHud()
- if(Math.abs(vitals.tilt)<.7||+$('injury').style.opacity<.5)throw Error('Missing directional reaction')
- damage(actors[3],player,100)
- for(let i=0;i<65;i++)simulate(.01)
- updateHud()
- if(vitals.rate||Math.abs(cam.rotation.z)<.5||!$('hud').classList.contains('out'))throw Error('Tube knockdown')
- for(let i=0;i<205;i++)simulate(.01)
- updateHud()
- if(vitals.rate!==72||player.hp!==100||vitals.tilt||+$('injury').style.opacity||$('hud').classList.contains('out'))throw Error('Tube recovery')
- shoot()
- start([0,1],2)
- if(fx.lights.burst.w)throw Error('Glow on rematch')
+ for(let venue=0;venue<4;venue++){
+   const hipMotion=measureShake(venue,false,.01),fineMotion=measureShake(venue,false,.005),aimMotion=measureShake(venue,true,.01)
+   if(!(hipMotion.peak>.07&&hipMotion.peak<.13&&hipMotion.roll>.025&&hipMotion.shake>.0004&&
+     aimMotion.peak<hipMotion.peak*.5&&aimMotion.shake<hipMotion.shake*.5&&
+     Math.abs(fineMotion.peak-hipMotion.peak)<.004))throw Error('Motion response '+venue+' '+JSON.stringify([hipMotion,fineMotion,aimMotion]))
+   start([0,1],venue)
+   for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
+   if(vitals.rate!==72||getComputedStyle($('pulse')).display==='none'||!$('pulse').ariaLabel.includes('100% health'))throw Error('Monitor missing on '+venue)
+   keys.KeyW=keys.ShiftLeft=true
+   for(let i=0;i<140;i++)simulate(.01)
+   resetKeys()
+   if(vitals.rate<105)throw Error('No pulse response to sprint')
+   damage(actors[3],player,72)
+   simulate(.01);updateHud()
+   if(Math.abs(vitals.tilt)<.7||+$('injury').style.opacity<.5)throw Error('Missing directional reaction')
+   damage(actors[3],player,100)
+   for(let i=0;i<65;i++)simulate(.01)
+   updateHud()
+   if(vitals.rate||Math.abs(cam.rotation.z)<.5||!$('hud').classList.contains('out'))throw Error('Knockdown on '+venue)
+   for(let i=0;i<205;i++)simulate(.01)
+   updateHud()
+   if(vitals.rate!==72||player.hp!==100||vitals.tilt||+$('injury').style.opacity||$('hud').classList.contains('out'))throw Error('Recovery on '+venue)
+   shoot()
+   if(!fx.lights.burst.w)throw Error('Missing flash on '+venue)
+   start([0,1],venue)
+   if(fx.lights.burst.w)throw Error('Glow on rematch')
+   console.log('Pulse, recoil, wrist contact, camera response and recovery verified on map '+venue)
+ }
  start([0,3],3)
- if($('hud').classList.contains('underground')||$('scene').classList.contains('underground')||hands.children[0].intensity!==1.55||foregroundTint.r!==1)throw Error('Tube effects carried over')
- console.log('Station lighting, sprint pulse, damage, camera fall and recovery verified')
  const night=maps[3].stage
  const lamps=night.getObjectByName('Festival lanterns')
  const rest=lamps.instanceMatrix.array.slice()

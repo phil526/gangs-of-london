@@ -192,3 +192,52 @@ export function actorShadow(root){
    mat.uniforms.opacity.value=dead?.145:outdoors?.42:.264
  }
 }
+
+// Apply short-lived light to the baked architecture and paving. Preserve
+// the existing sunlight, lantern and reflection shaders on each material.
+// Camden Vale shades its curved tiles directly in stationLighting.
+export function districtLighting(stage,lights,venue){
+ const materials=new Set()
+ stage.traverse(o=>{
+   if(!o.isMesh||o.isInstancedMesh||!o.material.isMeshBasicMaterial)return
+   if(o.material.vertexColors||o.name==='marble'||o.name==='wet paving')materials.add(o.material)
+ })
+ for(const mat of materials){
+   const original=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+   mat.customProgramCacheKey=()=>key+'-district-'+venue
+   mat.onBeforeCompile=shader=>{
+     original(shader)
+     shader.uniforms.burst={value:lights.burst}
+     shader.uniforms.impactGlow={value:lights.impact}
+     shader.vertexShader='varying vec3 districtPos;\n'+shader.vertexShader.replace(
+       '#include <begin_vertex>','#include <begin_vertex>\n districtPos=(modelMatrix*vec4(transformed,1.)).xyz;')
+     shader.fragmentShader='varying vec3 districtPos; uniform vec4 burst,impactGlow;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       ${venue===3?'':`
+       // Warm pools of shop light break up the cool ambient shadows.
+       float front=abs(abs(districtPos.x)-${venue===0?'9.5':'7.5'});
+       float lamp=exp(-.54*front-.61*abs(districtPos.y-2.65));
+       float band=.5+.5*cos(districtPos.z*.7854);
+       vec3 shop=mix(vec3(.12,.56,.82),vec3(1.28,.48,.16),smoothstep(.08,.93,band));
+       outgoingLight*=vec3(.80,.86,1.)+lamp*shop;
+       outgoingLight+=lamp*shop*.096;
+       // Stretched reflections under the glazed roof and on damp asphalt.
+       if(abs(districtPos.y)<.025){
+         vec2 ground=districtPos.xz;
+         float grain=fract(846.17*sin(dot(floor(ground*61.),vec2(.63,5.6))));
+         float wet=smoothstep(-.66,1.1,sin(ground.x*3.7+sin(ground.y*5.))+sin(ground.y*3.4+ground.x)+grain*.7);
+         vec3 view=normalize(cameraPosition-districtPos);
+         vec2 reflected=ground-view.xz*3.8/max(.13,view.y);
+         float shine=exp(-.26*abs(abs(reflected.x)-10.));
+         float streak=.5+.5*cos(reflected.y*.7854+grain*.8);
+         vec3 neon=mix(vec3(.01,.18,.29),vec3(.43,.16,.055),streak);
+         outgoingLight+=wet*(.28+.72*grain)*(neon*shine+vec3(.065,.08,.14)*pow(1.-abs(view.y),4.));
+       }`}
+       vec3 df=burst.xyz-districtPos,di=impactGlow.xyz-districtPos;
+       vec3 surface=normalize(cross(dFdx(districtPos),dFdy(districtPos)));
+       float flare=burst.w*max(0.,dot(surface,normalize(df))+.24)/(1.+dot(df,df));
+       float spark=impactGlow.w/(1.+6.*dot(di,di));
+       outgoingLight+=(vec3(1.,.42,.085)*flare+vec3(1.,.64,.29)*spark)*(.29+outgoingLight);
+       #include <opaque_fragment>`)
+   }
+ }
+}

@@ -6,12 +6,12 @@ import {startFall,animateFall,resetPose} from './motion.js'
 let coverWorld
 import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
-import {optics,sunlight} from './light.js'
+import {optics,sunlight,districtLighting} from './light.js'
 let resolveScene
 import {bakeStage} from './static.js'
 import {chinatown} from './chinatown.js'
 import {foregroundTint} from './finish.js'
-import {stationEffects,monitor,handMotion} from './underground.js'
+import {matchEffects,monitor,handMotion} from './feedback.js'
 import {tube,tubeHeight,tubeLimit} from './tube.js'
 import {arcade} from './arcade.js'
 import {factions} from './factions.js'
@@ -20,8 +20,8 @@ import {buildWorld,blockers,pi,orb} from './world.js'
 import {character,viewModel,teaMug} from './models.js'
 export const settings={volume:60,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-let call=0,rush=0,steps=0,arc=0,pool=[],particles=[],ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
-let slide=0,slideLock=0,low=0,sx=0,sz=0,shock=0,rebound=0,drop=0,damp=0
+let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
+let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
 let mug,cooldown,velocity,splash=[]
 let vx=0,vz=0,pace=0,lean=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,boost,notice,ac,noise,grid=[]
@@ -135,6 +135,7 @@ export function init(end){
  software=debug&&/swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
  resolveScene=optics(renderer,software)
  scene=new T.Scene();cam=new T.PerspectiveCamera(68,1,.045,180);cam.rotation.order='YXZ'
+ effects=matchEffects(scene)
  blood=bloodEffects(scene)
  hands=new T.Scene();eye=new T.PerspectiveCamera(62,1,.02,4)
  let light=new T.DirectionalLight(0xffedd5,2.24);light.position.set(-2,3,1)
@@ -204,11 +205,11 @@ function spawn(a){
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  vitals.reset();viewMotion.reset()
- slide=slideLock=low=shock=rebound=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;rounds=30;drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
+ slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;rounds=30;drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
  }
 }
 const maps=[]
-let active=-1,props,station,blood
+let active=-1,props,effects,blood
 export function setBlood(enabled){
  settings.blood=enabled
  if(!enabled)blood?.clear()
@@ -220,25 +221,20 @@ function setMap(index){
  blockers.length=0
  if(!maps[index]){
    const stage=new T.Scene()
-   ;[arcade,buildWorld,tube,chinatown][index](stage)
+   ;[arcade,buildWorld,tube,chinatown][index](stage,effects.lights)
    if(index<2)atmosphere(stage,index)
    bakeStage(stage)
    if(index<2)sunlight(renderer,stage,!index)
    stage.userData.afterBake?.()
-   if(index===2)stage.userData.effects=stationEffects(stage,stage.userData.lights)
+   if(index!==2)districtLighting(stage,effects.lights,index)
    const destructibles=breakables(stage)
    maps[index]={stage,destructibles,walls:[...blockers]}
  }else blockers.push(...maps[index].walls)
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
- station=stage.userData.effects
- $('hud').classList.toggle('underground',!!station)
- $('scene').classList.toggle('underground',!!station)
- foregroundTint.setScalar(1)
- hands.children[0].intensity=station ? .31 : 1.55
- hands.children[1].color.setHex(0xffedd5)
- hands.children[1].intensity=station ? .66 : 2.24
+ $('scene').dataset.venue=['arcade','brixton','tube','chinatown'][index]
+ hands.children[0].intensity=[.61,.68,.31,.49][index]
  props=maps[index].destructibles
 }
 function navigation(){
@@ -251,7 +247,7 @@ function navigation(){
 export function start(match,map=0){
  setMap(map)
  props.reset();navigation()
- station?.clear();blood.clear()
+ effects.clear();blood.clear()
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
@@ -271,7 +267,6 @@ export function start(match,map=0){
  coverWorld.actors=actors
  player=actors[0];gun=models[match[0]];models.forEach(m=>m.root.visible=m===gun)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
- pool.push(...particles);particles.forEach(o=>o.visible=false);particles=[]
  call=rush=steps=time=tags=deaths=notice=cooldown=0;mug.visible=false;splash.forEach(s=>s.visible=false);clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
  beginAudio(actors,active)
@@ -287,7 +282,7 @@ export function press(){if(!reload&&rounds<30&&!player.dead){reload=1.36;if(!rel
 function damage(a,b,value,showBlood=true){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
- if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;if(station)vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
+ if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(settings.blood&&showBlood){
    if(b===player)blood.splash(arc,time)
    else blood.burst(a,b,eyeHeight(b)-.29,time)
@@ -295,12 +290,10 @@ function damage(a,b,value,showBlood=true){
  if(a===player){hit=.15;tone(b.hp?550:880,b.hp?320:1490,.16,.16)}
  if(b!==player){
    b.pressure=a
-   if(station){
-     const angle=Math.atan2(b.x-a.x,b.z-a.z)-b.char.a.rotation.y
-     b.reactionX=Math.sin(angle);b.reactionZ=Math.cos(angle)
-     b.avx+=(b.x-a.x)*1.18/Math.max(.1,dist(a,b))
-     b.avz+=(b.z-a.z)*1.18/Math.max(.1,dist(a,b))
-   }
+   const angle=Math.atan2(b.x-a.x,b.z-a.z)-b.char.a.rotation.y
+   b.reactionX=Math.sin(angle);b.reactionZ=Math.cos(angle)
+   b.avx+=(b.x-a.x)*1.18/Math.max(.1,dist(a,b))
+   b.avz+=(b.z-a.z)*1.18/Math.max(.1,dist(a,b))
    if(!b.cover&&!b.riding&&!b.flank)b.startle=.42
  }
  if(b.hp)return
@@ -329,22 +322,6 @@ function ring(dt){
  keys.answer=false
  rush=Math.max(0,rush-dt)
 }
-const sparks=new T.IcosahedronGeometry(1,0),flick=new T.MeshBasicMaterial({color:0xffc045}),gleam=new T.MeshBasicMaterial({color:0xfff6bf})
-function impact(at,count){
- for(let j=0;j<count;j++){
- let s=pool.pop()
- if(!s){s=new T.Mesh(sparks,j%2?flick:gleam);scene.add(s)}
- s.visible=true;s.position.copy(at);s.scale.set(.023,.065,.023);s.life=.2+rand()*.26
- s.v=new T.Vector3(rand()*3-1.5,rand()*2.3,rand()*3-1.5)
- particles.push(s)
- }}
-function animateParticles(dt){
- particles=particles.filter(s=>{
- s.life-=dt
- if(s.life<=0||s.position.y<ground(s.position.z)){s.visible=false;pool.push(s);return false}
- s.v.y-=7*dt;s.position.addScaledVector(s.v,dt);s.rotation.x+=dt*13;s.rotation.z+=dt*7
- s.scale.multiplyScalar(1-dt*2.3);return true
- })}
 const tracer=new T.BoxGeometry(.013,.013,1),glow=new T.MeshBasicMaterial({color:0xffec82})
 function trail(from,to){
  let m=new T.Mesh(tracer,glow);m.position.copy(from).lerp(to,.5);m.scale.z=from.distanceTo(to);m.lookAt(to)
@@ -368,8 +345,7 @@ function propHit(source,eye,dx,dy,dz,limit){
 }
 function shoot(){
  rounds--;player.cd=.105;player.guard=0;kick=1
- if(station)viewMotion.kick(time)
- else rebound+=22
+ viewMotion.kick(time)
  if(!fireSound(player))pop(.53)
  let dx=-Math.sin(yaw),dz=-Math.cos(yaw),dy=Math.tan(pitch)
  let closest=Math.min(wall(player,dx,dz,dy,eyeHeight(player),true),dy<0?-(1.59+player.y+altitude-low*.61)/dy:95),victim
@@ -381,20 +357,15 @@ function shoot(){
  }
  const prop=propHit(player,eyeHeight(player),dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
- if(closest>1.3||station){
- let from=new T.Vector3(player.x+dx*1.3-dz*.17*(1-aim),1.43+player.y+altitude-low*.61+dy*1.3,player.z+dz*1.3+dx*.17*(1-aim))
- let to=new T.Vector3(player.x+dx*closest,1.59+player.y+altitude-low*.61+dy*closest,player.z+dz*closest)
- if(station){
-   station.flash(from,to,time,true)
-   if(!victim&&closest<42)station.strike(from,to,time)
- }
- if(!prop&&!victim&&station){
+ const from=new T.Vector3(player.x+dx*1.3-dz*.17*(1-aim),1.43+player.y+altitude-low*.61+dy*1.3,player.z+dz*1.3+dx*.17*(1-aim))
+ const to=new T.Vector3(player.x+dx*closest,1.59+player.y+altitude-low*.61+dy*closest,player.z+dz*closest)
+ effects.flash(from,to,time,true)
+ if(!victim&&closest<42)effects.strike(from,to,time)
+ if(!prop&&!victim&&active===2){
    const eye=new T.Vector3(player.x,eyeHeight(player),player.z)
    maps[active].stage.userData.damage.hit(eye,to,time)
  }
  if(closest>1.3)trail(from.lerp(to,.38),to)
- if(!station&&!prop&&closest<59)impact(to,victim?12:7)
- }
  if(victim)damage(player,victim,36)
  if(!rounds)press()
 }
@@ -468,12 +439,10 @@ function bot(a,dt){
  if(prop){to=prop.hit;good=false}
  else if(!good||limit<range){good=false;to.set(a.x+ax*reach,eyeHeight(a)+ay*reach,a.z+az*reach)}
  const origin=new T.Vector3(a.x+x*.73,eyeHeight(a)-.16,a.z+z*.73)
- if(station){
-   station.flash(origin,to,time,false)
-   if(!good&&(prop||limit<=range+6)){
-     station.strike(origin,to,time)
-     if(!prop)maps[active].stage.userData.damage.hit(origin,to,time)
-   }
+ effects.flash(origin,to,time,false)
+ if(!good&&(prop||limit<=range+6)){
+   effects.strike(origin,to,time)
+   if(!prop&&active===2)maps[active].stage.userData.damage.hit(origin,to,time)
  }
  trail(origin,to)
  if(!fireSound(a))pop(.115/(1+dist(a,player)*.11))
@@ -550,7 +519,7 @@ function bot(a,dt){
  p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank+step*.056*sprint,-.31,.31)
  if(a.stun)p.rotation.z+=Math.sin(time*14)*.185
  p.position.x=0
- if(station&&a.flinch>0){
+ if(a.flinch>0){
    const jolt=Math.sin(pi*a.flinch/.19)
    p.rotation.z-=a.reactionX*.32*jolt
    p.rotation.y+=a.reactionX*.21*jolt
@@ -603,8 +572,6 @@ function human(dt){
  landing*=Math.exp(-dt*13)
  damp+=(-drop*235-damp*19)*dt
  drop+=damp*dt
- rebound+=(-shock*510-rebound*23)*dt
- shock+=rebound*dt
  if(keys.fire&&player.cd<=0&&!reload)shoot()
  const ease=1-Math.exp(-12*dt)
  const motion=Math.min(1,travel/Math.max(dt*4.3,.0001))
@@ -620,18 +587,16 @@ function human(dt){
  bob=pace*2
  let wave=Math.sin(bob)*walk*(.012+.008*run)+Math.sin(time*2.6)*.002,side=Math.cos(pace)*walk*.014
  cam.position.set(player.x,1.59+player.y+altitude-low*.61+wave-.091*drop,player.z)
- cam.rotation.set(pitch+shock*.012-drop*.024,yaw,-tilt*.019+side*.29+low*.052)
- if(station){
-   cam.rotation.z+=vitals.tilt*.058
-   cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
-   cam.position.y+=vitals.sway*.61
- }
+ cam.rotation.set(pitch-drop*.024,yaw,-tilt*.019+side*.29+low*.052)
+ cam.rotation.z+=vitals.tilt*.058
+ cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
+ cam.position.y+=vitals.sway*.61
  cam.fov=68-aim*24+run*6+low*8;cam.updateProjectionMatrix()
  const hip=1-aim,cycle=1-reload/1.36
  const load=Math.pow(Math.sin(pi*cycle),1.32),sway=hip*(1-.7*load)
  const handOut=Math.sin(pi*clamp((cycle-.06)/.81,0,1))**2
  const dip=Math.sin(pi*cycle*2)*load
- const breath=station?vitals.sway:Math.sin(time*1.97)*.006
+ const breath=vitals.sway
  const pendulum=Math.cos(pace+.42)*run
  const heel=Math.sin(bob-.75)*run
  const throwAnim=Math.max(0,(cooldown-11.42)/.58)
@@ -641,29 +606,39 @@ function human(dt){
  gun.weapon.scale.set(1,1,1-.285*aim)
  gun.root.position.set((Math.min(.327,.224*cam.aspect)+side+drift*.62+breath+.029*pendulum)*hip-.024*load-.082*run-.081*low*hip,
  -.047-.137*hip-hip*(.009*rise+.082*drop)+(wave+nod*.62+.013*heel)*sway-.069*load-.068*run-.041*dip-.023*low*hip-.19*toss,
- -.579-.332*hip+shock*.066-.04*load+.037*pendulum)
- gun.root.rotation.set(.079*hip+shock*.041+load*.173-run*.198+.061*heel+.19*dip-toss*.43+nod*hip,
+ -.579-.332*hip-.04*load+.037*pendulum)
+ gun.root.rotation.set(.079*hip+load*.173-run*.198+.061*heel+.19*dip-toss*.43+nod*hip,
  .285*hip+load*.36+run*.684+drift*hip+.087*pendulum+.14*low*hip,
- (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*low)*hip+load*.86+shock*.023)
+ (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*low)*hip+load*.86)
  velocitySwing+=(-swing*82-velocitySwing*7+drift*170+side*420+kick*20+load*48)*dt
  swing+=velocitySwing*dt
  gun.charm.rotation.set(.11*Math.sin(bob*.85)+kick*.23,.33*Math.cos(time*2.3)+swing,-.22+Math.min(.11,swing)-load*.76)
  const lamps=hands.children[1]
- const daylight=active>=2?false:active?player.x> -5:Math.abs(player.x)<7&&Math.abs(player.z)>2
- lamps.intensity+=((daylight?2.44:1.12)-lamps.intensity)*(1-Math.exp(-9*dt))
- if(station){
-   const z=Math.abs(player.z)
-   const spill=station.lights.burst
-   const warmth=spill.w/(1+.29*((spill.x-player.x)**2+(spill.z-player.z)**2))
-   const well=T.MathUtils.smoothstep(z,10.5,13)*(1-T.MathUtils.smoothstep(z,23,25.5))
-   const bounce=.59-.385*well+.049*Math.cos(z*2.09)
-   foregroundTint.setRGB(bounce+warmth*.59,bounce+warmth*.27,bounce+warmth*.075)
-   lamps.intensity=.71-.47*well+warmth
-   lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
-   viewMotion.pose(dt,time,gun,cam,aim,load,vitals)
-   gun.root.rotation.z+=vitals.tilt*.124
-   gun.root.position.y-=.049*Math.abs(vitals.tilt)
+ // Match the foreground to each location and share the warm transient light.
+ const depth=Math.abs(player.z)
+ const spill=effects.lights.burst
+ const warmth=spill.w/(1+.29*((spill.x-player.x)**2+(spill.z-player.z)**2))
+ let bounce,key,amber=0
+ if(active===2){
+   const well=T.MathUtils.smoothstep(depth,10.5,13)*(1-T.MathUtils.smoothstep(depth,23,25.5))
+   bounce=.59-.385*well+.049*Math.cos(depth*2.09)
+   key=.71-.47*well
+ }else if(active===3){
+   amber=.5+.5*Math.sin(player.z*.51+player.x*.35)
+   bounce=.42+.12*amber+.07*Math.cos(player.z*1.08)
+   key=.55+.32*amber
+ }else{
+   const shade=active===0?T.MathUtils.smoothstep(5,10,Math.abs(player.x)):1-T.MathUtils.smoothstep(-7,-3,player.x)
+   bounce=.78-.36*shade
+   key=1.32-.71*shade
+   amber=.32+.26*Math.sin(player.z*.76)
  }
+ foregroundTint.setRGB(bounce+.22*amber+warmth*.59,bounce+warmth*.27,bounce-.09*amber+warmth*.075)
+ lamps.intensity=key+warmth
+ lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
+ viewMotion.pose(dt,time,gun,cam,aim,load,vitals)
+ gun.root.rotation.z+=vitals.tilt*.124
+ gun.root.position.y-=.049*Math.abs(vitals.tilt)
  lamps.position.set(-2*Math.cos(yaw)+Math.sin(yaw),3,Math.cos(yaw)+2*Math.sin(yaw))
  gun.flash.visible=kick>.61
  gun.flash.material.rotation=time*53
@@ -684,7 +659,7 @@ function updateHud(){
  $('direction').style.transform='rotate('+arc+'rad)'
  number('pScore',scores[0]);number('rScore',scores[1])
  const t=Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
- number('hp',Math.ceil(player.hp));$('bar').style.width=player.hp+'%';number('rounds',rounds)
+ number('rounds',rounds)
  number('model',reload?'RELOADING…':'SW9  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
  $('ticks').firstElementChild.style.width=100*rounds/30+'%'
@@ -695,11 +670,8 @@ function updateHud(){
  $('rollFill').style.width=(boost>0?boost*10:(streak%3)/3*100)+'%'
  $('roll').firstChild.textContent=boost>0?'SPEED BOOST':'SAUSAGE ROLL'
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
- if(station){
-   vitals.display(player.hp,player.dead)
-   $('hud').classList.toggle('out',player.dead>0)
- }
- $('hud').style.boxShadow=station?'none':hurt>0?'inset 0 0 20vmin rgba(250,12,0,'+hurt*2+')':''
+ vitals.display(player.hp,player.dead)
+ $('hud').classList.toggle('out',player.dead>0)
  if(player.dead)message('TAGGED OUT\nBACK IN '+Math.ceil(player.dead),.15)
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
@@ -751,7 +723,7 @@ export function tick(dt){
  mixMatch(yaw,time)
  const environment=maps[active].stage.userData
  environment.animate?.(time)
- station?.update(time)
+ effects.update(time)
  if(settings.blood)blood.update(time)
  for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1,a.dead,a.upper)
  for(const o of environment.fine){
@@ -765,14 +737,12 @@ export function tick(dt){
  if(clock<=0||Math.max(...scores)>=20)finish(scores,tags,deaths)
 }
 function simulate(dt){
- if(station){
-   station.advance(time+dt,dt)
-   vitals.tick(dt,player.hp,walk,run,player.dead)
- }
+ effects.advance(time+dt,dt)
+ vitals.tick(dt,player.hp,walk,run,player.dead)
  time+=dt;clock=Math.max(0,clock-dt)
  if(props.tick(dt,actors)){navigation();for(const a of actors)a.route=null}
  ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;boost-=dt;kick=Math.max(0,kick-dt*9)
- ring(dt);animateParticles(dt);brew(dt)
+ ring(dt);brew(dt)
  bursts=bursts.filter(b=>{if(time<b.t)return true;scene.remove(b.m);return false})
  for(let a of actors){
  if(a.dead){
@@ -781,10 +751,8 @@ function simulate(dt){
    else{
      const t=T.MathUtils.smoothstep(2.6-a.dead,0,.76)
      cam.position.y=player.y+.245+(1-t)*(eyeHeight(player)-player.y-.245)
-     if(station){
-       const settle=Math.sin(pi*t)*Math.sin(6*t)
-       cam.rotation.set(pitch*(1-t)+.135*t-.13*settle,yaw+vitals.side*.13*t,vitals.side*(.87*t+.176*settle))
-     }else cam.rotation.set(pitch*(1-t)+.12*t,yaw,.42*t)
+     const settle=Math.sin(pi*t)*Math.sin(6*t)
+     cam.rotation.set(pitch*(1-t)+.135*t-.13*settle,yaw+vitals.side*.13*t,vitals.side*(.87*t+.176*settle))
    }
    if(a.dead<=0)spawn(a)
    continue

@@ -6,9 +6,10 @@ const rand=Math.random,clamp=T.MathUtils.clamp
 const up=new T.Vector3(0,1,0)
 // Use the same short-lived lights on the architecture and foreground.
 // Mist stays in world space so walking through it clears the player's view.
-export function stationEffects(stage,lights){
+export function matchEffects(scene){
+ const lights={burst:new T.Vector4(0,0,0,0),impact:new T.Vector4(0,0,0,0)}
  const root=new T.Group()
- stage.add(root)
+ scene.add(root)
  const vapour=paint(128,128,c=>{
    for(let i=0;i<65;i++){
      const a=rand()*6.28,r=rand()*46,x=64+r*Math.cos(a),y=64+r*Math.sin(a)
@@ -156,6 +157,8 @@ export function monitor(){
    }
  }
  function display(hp,dead){
+   const label=Math.ceil(hp)+'% health, '+Math.round(bpm)+' beats per minute'
+   if(el.ariaLabel!==label)el.ariaLabel=label
    const col=dead||hp<=30?'#ff625d':hp<60?'#ffc270':'#9af6d9'
    const beat=Math.exp(-phase*10)
    shade.style.opacity=dead?.67:Math.min(1,injury+Math.max(0,55-hp)*(.004+.005*beat))

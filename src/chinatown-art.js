@@ -245,7 +245,7 @@ export function streetFloor(stage,walls){
      #include <opaque_fragment>`)
  }
  const floor=new T.Mesh(new T.PlaneGeometry(32,80),mat)
- floor.rotation.x=-pi/2;floor.renderOrder=-3
+ floor.name="wet paving";floor.rotation.x=-pi/2;floor.renderOrder=-3
  stage.add(floor)
 }
 export function nightLighting(root){

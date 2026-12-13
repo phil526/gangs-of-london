@@ -62,7 +62,7 @@ function rib(p,z,y,radius,width,c){
  strip(p,c,arc(radius,0),arc(radius+width,0))
  strip(p,c,arc(radius,-.056),arc(radius,.056))
 }
-export function tube(stage){
+export function tube(stage,lights){
  const root=at(stage,0,0,0),art=stationArt()
  const {tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile}=art
  stage.background=new T.Color(0x101821)
@@ -345,9 +345,7 @@ export function tube(stage){
  platform()
  collectProps(stage,root)
  batch(root,true)
- const lights={burst:new T.Vector4(0,0,0,0),impact:new T.Vector4(0,0,0,0)}
  stationLighting(root,blockers,lights)
- stage.userData.lights=lights
  // Keep moving stock separate from the static station batches.
  const train=group();train.name=stationName+' train'
  for(let j=-2;j<=2;j++){

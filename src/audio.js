@@ -198,7 +198,7 @@ export function mixMatch(yaw,time){
 // mute, voice ducking and the immediate stop on pause or map change.
 let pulseBuffer
 export function heartbeat(strength){
- if(!ac||!playing||venue!==2||!settings.volume||!settings.effectsVolume)return
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
  if(!pulseBuffer){
    pulseBuffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*.34),ac.sampleRate)
    const wave=pulseBuffer.getChannelData(0)

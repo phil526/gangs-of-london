@@ -24,9 +24,9 @@ function label(p,x,y,z,w,h,word,bg,fg='#fff7dd',angle=0){
 function floorMap(){
  return paint(1280,3200,(c,w,h)=>{
  c.translate(w/2,h/2);c.scale(40,40)
- c.fillStyle='#d1c6af';c.fillRect(-16,-40,32,80)
+ c.fillStyle='#777081';c.fillRect(-16,-40,32,80)
  for(let x=-16;x<16;x++)for(let z=-40;z<40;z++){
- c.fillStyle='rgba(255,247,230,'+(.33+Math.random()*.18)+')';c.fillRect(x,z,.993,.993)}
+ c.fillStyle='rgba(216,222,233,'+(.135+Math.random()*.12)+')';c.fillRect(x,z,.993,.993)}
  for(let i of [-8.2,-8,-3.9,3.9,8,8.2]){
  c.fillStyle='#b59455';c.fillRect(i,-40,.045,80)}
  for(let z of [-14,0,14])for(let r of [3.4,3.52,3.8]){
@@ -72,10 +72,10 @@ function floorMap(){
 export function arcade(scene){
  const root=group(),mirror=group(),bud=new T.IcosahedronGeometry(.5,0)
  scene.add(root,mirror)
- scene.background=new T.Color(0xfff9e6)
- scene.fog=new T.FogExp2(0xfff2d9,.0135)
- const sun=new T.DirectionalLight(0xffebd1,1.8);sun.position.set(-7,11,4)
- scene.add(new T.HemisphereLight(0xf3f8ff,0xffefdd,2.13),sun)
+ scene.background=new T.Color(0xcfcde0)
+ scene.fog=new T.FogExp2(0x827789,.018)
+ const sun=new T.DirectionalLight(0xffd49b,1.54);sun.position.set(-7,11,4)
+ scene.add(new T.HemisphereLight(0xcddcff,0xffcba7,1.78),sun)
  const fern=paint(512,128,(c,w,h)=>{
  c.fillStyle='white'
  c.fillRect(0,61,w,6)
@@ -189,7 +189,7 @@ export function arcade(scene){
  box(root,s*14.34,4.255,z,.14,.04,2.43,ceiling)}
  box(root,s*7.55,8.57,0,.56,.34,81,stone)
  box(root,s*11.49,8.79,0,8.37,.21,81,ivory)
- box(root,s*3.84,10.42,0,8.43,.05,81,new T.MeshBasicMaterial({color:0xeaffff})).rotation.z=-s*.427
+ box(root,s*3.84,10.42,0,8.43,.05,81,new T.MeshBasicMaterial({color:0x8eacd6})).rotation.z=-s*.427
  for(let z=-39;z<=39;z+=3)box(root,s*3.8,10.31,z,8.45,.16,.102,ivory).rotation.z=-s*.427
  for(let k=1;k<=4;k++)box(root,s*k*1.83,12.01-k*.83,0,.081,.11,81,bronze)
  for(let z of [-20,-4,4,20]){
@@ -280,6 +280,6 @@ export function arcade(scene){
  const copy=new T.Mesh(o.geometry,new T.MeshBasicMaterial({vertexColors:true,fog:true}))
  mirror.add(copy)}
  mirror.scale.y=-1
- const floor=new T.Mesh(new T.PlaneGeometry(32,80),new T.MeshBasicMaterial({map:floorMap(),transparent:true,opacity:.845}))
+ const floor=new T.Mesh(new T.PlaneGeometry(32,80),new T.MeshBasicMaterial({map:floorMap(),transparent:true,opacity:.77}))
  floor.name='marble';floor.rotation.x=-pi/2;floor.renderOrder=-2;scene.add(floor)
 }

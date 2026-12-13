@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {batch,group,box,round,cyl,orb,paint,pi} from './world.js'
 
-// Shared between the first-person materials, neutral outside Camden Vale.
+// Shared by first-person materials and updated with the local light.
 export const foregroundTint=new T.Color(1,1,1)
 
 // Studio strip lights and a brushed enamel finish, all in the first-person pass.

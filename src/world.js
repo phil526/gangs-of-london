@@ -60,12 +60,12 @@ const black=0x182337,metal=0x384256,cream=0xffebc7,red=0xd92826,white=0xf9f7ed
 const rand=Math.random
 export function buildWorld(scene){
  const root=group();scene.add(root)
- let sky=new T.Mesh(new T.SphereGeometry(125,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 dir;void main(){vec3 n=normalize(dir);float s=max(dot(n,normalize(vec3(-.47,.55,-.9))),0.);vec3 c=mix(vec3(1.,.85,.64),vec3(.14,.46,.92),smoothstep(.01,.74,n.y));gl_FragColor=vec4(c+vec3(1.,.68,.4)*(pow(s,18.)*.7+pow(s,500.)*1.3),1.);
+ let sky=new T.Mesh(new T.SphereGeometry(125,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 dir;void main(){vec3 n=normalize(dir);float s=max(dot(n,normalize(vec3(-.47,.55,-.9))),0.);vec3 c=mix(vec3(.96,.49,.29),vec3(.06,.115,.31),smoothstep(.0,.52,n.y));gl_FragColor=vec4(c+vec3(1.,.68,.4)*(pow(s,18.)*.7+pow(s,500.)*1.3),1.);
  #include <colorspace_fragment>
  }`}))
- sky.renderOrder=4;scene.add(sky);scene.fog=new T.FogExp2(0xffe3c3,.016)
- scene.add(new T.HemisphereLight(0xe1ecff,0xffd3ad,1.55))
- const sun=new T.DirectionalLight(0xffe1b0,2.15);sun.position.set(-15,22,-13);scene.add(sun)
+ sky.renderOrder=4;scene.add(sky);scene.fog=new T.FogExp2(0xb9857e,.021)
+ scene.add(new T.HemisphereLight(0xbdd6ff,0xe3a1a1,1.46))
+ const sun=new T.DirectionalLight(0xffca90,1.91);sun.position.set(-15,22,-13);scene.add(sun)
  function surface(color,brick=false){
  let map=paint(512,512,(c,w,h)=>{
  c.fillStyle=color;c.fillRect(0,0,w,h)

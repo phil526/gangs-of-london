@@ -47,8 +47,6 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #board div{background:#071227df;border-radius:4px;padding:.3em 1.2em;text-align:center;min-width:7.5em;border-bottom:3px solid currentColor}
 #board b{display:block;font:1.85em/1 D}#board small{font-size:.69em;letter-spacing:.1em}
 #health,#ammo{position:absolute;bottom:5%;left:3%}#ammo{right:3%;left:auto;text-align:right}#hud strong{font:3em/1 D}
-#life{width:12em;background:#07132788;margin-top:.5em;transform:skew(-12deg)}
-#life div{background:var(--y);height:8px}
 #brew,#perk{margin-bottom:1em;padding:.5em .8em;background:#081327dd;color:var(--y);font-size:.82em;border-left:3px solid var(--y)}#brew{color:white;border-color:white}
 #reticle,#hit,#msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
 #reticle.zoom:after{display:none}#reticle{background:white;width:4px;height:4px;border-radius:100%;box-shadow:0 0 2px black}
@@ -91,8 +89,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 @media(max-width:925px){.venues span{display:none}.venues button{padding:10px 6px;flex:auto}}
 @media(max-height:520px){.venues{margin:6px 0 10px}.venues button{padding:5px 10px}}
 
-#hud{--accent:#70c6ff;text-shadow:0 1px 4px #000c;font-size:clamp(12px,1.08vw,22px);box-shadow:inset 0 0 19vmin #24152938}
-#hud:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 32% 24% at bottom left,#020717a8,transparent),radial-gradient(ellipse 30% 20% at bottom right,#030c22b3,transparent);pointer-events:none}
+#hud{--accent:#70c6ff;text-shadow:0 1px 4px #000c;font-size:clamp(12px,1.08vw,22px);box-shadow:none}
 #board{top:2.1%;gap:2px}
 #board div{min-width:8.9em;padding:.31em 1em .4em;text-align:right;background:linear-gradient(115deg,#152137cc,#0c112aed);border:1px solid #ffffff59;border-bottom:2px solid currentColor;border-radius:11px 3px 3px 11px;box-shadow:0 3px 10px #1b143224}
 #board div:nth-child(2){min-width:6.4em;text-align:center;border-radius:4px;color:#fff;border-bottom:2px solid #ffffff61}
@@ -105,16 +102,14 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #board div:last-child b:before{float:right;margin-top:.19em}
 #map{top:2.1%;left:1.5%;border:1px solid #ffffff7a;border-radius:10px;box-shadow:0 3px 11px #0003;background:linear-gradient(135deg,#141123df,#15182bd9);width:min(14vw,22vh)}
 #health,#ammo{bottom:3%;left:2%}#ammo{left:auto;right:2%}
-.ability,.vitals,#stock{display:flex;align-items:center;gap:.7em}
+.ability,#stock{display:flex;align-items:center;gap:.7em}
 .ability{margin-bottom:.35em;background:linear-gradient(105deg,#10172be6,#1b223ad9);border:1px solid #ffffff3d;box-shadow:0 1px 6px #0d12252b;border-radius:2em 7px 7px 2em;padding:.32em .6em .32em .38em}
-.ability span,.vitals label,#model{font: .72em B;letter-spacing:.115em}
+.ability span,#model{font: .72em B;letter-spacing:.115em}
 .ability svg{background:var(--accent);color:#0d1426;padding:.26em;border-radius:50%;width:1.97em;height:1.97em;box-shadow:0 0 12px color-mix(in srgb,var(--accent) 55%,transparent)}
 .ability i{display:block;width:8.8em;background:#ffffff2e;height:3px;margin-top:.4em}
 .ability em{display:block;height:100%;background:var(--accent)}
 #perk,#brew{margin:0 0 0 auto;border:1px solid #ffffff5c;background:#ffffff0a;font: .73em B;color:#fff;padding:.23em .45em;border-radius:4px}
-.vitals{margin-top:.72em}.vitals label{display:block;font-size:.64em}
 #hud strong{font:italic 2.7em/1 D}
-#life{width:8.2em;margin-top:.18em;border-radius:2px}#bar{background:white!important;height:6px!important}
 #stock{justify-content:end;gap:.5em}#stock small{align-self:end;margin-bottom:.23em}
 #ticks{margin:.49em 0 .25em auto;background:#ffffff42;width:10em;height:.58em;transform:skew(-12deg);mask:repeating-linear-gradient(90deg,black 0 2%,transparent 2% 3.33333%)}
 #ticks i{display:block;height:100%;background:#fff}
@@ -155,27 +150,27 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #home>.arcade-link{position:absolute;top:4%;left:3%;border:1px solid #ffffff55;background:#070e1edb;border-radius:5px}
 #dialog>.arcade-link{margin-top:12px;border-top:1px solid #fff2}
 @media(max-height:540px) and (orientation:landscape){#home>.arcade-link{left:auto;right:calc(3% + 100px);font-size:11px;padding:0 9px}}
-/* Keep the instrument panel and peripheral feedback specific to Camden Vale. */
-#pulse,#injury{display:none}
 #bloodRim{pointer-events:none;filter:blur(1px)}
-#scene.underground{filter:saturate(.69) brightness(.93) contrast(1.07)}
-#hud.underground:before{background:radial-gradient(ellipse at 50% 47%,transparent 35%,#0d08061c 66%,#0905079e 104%)}
-.underground #injury{display:block;filter:blur(2px);pointer-events:none}
-.underground #pulse{display:block;grid-column:1/3;width:100%;height:auto;border-radius:4px;margin-top:.38em}
-.underground .vitals{display:none}
-.underground #health{display:grid;grid-template-columns:1fr 1fr;gap:.25em;width:clamp(175px,21.5vw,378px)}
-.underground .ability{background:#081716c9;border-radius:3px;gap:.27em;margin:0;padding:.34em .49em;font-size:.85em;justify-content:space-between;white-space:nowrap}
-.underground .ability svg{display:none}
-.underground .ability i{width:100%;height:2px}
-.underground #map{width:min(11.7vw,19vh);opacity:.76;border-radius:4px}
-.underground #board{font-size:.89em;opacity:.88}
-.underground #board div,.underground #ammo{background:#071414c9;border-radius:4px}
-.underground #ammo{border:1px solid #99e9df69;padding:.57em .86em;font-size:.9em;color:#d7ece7}
-.underground #reticle:not(.zoom):after{opacity:.53;inset:-9px}
-.underground #msg{font-style:normal;top:35%;color:#fff3e1}
-.underground.out #reticle,.underground.out #hit{visibility:hidden}
-@media(max-width:600px){.underground #health{font-size:9px}.underground #map{width:17vw}}
-@media(max-height:460px){.underground #health{width:155px}.underground #ammo{font-size:8px}}
+/* A shared contrast curve with room for the neon and the Tube fluorescents. */
+#scene{filter:saturate(.82) brightness(.94) contrast(1.08)}
+#scene[data-venue="chinatown"]{filter:saturate(.93) brightness(.96) contrast(1.07)}
+#scene[data-venue="tube"]{filter:saturate(.69) brightness(.93) contrast(1.07)}
+#hud:before{pointer-events:none;content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 47%,transparent 35%,#0d08061c 66%,#0905079e 104%)}
+#hud #injury{display:block;filter:blur(2px);pointer-events:none}
+#hud #pulse{display:block;grid-column:1/3;width:100%;height:auto;border-radius:4px;margin-top:.38em}
+#hud #health{display:grid;grid-template-columns:1fr 1fr;gap:.25em;width:clamp(175px,21.5vw,378px)}
+#hud .ability{background:#081716c9;border-radius:3px;gap:.27em;margin:0;padding:.34em .49em;font-size:.85em;justify-content:space-between;white-space:nowrap}
+#hud .ability svg{display:none}
+#hud .ability i{width:100%;height:2px}
+#hud #map{width:min(11.7vw,19vh);opacity:.76;border-radius:4px}
+#hud #board{font-size:.89em;opacity:.88}
+#hud #board div,#hud #ammo{background:#071414c9;border-radius:4px}
+#hud #ammo{border:1px solid #99e9df69;padding:.57em .86em;font-size:.9em;color:#d7ece7}
+#hud #reticle:not(.zoom):after{opacity:.53;inset:-9px}
+#hud #msg{font-style:normal;top:35%;color:#fff3e1}
+#hud.out #reticle,#hud.out #hit{visibility:hidden}
+@media(max-width:600px){#hud #health{font-size:9px}#hud #map{width:17vw}}
+@media(max-height:460px){#hud #health{width:155px}#hud #ammo{font-size:8px}}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>
@@ -186,7 +181,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.11.2</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.12.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
@@ -194,7 +189,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <canvas id="map" width="300" height="300"></canvas><div id="board"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small>FIRST TO 20</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div></div>
 <div id="banter" hidden><b></b><span></span></div><div id="feed"></div><div id="health"><div class="ability"><svg viewBox="0 0 24 24"><path d="M3 8h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 9h2a3 3 0 0 1 0 6h-2M6 5l1-2m3 2 1-2m3 2 1-2"/></svg><span>TEA TOSS<i><em id="teaFill"></em></i></span><b id="brew"></b></div>
 <div class="ability"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4" transform="rotate(-30 12 12)"/><path d="m7 10 2 3m2-5 2 3m2-5 2 3"/></svg><span id="roll">SAUSAGE ROLL<i><em id="rollFill"></em></i></span><b id="perk"></b></div>
-<canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas><div class="vitals"><strong id="hp"></strong><div><label>HEALTH</label><div id="life"><div id="bar"></div></div></div></div></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small>/ 30</small></div><div id="ticks"><i></i></div><span id="model"></span></div>
+<canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small>/ 30</small></div><div id="ticks"><i></i></div><span id="model"></span></div>
 <button id="phone" hidden><small>SW9 &nbsp; / &nbsp; INCOMING CALL</small><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><path d="M16 31l7 6 8-16 3 19 8-12 6 4"/></svg><b>RUSH HOUR</b><span>DOUBLE TAGS<br>12 SECONDS</span><em>ANSWER &nbsp; [E]</em></button>
 <div id="direction" hidden></div><div id="ribbon"></div><div id="reticle"></div><div id="hit" hidden></div><div id="msg"></div><button id="pause" aria-label="Pause" class="square"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5V19M16 5V19"/></svg></button>
 <div id="touch" hidden><button id="slide" style="left:max(23%,174px);bottom:45%">SLIDE</button><button id="jump" style="left:7%;bottom:61%">JUMP</button><button style="right:max(21%,110px);bottom:43%" id="tea">TEA</button><div id="stick"><i></i></div><button style="right:6%;bottom:28%;width:76px;height:76px" id="fire">FIRE</button><button style="right:max(18%,104px);bottom:20%" id="aim">AIM</button><button style="right:5%;bottom:max(53%,190px)" id="reload">LOAD</button></div>
