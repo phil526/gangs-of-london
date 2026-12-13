@@ -169,6 +169,7 @@ function options(){
  $('captions').onchange=e=>{settings.captions=e.target.checked;syncAudio()}
  dialog.querySelectorAll('input[type=range]').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()});dialog.querySelector('.back:last-child').onclick=back}
 function chooseStop(pair){
+ playMusic('lobby')
  match=pair
  beep();scoreboard(false);state='network'
  network(dialog,pair,venuesList,venue,defend,beep,back,(stop,role)=>{
@@ -177,7 +178,7 @@ function chooseStop(pair){
  dialog.scrollTop=0
 }
 function teams(side=null){
- playMusic('lobby')
+ playMusic('night-service')
  previous='home'
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
  panel('teams','CHOOSE YOUR SIDE','<div class="gold label"></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')

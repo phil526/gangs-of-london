@@ -1,4 +1,4 @@
-# Gangs of London 1.32.0
+# Gangs of London 1.32.1
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
@@ -37,18 +37,18 @@ Open [PC Webb](https://phil526.github.io/gangs-of-london/Cast.html?portrait=PC+W
 
 All six crews use the new faces in matches and replays. Each character has a sculpted nose, cheekbones and jaw. Look for the greying temples and tinted aviators on PC Webb, the swept-back hair and freckles on PC Moore and the eyes moving behind the Roadmen's masks. Eyelids close during a blink or fall, and the winners smile on the podium. Distant players keep simplified models.
 
-## Lobby and match music in 1.30
+## Menu, lobby and match music
 
 Click, tap or press a key to enable sound. The three new instrumentals were made with ElevenLabs Music and mixed for the game. **Settings → Music** adjusts the full soundtrack independently of voices and effects.
 
 | Screen | Track | Length |
 | --- | --- | --- |
-| Title | [Night Service](audio/night-service.mp3) | 48-second loop |
-| Crew and map selection, breaks between rounds | [Last Train In](audio/lobby.mp3) | 32-second loop |
+| Main menu, crew and rival selection | [Night Service](audio/night-service.mp3) | 48-second loop |
+| Map selection, breaks between rounds | [Last Train In](audio/lobby.mp3) | 32-second loop |
 | Victory | [Top of the Table](audio/victory.mp3) | 18 seconds |
 | Defeat | [Long Walk Home](audio/defeat.mp3) | 18 seconds |
 
-The lobby beat continues as you pick teams and districts. It fades out as the match loads, leaving room for footsteps, ambience and team voices. The victory and defeat tracks play once, according to your team's final result. They continue through the celebration and MVP replay into the results screen. A draw plays neither cue. Rewatching a highlight or visiting the shop keeps the current track in place.
+Night Service keeps playing without a restart as you move between the main menu and character selection. Last Train In begins when you open the Tube map and fades out as the match loads. The victory and defeat tracks play once, according to your team's final result. They continue through the celebration and MVP replay into the results screen. A draw plays neither cue. Rewatching a highlight or visiting the shop keeps the current track in place.
 
 ## Time of day in 1.29
 
@@ -88,7 +88,7 @@ Choose both crews, then set the rules below the destination photo on the Tube ma
 
 Between rounds, check the score and choose **Next Round**. Streaks reset each round. Match totals, best streaks and MVP highlights carry over. Only a finished match pays out, once.
 
-[Night Service](audio/night-service.mp3) is the original UK drill title theme, generated with ElevenLabs and edited into a 48-second loop. From 1.30, crew and map selection have their own track.
+[Night Service](audio/night-service.mp3) is the original UK drill title theme, generated with ElevenLabs and edited into a 48-second loop.
 
 Sustained sprinting brings up the player's breathing. It eases off during recovery. Hits alternate between two short reactions with a cooldown, and a fatal hit has a separate groan. Passing traffic is clearest in Brixton and muffled inside Crown Arcade. At Camden Vale the rail sound follows the train cycle. These six new effects also use ElevenLabs recordings. All 48 audio files are embedded and play offline.
 
