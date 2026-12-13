@@ -1,7 +1,7 @@
 // Each edge gets a sheltered position and one or two places to reappear.
 // Destinations use the same collision radius as walking.
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-export function shelterPoints(blockers,free){
+export function shelterPoints(blockers,free,ground=()=>0){
  const points=[]
  for(const b of blockers){
    if(b.stair||b.h<1.34||Math.min(b.w,b.d)<.36||b.w>12)continue
@@ -9,8 +9,8 @@ export function shelterPoints(blockers,free){
      const span=(nx?b.d:b.w)*.5
      if(span<.48)continue
      const pad=(nx?b.w:b.d)*.5+.79
-     function point(t){return {x:b.x+nx*pad+nz*t,z:b.z+nz*pad-nx*t,y:0}}
-     const low=b.h<1.57
+     function point(t){return {x:b.x+nx*pad+nz*t,z:b.z+nz*pad-nx*t,y:ground(b.z+nz*pad-nx*t)}}
+     const low=b.h-ground(b.z)<1.57
      for(const side of [-1,1]){
        const hide=point(side*Math.max(0,span-.62))
        const edge=point(side*(span+.67))
@@ -34,7 +34,7 @@ function screened(slot,other,eye){
  if(facing<=1.05)return false
  const t=.8/facing
  const x=hide.x+(other.x-hide.x)*t,z=hide.z+(other.z-hide.z)*t
- return Math.abs((x-b.x)*nz+(z-b.z)*nx)<(nx?b.d:b.w)*.5-.16&&1.27+(eye(other)-1.27)*t<b.h
+ return Math.abs((x-b.x)*nz+(z-b.z)*nx)<(nx?b.d:b.w)*.5-.16&&hide.y+1.27+(eye(other)-hide.y-1.27)*t<b.h
 }
 function choose(a,enemy,world){
  const {spots,actors,eye,clearWalk,sight}=world
@@ -45,8 +45,8 @@ function choose(a,enemy,world){
    if(d>10.5||d>score+1||!screened(spot,enemy,eye))continue
    if(actors.some(o=>o!==a&&!o.dead&&((o.cover&&gap(o.cover.hide,hide)<1.3)||gap(o,hide)<.84)))continue
    if(!clearWalk(a,hide))continue
-   const rise=low&&sight(hide,enemy,1.62)
-   if(!rise&&(!edge||!clearWalk(hide,edge)||!sight(edge,enemy,1.62)))continue
+   const rise=low&&sight(hide,enemy,hide.y+1.62)
+   if(!rise&&(!edge||!clearWalk(hide,edge)||!sight(edge,enemy,edge.y+1.62)))continue
    const weight=d+(rise?-.65:0)+Math.random()*.76
    if(weight>=score)continue
    score=weight

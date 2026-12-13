@@ -32,7 +32,7 @@ const lines=[
  ]
 ]
 const level=[1,.90,.97,1]
-const names=['arcade','street']
+const names=['arcade','street','tube']
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
 const buffers=new Map(),active=new Set()
@@ -64,7 +64,7 @@ export function syncAudio(){
  fx.gain.setTargetAtTime(settings.effectsVolume/100*(speaking&&settings.voices ? .46 : 1),ac.currentTime,.045)
  if(!settings.captions)caption.hidden=true
 }
-function sound(key,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0){
+function sound(key,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0){
  const buffer=buffers.get(key)
  if(!playing||!buffer)return
  const source=ac.createBufferSource(),gain=ac.createGain()
@@ -83,7 +83,7 @@ function sound(key,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0){
  }
  end.connect(bus)
  source.onended=()=>{active.delete(source);end.disconnect()}
- active.add(source);source.start()
+ active.add(source);source.start(0,offset)
  return source
 }
 function bearing(a){
@@ -100,10 +100,10 @@ export function fireSound(a){
  const v=volume*(heavy ? .69 : 1)
  const s=sound(key,v,pitch,pan,fx,false,close?0:14000/(1+.09*d))
  if(!s)return false
- // Short reflected tail in the arcade, open air on the street.
- if(!venue&&d<18){
+ // The tiled station has a longer echo than the arcade.
+ if(venue!==1&&d<18){
    const echo=ac.createDelay(.2)
-   echo.delayTime.value=.082+d*.001
+   echo.delayTime.value=(venue===2?.129:.082)+d*.001
    const damp=ac.createGain()
    damp.gain.value=v*.12
    s.connect(echo).connect(damp).connect(fx)
@@ -182,10 +182,10 @@ function shout(team,reply){
  }
  return true
 }
-export function mixMatch(yaw){
+export function mixMatch(yaw,time){
  angle=yaw
  if(!ac||!playing)return
- if(!bed)bed=sound(names[venue],venue ? .092 : .054,1,0,fx,true)
+ if(!bed)bed=sound(names[venue],[.054,.092,.18][venue],1,0,fx,true,0,venue===2?time%36:0)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*3].faction+'0'))return

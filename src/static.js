@@ -31,7 +31,7 @@ export function bakeStage(stage){
   }
   const material=new T.MeshBasicMaterial({vertexColors:true,map:m.map,alphaTest:m.alphaTest,side:m.side})
   material.onBeforeCompile=m.onBeforeCompile
-  material.customProgramCacheKey=()=>m.onBeforeCompile.toString()
+  material.customProgramCacheKey=()=>m.onBeforeCompile.toString()+(m.map?.name||"")
   for(let [key,indices] of tiles){
     const segment=new T.BufferGeometry()
     for(const k of m.map?['position','color','uv']:['position','color']){

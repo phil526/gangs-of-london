@@ -9,7 +9,7 @@ p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()=
 const src=fs.readFileSync('src/game.js','utf8')+`
 window.sim=()=>{
  init(()=>{})
- for(let venue of [0,1]){
+ for(let venue of [0,1,2]){
    start([1,2],venue)
    tick(.016)
    if(renderer.getContext().getError())throw Error('WebGL error')
@@ -31,7 +31,7 @@ window.sim=()=>{
    console.log('Crossing '+sx+' '+sz+' peak '+maxY+' final '+player.y+' '+player.z+' bots '+botHeight)
    if(maxY<4.8||player.y>0||player.z*sz> -12||botHeight<4.8)throw Error('Crossing failed')
  }
- for(let venue of [0,1]){
+ for(let venue of [0,1,2]){
   start([1,0],venue)
   keys.Space=true;keys.KeyW=true;keys.ShiftLeft=true
   for(let k=0;k<30;k++)simulate(.01)
@@ -108,9 +108,44 @@ window.sim=()=>{
    if(!props.pieces.some(p=>p.kind==='bench'&&p.cool&&p.block.gone))throw Error('Bench')
    console.log('Glass, bot interaction, furniture, debris, occupancy and reset verified on map '+venue)
  }
+ // Walk each flight from both landings. The rail leaves x=0 clear.
+ for(const side of [-1,1])for(const lane of [-10,0,10]){
+   start([0,1],2)
+   player.x=lane;player.z=side*26;player.y=ground(player.z)
+   for(let i=0;i<170;i++){
+     shift(player,0,-side*.1)
+     if(!free(player.x,player.z)||Math.abs(player.y-ground(player.z))>.001)throw Error('Tube stair height')
+   }
+   if(player.y!==0||side*player.z>9.1)throw Error('Tube descent')
+   for(let i=0;i<170;i++)shift(player,0,side*.1)
+   if(player.y!==4.5)throw Error('Tube ascent')
+ }
+ start([0,1],2)
+ const station=maps[2].stage
+ const train=station.getObjectByName('Brixton train')
+ for(const [seconds,visible,direction] of [[0,true,0],[16,true,-1],[20,false,0],[24,true,1],[36,true,0]]){
+   station.userData.animate(seconds)
+   if(train.visible!==visible||visible&&Math.sign(train.position.z)!==direction)throw Error('Tube train cycle')
+ }
+ if(tubeLimit(0,26,6,0,-1,0)>15.01||tubeLimit(0,10,1.5,0,1,0)>5.01)throw Error('Sight through stair or arch')
+ for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
+ player.y=0;player.x=8.086;player.z=3.2
+ shoot()
+ if(props.pieces.filter(p=>p.cool&&p.kind==='glass').length!==1)throw Error('Tube glass')
+ player.x=4.1;player.z=9.53;pitch=Math.atan2(.46-1.59,3)
+ shoot()
+ if(!props.pieces.some(p=>p.cool&&p.kind==='bench')||!free(4.1,6.53))throw Error('Tube bench')
+ player.x=12;player.z=0;pitch=0;yaw=-pi/2
+ shoot()
+ const puffs=station.children.filter(o=>o.isSprite)
+ if(!puffs.some(o=>o.visible))throw Error('Missing chip dust')
+ for(let n=0;n<400;n++)simulate(.05)
+ station.userData.animate(time)
+ if(puffs.some(o=>o.visible)||props.pieces.some(p=>p.cool)||free(4.1,6.53))throw Error('Station cleanup')
+ console.log('Tube stairs, occlusion, tile chips, glass, seating and cleanup verified')
  const actions=[new Set(),new Set()]
  let panels=0
- for(let venue of [0,1])for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+ for(let venue of [0,1,2])for(let i=0;i<4;i++)for(let j=0;j<4;j++){
  if(i===j)continue
  start([i,j],venue)
  if(player.faction!==i||actors[3].faction!==j||actors.length!==6)throw Error('wrong side')
