@@ -1,4 +1,5 @@
 // Original stylised game props. All coordinates are local to the foreground camera.
+import {sidearm} from './sidearm.js'
 import * as T from 'three'
 import {group,pi,box,cyl,round,orb,paint} from './world.js'
 import {lacquer,flare} from './finish.js'
@@ -19,21 +20,6 @@ function rightHand(p,colour,edge){
  for(let i=0;i<8;i++)cyl(arm,0,-.054*i,0,.177+i*.017,.084,.184+i*.015,i<2?ink:colour)
  for(let j=0;j<2;j++)cyl(arm,0,-.071-j*.035,0,.222,.014,.217,edge)
  lacquer(arm,.22);p.add(arm)
-}
-function pistol(p,c,edge,trim){
- round(p,0,-.102,-.118,.135,.124,.514,c,.02)
- round(p,0,-.162,-.123,.123,.079,.493,ink,.02)
- round(p,0,-.237,.058,.123,.226,.12,trim,.023).rotation.x=-.24
- round(p,0,-.09,.141,.117,.086,.03,ink,.012)
- for(const s of sides){
-   box(p,s*.062,-.068,-.114,.013,.009,.468,edge)
-   for(let i=0;i<6;i++)box(p,s*.068,-.106,.094-i*.019,.01,.072,.009,trim).rotation.x=-.3
-   round(p,s*.049,-.028,.073,.033,.041,.078,ink,.005)
-   orb(p,s*.048,-.026,.114,.016,.014,.008,0x9bfedf)
- }
- round(p,0,-.046,-.15,.071,.011,.29,trim,.004)
- box(p,0,-.029,-.338,.019,.043,.028,edge)
- for(let j=0;j<4;j++)box(p,0,-.04,-.23+j*.05,.044,.005,.021,ink)
 }
 function shotgun(p,c,edge,trim){
  for(const s of sides){
@@ -150,21 +136,26 @@ export function extraModel(team,slot,support){
  const [c,edge,trim]=factions[team].paint
  const root=group(),weapon=group(),hand=group(),charm=group()
  root.add(weapon);weapon.add(hand)
+ let gloves
  if(slot===MELEE){
    signature(weapon,team,c,edge)
    if(team===4){
      boxingGlove(hand,-1);lacquer(hand)
      hand.position.set(-.63,0,0)
    }else rightHand(weapon,trim,edge)
+ }else if(slot===PISTOL){
+   gloves=sidearm(weapon,hand,c,edge,trim)
  }else{
-   ;[null,pistol,shotgun,sniper][slot](weapon,c,edge,trim)
+   const model=slot===SHOTGUN?shotgun:sniper
+   model(weapon,c,edge,trim)
    rightHand(weapon,trim,edge)
-   if(slot!==PISTOL)hand.add(support)
+   hand.add(support)
  }
  lacquer(weapon,slot===MELEE?.59:.9)
  const flash=flare(weapon)
  flash.position.z=[0,-.382,-.883,-1.31,0][slot]
  flash.scale.setScalar([0,.34,.77,.72,0][slot])
  flash.visible=false
- return {root,weapon,hand,charm,flash,display(){}}
+ const sleeves=gloves&&{left:gloves.left.arm,right:gloves.right.arm}
+ return {root,weapon,hand,charm,flash,gloves,sleeves,display(){}}
 }

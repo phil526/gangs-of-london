@@ -281,6 +281,37 @@ window.sim=()=>{
  if(puffs.some(o=>o.visible)||props.pieces.some(p=>p.cool)||free(4.1,6.53))throw Error('Station cleanup')
  if(fx.lights.burst.w>.001||fx.lights.impact.w>.001)throw Error('Lingering Tube glow')
  console.log('Tube stairs, occlusion, tile chips, glass, seating and cleanup verified')
+ // Check the actual foreground transforms, including a cancelled animation.
+ for(const team of [0,1,2,3,4,5]){
+   start([team,(team+1)%6],0)
+   for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
+   const advance=n=>{for(let i=0;i<n;i++)simulate(.01)}
+   equip(PISTOL);advance(5)
+   const {left,right,top}=gun.gloves
+   if(left.arm===right.arm||!left.fingers.rotation.y||gun.root.position.y>-.3)throw Error('Pistol entry')
+   advance(41)
+   if(Math.abs(gun.root.position.x)>.1||gun.root.position.z>-1.25||left.fingers.rotation.y)throw Error('Pistol framing')
+   keys.aim=true;advance(62)
+   if(Math.abs(gun.root.position.x)>.003||gun.root.position.y<0||gun.weapon.scale.z!==1)throw Error('Pistol raised')
+   const centre=gun.root.position.y
+   shoot();advance(5)
+   if(top.position.z<.06||gun.root.position.y<centre+.02||yaw||pitch)throw Error('Pistol feedback')
+   advance(38)
+   if(top.position.z||Math.abs(gun.root.position.y-centre)>.005)throw Error('Pistol recovery')
+   keys.aim=false;press();advance(44)
+   if(gun.root.rotation.y<1||left.fingers.rotation.y<.7||gun.hand.position.length()<.15)throw Error('Pistol hand turn')
+   equip(SW9);advance(30)
+   shoot();press();advance(57)
+   if(gun.root.rotation.z>-.9||gun.hand.position.y>-.3)throw Error('SW9 turn')
+   advance(85)
+   if(reload||gun.hand.position.length()>.01||rounds!==30)throw Error('SW9 return')
+   equip(PISTOL);advance(40)
+   if(left.fingers.rotation.y||gun.hand.position.length()>.01||rounds!==11)throw Error('Stale hand pose')
+   keys.ShiftLeft=keys.KeyW=true;advance(36)
+   if(gun.root.rotation.y>-.35||!left.fingers.rotation.y)throw Error('Sprint')
+   resetKeys()
+ }
+ console.log('Pistol framing, wrist movement, recovery, sprint, swaps and SW9 turn verified for all crews')
  // Sample the actual rendered transforms over a burst and a full recovery.
  function measureShake(venue,zoom,dt){
    start([0,1],venue)

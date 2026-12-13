@@ -1,3 +1,4 @@
+import {sleeve as jacket} from './sidearm.js'
 import {detail,flare,souvenir,lacquer} from './finish.js'
 import {factions} from './factions.js'
 import * as T from 'three'
@@ -22,8 +23,20 @@ export function viewModel(team){
  block(side*.085,-.223,.061,.016,.014,.145,silver)
  }
  block(0,-.048,.013,.154,.059,.183,color)
- block(0,-.306,-.182,.104,.248,.149,ink).rotation.x=.19
+ const insert=group()
+ round(insert,0,0,0,.104,.248,.149,ink,.013)
+ round(insert,0,-.115,0,.112,.027,.154,trim,.009)
+ for(let s of [-1,1]){
+   for(let j=-1;j<=1;j++)round(insert,.052*s,-.012,j*.036,.006,.151,.017,navy,.003)
+   box(insert,.053*s,-.089,0,.005,.009,.116,edge)
+   box(insert,.053*s,.078,0,.005,.004,.116,color)
+ }
+ lacquer(insert,.31)
+ insert.position.set(0,-.306,-.182)
+ insert.rotation.x=.19
+ weapon.add(insert)
  block(0,-.299,.088,.091,.213,.103,black).rotation.x=-.29
+ for(let i=0;i<3;i++)round(weapon,-.041,-.254-i*.051,.069+i*.016,.084,.055,.103,navy,.027).rotation.x=-.21
  // The sleeve is a separate layer with a softer cloth finish.
  const hand=group()
  round(hand,-.091,-.2,-.377,.133,.17,.215,ink,.052).rotation.x=.19
@@ -97,10 +110,15 @@ export function viewModel(team){
  block(0,-.08,-.607,.023,.112,.035,black)
  detail(weapon,color,edge,trim,team)
  weapon.add(hand)
+ // Give both arms continuous fabric down past the edge of the screen.
+ const fabric=new T.Color(cloth).lerp(new T.Color(0x859aba),.46)
+ const left=jacket(hand,-1,fabric,edge),right=jacket(weapon,1,fabric,edge)
+ left.position.set(-.216,-.407,-.13)
+ right.position.set(.115,-.361,.202)
  const charm=souvenir()
  charm.position.set(-.108,-.091,-.14);weapon.add(charm)
  const flash=flare(weapon)
- return {root,weapon,charm,flash,hand,display}
+ return {root,weapon,charm,flash,hand,display,insert,sleeves:{left,right}}
 }
 export function teaMug(){
  const mug=group()

@@ -1,8 +1,12 @@
-# Gangs of London 1.16.0
+# Gangs of London 1.17.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
 Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. You play alongside two bots against three others. All locations are fictional.
+
+## First-person animation in 1.17
+
+The pistol now sits low near the centre of the screen. Both gloved hands rise into view with folded sleeves in your crew’s colours. The left hand opens, moves away and settles back during the reload. The SW9 has its own turn, sprint swing and draw animation. These changes affect the first-person view across all five maps. Controls, shot timing, damage and reload durations are unchanged.
 
 ## Grahame Rise · Stash Run in 1.16
 
@@ -165,7 +169,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/motion.js handles fall direction, impact, settling and recovery on respawn.
 - src/landmarks.js builds the viaduct, train, station clocks, posters, café and street trees.
 - src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
-- src/models.js builds first-person models and the wristwatch.
+- src/models.js builds the SW9 and the wristwatch.
+- src/sidearm.js builds the pistol, gloves and shared sleeve geometry. src/poses.js animates the pistol and SW9 using the match clock.
 - src/districts.js contains the station and market extensions.
 - src/static.js packs shop signs, bakes lighting and splits architecture into sections.
 - src/gallery.js builds the raised walkway, animates the treads and handles movement between floors.
@@ -174,7 +179,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all 120 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all 120 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the four new equipment hotkeys and attacks, the sprint heartbeat on all four Team Deathmatch maps, Grahame Rise ambience and role selection, sound controls and pause behaviour.
 

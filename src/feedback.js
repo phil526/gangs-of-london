@@ -1,3 +1,4 @@
+import {sidePalm} from './poses.js'
 import * as T from 'three'
 import {paint} from './world.js'
 import {heartbeat} from './audio.js'
@@ -213,6 +214,12 @@ export function handMotion(){
    const y=tremor*(Math.cos(now*47.3)+.48*Math.sin(now*32))
    const lift=strength*steady*(snap+.25*follow)
    const rock=steady*roll
+   if(gun.gloves){
+     const flick=t<.32?Math.exp(-t*17)*Math.sin(32*t):0
+     gun.root.rotation.x+=.33*flick
+     gun.root.rotation.z-=.077*flick
+     gun.root.position.y+=.081*flick
+   }
    gun.root.position.z+=.089*lift
    gun.root.position.y+=.021*lift+.48*y
    gun.root.position.x+=.025*rock+.65*x
@@ -225,11 +232,12 @@ export function handMotion(){
    // Rotate around the gloved palm so the watch and sleeve can move
    // independently without pulling the fingertips away during the animation.
    const wrist=(1-load)*steady
-   offset.copy(grip).applyQuaternion(gun.hand.quaternion)
+   const pivot=gun.gloves?sidePalm:grip
+   offset.copy(pivot).applyQuaternion(gun.hand.quaternion)
    gun.hand.rotation.x+=wrist*(.097*follow-.056*snap)+y
    gun.hand.rotation.z+=wrist*(.086*roll-.04*snap)+1.8*x
    gun.hand.position.add(offset)
-   gun.hand.position.sub(offset.copy(grip).applyQuaternion(gun.hand.quaternion))
+   gun.hand.position.sub(offset.copy(pivot).applyQuaternion(gun.hand.quaternion))
  }
  return {reset,kick,pose}
 }

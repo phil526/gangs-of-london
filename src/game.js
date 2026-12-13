@@ -1,3 +1,4 @@
+import {pistolPose,riflePose,followWrists} from './poses.js'
 import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
@@ -315,8 +316,12 @@ function selectModel(){
  else{
    const key=team*kit.length+slot
    if(!cached.has(key)){
-     const support=models[team].hand.clone()
-     support.position.set(0,0,0);support.rotation.set(0,0,0)
+     let support
+     if(slot===SHOTGUN||slot===SNIPER){
+       const {hand,sleeves}=models[team]
+       support=new T.Group()
+       for(const part of hand.children)if(part!==sleeves.left)support.add(part.clone())
+     }
      const m=extraModel(team,slot,support)
      m.display=models[team].display
      hands.add(m.root);cached.set(key,m)
@@ -710,7 +715,12 @@ function human(dt){
  cam.position.y+=vitals.sway*.61
  cam.fov=68-aim*item.zoom+run*6+low*8;cam.updateProjectionMatrix()
  const hip=1-aim,cycle=1-reload/item.load
- const load=Math.pow(Math.sin(pi*cycle),1.32),sway=hip*(1-.7*load)
+ const custom=slot===PISTOL||slot===SW9
+ const hipX=Math.min(.327,.224*cam.aspect)
+ const fit=Math.min(1,cam.aspect*1.17)
+ const entry=draw/.235
+ const loading=Math.pow(Math.sin(pi*cycle),1.32),sway=hip*(1-.7*loading)
+ const load=custom?0:loading
  const handOut=Math.sin(pi*clamp((cycle-.06)/.81,0,1))**2
  const dip=Math.sin(pi*cycle*2)*load
  const breath=vitals.sway
@@ -721,15 +731,17 @@ function human(dt){
  gun.hand.position.set(.067*handOut+.084*dip,-.309*handOut,.35*handOut-.098*dip)
  gun.hand.rotation.set(handOut*.39,-dip*.45,-handOut*.59)
  gun.weapon.scale.set(1,1,1-.285*aim)
- gun.root.position.set((Math.min(.327,.224*cam.aspect)+side+drift*.62+breath+.029*pendulum)*hip-.024*load-.082*run-.081*low*hip,
+ gun.root.position.set((hipX+side+drift*.62+breath+.029*pendulum)*hip-.024*load-.082*run-.081*low*hip,
  -.047-.137*hip-hip*(.009*rise+.082*drop)+(wave+nod*.62+.013*heel)*sway-.069*load-.068*run-.041*dip-.023*low*hip-.19*toss,
  -.579-.332*hip-.04*load+.037*pendulum)
  gun.root.rotation.set(.079*hip+load*.173-run*.198+.061*heel+.19*dip-toss*.43+nod*hip,
  .285*hip+load*.36+run*.684+drift*hip+.087*pendulum+.14*low*hip,
  (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*low)*hip+load*.86)
- velocitySwing+=(-swing*82-velocitySwing*7+drift*170+side*420+kick*20+load*48)*dt
+ if(slot===PISTOL)pistolPose(gun,aim,cycle,entry,run,pendulum,hipX,fit,kick)
+ if(slot===SW9)riflePose(gun,aim,cycle,entry,run,heel,pendulum)
+ velocitySwing+=(-swing*82-velocitySwing*7+drift*170+side*420+kick*20+loading*48)*dt
  swing+=velocitySwing*dt
- gun.charm.rotation.set(.11*Math.sin(bob*.85)+kick*.23,.33*Math.cos(time*2.3)+swing,-.22+Math.min(.11,swing)-load*.76)
+ gun.charm.rotation.set(.11*Math.sin(bob*.85)+kick*.23,.33*Math.cos(time*2.3)+swing,-.22+Math.min(.11,swing)-loading*.76)
  const lamps=hands.children[1]
  // Match the foreground to each location and share the warm transient light.
  const depth=Math.abs(player.z)
@@ -753,17 +765,17 @@ function human(dt){
  foregroundTint.setRGB(bounce+.22*amber+warmth*.59,bounce+warmth*.27,bounce-.09*amber+warmth*.075)
  lamps.intensity=key+warmth
  lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
- viewMotion.pose(dt,time,gun,cam,aim,load,vitals)
+ viewMotion.pose(dt,time,gun,cam,aim,loading,vitals)
  gun.root.rotation.z+=vitals.tilt*.124
  gun.root.position.y-=.049*Math.abs(vitals.tilt)
  lamps.position.set(-2*Math.cos(yaw)+Math.sin(yaw),3,Math.cos(yaw)+2*Math.sin(yaw))
  // Separate presentation curves for changing slots and for the crew poses.
- const entry=(draw/.235)**2
- gun.root.position.y-=.52*entry
- gun.root.rotation.z+=.68*entry
+ if(!custom){
+   gun.root.position.y-=.52*entry**2
+   gun.root.rotation.z+=.68*entry**2
+ }
  // On a phone in portrait the horizontal field of view shrinks. Keep the
  // foreground clear of the centre marker without changing the world camera.
- const fit=Math.min(1,cam.aspect*1.17)
  gun.root.scale.setScalar(fit)
  gun.root.position.y-=.19*(1-fit)*hip
  if(slot===MELEE){
@@ -794,11 +806,8 @@ function human(dt){
      gun.root.position.z-=.17*peak
      if(player.faction===3)gun.weapon.scale.setScalar(.79)
    }
- }else if(slot===PISTOL){
-   gun.root.position.y+=.056*hip+.006*aim
-   gun.root.position.x*=.82
-   gun.root.position.z+=.159*hip
-   gun.root.rotation.x+=kick*.131
+ }else if(custom){
+   followWrists(gun)
  }else if(slot===SHOTGUN){
    const pump=Math.sin(pi*clamp((.71-player.cd)/.42,0,1))
    gun.hand.position.z+=pump*.135
