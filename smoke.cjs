@@ -9,7 +9,7 @@ p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()=
 const src=fs.readFileSync('src/game.js','utf8')+`
 window.sim=()=>{
  init(()=>{})
- for(let venue of [0,1,2]){
+ for(let venue of [0,1,2,3]){
    start([1,2],venue)
    tick(.016)
    if(renderer.getContext().getError())throw Error('WebGL error')
@@ -31,7 +31,7 @@ window.sim=()=>{
    console.log('Crossing '+sx+' '+sz+' peak '+maxY+' final '+player.y+' '+player.z+' bots '+botHeight)
    if(maxY<4.8||player.y>0||player.z*sz> -12||botHeight<4.8)throw Error('Crossing failed')
  }
- for(let venue of [0,1,2]){
+ for(let venue of [0,1,2,3]){
   start([1,0],venue)
   keys.Space=true;keys.KeyW=true;keys.ShiftLeft=true
   for(let k=0;k<30;k++)simulate(.01)
@@ -143,9 +143,39 @@ window.sim=()=>{
  station.userData.animate(time)
  if(puffs.some(o=>o.visible)||props.pieces.some(p=>p.cool)||free(4.1,6.53))throw Error('Station cleanup')
  console.log('Tube stairs, occlusion, tile chips, glass, seating and cleanup verified')
+ start([0,3],3)
+ const night=maps[3].stage
+ const lamps=night.getObjectByName('Festival lanterns')
+ const rest=lamps.instanceMatrix.array.slice()
+ night.userData.animate(1)
+ if(lamps.count<150||rest.every((v,i)=>v===lamps.instanceMatrix.array[i]))throw Error('Lantern swing')
+ for(const s of [-1,1]){
+   if(!clearWalk({x:12.7*s,z:34},{x:12.7*s,z:-34}))throw Error('Blocked service lane')
+   for(const z of [-8,8]){
+     if(!clearWalk({x:4*s,z},{x:13*s,z}))throw Error('Blocked Chinatown crossing')
+   }
+   // Enter the restaurant, pass the tables and leave by its back door.
+   for(const z of [-2.9,2.9]){
+     for(const [x,end] of [[5.4,7.94],[10.65,12.5]]){
+       if(!clearWalk({x:x*s,z},{x:end*s,z}))throw Error('Restaurant doorway')
+     }
+   }
+ }
+ for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
+ player.x=5;player.z=0;yaw=-pi/2
+ shoot()
+ const broken=props.pieces.filter(p=>p.cool)
+ if(broken.length!==1||broken[0].kind!=='glass')throw Error('Tea house glazing')
+ player.x=7.94;player.z=3;pitch=Math.atan2(.785-1.59,1.36)
+ shoot()
+ const table=props.pieces.find(p=>p.kind==='table'&&p.cool)
+ if(!table||!free(9.3,3)||table.children.length!==2||table.children.some(c=>!c.cool))throw Error('Chinatown tea set')
+ for(let n=0;n<390;n++)simulate(.05)
+ if(free(9.3,3)||props.pieces.some(p=>p.cool))throw Error('Chinatown prop cleanup')
+ console.log('Chinatown lights, lanes, restaurant doors, glazing, table and cups verified')
  const actions=[new Set(),new Set()]
  let panels=0
- for(let venue of [0,1,2])for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+ for(let venue of [0,1,2,3])for(let i=0;i<4;i++)for(let j=0;j<4;j++){
  if(i===j)continue
  start([i,j],venue)
  if(player.faction!==i||actors[3].faction!==j||actors.length!==6)throw Error('wrong side')
@@ -197,6 +227,7 @@ window.sim=()=>{
 let js=esbuild.buildSync({stdin:{contents:src,resolveDir:require('node:path').resolve('src')},bundle:true,write:false}).outputFiles[0].text
 await p.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'}))
 await p.goto('http://localhost:3000/index.html')
+await p.evaluate(()=>document.fonts.load('48px Han'))
 await p.evaluate(()=>sim())
 if(errors.length)throw Error(errors.join("\n"))
 }finally{await browser.close()}

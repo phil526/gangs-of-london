@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Gangs of London</title>
 <style>
 @font-face{font-family:D;src:url(data:font/woff2;base64,@display)}
+@font-face{font-family:Han;src:url(data:font/woff;base64,@han)}
 @font-face{font-family:B;src:url(data:font/woff2;base64,@body)}
 *{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
 :root{--y:#ffcf19;--blue:#51b9ff;--red:#ff674f;--u:min(1vw,1.78vh)}
@@ -87,7 +88,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 .venues button{padding:10px 14px;background:#ffffff0b;border:1px solid #ffffff32}
 .venues [aria-pressed=true]{background:var(--y);color:#0b1625}
 .venues span{margin-left:auto;letter-spacing:.09em;color:#c2cede}
-@media(max-width:790px){.venues span{display:none}.venues button{padding:10px 6px;flex:auto}}
+@media(max-width:925px){.venues span{display:none}.venues button{padding:10px 6px;flex:auto}}
 @media(max-height:520px){.venues{margin:6px 0 10px}.venues button{padding:5px 10px}}
 
 #hud{--accent:#70c6ff;text-shadow:0 1px 4px #000c;font-size:clamp(12px,1.08vw,22px);box-shadow:inset 0 0 19vmin #24152938}
@@ -96,6 +97,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #board div{min-width:8.9em;padding:.31em 1em .4em;text-align:right;background:linear-gradient(115deg,#152137cc,#0c112aed);border:1px solid #ffffff59;border-bottom:2px solid currentColor;border-radius:11px 3px 3px 11px;box-shadow:0 3px 10px #1b143224}
 #board div:nth-child(2){min-width:6.4em;text-align:center;border-radius:4px;color:#fff;border-bottom:2px solid #ffffff61}
 #board div:nth-child(3){text-align:left;border-radius:3px 11px 11px 3px}
+@media(max-width:540px){.venues{display:grid;grid-template-columns:1fr 1fr;gap:5px}.venues button{padding:7px 3px}}
 #board b{font:italic 1.8em/.98 D}
 #board small{color:#fff;font-size:.66em;letter-spacing:.15em}
 #board div:not(:nth-child(2)) b:before{content:"";display:inline-block;width:.44em;height:.44em;margin-right:.44em;border:2px solid;border-radius:50%;box-shadow:0 0 8px currentColor,inset 0 0 5px currentColor;vertical-align:.06em}
@@ -163,7 +165,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>BRIXTON, LONDON</span><small>V1.9.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.10.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas id="map" width="300" height="300"></canvas><div id="board"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small>FIRST TO 20</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div></div>

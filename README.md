@@ -1,10 +1,16 @@
-# Gangs of London 1.9
+# Gangs of London 1.10
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-Choose Brixton Tube (selected by default), Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional Brixton locations. The first side to score 20 points wins, or the higher score wins after four minutes.
+Choose Chinatown (selected by default), Brixton Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+
+## Chinatown in 1.10
+
+This West End arena takes inspiration from Wardour Street and Gerrard Street at blue hour. The gate, guardian lions and street plates mark one end. Follow the lanterns towards the central food stall and the theatre beyond. The layout and businesses are fictional.
+
+Take a side street to either service lane or cut through the dining rooms on either side of the stall. Each has glass screens and breakable tables, cups and chairs. Look for the red phone boxes, roast duck displays and bamboo steamers. The new sound loop mixes the existing street recording with synthesized cooking and crockery sounds.
 
 ## Brixton Tube in 1.9
 
@@ -14,7 +20,7 @@ The train arrives and leaves on a 36-second cycle. It is scenery and the tracks 
 
 ## Other maps
 
-All three arenas cover 30 × 80 metres. Crown Arcade runs from the food hall past the central gallery to Crown Terminus. Brixton High Street connects the market to the station. Crown Arcade has a second route across the middle. Walk onto an escalator from its lower landing to reach the gallery, change lanes on the bridge and descend at the far side. You can ride the steps in one direction or walk against them. The minimap identifies the current district. Your character’s watch shows health and match time.
+All four arenas cover 30 × 80 metres. Crown Arcade runs from the food hall past the central gallery to Crown Terminus. Brixton High Street connects the market to the station. Crown Arcade has a second route across the middle. Walk onto an escalator from its lower landing to reach the gallery, change lanes on the bridge and descend at the far side. You can ride the steps in one direction or walk against them. The minimap identifies the current district. Your character’s watch shows health and match time.
 
 The default Adaptive lighting mode adds soft contact shadows, glow and edge smoothing. It scales down under sustained load. Select Performance in Settings to skip these screen effects. Both modes use automatic render scaling, with projected sunlight on the outdoor maps and fluorescent lighting underground.
 
@@ -24,7 +30,7 @@ The Police, Roadmen, Old Boys and Triads each have an English voice and five lin
 
 Open Settings to change Master volume, Effects, Team voices or Banter captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound. The first click on Play Now activates browser audio.
 
-The stereo mix uses position and distance for gunfire and breaking objects. The arcade adds short reflections, while Brixton has open street ambience. Alongside the new station loop, the audio folder holds the original 29 edited ElevenLabs recordings, including the two background loops, footsteps, reload, glass and wood impacts, two shot sounds and twenty voice clips. The four synthetic voices are Daniel, Tobi, Eastend Steve and Oliver, respectively. These recordings are embedded at build time. No API key or ongoing ElevenLabs access is needed to play.
+The stereo mix uses position and distance for gunfire and breaking objects. The arcade adds short reflections, while Brixton has open street ambience. Alongside the station and Chinatown loops, the audio folder holds the original 29 edited ElevenLabs recordings, including the two background loops, footsteps, reload, glass and wood impacts, two shot sounds and twenty voice clips. The four synthetic voices are Daniel, Tobi, Eastend Steve and Oliver, respectively. These recordings are embedded at build time. No API key or ongoing ElevenLabs access is needed to play.
 
 ## Character and scenery updates in 1.7
 
@@ -69,6 +75,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/game.js contains the simulation, bots, scoring and effects.
 - src/breakables.js tracks destructible objects, shot intersections, debris, collision changes and respawn timers.
 - src/world.js builds the street, shared geometry and textures.
+- src/chinatown.js builds the West End street, restaurants, market and alleys.
+- src/chinatown-art.js draws the gate, signs, lanterns, lights and wet paving.
+- fonts/han.woff contains the Chinese characters used on signs, subset from Noto Serif CJK TC Bold under the SIL Open Font License in fonts/LICENSE.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and tile damage.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
@@ -90,7 +99,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, slide recovery, respawning and Rush Hour scoring. They check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, sound controls and pause behaviour.
 

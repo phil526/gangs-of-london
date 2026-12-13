@@ -8,6 +8,7 @@ import {deckMove,stairX,elevation} from './gallery.js'
 import {optics,sunlight} from './light.js'
 let resolveScene
 import {bakeStage} from './static.js'
+import {chinatown} from './chinatown.js'
 import {tube,tubeHeight,tubeLimit} from './tube.js'
 import {arcade} from './arcade.js'
 import {factions} from './factions.js'
@@ -209,10 +210,10 @@ function setMap(index){
  blockers.length=0
  if(!maps[index]){
    const stage=new T.Scene()
-   ;[arcade,buildWorld,tube][index](stage)
-   if(index!==2)atmosphere(stage,index)
+   ;[arcade,buildWorld,tube,chinatown][index](stage)
+   if(index<2)atmosphere(stage,index)
    bakeStage(stage)
-   if(index!==2)sunlight(renderer,stage,!index)
+   if(index<2)sunlight(renderer,stage,!index)
    stage.userData.afterBake?.()
    const destructibles=breakables(stage)
    maps[index]={stage,destructibles,walls:[...blockers]}
@@ -589,7 +590,7 @@ function human(dt){
  swing+=velocitySwing*dt
  gun.charm.rotation.set(.11*Math.sin(bob*.85)+kick*.23,.33*Math.cos(time*2.3)+swing,-.22+Math.min(.11,swing)-load*.76)
  const lamps=hands.children[1]
- const daylight=active===2?false:active?player.x> -5:Math.abs(player.x)<7&&Math.abs(player.z)>2
+ const daylight=active>=2?false:active?player.x> -5:Math.abs(player.x)<7&&Math.abs(player.z)>2
  lamps.intensity+=((daylight?2.44:1.12)-lamps.intensity)*(1-Math.exp(-9*dt))
  lamps.position.set(-2*Math.cos(yaw)+Math.sin(yaw),3,Math.cos(yaw)+2*Math.sin(yaw))
  gun.flash.visible=kick>.61
@@ -633,7 +634,7 @@ function drawRadar(){
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
  map.fillRect(-15,-40,30,80);map.strokeRect(-15,-40,30,80)
  map.strokeStyle='#dbd7eb72'
- if(active!==2)for(let i=0;i<10;i++)for(let s of [-1,1]){
+ if(active<2)for(let i=0;i<10;i++)for(let s of [-1,1]){
    map.strokeRect(s*15,-40+i*8,s*(i%2?5:7),8)
    if(i<4)map.strokeRect(-15+i*7.5,s*40,7.5,s*(i%2?5:6))
  }
@@ -643,12 +644,13 @@ function drawRadar(){
  map.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);map.strokeRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)}
  map.setLineDash([.4,.86]);map.strokeStyle='#fef4d54d'
  if(active===2){map.strokeStyle='#ffcd32';map.strokeRect(-14.3,-11,.1,22)}
- else for(let s of [-1,1])map.strokeRect(s*6,-40,s*.2,80)
+ else if(active<2)for(let s of [-1,1])map.strokeRect(s*6,-40,s*.2,80)
  map.setLineDash([])
  for(let a of actors)if(!a.dead&&a!==player){
  map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
- map.font='bold 17px B';map.fillText(active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
+ map.font='bold 17px B';map.fillText(active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.

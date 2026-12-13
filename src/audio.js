@@ -32,7 +32,7 @@ const lines=[
  ]
 ]
 const level=[1,.90,.97,1]
-const names=['arcade','street','tube']
+const names=['arcade','street','tube','chinatown']
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
 const buffers=new Map(),active=new Set()
@@ -185,7 +185,7 @@ function shout(team,reply){
 export function mixMatch(yaw,time){
  angle=yaw
  if(!ac||!playing)return
- if(!bed)bed=sound(names[venue],[.054,.092,.18][venue],1,0,fx,true,0,venue===2?time%36:0)
+ if(!bed)bed=sound(names[venue],[.054,.092,.18,.125][venue],1,0,fx,true,0,venue===2?time%36:0)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*3].faction+'0'))return
