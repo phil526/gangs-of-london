@@ -13,7 +13,7 @@ import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
 import {stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
-import {breathing,playerHurt,resetPlayerAudio,menuMusic,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
+import {breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
@@ -73,7 +73,6 @@ export function enableAudio(){
  let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=rand()*2-1}
  loadAudio(ac,settings);syncAudio()
  if(ac.state==='suspended')ac.resume()
- if(!$('home').hidden)menuMusic(true)
 }
 export function beep(){
  enableAudio();tone(420,850,.11,.14)

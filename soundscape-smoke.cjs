@@ -20,12 +20,14 @@ AudioBufferSourceNode.prototype.start=function(...args){
  return play.apply(this,args)
 }
 window.count=key=>played.filter(s=>s.key===key).length
-window.audible=key=>played.some(s=>{
- if(s.key!==key||s.ended)return false
+function canHear(s){
+ if(s.ended)return false
  let volume=1
  for(let n=s.node;n;n=routes.get(n))if(n instanceof GainNode)volume*=n.gain.value
  return volume>.0001
-})
+}
+window.audible=key=>played.some(s=>s.key===key&&canHear(s))
+window.audibleMusic=()=>played.filter(s=>['night-service','lobby','victory','defeat'].includes(s.key)&&canHear(s)).map(s=>s.key)
 window.looping=key=>played.some(s=>s.key===key&&s.node.loop)
 window.loaded=()=>unlocked
 window.speaker=()=>speaking
@@ -40,6 +42,17 @@ window.stepSound=seconds=>{
  return [player.hp,player.dead]
 }
 window.takeHit=value=>damage(actors[5],player,value)
+// Keep the live audio clock, series, celebration and MVP transitions. The
+// separate finale suite checks rendering. Skip drawing here so a software
+// GPU cannot consume the entire music cue before we inspect the mixer.
+window.endMusicRound=side=>{
+ renderer.render=()=>{}
+ for(const a of actors)a.cd=999
+ for(let i=0;i<30;i++)simulate(.01)
+ if(side!==null)damage(actors[side?5:0],actors[side?1:5],100)
+ clock=.005
+ tick(.01)
+}
 window.ambient=map=>{
  beginAudio(actors,map)
  const events=[]
@@ -109,11 +122,19 @@ window.dialogue=async()=>{
    const click=id=>page.click('#'+id),slider=(id,value)=>page.locator('#'+id).fill(String(value))
    const count=key=>page.evaluate(k=>count(k),key)
    const hear=(key,on=true)=>page.waitForFunction(([k,on])=>audible(k)===on,[key,on],{timeout:6000})
+   // Allow the outgoing source's brief release, then require exactly one
+   // audible music source in menus and none during gameplay.
+   const score=async (key=null)=>{
+     await page.waitForFunction(k=>{
+       const tracks=audibleMusic()
+       return k===null?!tracks.length:tracks.length===1&&tracks[0]===k
+     },key,{timeout:6000})
+   }
    const step=seconds=>page.evaluate(n=>stepSound(n),seconds)
    const theme='night-service'
    await click('settings')
    await page.evaluate(()=>loaded())
-   await hear(theme)
+   await score(theme)
    assert.ok(await page.evaluate(k=>looping(k),theme))
    await slider('music',0);await hear(theme,false)
    await slider('music',80);await hear(theme)
@@ -123,17 +144,24 @@ window.dialogue=async()=>{
    await hear(theme)
    const menus=await count(theme)
    await click('close');await click('play')
+   await score('lobby')
+   assert.ok(await page.evaluate(()=>looping('lobby')))
+   const lobbyStarts=await count('lobby')
    await page.locator('.team').nth(0).click();await page.locator('.team').nth(1).click()
+   await click('changeCrews')
+   await page.locator('.team').nth(1).click()
    await page.locator('.stop').nth(1).click()
-   await hear(theme);assert.equal(await count(theme),menus)
+   await score('lobby')
+   assert.equal(await count('lobby'),lobbyStarts)
+   assert.equal(await count(theme),menus)
    await click('depart');await page.waitForSelector('#hud:not([hidden])')
-   await hear(theme,false)
+   await score()
    await page.evaluate(()=>takeHit(5))
    await hear('hurt',false);await hear('hurt-alt',false)
    await page.keyboard.press('p');await click('opts')
    await slider('effectsVolume',85)
    await page.click('#dialog button.back:last-child');await click('continue')
-   console.log('Menu theme, master, music and effects controls passed')
+   console.log('Title, continuous crew and map lobby, master, music and effects controls passed')
    const held=page.keyboard
    await held.down('Shift');await step(1);await held.up('Shift')
    await held.down('w');await step(.8)
@@ -146,7 +174,7 @@ window.dialogue=async()=>{
    await held.down('Shift');await held.down('w');await step(1)
    await hear('pant');await held.press('p')
    await held.up('Shift');await held.up('w')
-   await hear('pant',false);await hear('street',false);await hear(theme,false)
+   await hear('pant',false);await hear('street',false);await score()
    await click('continue');await step(1);await hear('street')
    console.log('Idle, walking, sustained sprint, recovery and pause passed')
    const reactions=()=>page.evaluate(()=>count('hurt')+count('hurt-alt'))
@@ -176,8 +204,56 @@ window.dialogue=async()=>{
    assert.notEqual(sides[0],sides[1])
    assert.notEqual(sides[2],sides[3])
    assert.equal(new Set(lines).size,5)
-   await held.press('p');await click('quit');await hear(theme)
-   assert.deepEqual(errors,[])
+   await held.press('p');await click('quit');await score(theme)
    console.log('All six districts, dialogue timing and return to menu passed')
+
+   // A series plays one result track. The lobby returns between rounds,
+   // even after a loss, and neither the effects slider nor skipping the
+   // film should change which music is playing.
+   await click('settings');await slider('effectsVolume',0);await click('close')
+   await click('play');await score('lobby')
+   await page.locator('.team').nth(0).click();await page.locator('.team').nth(1).click()
+   await click('moreRounds')
+   const play=async id=>{
+     await click(id)
+     await page.waitForSelector('#hud:not([hidden])')
+     await score()
+   }
+   const end=side=>page.evaluate(side=>endMusicRound(side),side)
+   const starts=()=>page.evaluate(()=>[count('victory'),count('defeat')])
+   await play('depart')
+   for(const side of [1,0]){
+     await end(side);await score('lobby')
+     assert.deepEqual(await starts(),[0,0])
+     await play('nextRound')
+   }
+   await end(0)
+   assert.ok(await page.isVisible('#champions'))
+   await score('victory')
+   await click('advance');assert.ok(await page.isVisible('#slowMo'))
+   await score('victory')
+   await click('advance');await score('victory')
+   assert.equal(await page.textContent('#dialog h2'),'VICTORY')
+   await click('openShop');await click('close')
+   await click('watchAgain');await held.press('Escape')
+   assert.deepEqual(await starts(),[1,0])
+   await play('again')
+   await end(1);await score('lobby')
+   await play('nextRound');await end(1)
+   await score('defeat')
+   await held.press('Escape');await score('defeat')
+   assert.equal(await page.textContent('#dialog h2'),'DEFEAT')
+   assert.deepEqual(await starts(),[1,1])
+   assert.ok(await page.evaluate(()=>!looping('victory')&&!looping('defeat')))
+   await play('again')
+   for(let i=0;i<3;i++){
+     await end(null)
+     if(i<2){await score('lobby');await play('nextRound')}
+   }
+   assert.equal(await page.textContent('#dialog h2'),'DRAW')
+   assert.deepEqual(await starts(),[1,1])
+   await click('quit');await score(theme)
+   assert.deepEqual(errors,[])
+   console.log('Round lobby, win, loss, draw, podium, replay, results, shop and rematch music passed')
  }finally{await browser.close()}
 })()

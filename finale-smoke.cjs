@@ -140,7 +140,7 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
    await draw(.4)
    assert.ok(await page.isVisible('#again'))
    assert.deepEqual(await data(),first)
-   assert.deepEqual(await page.evaluate(()=>cues.slice(-3)),[5.4,5.4,1.4])
+   assert.deepEqual(await page.evaluate(()=>cues),[5.4,1.4])
    await shot('results')
    await page.click('#watchAgain')
    await page.keyboard.press('Space')

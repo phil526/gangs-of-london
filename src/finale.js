@@ -30,7 +30,7 @@ export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,se
    $('filmVenue').textContent=venueLabel
    sequence=team?podium(clip,venue,scene):highlightCamera(clip,actors,stage,scene,wall,stashView,[1,4,5].includes(venue),settings.blood?blood:null)
    draw(0)
-   finaleCue(team?'winners':'replay')
+   if(!team)finaleCue('replay')
  }
  function close(){
    sequence.close();stopAudio();root.hidden=true

@@ -1,6 +1,19 @@
-# Gangs of London 1.29.0
+# Gangs of London 1.30.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Lobby and match music in 1.30
+
+Click, tap or press a key to enable sound. The three new instrumentals were made with ElevenLabs Music and mixed for the game. **Settings → Music** adjusts the full soundtrack independently of voices and effects.
+
+| Screen | Track | Length |
+| --- | --- | --- |
+| Title | [Night Service](audio/night-service.mp3) | 48-second loop |
+| Crew and map selection, breaks between rounds | [Last Train In](audio/lobby.mp3) | 32-second loop |
+| Victory | [Top of the Table](audio/victory.mp3) | 18 seconds |
+| Defeat | [Long Walk Home](audio/defeat.mp3) | 18 seconds |
+
+The lobby beat continues as you pick teams and districts. It fades out as the match loads, leaving room for footsteps, ambience and team voices. The victory and defeat tracks play once, according to your team's final result. They continue through the celebration and MVP replay into the results screen. A draw plays neither cue. Rewatching a highlight or visiting the shop keeps the current track in place.
 
 ## Time of day in 1.29
 
@@ -40,7 +53,7 @@ Choose both crews, then set the rules below the destination photo on the Tube ma
 
 Between rounds, check the score and choose **Next Round**. Streaks reset each round. Match totals, best streaks and MVP highlights carry over. Only a finished match pays out, once.
 
-The menu plays [Night Service](audio/night-service.mp3), an original UK drill instrumental generated with ElevenLabs and edited into a 48-second loop. Click, tap or press a key to enable browser sound. The theme continues through crew and map selection and fades out on departure. **Settings → Menu music** adjusts the track separately from voices and effects.
+[Night Service](audio/night-service.mp3) is the original UK drill title theme, generated with ElevenLabs and edited into a 48-second loop. From 1.30, crew and map selection have their own track.
 
 Sustained sprinting brings up the player's breathing. It eases off during recovery. Hits alternate between two short reactions with a cooldown, and a fatal hit has a separate groan. Passing traffic is clearest in Brixton and muffled inside Crown Arcade. At Camden Vale the rail sound follows the train cycle. These six new effects also use ElevenLabs recordings. All 48 audio files are embedded and play offline.
 
@@ -223,7 +236,7 @@ The default Adaptive graphics mode adds soft contact shadows, glow and edge smoo
 
 The original Police, Roadmen, Old Boys and Triads each have an English voice and five lines of banter. The teams trade shouts at the start and during the match. One character speaks at a time. The mixer lowers the effects while someone is speaking.
 
-Open Settings to change Master volume, Effects, Team voices, Menu music or Banter captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound.
+Open Settings to change Master volume, Effects, Team voices, Music or Banter captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound.
 
 The stereo mix uses position and distance for gunfire and breaking objects. The arcade adds short reflections, while Brixton has open street ambience. Alongside the station and Chinatown loops, the audio folder holds the original 29 edited ElevenLabs recordings, including the two background loops, footsteps, reload, glass and wood impacts, two shot sounds and twenty voice clips. The four synthetic voices are Daniel, Tobi, Eastend Steve and Oliver, respectively. These recordings are embedded at build time. No API key or ongoing ElevenLabs access is needed to play.
 
@@ -277,7 +290,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/scores.js tracks the ten players and displays live scores.
 - src/controller.js polls standard gamepads, maps sticks and buttons to game actions, manages menu focus and pauses on disconnect.
 - src/factions.js defines faction names, player aliases, colours and finishes.
-- src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
+- src/audio.js handles soundtrack transitions, sample playback, spatial effects, faction dialogue and captions.
 - src/game.js contains the simulation, bots, scoring and effects.
 - src/breakables.js tracks destructible objects, shot intersections, debris, collision changes and respawn timers.
 - src/ceramics.js builds the painted vases and jars. src/vehicles.js builds the double-deckers and patrol cars.
@@ -333,9 +346,9 @@ Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts
 
 Run `node series-smoke.cjs` to check configurable targets, scoring modes, controller input, round transitions, cumulative totals, MVP replay and single payouts in Team Deathmatch and Stash Run.
 
-Run `node soundscape-smoke.cjs` to check the menu theme, mixer controls, sprint and recovery, hurt and death reactions, ambience across all six maps, and dialogue spacing with frequent kills and a round change.
+Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all six maps, and dialogue spacing with frequent kills and a round change.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 48 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, Grahame Rise ambience and role selection, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 51 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, Grahame Rise ambience and role selection, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. There is no networked matchmaking. See [surface credits](materials/README.md) for the Poly Haven assets.
 

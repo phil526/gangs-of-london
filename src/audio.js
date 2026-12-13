@@ -68,7 +68,7 @@ export function loadAudio(context,options){
    try{
      const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0))
      buffers.set(key,await ac.decodeAudioData(bytes.buffer))
-     if(key==='night-service'&&inMenu)menuMusic(true)
+     if(key===selection)startMusic()
    }catch(e){console.warn('Audio unavailable',key,e.message)}
  }))
  return unlocked
@@ -76,7 +76,7 @@ export function loadAudio(context,options){
 export function syncAudio(){
  if(!ac)return
  master.gain.setTargetAtTime(settings.volume/100,ac.currentTime,.018)
- music.gain.setTargetAtTime(settings.music/100,ac.currentTime,.024)
+ music.gain.setTargetAtTime(document.hidden?0:settings.music/100,ac.currentTime,.024)
  voices.gain.setTargetAtTime(settings.voices/100,ac.currentTime,.018)
  fx.gain.setTargetAtTime(settings.effectsVolume/100*(speaking&&settings.voices ? .46 : 1),ac.currentTime,.045)
  if(!settings.captions)caption.hidden=true
@@ -108,24 +108,31 @@ function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset
  active.add(source);source.start(0,offset)
  return source
 }
-// Keep the menu score on its own bus across the title, crew and map screens.
-// Its release fades over the loading screen, independently of match sounds.
-let inMenu=false,theme,music
-export function menuMusic(on){
- inMenu=on
- if(!ac)return
- if(!on){
-   if(theme){
-     theme.level.setTargetAtTime(0,ac.currentTime,.095)
-     theme.stop(ac.currentTime+.48);theme=null
-   }
-   return
+// Music changes with the screen, independently of the match effects.
+// Remember the intent during async decoding, even if the player passes
+// through several screens before the first buffer is ready.
+let selection='night-service',track,music
+const levels={'night-service':.78,lobby:.72,victory:.94,defeat:.88}
+export function playMusic(key){
+ if(key===selection)return
+ selection=key
+ if(track){
+   release(track,key?.32:.16)
+   track=null
  }
- const track=buffers.get('night-service')
- if(theme||!track)return
- theme=playBuffer(track,0,1,0,music,true)
- active.delete(theme)
- theme.level.setTargetAtTime(.78,ac.currentTime,.13)
+ startMusic()
+}
+function startMusic(){
+ const key=selection,buffer=buffers.get(key)
+ if(!buffer||track)return
+ const repeat=key==='night-service'||key==='lobby'
+ const source=playBuffer(buffer,0,1,0,music,repeat)
+ // stopAudio clears gameplay and replay effects at each cut. Keep the
+ // music going through those cuts and let the final chord decay once.
+ active.delete(source)
+ track=source
+ source.level.setTargetAtTime(levels[key],ac.currentTime,repeat?.115:.015)
+ source.addEventListener('ended',()=>{if(track===source)track=null})
 }
 
 let breath,exertion=0,reaction,nextGrunt=0,alternate=false
@@ -349,15 +356,14 @@ export function heartbeat(strength){
  sound('pulse',.26*strength,1+strength*.13)
 }
 
-// Cache one short waveform per cue. Use the normal effects bus and active
-// source list so advancing the film cuts the music without restarting a match.
+// Keep the replay sweep and impact on the effects bus.
 export function finaleCue(event){
  if(!ac||!settings.volume||!settings.effectsVolume)return
  if(!buffers.has(event))buffers.set(event,scoreCue(event))
  playBuffer(buffers.get(event),.8)
 }
 function scoreCue(event){
- const hz=16000,seconds={winners:5.4,replay:5.4,impact:1.4}[event]
+ const hz=16000,seconds={replay:5.4,impact:1.4}[event]
  const buffer=ac.createBuffer(1,seconds*hz,hz),wave=buffer.getChannelData(0)
  const sin=cycles=>Math.sin(2*Math.PI*cycles)
  function layer(start,length,voice){
@@ -369,32 +375,15 @@ function scoreCue(event){
  }
  const thump=t=>sin(50*t+2.7*(1-Math.exp(-45*t)))*Math.exp(-15*t)
  const noise=()=>Math.random()*2-1
- if(event==='winners'){
-   // Swung two-step drums, clipped electric piano chords and a sub bass reply.
-   const beat=60/132
-   for(const i of [0,2.54,4,5.79,6.54,8])layer(i*beat,.36,t=>.38*thump(t))
-   for(const i of [1,3,5,7])layer(i*beat,.25,t=>(.23*noise()+.11*sin(189*t))*Math.exp(-26*t))
-   for(let i=0;i<8;i++)layer((i+.54)*beat,.11,t=>.092*noise()*Math.exp(-40*t))
-   for(const [i,bass,notes] of [
-     [0,77.78,[311,392,466,587]],[1.54,87.31,[349,440,523,587]],
-     [3.54,98,[294,392,466,698]],[6,87.31,[349,440,523,784]],
-     [8,58.27,[294,466,698,880]]
-   ]){
-     const tail=i===8?1.7:.8
-     layer(i*beat,tail,t=>.23*sin(t*bass)*Math.exp(-3*t))
-     for(const f of notes)layer(i*beat,tail,t=>.076*sin(t*f+.2*sin(2*f*t))*Math.exp(-5*t/tail))
-   }
- }else{
-   // Let the tape wind down before the impact. The animation triggers
-   // its own accent so a slow render frame cannot make the hit play early.
-   let air=0
-   const drop=event==='impact'
-   layer(0,seconds,t=>{
-     air+=.16*(noise()-air)
-     if(drop)return .47*thump(t)+(.21*air+.28*sin(41*t+8*(1-Math.exp(-5*t))))*Math.exp(-3.9*t)
-     const sweep=Math.exp(-4*t)+Math.exp(-3*Math.abs(3.93-t))
-     return .26*air*sweep+.1*(sin(55*t)+sin(55.7*t))*Math.min(1,t*7)*Math.exp(-.43*t)
-   })
- }
+ // Let the tape wind down before the impact. The animation triggers
+ // its own accent so a slow render frame cannot make the hit play early.
+ let air=0
+ const drop=event==='impact'
+ layer(0,seconds,t=>{
+   air+=.16*(noise()-air)
+   if(drop)return .47*thump(t)+(.21*air+.28*sin(41*t+8*(1-Math.exp(-5*t))))*Math.exp(-3.9*t)
+   const sweep=Math.exp(-4*t)+Math.exp(-3*Math.abs(3.93-t))
+   return .26*air*sweep+.1*(sin(55*t)+sin(55.7*t))*Math.min(1,t*7)*Math.exp(-.43*t)
+ })
  return buffer
 }

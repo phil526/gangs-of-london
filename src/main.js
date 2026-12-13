@@ -4,7 +4,7 @@ import {pollController,padActive,bindings} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
-import {menuMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
+import {playMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
@@ -46,7 +46,7 @@ addArcadeLink(home)
 for(const event of ['pointerdown','keydown','pointerup'])window.addEventListener(event,()=>{
  if(!home.hidden&&state!=='loading')enableAudio()
 },{once:true,capture:true})
-document.addEventListener('visibilitychange',()=>menuMusic(!document.hidden&&!home.hidden&&state!=='loading'))
+document.addEventListener('visibilitychange',syncAudio)
 function logo(){
  const c=$('logo').getContext('2d')
  c.save();c.translate(108,80);c.transform(1,-.04,-.095,1,0,0)
@@ -115,7 +115,7 @@ function openShop(){
    }
  })
 }
-function menu(){lastMatch=null;stopAudio();state=previous='home';home.hidden=false;menuMusic(true);hud.hidden=true;dismiss();document.exitPointerLock?.()}
+function menu(){lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
  const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
@@ -134,7 +134,7 @@ function controls(){
 function options(){
  previous=state
  const sliders=['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>
-   '<label class="row">'+['Master volume','Effects','Team voices','Menu music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')
+   '<label class="row">'+['Master volume','Effects','Team voices','Music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')
  panel('settings','SETTINGS',`
    <div>${sliders}</div>
    <div>
@@ -175,6 +175,7 @@ function chooseStop(pair){
  dialog.scrollTop=0
 }
 function teams(side=null){
+ playMusic('lobby')
  previous='home'
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
  panel('teams','CHOOSE YOUR SIDE','<div class="gold label"></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
@@ -211,7 +212,7 @@ function resume(){
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
 function begin(i,continuing=false){
- lastMatch=null;match=i;beep();menuMusic(false);lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
+ lastMatch=null;match=i;beep();playMusic(null);lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
  setTimeout(async()=>{
  if(venue===3)await lettering
  if(!initialised){init(finish);initialised=true}
@@ -231,6 +232,7 @@ function finish(scores,tags,deaths,stash,bestStreak=0,show=null,series=null){
  if(state!=='playing')return
  scoreboard(false);stopAudio(true);resetKeys();hud.hidden=true;drag=null
  if(series&&!series.complete){
+   playMusic('lobby')
    const {title,body}=roundSummary(series,match)
    panel('round',title,body,false)
    $('nextRound').onclick=()=>begin(match,true)
@@ -242,6 +244,8 @@ function finish(scores,tags,deaths,stash,bestStreak=0,show=null,series=null){
  updateCash()
  if(show)watchFinale()
  else results()
+ // A result belongs to the completed match, even if the film is skipped.
+ playMusic(scores[0]===scores[1]?null:scores[0]>scores[1]?'victory':'defeat')
  document.exitPointerLock?.()
 }
 function watchFinale(){
