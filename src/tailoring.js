@@ -27,7 +27,7 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const rgb=new T.BufferAttribute(new Float32Array(count*3),3)
  const geo=new T.BufferGeometry(),ix=[],samples=[]
  const base=new T.Color(colour),trim=new T.Color(detail)
- const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868][faction])
+ const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458][faction])
  for(let i=0;i<profile.length;i++){
    const [h,r]=profile[i]
    for(let j=0;j<steps;j++){
@@ -45,9 +45,11 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      if(isLeg){
        if(h>1.88)col=trim
        if(faction===2&&x*s>.994&&h>.18&&h<1.85)col=new T.Color(0x405777)
-       if(faction===1&&x*s>.994&&h>.13&&h<1.87)col=stripe
+       if((faction===1||faction===5)&&x*s>.994&&h>.13&&h<1.87)col=stripe
      }else{
        if(h>=1.81)col=h===1.855?stripe:trim
+       if(faction===4&&h>=1.7)col=h===1.815||h===1.93?base:stripe
+       if(faction===5&&(h===1.75||h===1.93||x*s>.994&&h<1.7))col=stripe
        if((faction===0||faction===2)&&(h===.28||h===.3||h===.34||h===.36))col=stripe
        if(faction===1&&x*s>.994&&h>.08&&h<1.81)col=stripe
      }
@@ -109,9 +111,9 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
 
 // Rounded toe box with a shaped instep, a heel counter and a raised sole.
 export function trainer(parent,s,t){
- const pale=t===1||t===2
- const upper=pale?0xefece3:0x212230,sole=pale?0xe8e3d6:0x10131e
- const accent=[0x505769,0x8f99ac,0x8a2040,0x715123][t]
+ const pale=t===1||t===2||t===5
+ const upper=t===4?0x674329:pale?0xefece3:0x212230,sole=pale?0xe8e3d6:0x10131e
+ const accent=[0x505769,0x8f99ac,0x8a2040,0x715123,0xb18153,0x802595][t]
  const rows=[[-.095,0,-.04],[-.09,.037,.038],[-.075,.057,.058],[-.046,.064,.062],[0,.064,.069],[.047,.061,.074],[.086,.065,.045],[.125,.07,.02],[.152,.069,.012],[.18,.053,.006],[.193,.031,-.001],[.198,0,-.036]]
  function panel(bottom,color){
    const arr=[],ix=[],N=24

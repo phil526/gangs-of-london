@@ -35,6 +35,11 @@ window.sim=()=>{
    console.log('Blood switch and fade verified on map '+venue)
    if(renderer.getContext().getError())throw Error('WebGL error')
  }
+ for(const pair of [[4,5],[5,4]]){
+   start(pair,3)
+   tick(.016)
+   if(renderer.getContext().getError())throw Error('New crew rendering error')
+ }
  for(let sx of [-1,1])for(let sz of [-1,1]){
    start([2,1],0)
    player.z=sz*15;player.x=stairX*sx
@@ -254,10 +259,12 @@ window.sim=()=>{
  console.log('Chinatown lights, lanes, restaurant doors, glazing, table and cups verified')
  const actions=[new Set(),new Set()]
  let panels=0
- for(let venue of [0,1,2,3])for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+ for(let venue of [0,1,2,3])for(let i=0;i<factions.length;i++)for(let j=0;j<factions.length;j++){
  if(i===j)continue
  start([i,j],venue)
  if(player.faction!==i||actors[3].faction!==j||actors.length!==6)throw Error('wrong side')
+ if(actors.some((a,n)=>a.faction!==(n<3?i:j)||a.n!==n%3))throw Error('Roster mismatch')
+ if(!gun.root.visible||gun!==models[i])throw Error('Wrong first-person colours')
  if(actors.some(a=>!free(a.x,a.z)))throw Error("Spawn collision")
  keys.fire=true
  for(let k=0;k<4800&&Math.max(...scores)<20;k++){

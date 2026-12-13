@@ -1,10 +1,19 @@
-# Gangs of London 1.13.0
+# Gangs of London 1.14.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-Choose Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
+Choose Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys. Pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+
+## Two new crews in 1.14
+
+All six factions are playable on every map. Each has three members. The game loads your chosen side and rivals on demand, then keeps those characters ready for rematches.
+
+- **Travellers** are Finn, Dec and Shay, three Irish Traveller friends from a London boxing club. Their petrol-blue jackets have shearling collars and an embroidered boxing-glove crest. Look for Finn’s copper beard, Dec’s watch cap, Shay’s blond hair and the swinging silver pendants.
+- **Spice Boys** are Zayan, Ravi and Aman, a British South Asian crew with expensive taste. Their purple satin bombers feature gold embroidery and a custom SB monogram. The three mix amber and violet lenses, gold chains, diamond studs and white trainers.
+
+The two crews have five original lines each. Dublin Grit voices the Travellers and Taimur voices the Spice Boys. The ten new clips were generated with ElevenLabs, edited and embedded with the existing audio. The team voices and banter caption settings apply to all six sides.
 
 ## Larger arenas in 1.13
 
@@ -53,7 +62,7 @@ The default Adaptive lighting mode adds soft contact shadows, glow and edge smoo
 
 ## Match audio in 1.8
 
-The Police, Roadmen, Old Boys and Triads each have an English voice and five lines of banter. The teams trade shouts at the start and during the match. A tag can bring the next exchange forward. One character speaks at a time. The mixer lowers the effects while someone is speaking.
+The original Police, Roadmen, Old Boys and Triads each have an English voice and five lines of banter. The teams trade shouts at the start and during the match. A tag can bring the next exchange forward. One character speaks at a time. The mixer lowers the effects while someone is speaking.
 
 Open Settings to change Master volume, Effects, Team voices or Banter captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound. The first click on Play Now activates browser audio.
 
@@ -61,7 +70,7 @@ The stereo mix uses position and distance for gunfire and breaking objects. The 
 
 ## Character and scenery updates in 1.7
 
-The twelve characters have moulded faces, larger heads, chunky trainers and rounded hands. Glassy eyes blink and shift during matches. Look for the enamel cap badges, little freckles, gold headphones, tinted glasses, facial hair and lapel rose.
+The original twelve characters have moulded faces, larger heads, chunky trainers and rounded hands. Glassy eyes blink and shift during matches. Look for the enamel cap badges, little freckles, gold headphones, tinted glasses, facial hair and lapel rose.
 
 ### Breakable scenery
 
@@ -77,7 +86,7 @@ These timers count match time. Objects wait until the space is clear and a table
 
 ### Character viewer
 
-Open Cast.html to inspect the twelve playable faction models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
+Open Cast.html to inspect all eighteen playable character models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
 
 Nearby sleeves and trousers now deform across the elbows and knees. The character pass also reshapes faces, hair, necks, headwear, hands and trainers. The game uses simplified models at long range to control rendering cost.
 
@@ -130,9 +139,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all 120 ordered faction and map combinations, escalator crossings, all six station stairways, flash decay, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, the sprint heartbeat on all four maps, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the sprint heartbeat on all four maps, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. No networked matchmaking or third-party game assets are included.
 

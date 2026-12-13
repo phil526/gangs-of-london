@@ -26,7 +26,8 @@ function draw(){
  renderer.render(scene,camera)
 }
 function select(n){
- num=(n+12)%12
+ const count=factions.length*3
+ num=(n+count)%count
  const team=Math.floor(num/3),id=num%3,f=factions[team]
  if(model)scene.remove(model.a)
  if(!models.has(num)){

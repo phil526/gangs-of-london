@@ -147,15 +147,18 @@ export function init(end){
  let drop=orb(scene,0,0,0,.1,.15,.1,i%3?0xe18a33:0xffedca)
  drop.visible=false;splash.push(drop)
  }
- for(let team=0;team<factions.length;team++){
- rosters.push([])
- let m=viewModel(team);models.push(m);m.root.visible=false;hands.add(m.root)
+}
+// Build only the two selected casts on a cold start. Cache them for rematches.
+function loadRoster(team){
+ if(rosters[team])return
+ rosters[team]=[]
+ let m=viewModel(team);models[team]=m;m.root.visible=false;hands.add(m.root)
  for(let n=0;n<3;n++){
  let char=character(team,n+team*3),actor={faction:team,n,char}
  scene.add(char.a);char.a.visible=false;rosters[team].push(actor)
  let marker=new T.Sprite(new T.SpriteMaterial({map:markerTexture(team,n),transparent:true,depthWrite:false}))
  marker.scale.set(1.15,.29,1);marker.position.y=2.104;char.a.add(marker);actor.marker=marker
- }}
+ }
 }
 function markerTexture(team,n){
  return new T.CanvasTexture(Object.assign(document.createElement('canvas'),{width:384,height:96}))
@@ -254,6 +257,7 @@ export function start(match,map=0){
  actors.forEach(a=>a.char.a.visible=false)
  actors=[]
  match.forEach((faction,side)=>{
+   loadRoster(faction)
    const f=factions[faction]
    teamColor[side]=f.color
    names[side]=f.names

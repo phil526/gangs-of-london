@@ -62,11 +62,58 @@ function rope(p,points,r,c){
  const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)))
  box(p,0,0,0,1,1,1,c,new T.TubeGeometry(curve,16,r,5,false))
 }
+function boxingClub(c){
+ c.fillStyle='#102c39';c.strokeStyle='#ebddbc';c.lineWidth=9
+ c.beginPath();c.arc(192,192,181,0,2*pi);c.fill();c.stroke()
+ c.strokeStyle='#5fa8ae';c.lineWidth=4
+ c.beginPath();c.arc(192,192,166,0,2*pi);c.stroke()
+ c.textAlign='center';c.fillStyle='#fff3db';c.font='bold 46px D'
+ c.fillText('TRAVELLERS',192,111)
+ c.font='bold 28px B';c.fillText('BOXING CLUB',192,303)
+ for(const s of [-1,1]){
+   c.save();c.translate(192+s*56,190);c.rotate(s*.28)
+   c.fillStyle='#9bd5d9';c.beginPath();c.roundRect(-39,-56,78,95,26);c.fill()
+   c.beginPath();c.ellipse(-s*33,7,19,31,-s*.32,0,2*pi);c.fill()
+   c.fillStyle='#eaddba';c.fillRect(-32,41,64,27);c.restore()
+ }
+}
+function monogram(c){
+ const foil=c.createLinearGradient(0,0,277,345)
+ ;['#a86e28','#ffefab','#bc7f31','#fffac9','#dc9748'].forEach((v,i)=>foil.addColorStop(i/4,v))
+ c.fillStyle=foil;c.strokeStyle=foil;c.lineWidth=8
+ c.beginPath();c.moveTo(192,15);c.lineTo(363,187);c.lineTo(192,359);c.lineTo(21,187);c.closePath();c.stroke()
+ c.lineWidth=3;c.strokeRect(73,69,238,237)
+ c.textAlign='center';c.font='italic bold 185px Georgia,serif'
+ c.fillText('S',146,235);c.fillText('B',226,254)
+ c.font='bold 27px B';c.fillText('S P I C E   B O Y S',192,382)
+}
+function crewTrim(trim,swing,t){
+ const luxe=t===5,metal=luxe?brass:chrome
+ stitch(trim,0,1.202,-.16,.266,.266,luxe?'spice':'club',luxe?monogram:boxingClub,pi)
+ if(luxe)stitch(trim,-.135,1.282,.14,.075,.075,'spice',monogram,-.4)
+ for(const s of [-1,1]){
+   rope(trim,[[s*.083,1.449,.054],[s*.076,1.389,.153],[s*.035,1.319,.18],[0,1.301,.18]],.004,metal)
+   if(luxe)for(let j=0;j<11;j++){
+     const f=j/10
+     const link=box(trim,s*(.005+.087*f),1.35+.071*f*f,.174-.067*f*f,1,1,1,metal,new T.TorusGeometry(.008,.0028,4,10))
+     link.rotation.set(-.47,j%2?.82:0,s*f)
+   }
+ }
+ swing.position.set(0,1.301,.18)
+ if(luxe){
+   round(swing,0,-.021,.002,.039,.046,.012,metal,.005)
+   box(swing,0,-.021,.009,1,1,1,0xe3fbff,new T.OctahedronGeometry(.017))
+ }else{
+   rope(swing,[[-.02,-.006,0],[-.021,-.035,0],[0,-.046,0],[.021,-.035,0],[.02,-.006,0]],.005,metal)
+   for(const s of [-1,1])box(swing,s*.02,-.006,0,.014,.009,.009,metal)
+ }
+}
 export function accessory(p,t,id){
  const trim=group()
  p.add(trim)
  const swing=group();p.add(swing)
- if(!t){
+ if(t>=4)crewTrim(trim,swing,t)
+ else if(!t){
    stitch(trim,0,1.095,-.152,.302,.028,'checker',checker,pi)
    stitch(trim,0,1.093,.151,.31,.026,'checker',checker)
    for(let s of [-1,1]){

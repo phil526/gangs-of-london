@@ -29,9 +29,23 @@ const lines=[
   "All that noise for a bunch of amateurs!",
   "Did you get dressed in the dark, mate?",
   "Off you pop, you little chancer!"
+ ],
+ [
+  "Go on then, let's see the fancy footwork!",
+  "Ah, would you give it a rest!",
+  "My granny's quicker in her slippers!",
+  "You're all talk and no trousers!",
+  "That's you done, pal!"
+ ],
+ [
+  "Oi, mind the jacket, yeah?",
+  "Mate, your stylist owes you a refund!",
+  "Those trainers are a criminal offence!",
+  "You've got all that chat on finance!",
+  "Table for three, boys. We're done here!"
  ]
 ]
-const level=[1,.90,.97,1]
+const level=[1,.90,.97,1,.98,.97]
 const names=['arcade','street','tube','chinatown']
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
@@ -92,7 +106,7 @@ function bearing(a){
 export function fireSound(a){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
- const pitch=[1.03,1.13,.92,.99][a.faction]*(.948+Math.random()*.105)
+ const pitch=[1.03,1.13,.92,.99,.96,1.06][a.faction]*(.948+Math.random()*.105)
  const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
@@ -151,7 +165,7 @@ function shout(team,reply){
  const f=speaker.faction,bag=cycles[f]
  if(!bag.length){
    const first=bag.last===undefined?(reply?1:0):null
-   const order=[0,1,2,3,4].filter(i=>i!==first)
+   const order=lines[f].map((_,i)=>i).filter(i=>i!==first)
    for(let k=order.length-1;k>0;k--){
      const n=Math.floor(Math.random()*(k+1))
      ;[order[k],order[n]]=[order[n],order[k]]

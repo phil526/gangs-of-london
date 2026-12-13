@@ -49,6 +49,12 @@ export function viewModel(team){
  cyl(sleeve,0,-.235,0,.221,.35,.223,cloth)
  for(let j of [-1,1])cyl(sleeve,0,-.113+.018*j,0,.224,.018,.22,team===0?hi:edge)
  cyl(sleeve,0,-.06,0,.219,.041,.216,dark)
+ if(team===4)for(let j=0;j<5;j++)cyl(sleeve,0,-.02-j*.014,0,.225,.014,.225,j%2?0xcabda8:0xf4ead8).rotation.z=.05*Math.sin(j)
+ if(team===5)for(let j=0;j<19;j++){
+   const a=j*pi/10
+   const link=box(sleeve,.113*Math.sin(a),-.054,.113*Math.cos(a),1,1,1,edge,new T.TorusGeometry(.021,.005,5,10))
+   link.rotation.set(j%2?.85:.1,a,0,'YXZ')
+ }
  // Tailored cuffs, ribbing and a working match timer on the wrist.
  for(let i=0;i<9;i++){
   const a=i*pi/14

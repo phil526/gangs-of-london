@@ -2,5 +2,7 @@ export const factions = [
   {name:'POLICE', color:'#52bcff', names:['PC Webb','Sarge','PC Moore'], finish:'BLUE', paint:[0x2259af,0x5393ed,0x173261]},
   {name:'ROADMEN', color:'#ff745f', names:['Big Gaz','Jax','Rico'], finish:'GOLD', paint:[0xffb81c,0xffdf6d,0x99611a]},
   {name:'OLD BOYS', color:'#ffbd43', names:['Big Len','Bobby','Tel'], finish:'CLARET', paint:[0x9a1d3a,0xffca61,0x5b1223]},
-  {name:'TRIADS', color:'#52efbe', names:['Vincent','Leon','Jin'], finish:'JADE', paint:[0x008966,0xffce51,0x054539]}
+  {name:'TRIADS', color:'#52efbe', names:['Vincent','Leon','Jin'], finish:'JADE', paint:[0x008966,0xffce51,0x054539]},
+  {name:'TRAVELLERS', color:'#94f1ff', names:['Finn','Dec','Shay'], finish:'PETROL', paint:[0x166477,0xd3ebea,0x103443]},
+  {name:'SPICE BOYS', color:'#df9aff', names:['Zayan','Ravi','Aman'], finish:'AMETHYST', paint:[0x703097,0xffd275,0x421454]}
 ]
