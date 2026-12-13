@@ -25,7 +25,7 @@ import {foregroundTint} from './finish.js'
 import {matchEffects,monitor,handMotion} from './feedback.js'
 import {tube,tubeHeight,tubeLimit} from './tube.js'
 import {arcade} from './arcade.js'
-import {factions} from './factions.js'
+import {factions,teamSize} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi} from './world.js'
 import {character,viewModel} from './models.js'
@@ -159,8 +159,8 @@ function loadRoster(team){
  if(rosters[team])return
  rosters[team]=[]
  let m=viewModel(team);models[team]=m;m.root.visible=false;hands.add(m.root)
- for(let n=0;n<3;n++){
- let char=character(team,n+team*3),actor={faction:team,n,char}
+ for(let n=0;n<teamSize;n++){
+ let char=character(team,n),actor={faction:team,n,char}
  scene.add(char.a);char.a.visible=false;rosters[team].push(actor)
  let marker=new T.Sprite(new T.SpriteMaterial({map:markerTexture(team,n),transparent:true,depthWrite:false}))
  marker.scale.set(1.15,.29,1);marker.position.y=2.104;char.a.add(marker);actor.marker=marker
@@ -180,10 +180,15 @@ function actorBadge(a){
  g.stroke();g.fill()
  a.marker.material.map.colorSpace=T.SRGBColorSpace;a.marker.material.map.needsUpdate=true
 }
+// The outer pair starts in clear lanes on both ends of each street or hall.
+const wingStart=[9.5,11.25,11.75,12.5,9,9.5]
+const wingRoute=[11,9,9,12.5,16.5,14]
 function spawn(a){
  resetCover(a);resetPose(a)
  const sign=a.team?-1:1
- Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
+ const lateral=a.n%2?-1:1,wing=a.n>=3
+ const startX=!a.n?0:lateral*(wing?wingStart[active]:active===ESTATE?4.5:2.55)
+ Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:startX*sign,z:(wing?45.5:a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
  if(time>0&&active!==ESTATE){
  const places=[]
  for(const z of [18.9,26.9,34.7,42.5,openingZ])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
@@ -201,17 +206,24 @@ function spawn(a){
  a.x=best.x;a.z=best.z
  }
  // Vary the lanes between lives so the two teams do not file down the centre.
- a.waypoint={x:(a.n===0?(rand()<.5?-1:1)*1.91:a.n===1?-8.83:9.04)*sign,z:sign*(5+rand()*4)}
+ const lane=a.n===0?(rand()<.5?-1:1)*1.91:lateral*(wing?wingRoute[active]:active===SQUARE?3:6)
+ a.waypoint={x:lane*sign,z:sign*(5+rand()*4)}
+ if(!free(a.waypoint.x,a.waypoint.z)){
+   let nearest=Infinity
+   const desiredZ=a.waypoint.z
+   for(const cell of grid)if(cell.open){
+     const d=Math.abs(cell.x-lane*sign)+Math.abs(cell.z-desiredZ)
+     if(d<nearest){nearest=d;a.waypoint={x:cell.x,z:cell.z}}
+   }
+ }
  if(!active&&a!==player&&a.n===1){
    a.flank=true
    a.waypoint={x:sign*stairX,z:sign*12.8}
  }
  a.roaming=a!==player;a.limit=time+(time===0?9:6.5)
- if(a.n===0&&a!==player&&time===0)a.x=a.waypoint.x
  if(active===ESTATE){
    a.roaming=false
-   a.x=[0,-4.5,4.5][a.n]*sign
-   a.z=sign*(time>0?46:47)
+   a.z=sign*(time>0?46:wing?45:47)
  }
  a.y=ground(a.z)
  a.char.lod(4);a.char.legs.forEach((leg,i)=>{leg.rotation.set(-.12,0,(i?1:-1)*.12);a.char.knees[i].rotation.x=.28});a.char.p.position.y=.89;a.char.a.rotation.set(0,a.team?0:pi,0);a.char.p.rotation.set(0,0,0)
@@ -583,7 +595,7 @@ function bot(a,dt){
  if(a.riding){
    dx=clamp((sign*stairX-a.x)*3,-1,1);dz=-sign
  }
- const speed=(stash?stash.carrier===a?4.35:4.05:visible?2.85:4.1)*(1+.053*(a.n-1))
+ const speed=(stash?stash.carrier===a?4.35:4.05:visible?2.85:4.1)*(1+.0265*(a.n-2))
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))

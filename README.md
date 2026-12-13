@@ -1,14 +1,18 @@
-# Gangs of London 1.21.1
+# Gangs of London 1.22.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Trafalgar Square, Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. You play alongside two bots against three others. The levels are fictional adaptations of London locations.
+Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Trafalgar Square, Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. Every match is **5v5**. You play alongside four bots against five opponents. The levels are fictional adaptations of London locations.
+
+## Five-a-side matches in 1.22
+
+Both Team Deathmatch and Stash Run now have five players per side. Two new members join each crew. The ten players start in separate positions, with the outer pair using different routes around the buildings on each map. At Grahame Rise the raiders split across all three stairways, then regroup around the carrier. The map boundaries, score target and four-minute clock are unchanged.
 
 ## Trafalgar Square, Kill Cam and scoreboard in 1.21
 
 Select **Play Now → Trafalgar Square**, then pick your crew and rivals. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Busman’s has a counter at each end.
 
-Press **Select** on a standard gamepad (Back or View on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The six player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
+Press **Select** on a standard gamepad (Back or View on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
 In both modes, **Kill Cam** shows 4.3 seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
 
@@ -80,10 +84,10 @@ Switching keeps the current ammo count in each slot and interrupts a reload or u
 
 ## Two new crews in 1.14
 
-All six factions are playable on every map. Each has three members. The game loads your chosen side and rivals on demand, then keeps those characters ready for rematches.
+All six factions are playable on every map. Each has five members. The game loads your chosen side and rivals on demand, then keeps those characters ready for rematches.
 
-- **Travellers** are Finn, Dec and Shay, three Irish Traveller friends from a London boxing club. Their petrol-blue jackets have shearling collars and an embroidered boxing-glove crest. Look for Finn’s copper beard, Dec’s watch cap, Shay’s blond hair and the swinging silver pendants.
-- **Spice Boys** are Zayan, Ravi and Aman, a British South Asian crew with expensive taste. Their purple satin bombers feature gold embroidery and a custom SB monogram. The three mix amber and violet lenses, gold chains, diamond studs and white trainers.
+- **Travellers** are Finn, Dec, Shay, Niall and Rory, five Irish Traveller friends from a London boxing club. Their petrol-blue jackets have shearling collars and an embroidered boxing-glove crest. Look for Finn’s copper beard, Dec’s watch cap, Shay’s blond hair and the swinging silver pendants.
+- **Spice Boys** are Zayan, Ravi, Aman, Dev and Imran, a British South Asian crew with expensive taste. Their purple satin bombers feature gold embroidery and a custom SB monogram. They mix amber and violet lenses, gold chains, diamond studs and white trainers.
 
 The two crews have five original lines each. Dublin Grit voices the Travellers and Taimur voices the Spice Boys. The ten new clips were generated with ElevenLabs, edited and embedded with the existing audio. The team voices and banter caption settings apply to all six sides.
 
@@ -158,7 +162,7 @@ These timers count match time. Objects wait until the space is clear and a table
 
 ### Character viewer
 
-Open Cast.html to inspect all eighteen playable character models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
+Open Cast.html to inspect all 30 character models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
 
 Nearby sleeves and trousers now deform across the elbows and knees. The character pass also reshapes faces, hair, necks, headwear, hands and trainers. The game uses simplified models at long range to control rendering cost.
 
@@ -166,7 +170,7 @@ Crown Arcade has new brass arches, hanging lights, balcony planting, display for
 
 ## Movement and cover
 
-Both teams can dash for cover, duck out of view, look over a low wall or step around a corner, and pull back again. Characters check sight lines against the scenery. They can give up a hiding place if the opposing player moves around it. These actions are automatic for your two teammates and all three rivals. Your controls stay the same.
+Both teams can dash for cover, duck out of view, look over a low wall or step around a corner, and pull back again. Characters check sight lines against the scenery. They can give up a hiding place if the opposing player moves around it. These actions are automatic for your four teammates and all five rivals. Your controls stay the same.
 
 Running and crouching now move the knees, feet, shoulders, elbows and hands independently. Five animated falls blend from the current pose into a trip, a backward fall, a collapse onto one knee or a fall to either side. Each ends with a brief settling motion. These are procedural animations, so a limb or a dropped object may occasionally overlap scenery, particularly on stairs.
 
@@ -180,7 +184,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/main.js handles menus and input.
 - src/square.js builds Trafalgar Square and animates the fountains.
 - src/replay.js stores a short history in memory and renders Kill Cam.
-- src/scores.js tracks the six players, displays live scores and reads gamepad Select.
+- src/scores.js tracks the ten players, displays live scores and reads gamepad Select.
 - src/factions.js defines faction names, player aliases, colours and finishes.
 - src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
 - src/game.js contains the simulation, bots, scoring and effects.
@@ -220,7 +224,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests also verify Kill Cam timing and scoring on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Run `node features-smoke.cjs` to check the Trafalgar Square menu, keyboard, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 

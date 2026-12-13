@@ -4,7 +4,7 @@ import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {ESTATE} from './estate.js'
 import {stationName} from './tube-art.js'
-import {factions} from './factions.js'
+import {factions,teamSize} from './factions.js'
 import {init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 const bloodKey='gangs-of-london.blood'
@@ -113,7 +113,7 @@ function teams(){
  function switchVenue(i){
    venue=i
    const objective=i===ESTATE
-   dialog.querySelector('.label').textContent=objective?'3V3 STASH RUN   /   4 MIN':'3V3 TEAM DEATHMATCH'
+   dialog.querySelector('.label').textContent=teamSize+'V'+teamSize+(objective?' STASH RUN   /   4 MIN':' TEAM DEATHMATCH')
    venues.forEach((el,n)=>el.setAttribute('aria-pressed',i===n))
    dialog.querySelector('.venues span').hidden=objective
    roles.hidden=!objective

@@ -48,17 +48,21 @@ const looks=[
   [
     {skin:0xe6a076,shadow:0xab5640,hair:0x783315,glint:0xb3622f,jacket:0x155563},
     {skin:0xd98f62,shadow:0x9b4e33,hair:0x38231a,glint:0x67402a,jacket:0x194151},
-    {skin:0xf2b891,shadow:0xb26d53,hair:0xc17b46,glint:0xe2a565,jacket:0x24646a}
+    {skin:0xf2b891,shadow:0xb26d53,hair:0xc17b46,glint:0xe2a565,jacket:0x24646a},
+    {skin:0xe9ab86,shadow:0xb26849,hair:0x412f23,glint:0x826a4c,jacket:0x133d47},
+    {skin:0xde9474,shadow:0x96513b,hair:0x231d1a,glint:0x514135,jacket:0x1f697a}
   ],[
     {skin:0xb86a42,shadow:0x76351f,hair:0x17131a,glint:0x342325,jacket:0x762699},
     {skin:0x874328,shadow:0x552518,hair:0x131017,glint:0x2c2029,jacket:0x4a207c},
-    {skin:0xd88d5a,shadow:0x844228,hair:0x291b1b,glint:0x513128,jacket:0x992c86}
+    {skin:0xd88d5a,shadow:0x844228,hair:0x291b1b,glint:0x513128,jacket:0x992c86},
+    {skin:0xa15936,shadow:0x65321d,hair:0x24141a,glint:0x533a36,jacket:0x5b358c},
+    {skin:0xc47b53,shadow:0x733825,hair:0x100f14,glint:0x403944,jacket:0x842356}
   ]
 ]
 function crewHair(h,t,id,style){
  const {hair,glint}=style
  const luxe=t===5
- if(!luxe&&id===1){
+ if(!luxe&&(id===1||id===4)){
    // Ribbed watch cap with a turned-up band.
    orb(h,0,1.778,-.01,.265,.192,.302,0x103545)
    band(h,1.746,.135,.151,.064,0x1b5360,-.005)
@@ -113,7 +117,7 @@ function portrait(p,index,t,id,hair){
  const skin=style?.skin??[0xeaa176,0x995b3d,0xd59972,0xe5a174][index]
  const dark=style?.shadow??[0xad5543,0x69342b,0xa85e4b,0xad5d44][index]
  const brow=style?hair:t===2?0x583a2c:index===0?0x49271d:0x241824
- const mask=t===1,shades=t===0&&id===0||t===2&&id===1||t===3&&id===0||t===5&&id!==1
+ const mask=t===1,shades=t===0&&(id===0||id===3)||t===2&&id===1||t===3&&id===0||t===5&&id!==1
  const jaw=[1,.951,1.063,.933][index]
  form(p,skin,[
  [1.493,.003,.004,.044],[1.496,.037,.053,.029],[1.503,.058,.078,.022],
@@ -147,7 +151,7 @@ function portrait(p,index,t,id,hair){
    if(!mask){
      orb(p,s*.013,1.598,.127,.02,.012,.016,dark)
      if(t===2||id===2)for(let k=0;k<3;k++)orb(p,s*(.057+.008*k),1.609+.006*(k%2),.108-.005*k,.004,.004,.004,dark)
-     if(t===2&&id===0||t===0&&id===1){
+     if(t===2&&id===0||t===0&&(id===1||id===4)){
        orb(p,s*.024,1.579,.12,.06,.021,.019,brow).rotation.z=-s*.286
        orb(p,s*.043,1.567,.11,.022,.031,.017,brow).rotation.z=s*.51
      }
@@ -178,8 +182,8 @@ function portrait(p,index,t,id,hair){
 }
 function headgear(h,t,id,near){
  const style=looks[t-4]?.[id]
- const face=[[0,1,0],[1,0,1],[2,2,2],[3,3,3],[0,2,0],[1,1,3]][t][id]
- const hair=style?style.hair:t===3&&id===1?0x595854:[0x403022,0x191716,0x796b59,0x14151a][face]
+ const face=[[0,1,0,2,1],[1,0,1,2,0],[2,2,2,0,2],[3,3,3,3,3],[0,2,0,2,0],[1,1,3,1,3]][t][id]
+ const hair=style?style.hair:t===3&&id===1?0x595854:t===3&&id===3?0x58372b:[0x403022,0x191716,0x796b59,0x14151a][face]
  if(near)portrait(h,face,t,id,hair)
  else orb(h,0,1.641,0,.21,.288,.232,[0xc2896a,0x835239,0xb67d5a,0xcd9062][face])
  if(t!==1){
@@ -200,7 +204,7 @@ function headgear(h,t,id,near){
  if(style)return crewHair(h,t,id,style)
  if(t===0){
    band(h,1.736,.127,.139,.061,ink)
-   const crown=orb(h,0,1.774,.007,.307,id===1?.179:.096,.326,navy)
+   const crown=orb(h,0,1.774,.007,.307,id===1||id===4?.179:.096,.326,navy)
    crown.rotation.x=-.074
    orb(h,0,1.705,.122,.247,.017,.186,black).rotation.x=.135
    orb(h,0,1.708,.126,.232,.016,.181,navy).rotation.x=.125
@@ -223,7 +227,7 @@ function headgear(h,t,id,near){
      }
      for(let s of [-1,1])orb(h,s*.109,1.702,.077,.017,.017,.015,gold)
    }
-   if(near&&id===0){for(let s of [-1,1]){
+   if(near&&(id===0||id===3)){for(let s of [-1,1]){
      seam(h,[s*.079,1.663,.114],[s*.115,1.638,.003],.008,ink)
      round(h,s*.045,1.651,.112,.079,.046,.014,0x333746,.01)
      round(h,s*.045,1.651,.119,.072,.039,.01,0x131424,.009)
@@ -236,7 +240,7 @@ function headgear(h,t,id,near){
    const hood=form(h,ink,[[1.404,.168,.146,-.038],[1.495,.159,.156,-.035],[1.584,.156,.174,-.021],[1.668,.155,.182,-.016],[1.762,.14,.174,-.016],[1.806,.097,.113,-.019],[1.826,0,0]],24,.97)
    let indices=Array.from(hood.geometry.index.array)
    hood.geometry.setIndex(indices.filter((v,k)=>{let f=Math.floor(k/6),j=f%24;return !(Math.floor(f/24)<4&&(j<4||j>19))}))
-   hood.material=new T.MeshPhongMaterial({color:[ink,0x474d55,0x181a20][id],side:T.DoubleSide,shininess:16})
+   hood.material=new T.MeshPhongMaterial({color:[ink,0x474d55,0x181a20,0x303d56,0x515763][id],side:T.DoubleSide,shininess:16})
    for(let s of [-1,1]){
     seam(h,[s*.124,1.49,.058],[s*.125,1.757,.078],.026,navy)
     orb(h,s*.096,1.649,.056,.063,.21,.11,black)
@@ -251,7 +255,7 @@ function headgear(h,t,id,near){
      for(let j=0;j<12;j++)seam(h,[s*.128,1.505+j*.019,.091],[s*.128,1.513+j*.019,.091],.0023,0x9298a3)
      seam(h,[s*.071,1.636,.132],[s*.082,1.562,.113],.004,0x313645)
    }
-   if(id===1){
+   if(id===1||id===3){
      orb(h,0,1.742,.112,.261,.024,.233,0x141c29).rotation.x=.079
      orb(h,0,1.774,.022,.27,.114,.277,0x252d39)
    }
@@ -261,7 +265,7 @@ function headgear(h,t,id,near){
    }
    for(let i=0;i<3;i++)band(h,1.56+i*.018,.114,.137,.004,0x212331,.011)
  }else if(t===2){
-   const tweed=[0x725744,0x292a2b,0x9e7451][id]
+   const tweed=[0x725744,0x292a2b,0x9e7451,0x495049,0x6e3c31][id]
    if(id===1){
      for(let s of [-1,1]){
        round(h,s*.046,1.659,.113,.083,.044,.015,0xbb8752,.007)
@@ -298,7 +302,7 @@ function headgear(h,t,id,near){
    }
  }else{
    orb(h,0,1.756,.006,.232,.137,.266,hair)
-   if(id===2){
+   if(id===2||id===4){
      orb(h,0,1.823,-.09,.126,.114,.107,ink)
      band(h,1.795,.054,.069,.016,gold,-.08)
    }else for(let i=-6;i<=6;i++){
@@ -320,7 +324,7 @@ function headgear(h,t,id,near){
 }
 function crewCoat(p,t,id){
  const luxe=t===5,metal=luxe?gold:silver
- const shirt=luxe?(id===2?cream:ink):[0x868783,0xc0b79e,0x293a46][id]
+ const shirt=luxe?(id===2?cream:ink):[0x868783,0xc0b79e,0x293a46,0x596065,0xdacfb7][id]
  form(p,shirt,[[.943,.028,.031,.113],[1.207,.066,.044,.114],[1.374,.091,.045,.109],[1.442,.072,.041,.095]])
  if(luxe){
    band(p,1.452,.102,.105,.081,shirt)
@@ -354,7 +358,7 @@ function crewCoat(p,t,id){
 }
 function coat(p,t,id,near){
  const style=looks[t-4]?.[id]
- const jacket=style?.jacket??[lemon,0x202534,[maroon,0x552034,0x9c2945][id],[0x06654c,0x004434,0x17705f][id]][t]
+ const jacket=style?.jacket??[lemon,0x202534,[maroon,0x552034,0x9c2945,0x682134,0x78293f][id],[0x06654c,0x004434,0x17705f,0x124039,0x167354][id]][t]
  const chest=t===1?.169:.145
  const rings=[[.897,.184,.115],[.916,.193,.124],[.96,.188,.131],[1.012,.18,.124],[1.044,.194,.137],[1.087,.187,.135],[1.15,.195,.14],[1.235,.214,chest],[1.326,.232,chest],[1.388,.229,.132],[1.422,.183,.116],[1.47,.084,.083]]
  form(p,jacket,rings,near?36:10,.93,(v,a,k)=>{v[1]+=.009*Math.sin(2*a+k*.76);v[2]+=.005*Math.cos(7*a+k)})
@@ -401,7 +405,7 @@ function coat(p,t,id,near){
  }else if(t===1){
    for(let i=0;i<5;i++){
      let w=.201+Math.min(i,3)*.012
-     form(p,[0x191f2b,0x212837,0x141b29][id],[[.934+i*.098,w-.017,.143],[.963+i*.098,w,.171],[1.01+i*.098,w,.172],[1.031+i*.098,w-.018,.14]],20,.78)
+     form(p,[0x191f2b,0x212837,0x141b29,0x243148,0x373b48][id],[[.934+i*.098,w-.017,.143],[.963+i*.098,w,.171],[1.01+i*.098,w,.172],[1.031+i*.098,w-.018,.14]],20,.78)
    }
    for(let z of [-1,1]){
     seam(p,[-.203,1.403,z*.101],[-.132,1.34,z*.168],.048,black)
@@ -473,7 +477,7 @@ const maroon=0x831e37
 function upperRig(t,id,near,base){
  const rig=group(),grip=group(),chains=[]
  const [paint,edge,trim]=factions[t].paint
- const c=looks[t-4]?.[id].jacket??[navy,[0x222633,0x474d55,0x181a20][id],[maroon,0x552034,0x9c2945][id],[0x06654c,0x004434,0x17705f][id]][t]
+ const c=looks[t-4]?.[id].jacket??[navy,[0x222633,0x474d55,0x181a20,0x303d56,0x515763][id],[maroon,0x552034,0x9c2945,0x682134,0x78293f][id],[0x06654c,0x004434,0x17705f,0x124039,0x167354][id]][t]
  const accent=[lemon,silver,cream,gold,silver,gold][t]
  const skin=[]
  const A=new T.Vector3(),B=new T.Vector3(),E=new T.Vector3(),D=new T.Vector3(),pole=new T.Vector3()
@@ -648,7 +652,7 @@ export function character(t,n){
  const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[]
  const shade=shadow(a,0,0,1.31,1.09)
  const contact=[shadow(a,0,0,.88,.74),shadow(a,0,0,.72,.61)]
- const id=n%3,hi=upper(t,id,true),lo=upper(t,id,false)
+ const id=n,hi=upper(t,id,true),lo=upper(t,id,false)
  const loose=hi.grip.clone(),smudge=shadow(a,0,0,.49,.88)
  a.add(loose)
  loose.visible=smudge.visible=false
@@ -676,7 +680,7 @@ export function character(t,n){
  for(const model of [hi,lo]){model.p.position.y=-.91;p.add(model.p)}
  p.position.y=.91;a.add(p)
  const belt=orb(a,0,.896,0,.382,.196,.257,trousers)
- a.scale.set([.97,1.022,.934][id],[1,.977,1.026][id],[.971,1,.97][id])
+ a.scale.set([.97,1.022,.934,1.066,.948][id],[1,.977,1.026,1.015,.965][id],[.971,1,.97,1.038,.958][id])
  function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null){
    const near=distance<22
    for(const part of fine)part.visible=distance<19

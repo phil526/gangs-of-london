@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {factions} from './factions.js'
+import {factions,teamSize} from './factions.js'
 import {riflePose,followWrists} from './poses.js'
 
 // A bounded history of the last life. Sample on the simulation clock, not
@@ -9,7 +9,7 @@ export const playerRespawn=baseRespawn+extraReplay
 const duration=playerRespawn-.29 // Let the initial knockdown play first.
 const impact=duration-.37,lookback=impact-.12
 const interval=1/25,frames=Math.ceil(lookback/interval)+3
-const history=Array.from({length:frames},()=>({t:0,people:Array.from({length:6},()=>({}))}))
+const history=Array.from({length:frames},()=>({t:0,people:Array.from({length:teamSize*2},()=>({}))}))
 const camera=new T.PerspectiveCamera(61,1,.035,180)
 const $=id=>document.getElementById(id)
 const mix=T.MathUtils.lerp

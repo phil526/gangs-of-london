@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {character} from './cast.js'
-import {factions} from './factions.js'
+import {factions,teamSize} from './factions.js'
 const el=s=>document.querySelector(s)
 const canvas=el('canvas'),slider=el('input')
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
@@ -9,7 +9,7 @@ const key=new T.DirectionalLight(0xffe5ce,2.14),rim=new T.DirectionalLight(0xffe
 key.position.set(3,4,4);rim.position.set(-2,3,-3)
 scene.add(key,rim,new T.HemisphereLight(0xf6fbff,0xaaa9be,1.84))
 const models=new Map()
-let model,num=6,angle=.44,drag=null
+let model,num=2*teamSize,angle=.44,drag=null
 function draw(){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!model||!w||!h)return
@@ -26,9 +26,9 @@ function draw(){
  renderer.render(scene,camera)
 }
 function select(n){
- const count=factions.length*3
+ const count=factions.length*teamSize
  num=(n+count)%count
- const team=Math.floor(num/3),id=num%3,f=factions[team]
+ const team=Math.floor(num/teamSize),id=num%teamSize,f=factions[team]
  if(model)scene.remove(model.a)
  if(!models.has(num)){
    const m=character(team,id)
@@ -46,7 +46,7 @@ function select(n){
  model=models.get(num);scene.add(model.a)
  document.body.style.setProperty('--accent',f.color)
  el('h1').textContent=f.names[id]
- el('p').textContent=f.name+'    /    0'+(id+1)+' OF 03'
+ el('p').textContent=f.name+'    /    0'+(id+1)+' OF 0'+teamSize
  document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',i===team))
  draw()
 }
@@ -54,7 +54,7 @@ async function init(){
  await Promise.all([document.fonts.load('20px D'),document.fonts.load('20px B')])
  factions.forEach((f,i)=>{
    const b=document.createElement('button');b.textContent=f.name
-   b.onclick=()=>select(i*3);el('nav').append(b)
+   b.onclick=()=>select(i*teamSize);el('nav').append(b)
  })
  el('#prev').onclick=()=>select(num-1)
  el('#next').onclick=()=>select(num+1)

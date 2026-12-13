@@ -1,4 +1,4 @@
-import {factions} from './factions.js'
+import {factions,teamSize} from './factions.js'
 
 // The same index selects both the recording and its optional caption.
 const lines=[
@@ -219,7 +219,7 @@ export function mixMatch(yaw,time){
  if(!bed)bed=sound(names[venue],[.054,.092,.18,.125,.078,.096][venue],1,0,fx,true,0,venue===2?time%36:0)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  const side=exchange?.team??lead
- if(!buffers.has('v'+actors[side*3].faction+'0'))return
+ if(!buffers.has('v'+actors[side*teamSize].faction+'0'))return
  if(!shout(side,!!exchange)){
    exchange=null;lead=1-side;next=ac.currentTime+1.2
  }

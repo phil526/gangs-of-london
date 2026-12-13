@@ -60,19 +60,23 @@ export function stashRound(raid,actors,view,announce){
    }
    if(state.carrier&&distance(state.carrier,base)<=2.45)state.winner=raid
  }
- // Two runners use different stairs. A teammate shadows the carrier on the return.
+ // Split the five runners across all three stairs and fan out around the carrier.
  function goal(a){
-   const p=point(),offset=a.n===1?-1:a.n===2?1:0
+   const p=point(),offset=[0,-1,1,-2,2][a.n]*(a.team?-1:1)
    if(a.team===raid){
      if(a===state.carrier)return base
      if(state.carrier)return {x:p.x*.78+offset*2.4,z:p.z+side*3}
-     if(!state.drop&&offset&&a.z*side>10.5)return {x:offset*16.4,z:side*8.5}
+     if(!state.drop&&a.z*side>10.5){
+       const stair=Math.abs(offset)===2?Math.sign(offset)*16.4:offset*1.2
+       return {x:stair,z:side*8.5}
+     }
      return p
    }
    if(state.carrier||state.drop)return p
    const nearest=raiders.filter(r=>!r.dead).sort((a,b)=>distance(a,home)-distance(b,home))[0]
    if(nearest&&distance(nearest,home)<18)return nearest
-   return {x:offset*16.3,z:side*(offset?-12:-29)}
+   if(Math.abs(offset)===2)return {x:Math.sign(offset)*16.3,z:-12*side}
+   return {x:offset*4,z:side*(offset?-22:-29)}
  }
  function display(player,yaw,time,element){
    const p=point(),holding=player===state.carrier,goal=holding?base:p

@@ -1,4 +1,4 @@
-import {factions} from './factions.js'
+import {factions,teamSize} from './factions.js'
 const $=id=>document.getElementById(id)
 const sheet=$('scores'),button=$('board')
 let rows=[],totals=[],lastPress=false
@@ -20,12 +20,12 @@ export function pollSelect(playing){
 }
 export function setupScores(actors,venue,mode){
  scoreboard(false)
- $('scoreVenue').textContent=venue+'   /   '+mode
+ $('scoreVenue').textContent=venue+'   /   '+teamSize+'V'+teamSize+' '+mode
  rows=[];totals=[]
  const teams=$('scoreTeams')
  teams.replaceChildren()
  for(const side of [0,1]){
-   const crew=factions[actors[side*3].faction]
+   const crew=factions[actors[side*teamSize].faction]
    const table=document.createElement('table')
    table.style.setProperty('--crew',crew.color)
    table.innerHTML='<caption><span>'+crew.name+'</span><b></b></caption><thead><tr><th>PLAYER</th><th>KILLS</th><th>DEATHS</th><th>STREAK</th><th>BEST</th></tr></thead>'

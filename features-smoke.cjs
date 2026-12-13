@@ -11,14 +11,14 @@ window.lineup=()=>{
  for(const a of actors)a.cd=99
  player.x=0;player.z=-10;yaw=Math.PI
  for(let i=0;i<405;i++){
-   actors[3].x=0;actors[3].z=-i*.008
+   actors[9].x=0;actors[9].z=-i*.008
    simulate(.01)
  }
- damage(player,actors[4],100)
- damage(player,actors[5],100)
+ damage(player,actors[7],100)
+ damage(player,actors[8],100)
  step(0)
 }
-window.down=()=>{actors[3].pulse=1;damage(actors[3],player,100);return step(65)}
+window.down=()=>{actors[9].pulse=1;damage(actors[9],player,100);return step(65)}
 window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
 `
 ;(async()=>{
@@ -46,6 +46,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.click('#play')
    assert.equal(await p.locator('.venues button').count(),6)
    await p.getByRole('button',{name:'TRAFALGAR SQUARE',exact:true}).click()
+   assert.equal(await p.textContent('.label'),'5V5 TEAM DEATHMATCH')
    await p.locator('.team').nth(0).click()
    await p.locator('.team').nth(1).click()
    await p.waitForSelector('#hud:not([hidden])')
@@ -57,7 +58,10 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.evaluate(()=>step(1))
    assert.ok(await board.isVisible())
    assert.match(await p.textContent('#scoreVenue'),/TRAFALGAR SQUARE/)
-   assert.equal(await table.count(),6)
+   assert.equal(await table.count(),10)
+   assert.equal(await table.nth(4).locator('th').textContent(),'PC Jones')
+   assert.equal(await table.nth(9).locator('th').textContent(),'Marlo')
+   assert.equal(await p.locator('#scoreTeams table').count(),2)
    assert.deepEqual(await row(0),['2','0','2','2'])
    const before=await p.textContent('#scoreClock')
    await p.evaluate(()=>step(104))
@@ -77,7 +81,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    const state=await p.evaluate(()=>down())
    assert.deepEqual(state.slice(1),[0,false,true,false])
    assert.ok(await p.isVisible('#killcam'))
-   assert.equal(await p.textContent('#killerName'),'Big Gaz')
+   assert.equal(await p.textContent('#killerName'),'Marlo')
    assert.equal(await p.textContent('#killerCrew'),'ROADMEN')
    await shot('replay40')
    await p.evaluate(()=>step(158))
@@ -89,7 +93,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.tap('#board')
    await p.evaluate(()=>step(0))
    assert.deepEqual(await row(0),['2','1','0','2'])
-   assert.deepEqual(await row(3),['1','0','1','1'])
+   assert.deepEqual(await row(9),['1','0','1','1'])
    assert.deepEqual(await p.locator('#scoreTeams caption b').allTextContents(),['2','1'])
    for(const [width,height] of [[390,844],[844,390]]){
      await p.setViewportSize({width,height})
@@ -105,7 +109,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.tap('#closeScores')
    await p.evaluate(()=>{lineup();down();step(363)})
    assert.ok(await p.isVisible('#killcam'))
-   assert.equal(await p.textContent('#killerName'),'Big Gaz')
+   assert.equal(await p.textContent('#killerName'),'Marlo')
    assert.equal(await p.textContent('#killerCrew'),'ROADMEN')
    assert.equal(await p.textContent('#respawnIn'),'0.3s')
    await shot('extendedReplay')

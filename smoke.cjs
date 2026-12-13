@@ -10,6 +10,11 @@ const src=fs.readFileSync('src/game.js','utf8')+`
 import {payMatch,order,collect,cash} from './progression.js'
 window.sim=()=>{
  init(()=>{})
+ function checkTeams(){
+   if(actors.length!==10||new Set(actors.map(a=>factions[a.faction].names[a.n])).size!==10)throw Error('Missing or duplicate player name')
+   if(actors.some((a,i)=>a.team!==Math.floor(i/5)||a.n!==i%5||!free(a.x,a.z)||actors.some(b=>b!==a&&dist(a,b)<2)))throw Error('Crowded start on map '+active)
+   if($('scoreTeams').querySelectorAll('tbody tr').length!==10)throw Error('Incomplete scoreboard')
+ }
  const scans=['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02','brick_pavement_02','marble_01','terrazzo_tiles']
  for(const stem of scans)for(const suffix of ['','_n']){
    const tex=$('tex-'+stem+suffix)
@@ -40,6 +45,7 @@ window.sim=()=>{
  // Grahame Rise uses an asymmetric objective and a wider navigation grid.
  for(const defend of [false,true]){
    start(defend?[0,1]:[1,0],4,defend)
+   checkTeams()
    const {base,home,raid}=stash
    if(raid!==+defend||$('objective').hidden||!free(home.x,home.z)||!free(base.x,base.z))throw Error('Stash setup')
    const visited=new Set(),q=[grid.findIndex(n=>n.open)]
@@ -54,7 +60,7 @@ window.sim=()=>{
      if(player.y!==0)throw Error('Court descent')
    }
    if(sight({x:0,z:28,y:0},{x:0,z:-28,y:0}))throw Error('Concourse occlusion')
-   const runner=actors[raid*3],guard=actors[(1-raid)*3]
+   const runner=actors[raid*teamSize],guard=actors[(1-raid)*teamSize]
    Object.assign(guard,home);stash.step(.01,clock)
    if(stash.carrier)throw Error('Wrong team took bag')
    Object.assign(runner,home);stash.step(.01,clock)
@@ -63,11 +69,11 @@ window.sim=()=>{
    if(!stash.drop||stash.carrier||scores.some(Boolean))throw Error('Drop or tag scoring')
    Object.assign(guard,stash.drop);stash.step(.02,clock)
    if(stash.drop||stash.carrier)throw Error('Defender return')
-   const teammate=actors[raid*3+1]
+   const teammate=actors[raid*teamSize+1]
    Object.assign(teammate,home);stash.step(.02,clock)
    teammate.z=0;damage(guard,teammate,100);stash.step(.01,clock);stash.step(12,clock)
    if(stash.drop||stash.carrier)throw Error('Timed return')
-   const last=actors[raid*3+2]
+   const last=actors[raid*teamSize+2]
    Object.assign(last,home);stash.step(.01,clock)
    Object.assign(last,base);simulate(.01)
    if(stash.winner!==raid||scores[raid]!==1||!matchOver())throw Error('Extraction')
@@ -97,7 +103,7 @@ window.sim=()=>{
  if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 20'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
  for(let venue of [0,1,2,3,5]){
    start([1,2],venue);checkStage(venue)
-   const other=actors[3]
+   const other=actors[5]
    const rim=$('bloodRim')
    if(!settings.blood||blood.visible||!rim.hidden)throw Error('Blood not reset on map '+venue)
    damage(player,other,7)
@@ -136,7 +142,7 @@ window.sim=()=>{
      if(i===210&&low>.03)throw Error('Slide recovery')
      for(let a of actors)a.guard=1
      simulate(.01)
-     maxY=Math.max(maxY,player.y);botHeight=Math.max(botHeight,actors[1].y,actors[4].y)
+     maxY=Math.max(maxY,player.y);botHeight=Math.max(botHeight,actors[1].y,actors[6].y)
    }
    console.log('Crossing '+sx+' '+sz+' peak '+maxY+' final '+player.y+' '+player.z+' bots '+botHeight)
    if(maxY<4.8||player.y>0||player.z*sz> -12||botHeight<4.8)throw Error('Crossing failed')
@@ -196,7 +202,7 @@ window.sim=()=>{
  }
  {
    start([4,5],0)
-   const target=actors[3],wait=n=>{for(let k=0;k<n;k++)simulate(.01)}
+   const target=actors[5],wait=n=>{for(let k=0;k<n;k++)simulate(.01)}
    const prepare=(i,d=1.5)=>{
      for(const a of actors.slice(1))a.dead=99
      equip(i);wait(32)
@@ -268,7 +274,7 @@ window.sim=()=>{
    if(table.cool||free(x,z)||table.children.some(p=>p.cool)||chairs.some(p=>p.cool))throw Error('Furniture reset')
    const px=venue?8.88:3.9,pz=venue?19.6:18.9
    player.x=px;player.z=pz+3
-   const rival=actors[3]
+   const rival=actors[5]
    Object.assign(rival,{x:px,z:pz-2,dead:0,guard:0})
    shot(px,1.59,pz)
    const panes=props.pieces.filter(p=>p.cool)
@@ -337,13 +343,13 @@ window.sim=()=>{
  for(const venue of [0,4]){
    start([1,2],venue)
    if(streak||bestStreak||+$('bestStreak').textContent)throw Error('Stale killstreak')
-   const enemy=actors[3]
+   const enemy=actors[5]
    const kill=()=>{
      spawn(enemy);enemy.guard=0
      damage(player,enemy,100);damage(player,enemy,100)
      updateHud()
    }
-   damage(actors[1],actors[4],100)
+   damage(actors[1],actors[6],100)
    damage(player,enemy,10)
    if(streak||bestStreak)throw Error('Team or partial hit counted')
    player.hp=60
@@ -353,7 +359,7 @@ window.sim=()=>{
      const amount=({3:50,5:100,10:200})[i]
      if(!!amount!==$('ribbon').classList.contains('milestone')||amount&&!$('ribbon').textContent.includes('£'+amount+' '))throw Error('Streak tier '+i)
    }
-   damage(actors[5],player,100);updateHud()
+   damage(actors[9],player,100);updateHud()
    if(streak||bestStreak!==10||deaths!==1||+$('streak').textContent||$('ribbon').textContent)throw Error('Streak on death')
    spawn(player)
    kill();kill();kill()
@@ -364,16 +370,19 @@ window.sim=()=>{
  // A player death opens a finite replay. The simulation continues underneath.
  for(const venue of [0,1,2,3,4,5]){
    start([0,1],venue)
-   const killer=actors[3]
+   checkTeams()
+   const killer=actors[9]
    for(const a of actors)a.cd=99
-   for(let i=0;i<60;i++)simulate(.01)
+   for(let i=0;i<400;i++)simulate(.01)
+   const stuck=actors.slice(1).filter(a=>Math.abs(a.z)>41.5)
+   if(stuck.length)throw Error('Opening route blocked on map '+venue+' for '+stuck.map(a=>a.team+'/'+a.n+' at '+a.x+','+a.z))
    damage(killer,player,100)
    for(let i=0;i<50;i++)simulate(.01)
    updateHud()
-   if($('killcam').hidden||$('killerName').textContent!==names[1][0]||killer.stats.kills!==1||player.stats.deaths!==1)throw Error('Replay source '+venue)
+   if($('killcam').hidden||$('killerName').textContent!==names[1][4]||killer.stats.kills!==1||player.stats.deaths!==1)throw Error('Replay source '+venue)
    for(let i=0;i<400;i++)simulate(.01)
    updateHud()
-   if($('killcam').hidden||$('killerName').textContent!==names[1][0]||$('killerCrew').textContent!==factions[1].name||$('respawnIn').textContent!=='0.1s')throw Error('Extended replay '+venue)
+   if($('killcam').hidden||$('killerName').textContent!==names[1][4]||$('killerCrew').textContent!==factions[1].name||$('respawnIn').textContent!=='0.1s')throw Error('Extended replay '+venue)
    for(let i=0;i<20;i++)simulate(.01)
    updateHud()
    if(!$('killcam').hidden||player.dead||player.hp!==100||killer.stats.kills!==1)throw Error('Replay release '+venue)
@@ -478,10 +487,10 @@ window.sim=()=>{
    for(let i=0;i<140;i++)simulate(.01)
    resetKeys()
    if(vitals.rate<105)throw Error('No pulse response to sprint')
-   damage(actors[3],player,72)
+   damage(actors[5],player,72)
    simulate(.01);updateHud()
    if(Math.abs(vitals.tilt)<.7||+$('injury').style.opacity<.5)throw Error('Missing directional reaction')
-   damage(actors[3],player,100)
+   damage(actors[5],player,100)
    for(let i=0;i<65;i++)simulate(.01)
    updateHud()
    if(vitals.rate||Math.abs(cam.rotation.z)<.5||!$('hud').classList.contains('out'))throw Error('Knockdown on '+venue)
@@ -529,10 +538,10 @@ window.sim=()=>{
  for(let venue of [0,1,2,3,5])for(let i=0;i<factions.length;i++)for(let j=0;j<factions.length;j++){
  if(i===j)continue
  start([i,j],venue)
- if(player.faction!==i||actors[3].faction!==j||actors.length!==6)throw Error('wrong side')
- if(actors.some((a,n)=>a.faction!==(n<3?i:j)||a.n!==n%3))throw Error('Roster mismatch')
+ if(player.faction!==i||actors[5].faction!==j||actors.length!==10)throw Error('wrong side')
+ if(actors.some((a,n)=>a.faction!==(n<5?i:j)||a.n!==n%5))throw Error('Roster mismatch')
  if(!gun.root.visible||gun!==models[i])throw Error('Wrong first-person colours')
- if(actors.some(a=>!free(a.x,a.z)))throw Error("Spawn collision")
+ checkTeams()
  keys.fire=true
  for(let k=0;k<4800&&Math.max(...scores)<20;k++){
    simulate(.05)
@@ -570,11 +579,11 @@ window.sim=()=>{
  console.log(panels+' clothing surfaces checked')
  actions.forEach((seen,i)=>console.log('Team '+i+' actions '+[...seen].join(' ')))
  start([0,3],0)
- tags=4;damage(player,actors[3],100)
- keys.answer=true;simulate(.02);damage(player,actors[4],100)
+ tags=4;damage(player,actors[5],100)
+ keys.answer=true;simulate(.02);damage(player,actors[6],100)
  if(scores[0]!==3||rush<11||streak!==2)throw Error("Rush score mismatch")
  for(let k=0;k<60;k++)simulate(.05)
- if(actors[3].dead>0)throw Error("respawn failed")
+ if(actors[5].dead>0)throw Error("respawn failed")
  console.log("Rush and respawn verified")
 }`
 let js=esbuild.buildSync({stdin:{contents:src,resolveDir:require('node:path').resolve('src')},bundle:true,write:false}).outputFiles[0].text
