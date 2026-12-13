@@ -1,4 +1,4 @@
-import {bindStationLighting,savedStationLighting,saveStationLighting} from './station-mode.js'
+import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
 import {pollController,padActive,bindings} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
@@ -8,13 +8,13 @@ import {menuMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
-import {applyStationLighting,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {applyTimeOfDay,currentMap,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
-settings.stationLighting=savedStationLighting()
-function chooseLighting(mode){
- settings.stationLighting=mode
- saveStationLighting(mode)
- if(state==='settings'&&previous==='paused')applyStationLighting()
+loadTimes(settings.timeOfDay)
+function chooseTime(map,mode){
+ settings.timeOfDay[map]=mode
+ saveTimes(settings.timeOfDay)
+ if(state==='settings'&&previous==='paused'&&currentMap()===map)applyTimeOfDay()
 }
 const flickerKey='gangs-of-london.flicker'
 settings.flicker=!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -124,15 +124,35 @@ function controls(){
    '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
-   $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X switches the role at Grahame Rise or the lighting at Camden Vale.</p>':'')+
+   $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X changes the time of day. At Grahame Rise, use X to change roles and Y to change the time.</p>':'')+
      (xbox?bindings:standard).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')
  }
  show()
  $('inputType').onclick=()=>{xbox=!xbox;show()}
  $('controlsBack').onclick=back
 }
-function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Menu music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><label class="row">Light flicker<input type="checkbox" id="flicker" '+(settings.flicker?'checked':'')+'></label><div class="stationSettings"><div>Camden Vale lighting <small>Random picks once per match</small></div><div id="stationLighting"></div></div><button id="effects" class="back"></button><button class="back">DONE</button>')
- bindStationLighting($('stationLighting'),settings,chooseLighting)
+function options(){
+ previous=state
+ const sliders=['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>
+   '<label class="row">'+['Master volume','Effects','Team voices','Menu music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')
+ panel('settings','SETTINGS',`
+   <div>${sliders}</div>
+   <div>
+   <label class="row">Banter captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
+   <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
+   <label class="row">Light flicker<input type="checkbox" id="flicker" ${settings.flicker?'checked':''}></label>
+   <div class="timeSettings">
+     <div>Time of day <select id="timeMap" aria-label="Map">${venuesList.map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select></div>
+     <div id="timeOfDay"></div>
+     <small>Saved per map · Random picks once per match</small>
+   </div>
+   </div>
+   <button id="effects" class="back"></button><button class="back">DONE</button>`)
+ const map=$('timeMap')
+ map.selectedIndex=previous==='paused'?currentMap():venue
+ const selectTime=bindTimeOfDay($('timeOfDay'),mode=>chooseTime(map.selectedIndex,mode))
+ map.onchange=()=>selectTime(settings.timeOfDay[map.selectedIndex])
+ map.onchange()
  const effects=$('effects')
  function mode(){effects.textContent='GRAPHICS   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
  mode();effects.onclick=()=>{settings.cinema=!settings.cinema;mode()}
@@ -151,7 +171,7 @@ function chooseStop(pair){
  beep();scoreboard(false);state='network'
  network(dialog,pair,venuesList,venue,defend,beep,back,(stop,role)=>{
    venue=stop;defend=role;begin(pair)
- },matchOptions,{settings,choose:chooseLighting})
+ },matchOptions,{times:settings.timeOfDay,choose:chooseTime})
  dialog.scrollTop=0
 }
 function teams(side=null){

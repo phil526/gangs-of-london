@@ -1,3 +1,5 @@
+import {wearMap} from './surfaces.js'
+import {fixture} from './streetlights.js'
 import {arcadeBays} from './quarters.js'
 import {fullLength,halfLength} from './bounds.js'
 import {collectProps,fragile,glazing} from './breakables.js'
@@ -71,7 +73,42 @@ function floorMap(){
  c.putImageData(img,0,0)
  })
 }
+// The vaulted roof transmits the last warm light in the west. After
+// closing, the glass reflects the sconces beneath its iron ribs.
+function roofGlass(phase){
+ return new T.ShaderMaterial({
+   uniforms:{phase,clouds:{value:wearMap()}},
+   vertexShader:`varying vec3 pos;
+     void main(){
+       pos=(modelMatrix*vec4(position,1.)).xyz;
+       gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+     }`,
+   fragmentShader:`uniform sampler2D clouds; uniform float phase;
+     varying vec3 pos;
+     void main(){
+       vec3 view=normalize(pos-cameraPosition);
+       vec3 air=vec3(.88,.93,1.);
+       if(phase>.5){
+         float mist=texture2D(clouds,view.xz*.44).r;
+         float lamp=length(vec2(abs(pos.x)-5.27,mod(pos.z+4.,8.)-4.));
+         if(phase<1.5){
+           float sun=max(0.,dot(view,normalize(vec3(.57,1.,-.87))));
+           air=mix(vec3(.46,.18,.278),vec3(1.,.518,.245),.55+.42*view.x);
+           air+=vec3(1.,.58,.29)*pow(sun,12.);
+           air*=.65+mist*.55;
+         }else{
+           air=vec3(.013,.043,.115)*(.82+.66*mist);
+           air+=vec3(.096,.143,.203)*pow(1.-view.y,3.);
+         }
+         air+=vec3(.49,.22,.058)*exp(-.93*lamp);
+       }
+       gl_FragColor=vec4(air,1.);
+       #include <colorspace_fragment>
+     }`
+ })
+}
 export function arcade(scene){
+ const roof=roofGlass(scene.userData.timeOfDay)
  const root=group(),mirror=group(),bud=new T.IcosahedronGeometry(.5,0)
  scene.add(root,mirror)
  scene.background=new T.Color(0xcfcde0)
@@ -211,7 +248,7 @@ export function arcade(scene){
  box(root,s*14.34,4.255,z,.14,.04,2.43,ceiling)}
  box(root,s*7.55,8.57,0,.56,.34,fullLength+1,stone)
  box(root,s*11.49,8.79,0,8.37,.21,fullLength+1,ivory)
- box(root,s*3.84,10.42,0,8.43,.05,fullLength+1,new T.MeshBasicMaterial({color:0xf1f7ff})).rotation.z=-s*.427
+ box(root,s*3.84,10.42,0,8.43,.05,fullLength+1,roof).rotation.z=-s*.427
  for(let z=-54;z<=54;z+=3)box(root,s*3.8,10.31,z,8.45,.16,.102,ivory).rotation.z=-s*.427
  for(let k=1;k<=4;k++)box(root,s*k*1.83,12.01-k*.83,0,.081,.11,fullLength+1,bronze)
  for(let z of [-20,-4,4,20]){
@@ -232,6 +269,7 @@ export function arcade(scene){
  const opal=new T.MeshBasicMaterial({color:0xffe5af})
  for(const s of [-1,1])for(let z=-48;z<=48;z+=8){
    const x=s*5.27
+   fixture(scene,x,6.69,z,6.8,'#ffc168',1.26)
    cyl(root,x,8.312,z,.043,2.44,.043,bronze)
    cyl(root,x,9.379,z,.37,.09,.37,gold)
    cyl(root,x,7.095,z,.394,.164,.394,bronze)

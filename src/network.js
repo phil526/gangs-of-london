@@ -1,6 +1,6 @@
 import {factions,teamSize} from './factions.js'
 import {ESTATE} from './estate.js'
-import {bindStationLighting} from './station-mode.js'
+import {bindTimeOfDay} from './time-menu.js'
 
 // The diagram and the real buttons share an 800 × 520 coordinate system.
 // Venue IDs stay in game order, independent of their location on the map.
@@ -66,12 +66,12 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span></div>
    </section>
    <section class="destination">
-     <div id="view"><img alt=""><div id="eveningPreview" hidden></div><h3 id="district" aria-live="polite"></h3></div>
+     <div id="view"><img alt=""><div id="eveningPreview" hidden></div><div id="nightPreview" hidden></div><h3 id="district" aria-live="polite"></h3></div>
      <div class="ticket">
        <div class="modeLine"><div id="mode" class="gold label"></div><span>4 MIN</span></div>
        <div id="roles"><button>RAID</button><button>DEFEND</button></div>
        <p id="detail"></p>
-       <div id="stationLighting" hidden></div>
+       <div id="timeOfDay"></div>
        <div class="matchRules">
          <div><span id="roundLabel"></span>${stepper('fewerRounds','moreRounds','roundCount','rounds')}</div>
          <div id="target"><span id="goalLabel"></span>${stepper('lowerTarget','higherTarget','pointCount','score target')}</div>
@@ -83,19 +83,23 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  const buttons=[...dialog.querySelectorAll('.stop')]
  const roles=[...$('roles').children]
  const photo=$('view').querySelector('img')
- const station=$('stationLighting'),evening=$('eveningPreview')
+ const time=$('timeOfDay'),evening=$('eveningPreview'),night=$('nightPreview')
+ const selectTime=bindTimeOfDay(time,mode=>{
+   lighting.choose(venue,mode)
+   preview()
+   beep()
+ })
+ time.hidden=!lighting
  function preview(){
-   const mode=venue===2&&lighting?.settings.stationLighting
-   photo.src=document.getElementById(mode==='evening'?'stop2-evening':'stop'+venue).src
-   evening.hidden=mode!=='random'
- }
- if(lighting){
-   evening.style.backgroundImage=`url("${document.getElementById('stop2-evening').src}")`
-   bindStationLighting(station,lighting.settings,mode=>{
-     lighting.choose(mode)
-     preview()
-     beep()
-   })
+   const mode=lighting?.times[venue]||'day'
+   const source=suffix=>document.getElementById('stop'+venue+suffix).src
+   selectTime(mode)
+   photo.src=source(mode==='day'||mode==='random'?'':'-'+mode)
+   evening.hidden=night.hidden=mode!=='random'
+   if(mode==='random'){
+     evening.style.backgroundImage=`url("${source('-evening')}")`
+     night.style.backgroundImage=`url("${source('-night')}")`
+   }
  }
  const roundButtons=[$('fewerRounds'),$('moreRounds')],targetButtons=[$('lowerTarget'),$('higherTarget')]
  function rules(){
@@ -142,8 +146,6 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
    roles.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===defend))
    $('roles').hidden=!stash
-   station.hidden=i!==2||!lighting
-   $('detail').hidden=!station.hidden
    preview()
    $('district').textContent=names[i]
    $('mode').textContent=teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')

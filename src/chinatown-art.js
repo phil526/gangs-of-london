@@ -177,6 +177,19 @@ export function lanterns(stage,anchors){
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(index)
  const lamps=new T.InstancedMesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),anchors.length)
+ // Light the ribs of the paper from outside during the day. At dusk the
+ // fixtures begin to shine through. The mirrored instances share this shader.
+ lamps.material.onBeforeCompile=shader=>{
+   shader.uniforms.festivalTime=stage.userData.timeOfDay
+   shader.vertexShader='uniform float festivalTime;\n'+shader.vertexShader.replace('#include <color_vertex>',`
+     #include <color_vertex>
+     if(festivalTime<1.5){
+       float wrap=dot(normalize(position.xz),normalize(vec2(-4.,-6.)));
+       float top=smoothstep(-.7,-.16,position.y);
+       vec3 paper=vColor.rgb*vec3(1.,.45,.67)*(.49+.36*top+.23*wrap);
+       vColor.rgb=mix(paper,vColor.rgb,festivalTime*.64);
+     }`)
+ }
  const dummy=new T.Object3D()
  const step=t=>{
    anchors.forEach(([x,y,z,size],i)=>{
@@ -190,6 +203,53 @@ export function lanterns(stage,anchors){
  lamps.name='Festival lanterns'
  return step
 }
+
+// Project the roofline onto both brickwork and paving. Sun reaches the
+// shadowed edge of the lane through the four cross streets.
+const laneSun=`
+ uniform float festivalTime;
+ float sunOnLane(vec3 p){
+   bool dusk=festivalTime>.5;
+   float side=dusk?1.:-1.;
+   float reach=7.-side*p.x;
+   float gap=abs(p.z-reach*(dusk?3.75:1.5));
+   float alley=1.-smoothstep(1.5,2.35,min(abs(gap-8.),abs(gap-25.)));
+   float edge=(11.7-p.y)*(dusk?.6:.4);
+   float sun=mix(smoothstep(edge-.45,edge+.45,reach),1.,alley);
+   vec2 shift=dusk?vec2(.6,-2.25):vec2(-.4,-.6);
+   vec2 gate=abs(p.xz-vec2(0.,20.)+shift*(6.7-p.y));
+   vec2 stall=abs(p.xz+shift*(3.6-p.y));
+   sun*=smoothstep(-.14,.26,max(gate.x-4.37,gate.y-1.32));
+   sun*=smoothstep(-.14,.26,max(stall.x-2.62,stall.y-1.69));
+   return mix(sun,.14,smoothstep(6.86,7.2,abs(p.x)));
+ }
+`
+
+// The sign atlas also holds lit upstairs windows. In daylight their glass
+// catches the sky, while the boards at street level retain their ink colours.
+export function shopLighting(stage){
+ for(const o of stage.children){
+   if(o.name!=='unlit')continue
+   const mat=o.material
+   mat.onBeforeCompile=shader=>{
+     shader.uniforms.festivalTime=stage.userData.timeOfDay
+     shader.vertexShader='varying vec3 frontage;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n frontage=position;')
+     shader.fragmentShader='varying vec3 frontage; uniform float festivalTime;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+       if(festivalTime<1.5){
+         float block=abs(frontage.x);
+         bool windowGlass=frontage.y>4.79&&(min(abs(block-6.859),abs(block-14.859))<.024||
+                            abs(abs(frontage.z)-${halfLength.toFixed(1)}+.141)<.024);
+         if(windowGlass){
+           float view=normalize(frontage-cameraPosition).y;
+           vec3 sky=festivalTime>.5?vec3(.69,.236,.11):vec3(.32,.54,.71);
+           outgoingLight=outgoingLight*(festivalTime>.5?.72:.25)+sky*(.114+.49*view);
+         }else outgoingLight*=festivalTime>.5?.923:.76;
+       }
+       #include <opaque_fragment>`)
+   }
+ }
+}
+
 export function streetFloor(stage,walls){
  const map=paint(1152,36*fullLength,(c,w,h)=>{
    c.fillStyle='#171a2a';c.fillRect(0,0,w,h)
@@ -222,19 +282,48 @@ export function streetFloor(stage,walls){
    }
  })
  const mat=new T.MeshBasicMaterial({map,transparent:true,opacity:.84})
+ mat.onBeforeCompile=shader=>{
+   shader.uniforms.festivalTime=stage.userData.timeOfDay
+   shader.vertexShader='varying vec3 pavement;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pavement=(modelMatrix*vec4(position,1.)).xyz;')
+   shader.fragmentShader=laneSun+'varying vec3 pavement;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     if(festivalTime<1.5){
+       // Recover neutral paving from the channels least affected by the
+       // painted red and turquoise pools. Keep the original joints and drains.
+       bool dusk=festivalTime>.5;
+       float stone=min(outgoingLight.r*1.21,min(outgoingLight.g,outgoingLight.b*.64));
+       float sun=sunOnLane(pavement);
+       vec3 sky=dusk?vec3(1.37,1.06,1.35):vec3(2.28,2.63,3.);
+       vec3 direct=dusk?vec3(3.53,1.43,.52):vec3(4.35,3.77,3.18);
+       outgoingLight=stone*(sky+sun*direct)+outgoingLight*(dusk?.4:.066);
+     }
+     #include <opaque_fragment>`).replace('#include <tonemapping_fragment>',`
+     if(festivalTime<1.5){
+       bool dusk=festivalTime>.5;
+       vec3 ray=normalize(cameraPosition-pavement);
+       vec3 sun=normalize(dusk?vec3(2.4,4.,-9.):vec3(-4.,10.,-6.));
+       float gleam=pow(max(0.,dot(reflect(-ray,vec3(0.,1.,0.)),sun)),37.);
+       float wet=1.-gl_FragColor.a;
+       gl_FragColor.rgb+=(dusk?vec3(1.,.41,.135):vec3(.91,.93,1.))*
+                          wet*(gleam*.85+.079*(1.-ray.y));
+       gl_FragColor.a+=wet*(dusk?.17:.42);
+     }
+     #include <tonemapping_fragment>`)
+ }
  const floor=new T.Mesh(new T.PlaneGeometry(32,fullLength),mat)
  floor.name="wet paving";floor.rotation.x=-pi/2;floor.renderOrder=-3
  stage.add(floor)
 }
-export function nightLighting(root){
+export function laneLighting(root,time){
  for(const o of root.children){
    if(!o.isMesh||!o.material.vertexColors)continue
    const mat=o.material
    mat.side=T.DoubleSide
    mat.onBeforeCompile=shader=>{
+     shader.uniforms.festivalTime=time
      shader.vertexShader='varying vec3 lanePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lanePos=position;')
-     shader.fragmentShader='varying vec3 lanePos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.fragmentShader=laneSun+'varying vec3 lanePos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
        float x=abs(lanePos.x),y=lanePos.y;
+       vec3 masonry=outgoingLight;
        float lamp=exp(-.38*abs(y-3.45)-.6*abs(x-6.3));
        float pool=exp(-.17*abs(y-2.7))*(.47+.42*cos(lanePos.z*1.08));
        vec3 glow=mix(vec3(.16,.58,.88),vec3(1.6,.53,.22),smoothstep(-.6,.49,sin(lanePos.z*.51+lanePos.x*.35)));
@@ -244,6 +333,13 @@ export function nightLighting(root){
        float wash=exp(-.84*abs(y-5.38)-.82*abs(x-6.71));
        outgoingLight+=glow*wash*(.047+.08*pool);
        outgoingLight+=vec3(.24,.039,.008)*exp(-1.37*abs(y-6.18))*pow(.5+.5*cos(lanePos.z*1.26),4.);
+       if(festivalTime<1.5){
+         bool dusk=festivalTime>.5;
+         vec3 sky=dusk?vec3(.72,.7,.94):vec3(.76,.86,1.);
+         vec3 direct=dusk?vec3(.95,.52,.16):vec3(.58,.51,.41);
+         vec3 natural=masonry*(sky+direct*sunOnLane(lanePos));
+         outgoingLight=mix(natural,outgoingLight,dusk?.44:.079);
+       }
        outgoingLight*=.5+.5*smoothstep(0.,.94,y);
        #include <opaque_fragment>`)
    }

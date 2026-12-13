@@ -1,4 +1,6 @@
+import {streetLights} from './streetlights.js'
 import {addRelief,reflectiveFloor} from './materials.js'
+import {shadowDrift} from './sky.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
 import * as T from 'three'
 
@@ -83,7 +85,7 @@ export function optics(renderer,low){
 // number of texels per metre across the long, narrow play area.
 export function sunlight(renderer,stage,indoors,estate=false){
  const map=new T.WebGLRenderTarget(1024,2048,{depthTexture:new T.DepthTexture(1024,2048)})
- const ray=new T.Vector2(indoors?.29:.68,indoors?-.37:.59)
+ const ray=new T.Vector2()
  const occluders=new T.Scene(),camera=new T.Camera()
  const depth=new T.ShaderMaterial({
    side:T.DoubleSide,colorWrite:false,uniforms:{ray:{value:ray}},
@@ -97,6 +99,7 @@ export function sunlight(renderer,stage,indoors,estate=false){
    if(!m.alphaTest||!m.map)return depth
    if(!cutouts.has(m)){
      const leaves=depth.clone()
+     leaves.uniforms.ray=depth.uniforms.ray
      leaves.uniforms.leaves={value:m.map}
      leaves.vertexShader='varying vec2 leafUV;\n'+depth.vertexShader.replace('main(){','main(){leafUV=uv;')
      leaves.fragmentShader='varying vec2 leafUV;uniform sampler2D leaves;void main(){if(texture2D(leaves,leafUV).a<.51)discard;gl_FragColor=vec4(1.);}'
@@ -112,20 +115,31 @@ export function sunlight(renderer,stage,indoors,estate=false){
    }
    if(o.name==='marble')materials.add(o.material)
  })
- renderer.setRenderTarget(map);renderer.clear();renderer.render(occluders,camera);renderer.setRenderTarget(null)
- depth.dispose()
- for(const m of cutouts.values())m.dispose()
+ // Keep one texture per map. Reproject the same caster meshes only when
+ // the lighting direction changes, including their alpha-tested foliage.
+ let last
+ stage.userData.updateShadows=phase=>{
+   if(phase===last)return
+   ray.fromArray(shadowDrift(indoors,phase))
+   const target=renderer.getRenderTarget()
+   renderer.setRenderTarget(map);renderer.clear();renderer.render(occluders,camera)
+   renderer.setRenderTarget(target)
+   last=phase
+ }
+ stage.userData.updateShadows(stage.userData.timeOfDay.value)
  for(let mat of materials){
    const original=mat.onBeforeCompile
-   const key='sun'+original.toString()
+   const key='sun'+mat.customProgramCacheKey()
    mat.customProgramCacheKey=()=>key
    mat.onBeforeCompile=shader=>{
      original(shader)
      shader.uniforms.sunMap={value:map.depthTexture}
      shader.uniforms.driftSun={value:ray}
+     shader.uniforms.shadowPhase=stage.userData.timeOfDay
      shader.vertexShader='varying vec3 worldP;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworldP=(modelMatrix*vec4(position,1.)).xyz;')
      shader.fragmentShader=`uniform sampler2D sunMap;
       uniform vec2 driftSun;
+      uniform float shadowPhase;
       varying vec3 worldP;
       float sampleLight(vec2 uv,float d){
         return smoothstep(-.0021,-.0005,texture2D(sunMap,uv).x-d);
@@ -151,12 +165,26 @@ export function sunlight(renderer,stage,indoors,estate=false){
       vec3 env=reflect(viewRay,normalP);
       vec3 shadowColor=vec3(.335,.438,.58);
       vec3 daylight=vec3(1.44,1.38,1.27);
+      vec3 specularTint=vec3(.19,.149,.112);
+      vec3 edgeTint=vec3(.036,.044,.051);
+      if(shadowPhase>1.5){
+        // Diffuse moonlight has softer contrast than a direct sunbeam.
+        shadowColor=vec3(.58,.68,.82);
+        daylight=vec3(.882,.981,1.12);
+        specularTint=vec3(.036,.054,.096);
+        edgeTint=vec3(.014,.022,.041);
+      }else if(shadowPhase>.5){
+        shadowColor=vec3(.369,.42,.616);
+        daylight=vec3(1.62,1.235,.946);
+        specularTint=vec3(.319,.138,.055);
+        edgeTint=vec3(.068,.039,.038);
+      }
       float fleck=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float banding=sin(worldP.y*4.+sin(worldP.x*.8)+worldP.z*1.5);
       float rim=pow(1.-abs(dot(normalP,viewRay)),3.);
       float gleam=pow(max(0.,dot(env,normalize(vec3(-driftSun.x,1.,-driftSun.y)))),23.);
       outgoingLight*=mix(shadowColor,daylight,light)*(.974+fleck*.054+.013*banding);
-      outgoingLight+=vec3(.19,.149,.112)*gleam*light+vec3(.036,.044,.051)*rim*(.32+light*.68);
+      outgoingLight+=specularTint*gleam*light+edgeTint*rim*(.32+light*.68);
       #include <opaque_fragment>`)
    }
  }
@@ -200,13 +228,17 @@ export function actorShadow(root){
  mesh.rotation.x=-Math.PI/2;mesh.position.y=.032
  root.add(mesh)
  const v=new T.Vector3()
- return (char,outdoors,dead,upper)=>{
+ return (char,outdoors,dead,upper,phase=0)=>{
    mesh.visible=!upper
    if(upper)return
    const yaw=root.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw)
-   const x=outdoors?.68:.29,z=outdoors?.59:-.37
+   const [x,z]=shadowDrift(!outdoors,phase)
    const X=(x*c-z*s)*root.scale.y/root.scale.x,Z=(x*s+z*c)*root.scale.y/root.scale.z
-   const put=i=>points[i].set(v.x+X*v.y,v.z+Z*v.y)
+   // The receiver follows the centre of the longer evening silhouette so
+   // the shadow of an upright head stays inside the original small quad.
+   const shift=phase===1&&!dead?.81:0
+   mesh.position.x=shift*X;mesh.position.z=shift*Z
+   const put=i=>points[i].set(v.x+X*(v.y-shift),v.z+Z*(v.y-shift))
    const {p,legs,knees,feet}=char
    const torso=(i,x,y,z)=>{
      v.set(x,y,z).applyQuaternion(p.quaternion).add(p.position);put(i)
@@ -219,7 +251,7 @@ export function actorShadow(root){
      torso(7+i,(i?1:-1)*.26,.32,.17)
    }
    torso(9,.03,.365,.594)
-   mat.uniforms.opacity.value=dead?.145:outdoors?.42:.264
+   mat.uniforms.opacity.value=dead?.145:phase===2?.21:outdoors?.42:.264
  }
 }
 
@@ -227,6 +259,8 @@ export function actorShadow(root){
 // the existing sunlight, lantern and reflection shaders on each material.
 // Camden Vale shades its curved tiles directly in stationLighting.
 export function districtLighting(stage,lights,venue,walls){
+ const pools=streetLights(stage)
+ if(pools)stage.userData.lampHalos=pools.lights
  const contact=contacts(walls)
  const materials=new Set(),floors=new Set()
  stage.traverse(o=>{
@@ -239,6 +273,12 @@ export function districtLighting(stage,lights,venue,walls){
    mat.customProgramCacheKey=()=>key+'-district-'+venue+'-'+(mat.map?.name||'')+'-'+floors.has(mat)
    mat.onBeforeCompile=shader=>{
      original(shader)
+     if(pools){
+       shader.uniforms.poolMap={value:pools.map}
+       shader.uniforms.localHour=stage.userData.timeOfDay
+       shader.uniforms.keyDirection=stage.userData.architecture.lightDir
+       shader.fragmentShader='uniform sampler2D poolMap; uniform float localHour; uniform vec3 keyDirection;\n'+shader.fragmentShader
+     }
      shader.uniforms.contact={value:contact}
      shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
@@ -262,7 +302,7 @@ export function districtLighting(stage,lights,venue,walls){
            if(relativeHeight>.006)outgoingLight*=.3+.62*smoothstep(.27,.59,grit.r*.56+grit.g*.44);
            outgoingLight*=.71+.49*texture2D(wear,districtPos.xz*.068).r;
          }`:''}
-       ${venue===3?'':`
+       ${!pools?'':`
        // Warm pools of shop light break up the cool ambient shadows.
        float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':venue===5?'23.8':'7.5'});
        float lamp=exp(-.54*front-.61*abs(districtPos.y-2.65));
@@ -270,6 +310,23 @@ export function districtLighting(stage,lights,venue,walls){
        vec3 shop=mix(vec3(.12,.56,.82),vec3(1.28,.48,.16),smoothstep(.08,.93,band));
        outgoingLight*=vec3(.89,.95,1.)+lamp*shop*.66;
        outgoingLight+=lamp*shop*.096;
+       float strength=localHour>1.5?1.:localHour>.5?.39:0.;
+       if(strength>0.){
+         vec3 pool=texture2D(poolMap,.5+districtPos.xz/${contactUV}).rgb;
+         float vertical=1.-smoothstep(1.6,7.5,relativeHeight);
+         float incidence=.54+.46*max(0.,surface.y);
+         vec3 spill=pool*(strength*vertical*incidence)*(.36+.64*groundAO);
+         outgoingLight+=spill*(.165+outgoingLight*.83);
+         ${venue===5?`
+           // Architectural uplights wash the Portland stone, keeping a
+           // blue shadow on the reverse side of the column.
+           float column=1.-smoothstep(1.8,3.9,length(districtPos.xz-vec2(0.,8.)));
+           float gallery=smoothstep(54.,56.,-districtPos.z);
+           float flank=.48+.52*max(0.,dot(surface,vec3(-.63,.25,.72)));
+           float wash=column*(1.-smoothstep(5.,27.,relativeHeight))+gallery*.82;
+           outgoingLight+=strength*wash*flank*vec3(.51,.29,.118)*(.35+outgoingLight);
+         `:''}
+       }
        // Stretched reflections under the glazed roof and on damp asphalt.
        if(abs(relativeHeight)<.025){
          vec2 ground=districtPos.xz;
@@ -284,14 +341,20 @@ export function districtLighting(stage,lights,venue,walls){
          float fresnel=pow(1.-abs(view.y),4.);
          ${venue===1||venue===4||venue===5?`
          // Puddles catch the light through gaps in the terraces.
-         float sunlight=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(-.68,1.,-.59)))),16.);
+         float sunlight=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),keyDirection)),16.);
          outgoingLight*=1.-.24*wet;
-         outgoingLight+=vec3(.54,.61,.71)*sunlight*wet*(grain+.13)*groundAO;
+         vec3 skyGlint=localHour<.5?vec3(.54,.61,.71):localHour<1.5?vec3(.93,.31,.09):vec3(.07,.13,.245);
+         outgoingLight+=skyGlint*sunlight*wet*(grain+.13)*groundAO;
          `:`
          float vein=abs(grit.r+.064*grit.b+.03*grit.g-.535);
          outgoingLight*=.82+.29*grit.r+.08*grit.g-.119*exp(-vein*82.);
          diffuseColor.a*=1.-.146*wet*fresnel;
          `}
+         if(strength>0.){
+           vec2 lookup=mix(ground,reflected,.72)+.52*(grit.gb-.5);
+           vec3 reflectedPool=texture2D(poolMap,.5+lookup/${contactUV}).rgb;
+           outgoingLight+=reflectedPool*strength*groundAO*wet*(.11+.24*fresnel)*(.34+grain);
+         }
          outgoingLight+=groundAO*wet*(.28+.72*grain)*(neon*shine+vec3(.065,.08,.14)*fresnel);
        }`}
        vec3 df=burst.xyz-districtPos,di=impactGlow.xyz-districtPos;

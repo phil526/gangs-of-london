@@ -68,21 +68,9 @@ export function tube(stage,lights){
  const root=at(stage,0,0,0),art=stationArt()
  const {tile,stone,ceiling,wall,floor,panel,poster,roundel,board,light,tactile}=art
  stage.background=new T.Color(0x101821)
- const bright={ground:new T.Color(0xbfc2c9),fill:2.26,key:1.18,fog:0x384351,density:.023}
- const evening={ground:new T.Color(0x9f9aa4),fill:1.92,key:1.03,fog:0x222026,density:.032}
- const dim={value:false}
- stage.fog=new T.FogExp2(bright.fog,bright.density)
- const sky=new T.HemisphereLight(0xfffaf2,bright.ground,bright.fill)
- const key=new T.DirectionalLight(0xfff5df,bright.key);key.position.set(-2,6,1);stage.add(sky,key)
- stage.userData.alternateLight=evening
- stage.userData.setEvening=on=>{
-   if(on===dim.value)return
-   dim.value=on
-   const rig=on?evening:bright
-   stage.userData.switchBakedLight(on)
-   sky.groundColor.copy(rig.ground);sky.intensity=rig.fill;key.intensity=rig.key
-   stage.fog.color.setHex(rig.fog);stage.fog.density=rig.density
- }
+ stage.fog=new T.FogExp2(0x384351,.023)
+ const sky=new T.HemisphereLight(0xfffaf2,0xbfc2c9,2.26)
+ const key=new T.DirectionalLight(0xfff5df,1.18);key.position.set(-2,6,1);stage.add(sky,key)
  stage.userData.debrisHeight=p=>tubeHeight(p.z)
  function trim(p,x,y,z,w,yaw=0){
    const m=at(p,x,y,z,yaw)
@@ -390,9 +378,11 @@ export function tube(stage,lights){
  stationBays(root,art,rise)
  collectProps(stage,root)
  batch(root,true)
- stationLighting(root,blockers,lights,art.load,dim)
+ const trainZ={value:0}
+ stationLighting(root,blockers,lights,art.load,stage.userData.timeOfDay,trainZ)
  // Keep moving stock separate from the static station batches.
  const train=group();train.name=stationName+' train'
+ const windows=group();train.add(windows)
  for(let j=-2;j<=2;j++){
    const car=at(train,-15.44,0,j*13,pi/2)
    box(car,0,1.44,-1.48,12.86,3,2.77,0xf2eee6)
@@ -406,7 +396,7 @@ export function tube(stage,lights){
      box(door,0,1.24,.099,.065,2.52,.02,ink)
      for(const d of sides){
        round(door,d*.556,1.63,.098,.82,1.29,.105,ink,.05)
-       box(door,d*.556,1.63,.155,.69,1.14,.02,0x233e4d)
+       windows.attach(box(door,d*.556,1.63,.155,.69,1.14,.02,0x233e4d))
        box(door,d*.556,2.1,.17,.56,.045,.02,white)
        box(door,d*1.026,.93,.1,.068,.42,.07,steel)
      }
@@ -414,7 +404,7 @@ export function tube(stage,lights){
      for(const x of [1.14,5.57]){
        const w=x>4?1.26:2.08
        round(car,k*x,1.61,-.043,w,1.35,.123,ink,.055)
-       box(car,k*x,1.61,.023,w-.14,1.19,.026,0x254152)
+       windows.attach(box(car,k*x,1.61,.023,w-.14,1.19,.026,0x254152))
        box(car,k*x,2.066,.041,w-.3,.051,.02,white)
        box(car,k*x,1.85,.045,w-.15,.035,.034,steel)
        for(const d of sides)box(car,k*x+d*w*.23,1.6,.042,.021,1.1,.017,0xaf8a4a)
@@ -428,14 +418,19 @@ export function tube(stage,lights){
      box(car,k*2.39,1.382,.02,.06,.054,.02,green)
    }
  }
+ // One window batch lets the cabin lights come on after dark.
+ batch(windows)
  batch(train)
+ stage.userData.updateLocalTime=value=>{
+   windows.children[0].material.emissive.setHex(value===2?0xffc080:0).multiplyScalar(.56)
+ }
  stage.userData.afterBake=()=>{
    stage.add(train)
  }
  stage.userData.animate=t=>{
    art.flicker(t,stage.userData.flicker)
    const u=(t+6)%36
-   train.position.z=u<16?0:u<26?-.56*(u-16)**2:.56*(36-u)**2
+   trainZ.value=train.position.z=u<16?0:u<26?-.56*(u-16)**2:.56*(36-u)**2
    train.visible=Math.abs(train.position.z)<44
  }
 }

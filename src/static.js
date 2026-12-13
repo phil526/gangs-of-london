@@ -1,40 +1,25 @@
 import * as T from 'three'
 
-// Bake the two fixed lights into static vertex colours. Keep nearby sections
-// separate so a turn or a side lane can discard whole batches at once.
+// Bake geometry into spatial batches, retaining the original colours. Split sections
+// spatially so a turn or a side lane can discard whole batches at once.
 export function bakeStage(stage){
  stage.userData.fine=[]
  packSigns(stage)
- const sun=stage.children.find(o=>o.isDirectionalLight)
- const ambient=stage.children.find(o=>o.isHemisphereLight)
- // An indoor scene can provide a second light rig. Both settings share
- // the same vertex positions, UVs, meshes, materials and spatial index.
- const alternate=stage.userData.alternateLight
- const colours=[]
- if(alternate)stage.userData.switchBakedLight=enabled=>{
-   for(const [geometry,primary,secondary] of colours)geometry.setAttribute('color',enabled?secondary:primary)
- }
- const L=sun.position.clone().normalize()
- const c=new T.Color(),N=new T.Vector3()
- function shade(source,target,j,ground,fill,key){
-   c.copy(ground).lerp(ambient.color,N.y*.5+.5).multiplyScalar(fill/Math.PI)
-   const direct=Math.max(0,N.dot(L))*key/Math.PI
-   target.setXYZ(j,source.getX(j)*(c.r+sun.color.r*direct),source.getY(j)*(c.g+sun.color.g*direct),source.getZ(j)*(c.b+sun.color.b*direct))
- }
+ // One signed byte per component retains the world-space normals without
+ // carrying three separate sets of baked vertex colours for every district.
+ const lighting=stage.userData.architecture
  const parts=[]
  stage.traverse(o=>{
    if(o.isMesh&&o.material.vertexColors&&o.material.isMeshLambertMaterial)parts.push(o)
  })
  for(const mesh of parts){
-  const g=mesh.geometry,m=mesh.material,{color,position,normal}=g.attributes
-  const other=alternate&&new T.BufferAttribute(new Float32Array(color.count*3),3)
+  const g=mesh.geometry,m=mesh.material,{position,normal}=g.attributes
+  const normals=new T.Int8BufferAttribute(new Int8Array(normal.count*3),3,true)
   const tiles=new Map()
   for(let i=0;i<position.count;i+=3){
     let x=0,z=0
     for(let j=i;j<i+3;j++){
-      N.fromBufferAttribute(normal,j)
-      if(other)shade(color,other,j,alternate.ground,alternate.fill,alternate.key)
-      shade(color,color,j,ambient.groundColor,ambient.intensity,sun.intensity)
+      normals.setXYZ(j,normal.getX(j),normal.getY(j),normal.getZ(j))
       x+=position.getX(j);z+=position.getZ(j)
     }
     const key=(g.attributes.small?.getX(i)?1000:0)+(position.count<14000?0:Math.floor((z/3+56)/13.5)*8+Math.floor((x/3+20)/14))
@@ -42,17 +27,25 @@ export function bakeStage(stage){
     tiles.get(key).push(i,i+1,i+2)
   }
   const material=new T.MeshBasicMaterial({vertexColors:true,map:m.map,alphaTest:m.alphaTest,side:m.side})
-  material.onBeforeCompile=m.onBeforeCompile
-  material.customProgramCacheKey=()=>m.onBeforeCompile.toString()+(m.map?.name||"")
+  material.onBeforeCompile=shader=>{
+    m.onBeforeCompile(shader)
+    Object.assign(shader.uniforms,lighting)
+    shader.vertexShader='uniform vec3 skyBounce,groundBounce,lightTint,lightDir;\n'+shader.vertexShader.replace('#include <color_vertex>', `
+      #include <color_vertex>
+      vec3 bounce=mix(groundBounce,skyBounce,.5+.5*normal.y);
+      vColor.rgb*=bounce+lightTint*max(0.,dot(normal,lightDir));
+    `)
+  }
+  material.customProgramCacheKey=()=>'architecture:'+m.onBeforeCompile.toString()+(m.map?.name||"")
   for(let [key,indices] of tiles){
     const segment=new T.BufferGeometry()
     function subset(attr){
-      const size=attr.itemSize,array=new Float32Array(size*indices.length)
+      const size=attr.itemSize,array=new attr.array.constructor(size*indices.length)
       for(let i=0;i<indices.length;i++)for(let j=0;j<size;j++)array[i*size+j]=attr.array[indices[i]*size+j]
-      return new T.BufferAttribute(array,size)
+      return new T.BufferAttribute(array,size,attr.normalized)
     }
     for(const k of m.map?['position','color','uv']:['position','color'])segment.setAttribute(k,subset(g.attributes[k]))
-    if(other)colours.push([segment,segment.attributes.color,subset(other)])
+    segment.setAttribute('normal',subset(normals))
     const chunk=new T.Mesh(segment,material)
     if(key>=1000){
        segment.computeBoundingSphere()

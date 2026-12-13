@@ -1,19 +1,25 @@
-# Gangs of London 1.28.0
+# Gangs of London 1.29.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-## Camden Vale lighting in 1.28
+## Time of day in 1.29
 
-Use **Settings → Camden Vale lighting** or select **Camden Vale Tube** on the map to preview both looks. Press **X** on an Xbox controller to cycle through the options on the station card.
+Choose **Daytime**, **Evening**, **Night** or **Random** on any stop on the Tube map. The stop photo previews your choice. You can also open **Settings → Time of day**, choose a district from the list and set its lighting. Each map remembers its own setting in this browser. Pause a match to change it without losing time, score or damage to scenery.
 
-| Bright · default | Evening |
-| --- | --- |
-| ![Bright Camden Vale ticket hall](stops/2.jpg) | ![Evening Camden Vale ticket hall](stops/2-evening.jpg) |
-| Keeps the brighter platforms, stairs and reflections from 1.27. | Restores the previous shader with deeper shadows and denser fog. |
+**Random** picks one of the three times with equal probability at the start of each match or rematch. The light stays the same through rounds, respawns and replays. The same time can come up twice in a row.
 
-**Random** gives each look an equal chance at the start of each match or rematch. All rounds in that match use the same lighting. Two matches can have the same look in a row. The browser saves your choice of mode.
+**Xbox** players can press **X** to cycle the time on the map. At Grahame Rise, use **Y** for time and **X** to switch between Raid and Defend.
 
-To change the lighting during a match, pause and open **Settings**. The clock, score and damage to the station stay intact. **Light flicker** and **Graphics** work independently of this setting. The other five maps keep their own lighting.
+Chinatown opens at night and the other maps open in daylight. Camden Vale keeps your existing choice from 1.28, with Bright now called Daytime. The former evening shader remains available and Night adds blue platform lights and warm stair arches. **Light flicker** and **Graphics** work independently of the time of day.
+
+| District | Daytime | Evening | Night |
+| --- | --- | --- | --- |
+| Crown Arcade | ![Crown Arcade by day](stops/0.jpg) | ![Crown Arcade at sunset](stops/0-evening.jpg) | ![Crown Arcade at night](stops/0-night.jpg) |
+| Brixton High Street | ![Brixton High Street by day](stops/1.jpg) | ![Brixton High Street at sunset](stops/1-evening.jpg) | ![Brixton High Street at night](stops/1-night.jpg) |
+| Camden Vale Tube | ![Camden Vale Tube by day](stops/2.jpg) | ![Camden Vale Tube at sunset](stops/2-evening.jpg) | ![Camden Vale Tube at night](stops/2-night.jpg) |
+| Chinatown | ![Chinatown by day](stops/3.jpg) | ![Chinatown at sunset](stops/3-evening.jpg) | ![Chinatown at night](stops/3-night.jpg) |
+| Grahame Rise | ![Grahame Rise by day](stops/4.jpg) | ![Grahame Rise at sunset](stops/4-evening.jpg) | ![Grahame Rise at night](stops/4-night.jpg) |
+| Trafalgar Square | ![Trafalgar Square by day](stops/5.jpg) | ![Trafalgar Square at sunset](stops/5-evening.jpg) | ![Trafalgar Square at night](stops/5-night.jpg) |
 
 ## Camden Vale, scenery damage and Kill Cam in 1.27
 
@@ -260,8 +266,10 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/index.html contains the UI and responsive styles.
 - src/main.js handles menus and input.
 - src/series.js tracks the match rules, round scores and wins, and builds the between-round summary.
-- src/network.js draws the six-stop diagram and handles selection. The build embeds the six district previews and Camden Vale's additional evening view from stops/.
-- src/station-mode.js shares the Camden Vale lighting selector and saved preference between Settings and the map.
+- src/network.js draws the six-stop diagram and handles selection. The build embeds all 18 district previews from stops/.
+- src/time-menu.js shares the time selector and saved map preferences between Settings and the map.
+- src/daylight.js sets the sky, ground and directional light, foreground brightness and fog for each time of day. src/sky.js controls clouds, sunset, moonlight and the direction of projected shadows.
+- src/streetlights.js draws a light map from the lamp positions and batches their halos into a single draw.
 - src/square.js builds Trafalgar Square and animates the fountains.
 - src/replay.js stores a short history in memory and renders Kill Cam.
 - src/highlights.js selects the winning play and animates the replay camera. src/finale.js handles transitions between the celebration, replay and results.
@@ -302,7 +310,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/models.js builds the SW9 and the wristwatch.
 - src/sidearm.js builds the pistol, gloves and shared sleeve geometry. src/poses.js animates the pistol and SW9 using the match clock.
 - src/districts.js contains the station and market extensions.
-- src/static.js packs shop signs, bakes lighting and splits architecture into sections.
+- src/static.js packs shop signs, stores compact surface normals for relighting and splits architecture into sections.
 - src/gallery.js builds the raised walkway, animates the treads and handles movement between floors.
 - src/light.js projects district shadows and applies the camera effects.
 - src/ambience.js builds the stall displays, drifting leaves, light effects and dust.
@@ -311,7 +319,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node station-lighting-smoke.cjs` to compare rendered Bright and Evening frames, check saved preferences and both Random outcomes, and verify that changing the lighting from pause preserves the station, match clock and broken glass.
+Run `node daylight-smoke.cjs` to compare rendered frames for all 18 combinations, check existing and new saved preferences, test all Random outcomes across rounds and verify that changes from pause preserve the clock, scores and broken glass. Set `SNAPSHOTS` to an existing directory to save the views used on the stop cards.
 
 Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all six maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 

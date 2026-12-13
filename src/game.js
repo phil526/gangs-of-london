@@ -23,6 +23,7 @@ import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
 import {optics,sunlight,districtLighting} from './light.js'
 let resolveScene
+import {prepareLight,defaults,times} from './daylight.js'
 import {bakeStage} from './static.js'
 import {chinatown} from './chinatown.js'
 import {foregroundTint} from './finish.js'
@@ -33,7 +34,7 @@ import {factions,teamSize} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi} from './world.js'
 import {character,viewModel} from './models.js'
-export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,stationLighting:'bright'},keys={}
+export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,timeOfDay:[...defaults]},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
@@ -267,27 +268,31 @@ export function setBlood(enabled){
  if(!enabled)blood?.clear()
 }
 const vitals=monitor(),viewMotion=handMotion()
-// Random is a match rule. Pausing, respawning and moving on to the next
-// round all keep the same draw, even when the cached stage is reused.
-export function applyStationLighting(){
- if(active!==2)return
- const mode=settings.stationLighting
- if(mode==='random')series.stationRoll??=Math.random()<.5?'evening':'bright'
- const current=mode==='random'?series.stationRoll:mode
- maps[2].stage.userData.setEvening(current==='evening')
- hands.children[0].intensity=current==='evening'?.31:.64
- $('scene').dataset.stationLighting=current
+export function currentMap(){return active}
+// Keep a random draw through pauses, respawns and subsequent rounds. A
+// rematch starts a new series even when the district scene stays cached.
+export function applyTimeOfDay(){
+ if(active<0)return
+ const mode=settings.timeOfDay[active]
+ const actual=mode==='random'?(series.timeRoll??=times[Math.floor(Math.random()*times.length)]):mode
+ const phase=times.indexOf(actual)
+ const data=maps[active].stage.userData
+ hands.children[0].intensity=data.relight(phase)
+ data.shadowTime=data.sunMap?phase:0
+ $('scene').dataset.timeOfDay=actual
 }
 function setMap(index){
- if(active===index)return
+ if(active===index)return applyTimeOfDay()
  if(active>=0)scene.remove(maps[active].stage)
  blockers.length=0
  radius=index===ESTATE||index===SQUARE?estateWidth:15;gridWidth=radius*2-1
  if(!maps[index]){
    const stage=new T.Scene()
+   stage.userData.timeOfDay={value:0}
    ;[arcade,buildWorld,tube,chinatown,estate,square][index](stage,effects.lights)
    if(index<2)atmosphere(stage,index)
    counters(stage,index===2?tubeHeight(54):0)
+   prepareLight(stage,index)
    bakeStage(stage)
    if(index<2||index===ESTATE||index===SQUARE)sunlight(renderer,stage,!index,index===ESTATE||index===SQUARE)
    stage.userData.afterBake?.()
@@ -301,9 +306,8 @@ function setMap(index){
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
- delete $('scene').dataset.stationLighting
  $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar'][index]
- hands.children[0].intensity=[.61,.68,.64,.49,.74,.82][index]
+ applyTimeOfDay()
  props=maps[index].destructibles
 }
 function navigation(){
@@ -316,7 +320,6 @@ function navigation(){
 export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false){
  if(!continuing)series=newSeries(rules)
  setMap(map)
- applyStationLighting()
  props.reset();navigation()
  effects.clear();blood.clear()
  maps[active].stage.userData.damage?.reset()
@@ -846,9 +849,16 @@ function human(dt){
    key=1.32-.71*shade
    amber=.32+.26*Math.sin(player.z*.76)
  }
+ const phase=maps[active].stage.userData.timeOfDay.value
+ // Let the new light reach the foreground while preserving each legacy look.
+ if(active===3&&phase===0){bounce+=.28;key+=.54;amber*=.3}
+ if(phase===1&&active!==2){bounce*=.86;key*=.83;amber+=.48}
+ const blue=phase===2&&active!==3
+ if(blue){bounce*=.76;key*=.69;amber*=.32}
  foregroundTint.setRGB(bounce+.22*amber+warmth*.59,bounce+warmth*.27,bounce-.09*amber+warmth*.075)
+ if(blue){foregroundTint.r*=.76;foregroundTint.b*=1.23}
  lamps.intensity=key+warmth
- lamps.color.setRGB(1,.93-.47*Math.min(1,warmth),.82-.67*Math.min(1,warmth))
+ lamps.color.setRGB(blue?.7:1,.93-.47*Math.min(1,warmth),(blue?1.12:.82)-.67*Math.min(1,warmth))
  viewMotion.pose(dt,time,gun,cam,aim,loading,vitals,handActivity)
  gun.root.rotation.z+=vitals.tilt*.124
  gun.root.position.y-=.049*Math.abs(vitals.tilt)
@@ -995,7 +1005,7 @@ export function tick(dt){
  environment.animate?.(time)
  effects.update(time)
  if(settings.blood)blood.update(time)
- for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE||active===SQUARE,a.dead,a.upper)
+ for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE||active===SQUARE,a.dead,a.upper,environment.shadowTime)
  for(const o of environment.fine){
    const b=o.geometry.boundingSphere
    o.visible=b.center.distanceTo(cam.position)<b.radius+(software&&slow>=1?12:26)

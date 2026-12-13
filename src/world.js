@@ -1,3 +1,4 @@
+import {fixture} from './streetlights.js'
 import {doubleDecker,patrolCar} from './vehicles.js'
 import {cable,downpipe,scatter} from './dressing.js'
 import {daylight} from './sky.js'
@@ -79,6 +80,7 @@ export function buildWorld(scene){
  box(root,0,-.09,0,32,.18,fullLength+2,masonry(asphalt))
  const paving=masonry(flags)
  function solid(x,z,w,d,h){blockers.push({x,z,w,d,h});shadow(root,x,z,w*1.75+1,d*1.5+1)}
+ const litFlat=new T.MeshBasicMaterial({color:0xf6bc79})
  const shops=['CHICKEN PALACE','BOSS BARBERS','OFF LICENCE','BRIXTON SOCIAL','NEWS & FOOD','FISH & CHIPS','SOUTH LONDON FC','24/7 LOCAL','HIGH ST PIZZA','THE CROWN','BRIXTON BAKES','KICKS']
  const colours=[0xb51e25,0x20344b,0x13836e,0x742237,0x26529c,0xa43222]
  const html=n=>'#'+n.toString(16).padStart(6,'0')
@@ -102,7 +104,7 @@ export function buildWorld(scene){
  for(let k=-1;k<=1;k++){
  let u=k*2.48
  box(p,u,y,-.05,1.54,2,.18,cream)
- box(p,u,y,.05,1.34,1.8,.05,rand()<.13?0xf6bc79:0x344157)
+ box(p,u,y,.05,1.34,1.8,.05,rand()<.13?litFlat:0x344157)
  fragile(box(p,u,y+.46,.085,1.32,.85,.02,glass))
  box(p,u,y,.11,.065,1.82,.05,white)
  box(p,u,y,.11,1.4,.08,.05,white)
@@ -151,7 +153,8 @@ export function buildWorld(scene){
  for(let z of [-51,-35,-19,-5,9,20,35,51]){
  const x=s*6.6; cyl(root,x,2.9,z,.14,5.8,.14,metal);cyl(root,x,.55,z,.26,1.1,.26,black)
  box(root,x-s*.68,5.84,z,1.48,.1,.14,metal);box(root,x-s*1.48,5.76,z,.86,.16,.36,black)
- box(root,x-s*1.48,5.66,z,.78,.08,.32,white)
+ box(root,x-s*1.48,5.66,z,.78,.08,.32,new T.MeshBasicMaterial({color:0xfff5ce}))
+ fixture(scene,x-s*1.48,5.58,z,7.7)
  }
  for(let z of [-15,0,15]){
  let x=s*10.1;solid(x,z,2.6,2.6,1.12)

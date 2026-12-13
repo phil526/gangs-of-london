@@ -58,7 +58,9 @@ export function reflectiveFloor(shader,arcade){
    ${arcade?`
      outgoingLight*=mix(vec3(.69),stoneRGB*vec3(1.88,1.96,2.14),.86);
      float glass=exp(-.13*abs(districtPos.x-10.*sight.x/max(.12,sight.y)));
-     outgoingLight+=vec3(.16,.192,.23)*glass*lustre*groundAO;
+     vec3 glaze=localHour<.5?vec3(.16,.192,.23):localHour<1.5?vec3(.22,.087,.049):vec3(.016,.037,.086);
+     if(localHour>1.5)outgoingLight*=vec3(.38,.43,.54);
+     outgoingLight+=glaze*glass*lustre*groundAO;
      diffuseColor.a=clamp(.89-.22*lustre+.085*variation,.58,.97);
    `:`
      outgoingLight*=clamp(.21+stoneRGB*10.,vec3(.12),vec3(1.45));

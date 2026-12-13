@@ -150,13 +150,13 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        body.kick*=Math.exp(-after*12)
        root.position.set(body.x,body.y,body.z);root.rotation.set(0,body.heading,0)
        if(i)poseBot(char,l,r,f,body,t+after)
-       else posePlayer(a,body,left,right,f,0,t+after,outside)
+       else posePlayer(a,body,left,right,f,0,t+after,outside,stage.userData.shadowTime)
        if(i===victim&&elapsed>=decisiveMoment){
          // Play out the knockdown even when this point ended the match.
          reaction??=fall?{...fall}:fallStart({...a,motion:body.motion,duck:body.duck,running:body.run},{name:'back',x:0,z:-1})
          animateFall({char,phase:body.phase,fallPose:reaction,dead:baseRespawn-after},4,t+after)
        }
-       if(i||after&&i===victim)char.project(char,outside,i===victim&&after,l.upper)
+       if(i||after&&i===victim)char.project(char,outside,i===victim&&after,l.upper,stage.userData.shadowTime)
        return body
      })
      const star=bodies[mvp],target=bodies[victim]

@@ -1,12 +1,13 @@
 import {cable,condenser,scatter} from './dressing.js'
 import {scan,brick} from './materials.js'
+import {wearMap} from './surfaces.js'
 import {lanternCourts} from './quarters.js'
 import {fullLength,halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,orb,group,batch,blockers,paint,pi,sign} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
 import {pot} from './ceramics.js'
-import {at,fascia,gate,gold,ink,jade,lanterns,lit,nightLighting,panel,red,rod,roof,shops,streetFloor,streetPlate,windowPane} from './chinatown-art.js'
+import {at,fascia,gate,gold,ink,jade,lanterns,lit,laneLighting,panel,red,rod,roof,shops,streetFloor,streetPlate,windowPane,shopLighting} from './chinatown-art.js'
 
 const sides=[-1,1],cream=0xe2ccac,slate=0x213153,wood=0x82361b
 const bulb=lit(0xffdb89),lamp=lit(0xfff1c2),neon=lit(0xff3651),cyan=lit(0x67ede6)
@@ -19,12 +20,35 @@ function sky(stage){
  stage.add(moon,new T.HemisphereLight(0xc1d3f2,0xd59f95,1.48))
  const dome=new T.Mesh(new T.SphereGeometry(123,24,14),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,
+   uniforms:{festivalTime:stage.userData.timeOfDay,clouds:{value:wearMap()}},
    vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:`varying vec3 v;
+     uniform float festivalTime;
+     uniform sampler2D clouds;
      void main(){
-       vec3 dir=normalize(v);
-       vec3 c=mix(vec3(.132,.106,.139),vec3(.018,.043,.098),smoothstep(.01,.38,dir.y));
-       gl_FragColor=vec4(mix(c,vec3(.008,.019,.084),smoothstep(.3,1.,dir.y)),1.);
+       vec3 c;
+       if(festivalTime>1.5){
+         float h=normalize(v).y;
+         c=mix(vec3(.132,.106,.139),vec3(.018,.043,.098),smoothstep(.01,.38,h));
+         c=mix(c,vec3(.008,.019,.084),smoothstep(.3,1.,h));
+       }else{
+         // The low evening sun looks down Gerrard Street, under the clouds.
+         bool dusk=festivalTime>.5;
+         vec3 dir=normalize(v-cameraPosition);
+         vec3 sun=normalize(dusk?vec3(2.4,4.,-9.):vec3(-4.,10.,-6.));
+         float facing=max(0.,dot(dir,sun));
+         vec2 uv=dir.xz*vec2(.177,.28)/max(.11,dir.y+.08);
+         float vapour=.65*texture2D(clouds,uv).r+.24*texture2D(clouds,uv*2.3).r+.11*texture2D(clouds,uv*6.1).r;
+         float cover=smoothstep(.46,.71,vapour);
+         vec3 horizon=dusk?vec3(1.,.398,.185):vec3(.84,.889,.97);
+         vec3 zenith=dusk?vec3(.106,.107,.315):vec3(.115,.344,.654);
+         c=mix(horizon,zenith,smoothstep(.025,.92,dir.y));
+         vec3 cloud=dusk?mix(vec3(.47,.26,.375),vec3(1.,.56,.235),facing*facing):vec3(.91,.94,.97);
+         c=mix(c,cloud,cover*.74);
+         c+=(dusk?vec3(1.,.49,.106):vec3(1.,.888,.69))*
+            ((dusk?.63:.28)*pow(facing,8.)+.94*pow(facing,170.))*(1.-.59*cover);
+       }
+       gl_FragColor=vec4(c,1.);
        #include <colorspace_fragment>
      }`
  }))
@@ -405,8 +429,9 @@ export function chinatown(stage){
  lanternCourts(root,anchors)
  collectProps(stage,root)
  batch(root,true)
- nightLighting(root)
+ laneLighting(root,stage.userData.timeOfDay)
  stage.userData.afterBake=()=>{
+   shopLighting(stage)
    const sway=lanterns(stage,anchors)
    // Reflect static silhouettes, lettering and lamps in the damp paving.
    const reflection=group()

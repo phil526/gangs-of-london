@@ -44,7 +44,7 @@ function items(state){
  if(state==='home')return ['play','controls','settings','armoury','sound','screen'].map($)
  if(state==='network')return [document.querySelector('.stop[aria-pressed=true]')]
  if(state==='teams')return [...document.querySelectorAll('.team')]
- const list=[...$('dialog').querySelectorAll('input,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
+ const list=[...$('dialog').querySelectorAll('input,select,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
  if(!list.length&&$('close'))list.push($('close'))
  if(state==='over')return [$('again'),...list.filter(b=>b!==$('again'))]
  return list
@@ -55,8 +55,10 @@ function guide(state){
  if(help.hidden)return
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
- if(state==='network'&&!$('roles').hidden)hints.push(['X','Change role'])
- if(state==='network'&&!$('stationLighting').hidden)hints.push(['X','Lighting'])
+ if(state==='network'){
+   if(!$('roles').hidden)hints.push(['X','Role'])
+   hints.push([$('roles').hidden?'X':'Y','Time of day'])
+ }
  help.innerHTML='<span>Xbox</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+key+'</b>'+label).join('')
 }
 function menu(state,dir,hit,actions){
@@ -82,9 +84,10 @@ function menu(state,dir,hit,actions){
    for(const [i,id] of [[4,'fewerRounds'],[5,'moreRounds'],[6,'lowerTarget'],[7,'higherTarget'],[3,'scoring']]){
      if(hit(i))$(id).click()
    }
-   if(hit(2)&&!$('roles').hidden)$('roles').querySelector('[aria-pressed=false]').click()
-   if(hit(2)&&!$('stationLighting').hidden){
-     const modes=[...$('stationLighting').querySelectorAll('[data-mode]')]
+   const stash=!$('roles').hidden
+   if(hit(2)&&stash)$('roles').querySelector('[aria-pressed=false]').click()
+   if(hit(stash?3:2)&&!$('timeOfDay').hidden){
+     const modes=[...$('timeOfDay').querySelectorAll('[data-mode]')]
      const active=modes.findIndex(el=>el.getAttribute('aria-pressed')==='true')
      modes[(active+1)%modes.length].click()
    }
@@ -97,6 +100,12 @@ function menu(state,dir,hit,actions){
  }
  if(!focused)return
  const n=list.indexOf(focused)
+ if(focused.tagName==='SELECT'&&(hit(0)||dir==='ArrowLeft'||dir==='ArrowRight')){
+   const count=focused.options.length
+   focused.selectedIndex=(focused.selectedIndex+count+(dir==='ArrowLeft'?-1:1))%count
+   focused.dispatchEvent(new Event('change'))
+   return
+ }
  if(dir){
    const step=dir==='ArrowUp'||dir==='ArrowLeft'?-1:1
    const horizontal=dir==='ArrowLeft'||dir==='ArrowRight'

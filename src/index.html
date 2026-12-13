@@ -156,7 +156,8 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #scene{filter:saturate(.82) brightness(.94) contrast(1.08)}
 #scene[data-venue="chinatown"]{filter:saturate(.93) brightness(.96) contrast(1.07)}
 #scene[data-venue="tube"]{filter:saturate(.85) brightness(1.04) contrast(1.02)}
-#scene[data-venue="tube"][data-station-lighting="evening"]{filter:saturate(.69) brightness(.93) contrast(1.07)}
+#scene[data-venue="tube"][data-time-of-day="evening"]{filter:saturate(.69) brightness(.93) contrast(1.07)}
+#scene[data-venue="tube"][data-time-of-day="night"]{filter:none}
 #hud:before{pointer-events:none;content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 47%,transparent 35%,#0d08061c 66%,#0905079e 104%)}
 #hud #injury{display:block;filter:blur(2px);pointer-events:none}
 #hud #pulse{display:block;width:100%;height:auto;border-radius:4px;margin-top:.38em}
@@ -429,25 +430,48 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #view img,#view:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #view:after{content:"";background:linear-gradient(transparent 32%,#101f36 100%)}
 #district{position:absolute;bottom:0;left:7%;z-index:1;font-size:10.1cqw;letter-spacing:.01em;transform:none}
-#eveningPreview{position:absolute;inset:0;background-size:cover;background-position:center;clip-path:polygon(56% 0,100% 0,100% 100%,44% 100%)}
-.stationSettings{border-top:1px solid #fff2;padding-top:12px;font-size:14px}
-.stationSettings>div:first-child{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:10px}
-.stationSettings small{color:#adc1db;font-size:12px}
-#stationLighting{display:flex;gap:4px;font-size:16px}
-#stationLighting button{flex:1;min-width:0;gap:.32em;font:1em D;text-transform:uppercase;letter-spacing:.035em;border:1px solid #ffffff42;background:#203553;min-height:38px}
-#stationLighting svg{width:1em;height:1em}
-#stationLighting button[aria-pressed=true]{background:var(--y);border-color:var(--y);color:#08172c}
-#stationLighting button:focus-visible{outline-offset:1px}
-.ticket #stationLighting{font-size:clamp(12px,4.22cqw,18px)}
-.ticket #stationLighting button{min-height:clamp(33px,10cqw,43px)}
-@container (max-width:295px){.ticket #stationLighting svg{display:none}}
-@media(max-width:420px){.ticket #stationLighting{font-size:12px}.ticket #stationLighting svg{display:none}.stationSettings #stationLighting{font-size:14px}}
-@media(max-height:750px){#dialog:has(.stationSettings) .row{padding:7px 0}#dialog:has(.stationSettings) .back{margin-top:14px}}
+#eveningPreview,#nightPreview{position:absolute;inset:0;background-size:cover;background-position:center}
+#eveningPreview{clip-path:polygon(38% 0,100% 0,100% 100%,28% 100%)}
+#nightPreview{clip-path:polygon(72% 0,100% 0,100% 100%,62% 100%)}
+.timeSettings{border-top:1px solid #fff2;padding-top:10px;font-size:14px}
+.timeSettings>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px}
+#timeMap{cursor:pointer;min-width:0;max-width:64%;color:white;font:16px D;letter-spacing:.04em;padding:6px 9px;border:1px solid #ffffff42;background:#203553}
+.timeSettings small{display:block;text-align:center;color:#adc1db;font-size:12px;margin-top:8px}
+#timeOfDay{display:flex;gap:4px;font-size:16px}
+#timeOfDay button{flex:1;min-width:0;gap:.28em;font:1em/1 D;text-transform:uppercase;letter-spacing:.025em;border:1px solid #ffffff42;background:#203553;min-height:40px}
+#timeOfDay svg{width:1.08em;height:1.08em}
+#timeOfDay button[aria-pressed=true]{background:var(--y);border-color:var(--y);color:#08172c}
+#timeOfDay button:focus-visible{outline-offset:1px}
+.ticket #timeOfDay{font-size:clamp(11px,3.9cqw,17px)}
+.ticket #timeOfDay button{min-height:clamp(38px,10cqw,43px)}
+@container (max-width:310px){.ticket #timeOfDay button{flex-direction:column;gap:3px}}
+@media(max-width:460px){
+ .timeSettings #timeOfDay button{flex-direction:column;gap:3px;font-size:14px;min-height:44px}
+ .timeSettings small{font-size:11px}
+ #timeMap{font-size:14px}
+}
+@media(max-height:800px){#dialog:has(.timeSettings) .row{padding:7px 0}#dialog:has(.timeSettings) .back{margin-top:14px}}
+#dialog:has(.timeSettings){touch-action:pan-y}
+@media(max-height:650px) and (orientation:portrait){
+ #dialog:has(.timeSettings){padding:15px}
+ #dialog:has(.timeSettings) h2{margin-bottom:14px}
+ #dialog:has(.timeSettings) .row{padding:3px 0}
+}
+@media(max-height:680px) and (min-width:560px) and (orientation:landscape){
+ #dialog:has(.timeSettings){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(95vw,880px);column-gap:3vw;padding:clamp(12px,3dvh,22px)}
+ #dialog:has(.timeSettings) h2{grid-column:span 2;font-size:clamp(25px,7dvh,42px);margin-bottom:3dvh}
+ #dialog:has(.timeSettings) .row{font-size:clamp(12px,1.65vw,14px);padding:clamp(2px,1.4dvh,9px) 0}
+ #dialog:has(.timeSettings) .back{margin-top:2dvh}
+ .timeSettings{padding-top:5px}
+ .timeSettings #timeOfDay button{flex-direction:column;gap:3px;font-size:14px}
+ .timeSettings small{font-size:11px}
+ #timeMap{font-size:14px}
+}
 .ticket{padding:3.5% 7% 6%;display:flex;flex-direction:column;gap:2.85cqw}
 .modeLine,#scoreType{display:flex;align-items:center;justify-content:space-between}
 .modeLine{font-size:clamp(10px,3.5cqw,15px);color:#bfd1ea;letter-spacing:.05em}
 #mode{font-size:inherit;letter-spacing:.085em;margin:0}
-#detail{font-size:clamp(12px,4cqw,18px);line-height:1.32;margin:0}
+#detail{font-size:clamp(12px,3.56cqw,16px);line-height:1.32;margin:0}
 #roles{gap:6px}
 #roles button{flex:1;font:clamp(15px,5cqw,21px) D;padding:.26em;border:1px solid #ffffff6b}
 #roles [aria-pressed=true]{background:#fff;color:#11253e}
@@ -477,6 +501,11 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 @media(min-width:721px) and (min-height:561px){
  .venues{min-height:min(42vw,77dvh,540px)}
  .gamepad .transit .venues{min-height:min(42vw,69dvh,540px)}
+ .gamepad .ticket{gap:2.3cqw}
+ #view{min-height:min(13vw,20dvh,186px)}
+}
+@media(max-height:740px) and (orientation:landscape){
+ #detail{display:none}
 }
 @media(max-height:560px) and (orientation:landscape){
  #dialog.transit{width:min(98vw,204dvh);max-height:98dvh}
@@ -484,7 +513,6 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  .transit h2{font-size:2.4em}
  .venues{min-height:80dvh}
  .journey{grid-template-columns:2fr 1fr}
- #detail{display:none}
  #view{min-height:23dvh}
  #district{font-size:9.5cqw}
  .ticket{gap:2.6cqw;padding:4% 6% 5%}
@@ -505,7 +533,9 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  .destination{display:grid;grid-template-columns:37% 63%}
  #view{min-height:0}
  #district{font-size:6.3cqw;bottom:8%;max-width:90%}
- .ticket{padding:5% 5%;gap:2.2cqw}
+ .ticket{padding:4%;gap:2cqw}
+ .ticket #timeOfDay{font-size:clamp(11px,3.35cqw,16px);gap:3px}
+ .ticket #timeOfDay button{flex-direction:column;gap:3px;min-height:clamp(38px,11cqw,52px)}
  #detail{font-size:clamp(12px,3.7cqw,17px)}
  .terms{font-size:clamp(10px,3cqw,15px)}
  .modeLine,.matchRules{font-size:clamp(10px,2.8cqw,14px)}
@@ -516,7 +546,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  #depart{font-size:clamp(17px,5.5cqw,28px)}
  #roles button{font-size:clamp(15px,4.5cqw,21px)}
 }
-@media(max-height:620px) and (orientation:portrait){#detail{display:none}}
+@media(max-height:750px) and (orientation:portrait){#detail{display:none}}
 /* Xbox controller focus and prompts */
 #audioUnlock{position:fixed;top:1%;right:1%;z-index:21;padding:6px 11px;border-radius:4px;pointer-events:none;background:#06142aeb;color:#ffda4e;font:13px B}
 #inputType{border:1px solid #ffc62999;color:var(--y);height:38px;margin:0 0 12px}
@@ -540,7 +570,18 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  .gamepad #dialog{max-height:calc(98dvh - 35px);margin-bottom:28px}
  .gamepad .transit .venues{min-height:69dvh}
 }
-@media(orientation:portrait){.gamepad .transit .venues{min-height:200px}}
+@media(orientation:portrait){.gamepad .transit .venues{min-height:200px;height:min(82vw,40dvh)}}
+@media(max-height:570px) and (orientation:portrait){.gamepad .transit .venues{height:39dvh}}
+@media(max-height:500px) and (orientation:landscape){
+ .gamepad .transit #view{min-height:18dvh}
+ .gamepad .transit .ticket{gap:1.7cqw;padding:2% 6% 3%}
+ .gamepad .transit header{padding-block:.4em}
+}
+@media(max-height:360px) and (orientation:landscape){
+ .transit .ticket #timeOfDay button{min-height:35px}
+ .gamepad .transit .ticket{gap:1.3cqw}
+ .gamepad .transit #view{min-height:15dvh}
+}
 /* Broadcast overlay. Name plates follow the projected feet of the cast. */
 #finale{--unit:min(1vh, .68vw);letter-spacing:.1em;font:clamp(11px,calc(1.68 * var(--unit)),23px) B;overflow:hidden;background:radial-gradient(ellipse 82% 85% at 50% 44%,transparent 44%,#0106148a),linear-gradient(0deg,#040b18 0%,transparent 21%);text-shadow:0 .16em .6em #070c17}
 #finale.film{background:linear-gradient(180deg,#030916 0 4.6%,#03091696 4.7%,transparent 28% 61%,#030916c4 95%,#030916 95.1%),radial-gradient(ellipse 74% 80% at 50% 45%,transparent 26%,#03081694)}
@@ -623,7 +664,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BUSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.28.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.29.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>

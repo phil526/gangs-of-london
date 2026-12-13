@@ -209,7 +209,7 @@ export function stationArt(){
 
 // The ceiling strips are regularly spaced. Sample the closest fixture and
 // its reflection in the floor instead of rendering dozens of dynamic lights.
-export function stationLighting(root,walls,lights,load,dim){
+export function stationLighting(root,walls,lights,load,timeOfDay,trainZ){
  const shade=contacts(walls)
  for(const o of root.children){
    if(!o.isMesh||!o.material.vertexColors)continue
@@ -223,7 +223,8 @@ export function stationLighting(root,walls,lights,load,dim){
      }
      shader.uniforms.contact={value:shade}
      shader.uniforms.tubes={value:load}
-     shader.uniforms.evening=dim
+     shader.uniforms.stationTime=timeOfDay
+     shader.uniforms.trainZ=trainZ
      shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
      shader.uniforms.impactGlow={value:lights.impact}
@@ -232,7 +233,7 @@ export function stationLighting(root,walls,lights,load,dim){
        varying vec3 room;
        uniform vec4 burst,impactGlow;
        uniform vec3 tubes;
-       uniform bool evening;
+       uniform float stationTime,trainZ;
        float circuit(vec2 fixture){
          if(abs(fixture.x)<.01){
            if(abs(abs(fixture.y)-33.)<.01)return tubes.x;
@@ -241,7 +242,18 @@ export function stationLighting(root,walls,lights,load,dim){
          if(abs(fixture.x+6.)<.01&&abs(fixture.y-3.)<.01)return tubes.z;
          return 1.;
        }
+       // The five carriages are 13 m apart. Keep cabin spill and reflections
+       // aligned with the moving stock, including the two smaller door panes.
+       float carriageLight(float z){
+         float car=abs(z-trainZ);
+         float x=abs(mod(car+6.5,13.)-6.5);
+         float gap=min(abs(x-1.14)-.94,abs(x-5.57)-.52);
+         gap=min(gap,abs(abs(x-3.66)-.556)-.31);
+         return (1.-smoothstep(-.2,.38,gap))*(1.-smoothstep(32.,32.5,car));
+       }
      `+shader.fragmentShader.replace('#include <map_fragment>',`
+       bool evening=stationTime==1.;
+       bool night=stationTime==2.;
        float z=abs(room.z);
        float base=.375*(clamp(z-11.,0.,6.)+clamp(z-19.,0.,6.));
        float h=room.y-base;
@@ -266,7 +278,7 @@ export function stationLighting(root,walls,lights,load,dim){
        float entrance=exp(-.54*min(abs(z-11.),abs(z-25.)));
        float landing=exp(-1.35*abs(z-18.));
        // Evening restores the shorter light throw and the darker stair
-       // reveals from the original station. Both rigs support local flicker.
+       // reveals from the original station. All rigs support local flicker.
        float pool=evening
          ?(stairs?.115+.235*well*power+.26*entrance+.094*landing:.124+1.17*well*power)
          :(stairs?.38+.66*well*power+.39*entrance+.14*landing:.36+1.12*well*power);
@@ -278,10 +290,27 @@ export function stationLighting(root,walls,lights,load,dim){
        float halo=exp(-1.8*length(vec3(strip,edge,gap)));
        vec3 tint=mix(vec3(.61,.86,1.08),vec3(1.13,.97,.78),.5+.47*sin(room.z*.268+room.x*.44));
        vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*2.26*power+(evening?.019:.12));
+       if(night){
+         // Cool fluorescent pools and a dim blue bounce between fittings.
+         ambient=vec3(.073,.138,.255)+vec3(.39,.82,1.29)*power*
+           (well*well*(stairs?.74:1.27)+halo*2.83);
+         if(!stairs&&z<11.&&room.x<-10.){
+           float wash=exp(-.61*abs(room.x+15.38)-.65*abs(h-1.6));
+           ambient+=vec3(2.35,1.24,.49)*wash*carriageLight(room.z);
+         }
+       }
        if(stairs){
          // Indirect light on the lower curved tiles, shadow at each arch.
          float rib=min(min(abs(z-17.),abs(z-19.)),min(abs(z-11.),abs(z-25.)));
-         if(evening){
+         if(night){
+           ambient*=.56+.44*smoothstep(0.,.57,rib);
+           // Low guide lights run up both sides of each flight.
+           float dz=mod(z-(z<17.?11.:z<19.?17.:19.)-.31+.4,.8)-.4;
+           vec3 guide=vec3(abs(lane)-2.9,h-.17,dz);
+           ambient+=vec3(.91,1.38,1.77)*exp(-5.4*length(guide));
+           ambient+=vec3(.17,.26,.4)*exp(-1.8*abs(h-.11));
+           ambient+=vec3(.63,.29,.1)*entrance+vec3(.14,.36,.52)*landing;
+         }else if(evening){
            ambient*=.4+.6*smoothstep(0.,.66,rib);
            ambient*=.7+.3*smoothstep(.2,2.9,h);
          }else{
@@ -291,7 +320,11 @@ export function stationLighting(root,walls,lights,load,dim){
        }
        float wallLamp=exp(-1.13*min(abs(z-25.),abs(z-11.))-.62*abs(h-3.14));
        float corridor=1.-smoothstep(1.2,2.2,abs(abs(lane)-5.));
-       ambient+=vec3(1.,.91,.75)*wallLamp*corridor;
+       ambient+=(night?vec3(3.78,1.43,.36):vec3(1.,.91,.75))*wallLamp*corridor;
+       if(night&&z<6.){
+         float led=exp(-1.26*max(0.,abs(room.x)-2.)-1.22*abs(z-.7)-.91*abs(h-4.2));
+         ambient+=vec3(2.06,.79,.12)*led;
+       }
        float kiosk=exp(-.57*pow(abs(abs(room.x)-11.8),2.)-.9*abs(h-3.36));
        if(z>26.&&z<39.)ambient+=vec3(.02,1.07,1.)*kiosk;
        float counter=exp(-.55*abs(abs(room.x)-7.)-.75*abs(z-44.)-.48*abs(h-2.45));
@@ -322,7 +355,7 @@ export function stationLighting(root,walls,lights,load,dim){
            vec3 end=normalize(vec3(-lane,3.2-h,sign(room.z)*((z<18.?11.:25.)-z)));
            polish+=pow(max(dot(reflected,end),0.),26.)*.34;
          }
-         diffuseColor.rgb+=vec3(.89,.99,1.)*polish*(.41+grime*1.1);
+         diffuseColor.rgb+=(night?vec3(.45,.86,1.33):vec3(.89,.99,1.))*polish*(.41+grime*1.1);
          diffuseColor.rgb*=.38+.62*smoothstep(.08,.86+grime*.37,h);
        `:''}
        ${type==='stone'?`
@@ -334,13 +367,34 @@ export function stationLighting(root,walls,lights,load,dim){
          float scuff=smoothstep(.17,.7,grime+.12*pitting.y);
          diffuseColor.rgb*=.83+.17*smoothstep(.0,.013,joint);
          vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.11,.32)*(grime+speckle*2.)+pitting*.49;
-         if(evening)diffuseColor.rgb*=.96;
+         if(night)diffuseColor.rgb+=vec3(.007,.013,.024)*ao;
+         else if(evening)diffuseColor.rgb*=.96;
          else diffuseColor.rgb+=vec3(.037,.045,.056)*ao*(stairs?1.25:1.);
          vec2 delta=mod(refl+vec2(3.,0.),6.)-3.;
          vec2 off=abs(delta);
          float streak=exp(-max(0.,off.x-1.56)*2.24-off.y*off.y*2.1);
          streak*=circuit(refl-delta)*(1.-smoothstep(6.,24.,length(refl-room.xz)));
-         diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.42-V.y*.31)*ao*(scuff+.12)*(stairs?.04:1.);
+         diffuseColor.rgb+=(night?vec3(.31,.8,1.37):vec3(.52,.64,.7))*streak*(.42-V.y*.31)*ao*(scuff+.12)*(stairs?.04:1.);
+         if(night&&!stairs){
+           // Project the LEDs, platform windows and arch lights onto the
+           // polished floor, breaking each streak over pits and worn patches.
+           vec2 slope=V.xz/max(.10,V.y);
+           vec2 floorP=room.xz+.46*pitting+vec2(.04,.19)*(grime-.5);
+           vec2 arch=floorP-3.48*slope;
+           float end=abs(abs(arch.y)-(z<11.?10.68:25.32));
+           float bounce=exp(-1.96*end-2.9*max(0.,abs(abs(arch.x)-5.)-1.14));
+           if(z<11.){
+             vec2 board=floorP-4.21*slope;
+             bounce+=.74*exp(-2.1*abs(board.y-sign(room.z)*.695)-3.*max(0.,abs(board.x)-2.07));
+             if(V.x>.09){
+               float depth=(floorP.x+15.38)/V.x;
+               float glassZ=floorP.y-depth*V.z;
+               float cabin=exp(-2.44*abs(depth*V.y-1.83))*carriageLight(glassZ);
+               bounce+=1.18*cabin*(1.-smoothstep(10.3,11.,abs(glassZ)));
+             }
+           }
+           diffuseColor.rgb+=vec3(.36,.156,.032)*bounce*ao*(scuff+.18);
+         }
          if(z>26.)diffuseColor.rgb+=vec3(.003,.069,.059)*exp(-.52*abs(abs(refl.x)-11.))*ao;
        `:''}
        // Inlaid diamond band on the sloping walls.

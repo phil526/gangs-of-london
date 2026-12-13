@@ -1,3 +1,4 @@
+import {fixture} from './streetlights.js'
 import {doubleDecker} from './vehicles.js'
 // A compressed SW1 plaza. The south approach looks past the column to the gallery.
 import * as T from 'three'
@@ -132,12 +133,15 @@ function waterworks(stage){
  geo.setAttribute('position',pos)
  const mat=new T.PointsMaterial({color:0xf0ffff,size:.085,opacity:.74,transparent:true,depthWrite:false})
  const clock={value:0}
- const water=new T.ShaderMaterial({uniforms:{clock},vertexShader:'varying vec2 p; void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec2 p;uniform float clock;
+ const water=new T.ShaderMaterial({uniforms:{clock,phase:stage.userData.timeOfDay},vertexShader:'varying vec2 p; void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:`varying vec2 p;uniform float clock,phase;
  void main(){
    float r=length(p);
    float v=sin(22.*r-4.*clock+sin(p.x*13.+clock)*1.6+cos(p.y*8.))*.5+.5;
    vec3 sea=mix(vec3(.028,.23,.234),vec3(.16,.46,.45),v*.53+.4*sin(p.x+p.y+clock*.6));
+   if(phase>1.5){
+     sea=sea*vec3(.14,.67,.95)+vec3(.01,.43,.54)*exp(-abs(r-3.45+.06*v)*3.5);
+   }else if(phase>.5)sea=mix(sea,vec3(.75,.32,.13),.36*v);
    gl_FragColor=vec4(sea+vec3(.66,.81,.84)*pow(v,18.)*.52,1.);
    #include <colorspace_fragment>
  }`})
@@ -182,6 +186,7 @@ function frontage(root,x,z,angle,i){
  }
 }
 function lamp(root,x,z){
+ fixture(root.parent,x,4.28,z,7.1,'#ffb754',1.23)
  const p=at(root,x,z)
  wall(x,z,.39,.39,4.55)
  for(const [y,d,h] of [[.53,.36,1.06],[1.09,.45,.14],[2.35,.14,2.8],[3.66,.24,.26],[3.91,.6,.12],[4.65,.73,.14],[4.86,.17,.37]])cyl(p,0,y,0,d,h,d,iron)
@@ -198,6 +203,7 @@ export function square(stage){
  gallery(root);monument(root)
  for(const s of both){
    fountain(root,s*9,-6,mist)
+   fixture(stage,s*9,0,-6,7.1,'#28d8ff',0)
    for(let i=0;i<8;i++)frontage(root,s*24.7,i*14-49,-s*pi/2,i+(s>0?1:3))
    box(root,s*16.5,.013,0,.27,.042,112,cream)
    for(const w of [16.88,17.08,23.66])box(root,s*w,.001,0,.085,.018,111,0xebb63e)

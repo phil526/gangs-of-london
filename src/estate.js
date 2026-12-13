@@ -1,3 +1,4 @@
+import {fixture} from './streetlights.js'
 import {cable,courtWindows,downpipe,scatter} from './dressing.js'
 import {flowerBox,leafCutouts,urbanGarden} from './streetscape.js'
 import {daylight} from './sky.js'
@@ -211,11 +212,18 @@ export function estate(stage){
      sign(p,x,9.92,22.1,7.82,1.61,name+'  •  '+(side<0?'01':'02'),css)
      sign(p,x,6.02,9.93,7.82,1.29,name+' COURT   ↓',css,'white',pi)
      box(p,side*16.5,7.91,16,7.21,.36,12.1,sand)
-     for(let z=11;z<22;z+=3)box(p,side*16.5,7.66,z,3.56,.08,.21,lamp)
+     for(let z=11;z<22;z+=3){
+       box(p,side*16.5,7.66,z,3.56,.08,.21,lamp)
+       fixture(stage,side*16.5,7.53,s*z,4.8,'#a3daff',.66)
+     }
      sign(p,side*16.5,5.17,22.06,6.98,1,'↑   THE CONCOURSE',css)
      box(p,side*16.5,5.17,21.95,7,1,.19,colour)
    }
    box(p,0,8.57,16,9.1,.41,4,cream)
+   for(const side of sides){
+     box(p,side*2.43,8.32,15.5,2.29,.09,.32,lamp)
+     fixture(stage,side*2.43,8.23,15.5*s,6.7,'#ffe5a3',.75)
+   }
    box(p,0,7.83,17.6,9.1,1.18,.49,ink)
    sign(p,0,7.84,17.86,8.94,1.08,'G R A H A M E    R I S E','#173747','#ffda85')
    sign(p,0,7.84,17.34,8.94,1.08,name+' COURT   ↓',css,'white',pi)
@@ -261,6 +269,7 @@ export function estate(stage){
        cyl(p,x,2.93,z,.145,5.86,.145,ink)
        box(p,x-side*.56,5.79,z,1.35,.12,.14,ink)
        box(p,x-side*1.05,5.68,z,.82,.14,.45,lamp)
+       fixture(stage,x-side*1.05,5.55,z*s,8.4)
        for(let i=0;i<8;i++)box(p,side*21.9,.02,z-4+i,.08,.024,.6,cream)
      }
      const x=side*10,z=38
