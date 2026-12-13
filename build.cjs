@@ -3,9 +3,11 @@ const file=f=>fs.readFileSync(f), b64=f=>file(f).toString('base64')
 const font=(name,w)=>b64('node_modules/@fontsource/'+name+'/files/'+name+'-latin-'+w+'-normal.woff2')
 const js=esbuild.buildSync({entryPoints:['src/main.js'],bundle:true,minify:true,write:false}).outputFiles[0].text
 let page=file('src/index.html').toString().replace('@han',b64('fonts/han.woff')).replace('@poster',b64('generated_images/'+'exec-cd39fab3-4688-4b4f-b813-1cb1824ab32f.png')).replace('@oldboys',b64('generated_images/exec-892b857e-a5b0-4fcd-9526-0e1c9e9374c3.png')).replace('@crews',b64('generated_images/exec-3295a77f-9455-40cf-a92d-88bf2836a856.png')).replace('@triads',b64('generated_images/exec-845681be-311d-45f9-abce-04f2633125d4.png')).replace('@display',font('barlow-condensed',900)).replace('@body',font('barlow',700))
+const surfaces=fs.readdirSync('materials').filter(f=>f.endsWith('.webp')).sort()
+page=page.replace('@surfaces',()=>surfaces.map(f=>'<img alt="" id="tex-'+f.slice(0,-5)+'" src="data:image/webp;base64,'+b64('materials/'+f)+'">').join(''))
 const samples=Object.fromEntries(fs.readdirSync('audio').filter(f=>f.endsWith('.mp3')).map(f=>[f.slice(0,-4),b64('audio/'+f)]))
 page=page.replace('@audioBank',()=>JSON.stringify(samples))
-const licenses=file('fonts/LICENSE').toString()+'\n'+['three','@fontsource/barlow','@fontsource/barlow-condensed'].map(mod=>mod+'\n'+file('node_modules/'+mod+'/LICENSE')).join('\n')
+const licenses=file('materials/README.md').toString()+'\n'+file('fonts/LICENSE').toString()+'\n'+['three','@fontsource/barlow','@fontsource/barlow-condensed'].map(mod=>mod+'\n'+file('node_modules/'+mod+'/LICENSE')).join('\n')
 fs.writeFileSync('index.html',page.replace('</body>',()=>'<template id="licenses">'+licenses.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</template></body>').replace('/*game*/',()=>js))
 
 const studio=esbuild.buildSync({entryPoints:['src/studio.js'],bundle:true,minify:true,write:false}).outputFiles[0].text

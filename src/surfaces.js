@@ -39,7 +39,7 @@ export function wearMap(){
 // and animated characters are shaded independently.
 export function contacts(walls){
  const canvas=document.createElement('canvas'),scale=16
- canvas.width=32*scale;canvas.height=fullLength*scale
+ canvas.width=52*scale;canvas.height=fullLength*scale
  const c=canvas.getContext('2d')
  c.fillStyle='white';c.fillRect(0,0,canvas.width,canvas.height)
  c.translate(canvas.width/2,canvas.height/2)
@@ -51,7 +51,7 @@ export function contacts(walls){
  return t
 }
 
-export const contactUV='vec2(32.,'+fullLength+'.)'
+export const contactUV='vec2(52.,'+fullLength+'.)'
 export const finishGLSL=`
  uniform sampler2D wear,contact;
  vec3 finishMaterial(vec3 base,vec3 pos,vec3 N,vec3 V,float height,float ao){
@@ -59,7 +59,11 @@ export const finishGLSL=`
    vec3 coat=texture2D(wear,face*.357).rgb;
    float marks=coat.r*.61+coat.b*.39;
    float damp=(1.-smoothstep(.02,.98,height))*(1.-abs(N.y));
-   float stain=smoothstep(.49,.84,marks)*(.12+damp*.49);
+   float stain=smoothstep(.48,.84,marks)*(.17+damp*.57);
+   vec3 erosion=texture2D(wear,face*.098).rgb;
+   float runnel=smoothstep(.48,.82,erosion.b*.76+coat.b*.24);
+   base*=.84+.29*erosion.r-runnel*(.16+damp*.14);
+   base*=1.-.31*damp*(.42+marks);
    base*=vec3(.802+.275*coat.r+.12*coat.g-stain);
    base*=mix(.61+.39*ao,1.,smoothstep(.0,1.25,height));
    // Grazing highlights catch on the sides of projecting trim. A narrower
@@ -70,6 +74,6 @@ export const finishGLSL=`
    float broad=pow(max(0.,R.y),6.);
    float trim=pow(max(0.,dot(R,vec3(.36,.8,-.48))),43.);
    vec3 sheen=mix(vec3(.57,.74,1.),vec3(1.,.73,.36),warm);
-   return base+sheen*(.36+.92*coat.r)*(.041*edge+(.024+.14*warm)*broad+(.086+.32*warm)*trim)*ao;
+   return base+sheen*(.36+.92*coat.r)*(.018*edge+(.018+.083*warm)*broad+(.068+.28*warm)*trim)*ao;
  }
 `

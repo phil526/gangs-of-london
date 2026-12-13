@@ -257,28 +257,43 @@ export function arcadeDetails(scene,root){
  }})
 }
 let spray
-export function tree(p,x,z){
- if(!spray)spray=paint(256,256,c=>{
-   for(let i=0;i<385;i++){
-     const a=i*2.4,r=114*Math.sqrt(Math.random()),g=Math.floor(135+120*Math.random())
-     c.save();c.translate(128+Math.cos(a)*r,128+Math.sin(a)*r*.92)
-     c.rotate(Math.random()*pi)
-     c.fillStyle='rgb('+g+','+g+','+g+')'
-     c.beginPath();c.moveTo(0,-10);c.quadraticCurveTo(14,3,0,13);c.quadraticCurveTo(-14,1,0,-10);c.fill();c.restore()
+export function tree(p,x,z,height=1){
+ if(!spray)spray=paint(384,384,c=>{
+   // Leaflets branch from a central vein, with daylight between the tips.
+   for(let j=0;j<13;j++){
+     const angle=2.4*j
+     c.save();c.translate(192,192);c.rotate(angle)
+     const reach=108+Math.random()*69
+     c.strokeStyle='#534a36';c.lineWidth=2.4
+     c.beginPath();c.moveTo(0,0);c.lineTo(0,reach);c.stroke()
+     for(let i=0;i<42;i++){
+       const h=Math.random()
+       c.save();c.translate((Math.random()-.5)*(1-h*.72)*108,reach*h)
+       c.rotate(Math.random()*2.9-1.45)
+       const g=Math.floor(114+79*h+62*Math.random())
+       c.fillStyle='rgb('+g+','+g+','+Math.round(g*.88)+')'
+       c.beginPath();c.ellipse(0,6,5+Math.random()*4,9+Math.random()*9,.2,0,pi*2);c.fill()
+       c.restore()
+     }
+     c.restore()
    }
  })
  const local=group();p.add(local);local.position.set(x,0,z)
- for(let i=0;i<9;i++){
-   const b=group();b.rotation.y=i*2.4;local.add(b)
-   cyl(b,.659,3.244+(i%3)*.221,0,.176,2.098,.16,0x564231).rotation.z=-.757
-   cyl(b,1.309,4.126+(i%3)*.221,0,.083,1.169,.08,0x4a3427).rotation.z=.112
- }
- for(let i=0;i<89;i++){
-   let a=i*2.4,h=Math.sin(i*.73),r=2.026*Math.sqrt(1-h*h)*(.69+.35*Math.random())
-   const mat=new T.MeshLambertMaterial({color:[0x77902d,0x446625,0x789536,0x33561f,0xa0a548][i%5],map:spray})
-   const q=new T.Mesh(new T.PlaneGeometry(2.04,1.84),mat)
-   q.position.set(r*Math.sin(a),4.884+h*1.491,r*Math.cos(a))
-   q.rotation.set(-.48*h,a,.74*i,'YXZ');local.add(q)
+ const scale=1.04+.19*Math.sin(x*2.34-z)
+ local.scale.set(scale,height,scale)
+ for(let i=0;i<11;i++){
+   const b=group();b.rotation.y=i*2.4+x;local.add(b)
+   const h=3.41+i%4*.304
+   cyl(b,.659,h,0,.176,2.098,.16,0x564231).rotation.z=-.757
+   cyl(b,1.53,h+1.13,0,.085,1.127,.085,0x4a3427).rotation.z=-.58
+   const spread=1.12+1.19*Math.random()
+   for(let j=0;j<7;j++){
+     const a=j*2.4,t=Math.sin(j*.79),r=1.175*Math.sqrt(1-t*t)
+     const mat=new T.MeshLambertMaterial({color:[0xaabb53,0x62793b,0x91b344,0x517633,0xabb557][(i+j)%5],map:spray})
+     const q=new T.Mesh(new T.PlaneGeometry(2.17,2.04),mat)
+     q.position.set(spread+r*Math.sin(a),h+1.647+t*1.32+.26*Math.sin(2.7*i),r*Math.cos(a))
+     q.rotation.set(-.74*t,a,.74*i,'YXZ');b.add(q)
+   }
  }
 }
 export function foliage(root){

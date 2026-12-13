@@ -1,3 +1,7 @@
+import {cable,courtWindows,downpipe,scatter} from './dressing.js'
+import {flowerBox,leafCutouts,urbanGarden} from './streetscape.js'
+import {daylight} from './sky.js'
+import {masonry,brick as redBrick,flags,slab} from './materials.js'
 // Grahame Rise. Each approach has two covered stairwells and open central steps.
 // Shared landings keep paths, falling debris and the camera on the same surface.
 import * as T from 'three'
@@ -26,21 +30,6 @@ export function estateLimit(z,y,dz,dy){
 }
 const ink=0x22323e,teal=0x147476,cream=0xffedc7,sand=0xc5baa6,yellow=0xf9b42b,red=0xb53f28
 const lamp=new T.MeshBasicMaterial({color:0xffe9ae})
-function surface(base,w,h,brick=false){
- const map=paint(512,512,c=>{
-   c.fillStyle=base;c.fillRect(0,0,512,512)
-   const a=brick?64:128,b=brick?16:64
-   for(let y=0;y<512;y+=b)for(let x=-a;x<512;x+=a){
-     let left=x+(brick&&y/b%2?a/2:0)
-     c.fillStyle=Math.random()<.5?'#37212b32':'#ffedb71b';c.fillRect(left,y,a,b)
-     c.fillStyle='#21191c78';c.fillRect(left,y,a,2);c.fillRect(left,y,2,b)
-     c.fillStyle='#ffffdc59';c.fillRect(left+2,y+2,a-2,1)
-   }
-   for(let n=0;n<9000;n++){c.fillStyle=n%2?'#11132026':'#eee2c733';c.fillRect(Math.random()*512,Math.random()*512,Math.random()*3,1)}
- })
- map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(w,h)
- return new T.MeshLambertMaterial({map})
-}
 function local(parent,x,y,z,angle=0){
  const g=group();parent.add(g);g.position.set(x,y,z);g.rotation.y=angle;return g
 }
@@ -70,19 +59,10 @@ function mural(p,x,s){
 }
 export function estate(stage){
  const root=local(stage,0,0,0)
- stage.background=new T.Color(0xf6c097)
- stage.fog=new T.FogExp2(0xd7ada0,.013)
- stage.add(new T.HemisphereLight(0xd9ebff,0xf0c3ab,1.83))
- const sun=new T.DirectionalLight(0xffdcaa,2.08);sun.position.set(-6.8,10,-5.9);stage.add(sun)
+ daylight(stage)
+ stage.fog=new T.FogExp2(0xb3bdc4,.0092)
  stage.userData.debrisHeight=p=>estateHeight(p.z)
- const sky=paint(32,512,(c,w,h)=>{
-   const g=c.createLinearGradient(0,0,0,h)
-   g.addColorStop(0,'#355591');g.addColorStop(.32,'#8db1da');g.addColorStop(.46,'#ffcd9c');g.addColorStop(.51,'#fff1c6')
-   c.fillStyle=g;c.fillRect(0,0,w,h)
- })
- const dome=new T.Mesh(new T.SphereGeometry(139,32,24),new T.MeshBasicMaterial({map:sky,fog:false,side:T.BackSide,depthWrite:false,transparent:true,opacity:1}))
- dome.renderOrder=-10;stage.add(dome)
- const brick=surface('#ac6042',4,2,true),paving=surface('#b3a99e',8,5),tiles=surface('#978d80',3,2)
+ const brick=masonry(redBrick,0xe1d0c5),paving=masonry(flags),tiles=masonry(slab)
  // Recessed windows, kitchen curtains, balcony panels and services on the deck-access flats.
  function flats(x,z,angle,bays,levels,colour){
    const p=local(root,x,0,z,angle),length=bays*4,high=3.15*levels
@@ -112,6 +92,7 @@ export function estate(stage){
        box(p,a-1.95,y+1.62,1.13,.18,3.15,.46,sand)
      }
    }
+   for(let i=1;i<bays;i+=3)downpipe(p,4*i-length/2,0,1.655,high)
    box(p,0,high,.5,length+.34,.39,2.41,cream)
    for(let k=0;k<bays;k+=3){
      box(p,4*k-length/2+2,high+.67,-1,2.6,1.43,2.73,ink)
@@ -145,6 +126,19 @@ export function estate(stage){
        box(p,x-2.29+1.53*j,1.46,2.082,1.36,1.94,.043,j===2?teal:0x407081)
        box(p,x-2.31+1.53*j,2.14,2.12,1.37,.065,.05,cream)
      }
+     for(let j=0;j<4;j++){
+       const u=x-2.29+1.53*j
+       box(p,u,1.33,2.117,1.26,1.49,.024,0x203740)
+       if(j===2){
+         box(p,u+.52,1.05,2.185,.043,.51,.07,cream)
+         sign(p,u,1.73,2.154,.54,.215,'OPEN','#304447')
+       }else{
+         for(const h of [.77,1.17,1.57]){
+           box(p,u,h,2.14,1.25,.049,.066,ink)
+           for(let k=-2;k<=2;k++)box(p,u+k*.23,h+.147,2.143,.178,.206+.06*Math.cos(k*j),.049,[0xb59162,0xb96045,0x8aadb1,0x405f5a][(k+j+i+2)%4])
+         }
+       }
+     }
      box(p,x,3.64,2.92,3.7,.061,.19,lamp)
    })
    for(let i=-1;i<=1;i++){
@@ -152,7 +146,7 @@ export function estate(stage){
      block(x,z,3.4,1.48,4.96)
      box(root,x,4.43,z,3.4,.86,1.48,brick)
      box(root,x,4.9,z,3.52,.12,1.57,cream)
-     for(let j=0;j<9;j++)orb(root,x+j*.33-1.32,5.05,z,.75,.4+.25*Math.sin(j),1.2,j%2?0x6f863e:0x445e2d)
+     for(const a of sides)flowerBox(root,x,5.092,z+a*.31,2.82,a>0?0:pi)
    }
    const x=s*5,z=s*3
    block(x,z,4.1,3.62,7.65)
@@ -195,16 +189,24 @@ export function estate(stage){
  for(const s of sides){
    const p=local(root,0,0,0,s===1?0:pi)
    const colour=s===1?teal:red,css=s===1?'#0e5858':'#98361f',name=s===1?'SOUTH':'NORTH'
-   box(p,0,-.11,39,49,.22,34,paving)
+   box(p,0,-.11,39,49,.22,34,tiles)
+   for(const side of sides)box(p,side*15.4,-.05,39,17.8,.11,34,paving)
    for(const side of sides){
      for(const [x,w,h] of [[8.75,8.5,12.1],[22,4,8.35]]){
        block(x*side,16*s,w,12,h)
        box(p,x*side,h/2,16,w,h,12,brick)
        box(p,x*side,h,16,w+.17,.27,12.34,sand)
-       for(let i=0;i<3;i++)box(p,x*side,2.38+i*2.74,22.04,w*.87,1.42,.09,ink)
-       for(let i=-2;i<=2;i++)box(p,x*side+i*w*.16,4.9,22.14,.12,7.94,.14,sand)
+       courtWindows(p,x*side,w)
      }
      mural(p,side*4.485,s)
+     const services=local(p,side*4.48,0,16,-side*pi/2)
+     for(const x of [-4.94,4.94]){
+       downpipe(services,x,estateHeight(16+side*x),.12,11.9-estateHeight(16+side*x))
+       for(let i=0;i<11;i++)box(services,x+.47,6.84+i*.071,.049,.64,.048,.118,ink)
+     }
+     for(let i=0;i<2;i++)cable(services,[[-6,7.65,.135],[-3,7.47-i*.12,.146],[1,7.51-i*.16,.162],[6,7.72,.135]],.033)
+     for(const a of sides)for(let k=0;k<7;k++)box(services,a*2.36+(.48*k-1.44),9.51,.063,.423,1.71,.18,k%3?0x3d5060:0x637889)
+
      const x=side*8.75
      sign(p,x,9.92,22.1,7.82,1.61,name+'  •  '+(side<0?'01':'02'),css)
      sign(p,x,6.02,9.93,7.82,1.29,name+' COURT   ↓',css,'white',pi)
@@ -248,7 +250,8 @@ export function estate(stage){
        box(p,x,.45,z,4.4,.9,3,brick)
        box(p,x,.93,z,4.48,.13,3.12,cream)
        box(p,x,1,z,4.04,.11,2.72,0x627437)
-       cyl(p,x,2,z,.38,3.6,.38,0x4f423c);tree(p,x,z)
+       cyl(p,x,2,z,.38,3.6,.38,0x4f423c);tree(p,x,z,z===28?.8:1)
+       urbanGarden(p,x,z)
        for(let j=0;j<4;j++)box(p,x,.49+j*.031,z-1.81-j*.13,3.9,.085,.119,0xb2703e)
        block(x,s*(z-2),3.91,.52,.62)
        for(const a of sides)box(p,x+1.55*a,.23,z-1.98,.13,.52,.55,ink)
@@ -269,6 +272,11 @@ export function estate(stage){
        for(let j=0;j<12;j++)box(p,x+1.2*a,.12+j*.17,z+1.36,2.15,.019,.031,ink)
      }
      sign(p,x,2.54,z+1.47,4.99,.24,'RESIDENTS ONLY    •    NO PARKING','#1e3240')
+     for(const a of sides){
+       box(p,x+1.2*a,1.24,z+1.395,.39,.124,.043,ink)
+       box(p,x+a*2.396,1.13,z+1.364,.09,2.24,.18,sand)
+       for(let k=0;k<6;k++)box(p,x+a*1.38,2.13+k*.039,z+1.389,.55,.02,.073,ink)
+     }
      const u=side*4.4,v=31
      sign(p,u,2.58,v+.964,4.18,.38,name+' COURT   •   NW9',css)
      sign(p,u,2.58,v-.964,4.18,.38,name+' COURT   •   NW9',css,'white',pi)
@@ -292,6 +300,7 @@ export function estate(stage){
      block(x,s*51,.22,.22,1.02)
    }
  }
- collectProps(stage,root);batch(root,true);foliage(root)
+ scatter(root,true)
+ collectProps(stage,root);batch(root,true);foliage(root);leafCutouts(root)
  stage.userData.animate=t=>{wind.value=t}
 }

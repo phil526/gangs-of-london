@@ -120,6 +120,17 @@ export function tube(stage,lights){
      const canopy=at(p,0,Y+4.45,middle)
      canopy.rotation.x=-Math.atan2(v-h,dz)
      for(const k of sides)box(canopy,k*.36,.084,0,.055,.082,Math.hypot(dz,v-h)+.05,iron)
+     // Conduit rails follow the pitch of each vaulted flight.
+     const span=Math.hypot(dz,v-h)
+     for(const k of sides){
+       for(let j=0;j<3;j++)box(canopy,k*(.66+j*.082),.12-j*.024,0,.046,.057,span,j===1?steel:iron)
+       for(let z=.38;z<span;z+=1.52)box(canopy,k*.601,.045,z-span/2,.573,.036,.061,iron)
+       for(let z=a+.31;z<b;z+=.8){
+         const y=tubeHeight(z)
+         box(p,k*3.005,y+.176,z,.204,.078,.236,iron)
+         box(p,k*2.899,y+.173,z,.017,.043,.149,white)
+       }
+     }
      const count=h===v?1:2
      for(let i=0;i<count;i++)light(canopy,0,0,((i+.5)/count-.5)*Math.hypot(dz,v-h),count===1?1.45:2.5)
    }
@@ -265,6 +276,24 @@ export function tube(stage,lights){
    }
    for(let x=-12;x<=12;x+=6)for(let z=27;z<halfLength;z+=6)light(p,x,4.78,z,3.9,pi/2)
    for(let z=28;z<halfLength;z+=5)box(p,0,4.97,z,30,.23,.38,iron)
+   for(const k of sides){
+     for(let j=0;j<4;j++)box(p,k*(7.68+.16*j),4.731,mid,.103,.121,depth,j===2?steel:iron)
+     for(let z=27;z<halfLength;z+=3){
+       box(p,k*7.93,4.63,z,.867,.051,.09,iron)
+       for(const x of [7.53,8.31])box(p,k*x,4.854,z,.041,.45,.059,steel)
+     }
+     for(let z=27;z<halfLength;z+=6){
+       const vent=at(p,k*14.936,3.94,z,-k*pi/2)
+       box(vent,0,0,0,3.57,.63,.09,iron)
+       for(let n=-3;n<=3;n++)box(vent,0,n*.08,.072,3.45,.035,.086,steel).rotation.x=-.37
+       for(const d of sides)box(vent,d*1.67,0,.115,.06,.64,.063,iron)
+     }
+     // Directional floor markings between the barriers and stairs.
+     for(const lane of lanes)for(const a of sides){
+       box(p,lane+k*1.46+a*.142,.009,32.47,.084,.008,.426,0xc8b774).rotation.y=-a*k*.8
+       box(p,lane+k*1.46,.009,32.47+k*.191,.086,.009,.686,0xc8b774)
+     }
+   }
  }
  function platform(){
    floor(root,0,0,0,30,22)

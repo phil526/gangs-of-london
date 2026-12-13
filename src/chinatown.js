@@ -1,26 +1,28 @@
+import {cable,condenser,scatter} from './dressing.js'
+import {scan,brick} from './materials.js'
 import {lanternCourts} from './quarters.js'
 import {fullLength,halfLength} from './bounds.js'
 import * as T from 'three'
 import {box,cyl,orb,group,batch,blockers,paint,pi,sign} from './world.js'
 import {fragile,glazing,collectProps} from './breakables.js'
-import {at,brick,fascia,gate,gold,ink,jade,lanterns,lit,nightLighting,panel,red,rod,roof,shops,streetFloor,streetPlate,windowPane} from './chinatown-art.js'
+import {at,fascia,gate,gold,ink,jade,lanterns,lit,nightLighting,panel,red,rod,roof,shops,streetFloor,streetPlate,windowPane} from './chinatown-art.js'
 
 const sides=[-1,1],cream=0xe2ccac,slate=0x213153,wood=0x82361b
 const bulb=lit(0xffdb89),lamp=lit(0xfff1c2),neon=lit(0xff3651),cyan=lit(0x67ede6)
 const block=(x,z,w,d,h=16)=>blockers.push({x,z,w,d,h})
 function sky(stage){
- stage.fog=new T.FogExp2(0x40345d,.024)
+ stage.fog=new T.FogExp2(0x283247,.019)
  stage.background=new T.Color(0x202553)
  const moon=new T.DirectionalLight(0xffe3c7,1.48)
  moon.position.set(-6,10,4)
- stage.add(moon,new T.HemisphereLight(0xd2e1ff,0xe09c96,2.04))
+ stage.add(moon,new T.HemisphereLight(0xc1d3f2,0xd59f95,1.48))
  const dome=new T.Mesh(new T.SphereGeometry(123,24,14),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,
    vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:`varying vec3 v;
      void main(){
        vec3 dir=normalize(v);
-       vec3 c=mix(vec3(.57,.165,.157),vec3(.075,.12,.33),smoothstep(.01,.38,dir.y));
+       vec3 c=mix(vec3(.132,.106,.139),vec3(.018,.043,.098),smoothstep(.01,.38,dir.y));
        gl_FragColor=vec4(mix(c,vec3(.008,.019,.084),smoothstep(.3,1.,dir.y)),1.);
        #include <colorspace_fragment>
      }`
@@ -195,7 +197,7 @@ export function chinatown(stage){
  sky(stage)
  const root=group(),anchors=[],steam=[]
  stage.add(root)
- const bricks=brick(),windowMaps=[windowPane(false),windowPane(true)]
+ const bricks=scan(brick),windowMaps=[windowPane(false),windowPane(true)]
  const brickwork=[0xffffff,0xccbbb7,0xffccb6,0x847888,0xe8b6b1].map(color=>new T.MeshLambertMaterial({map:bricks,color}))
  const plates=[streetPlate('GERRARD STREET','爵祿街'),streetPlate('WARDOUR STREET','華都街')]
  const signs=shops.map(info=>fascia(info)),projecting=shops.map(info=>fascia(info,true))
@@ -218,6 +220,14 @@ export function chinatown(stage){
    for(const k of sides){
      box(p,1.917*k,4.9+h,-1.85,.928,1.232,1.083,brickwork[0])
      for(const a of sides)cyl(p,1.917*k+a*.23,5.771+h,-1.85,.293,.59,.293,wood)
+   }
+   if(i%2)condenser(p,-w*.269,7.53,.13)
+   for(let j=0;j<2;j++){
+     cable(p,[[-w*.5,4.69,.23],[-w*.35,4.614,.29],[.112,4.61-j*.154,.27],[w*.38,4.637,.312],[w*.5,4.69,.23]],.019)
+   }
+   for(const a of sides){
+     box(p,a*w*.447,5.043,.125,.245,.351,.192,0x454243)
+     box(p,a*w*.447,5.056,.233,.103,.106,.024,gold)
    }
    cyl(p,w/2-.188,4.449+h/2,.121,.121,h,.121,ink)
  }
@@ -380,6 +390,7 @@ export function chinatown(stage){
    }
    rod(root,[-7,height(-7),z],[-6.3,height(-6.3),z],.03,ink)
  }
+ scatter(root,false,true)
  lanternCourts(root,anchors)
  collectProps(stage,root)
  batch(root,true)
@@ -389,7 +400,7 @@ export function chinatown(stage){
    // Reflect static silhouettes, lettering and lamps in the damp paving.
    const reflection=group()
    stage.traverse(o=>{
-     if(o.isMesh&&o.material.vertexColors&&o.material.map?.name!=='London brick'&&!stage.userData.fine.includes(o)){
+     if(o.isMesh&&o.material.vertexColors&&o.material.map?.name!==brick&&!stage.userData.fine.includes(o)){
        const copy=o.clone()
        if(o.isInstancedMesh)copy.instanceMatrix=o.instanceMatrix
        reflection.add(copy)

@@ -1,3 +1,4 @@
+import {addRelief,reflectiveFloor} from './materials.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
 import * as T from 'three'
 
@@ -55,10 +56,13 @@ export function optics(renderer,low){
        glow+=max(sampleLight-vec3(.61),vec3(0.));
      }
      c*=1.-shade*vec3(.97,.91,.85);
-     c=mix(vec3(lumScene(c)),c,1.075);
-     c=max(c,vec3(.0))*vec3(1.055,1.04,1.015)+glow*.041;
-     c=c/(.91+c*.243)+vec3(.006,.009,.016);
-     c*=1.06-.49*dot(u-.5,u-.5);
+     // Cool the shadows and compress bright shop lights gradually.
+     c=mix(vec3(lumScene(c)),c,.81);
+     c=max(c-vec3(.009,.007,.004),vec3(0.));
+     c=pow(c,vec3(1.09,1.065,1.05));
+     c=max(c,vec3(.0))*vec3(1.28,1.26,1.24)+glow*.067;
+     c=c/(.88+c*.39)+vec3(.004,.007,.011);
+     c*=1.055-.52*dot(u-.5,u-.5);
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
    }`
@@ -87,16 +91,30 @@ export function sunlight(renderer,stage,indoors,estate=false){
    void main(){gl_Position=vec4((position.xz+ray*position.y)/vec2(${estate?"31.":"21."},60.),.94-position.y*.055,1.);}`,
    fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
  })
+ // Cut-out leaves and fronds must not cast the rectangle of their card.
+ const cutouts=new Map()
+ function caster(m){
+   if(!m.alphaTest||!m.map)return depth
+   if(!cutouts.has(m)){
+     const leaves=depth.clone()
+     leaves.uniforms.leaves={value:m.map}
+     leaves.vertexShader='varying vec2 leafUV;\n'+depth.vertexShader.replace('main(){','main(){leafUV=uv;')
+     leaves.fragmentShader='varying vec2 leafUV;uniform sampler2D leaves;void main(){if(texture2D(leaves,leafUV).a<.51)discard;gl_FragColor=vec4(1.);}'
+     cutouts.set(m,leaves)
+   }
+   return cutouts.get(m)
+ }
  const materials=new Set()
  stage.traverse(o=>{
    if(o.name!=='unlit'&&o.isMesh&&o.material.vertexColors&&o.material.isMeshBasicMaterial&&o.parent.scale.y>0){
-     const copy=new T.Mesh(o.geometry,depth)
+     const copy=new T.Mesh(o.geometry,caster(o.material))
      copy.frustumCulled=false;occluders.add(copy);materials.add(o.material)
    }
    if(o.name==='marble')materials.add(o.material)
  })
  renderer.setRenderTarget(map);renderer.clear();renderer.render(occluders,camera);renderer.setRenderTarget(null)
  depth.dispose()
+ for(const m of cutouts.values())m.dispose()
  for(let mat of materials){
    const original=mat.onBeforeCompile
    const key='sun'+original.toString()
@@ -116,18 +134,29 @@ export function sunlight(renderer,stage,indoors,estate=false){
       vec2 proj=(worldP.xz+driftSun*worldP.y)/vec2(${estate?"62.":"42."},120.)+.5;
       vec3 normalP=normalize(cross(dFdx(worldP),dFdy(worldP)));
       float distSun=.97-worldP.y*.0275-.0026*(1.-abs(normalP.y));
-      vec2 offset=vec2(.00067,.00034);
+      // Widen the filter away from contact. Close shadows under trims stay
+      // crisp, while the shadows of high branches spread across the road.
+      float blocker=max(0.,distSun-texture2D(sunMap,proj).x);
+      vec2 offset=vec2(.00054,.00028)*(1.+smoothstep(.002,.2,blocker)*1.33);
       float light=(sampleLight(proj-offset,distSun)+sampleLight(proj+offset,distSun)+sampleLight(proj+vec2(-offset.x,offset.y),distSun)+sampleLight(proj+vec2(offset.x,-offset.y),distSun))*.25;
+      light=.8*light+.2*sampleLight(proj,distSun);
+      ${indoors?`
+        // The clerestory transmits sun between the iron glazing bars.
+        vec2 roof=worldP.xz+driftSun*(worldP.y-10.4);
+        vec2 grid=abs(fract(roof/vec2(1.83,3.)+.5)-.5)*vec2(1.83,3.);
+        float pane=smoothstep(.017,.136,min(grid.x,grid.y));
+        light*=.34+.66*pane;
+      `:''}
       vec3 viewRay=normalize(worldP-cameraPosition);
       vec3 env=reflect(viewRay,normalP);
-      vec3 shadowColor=vec3(.48,.57,.72);
-      vec3 daylight=vec3(1.23,1.16,1.06);
+      vec3 shadowColor=vec3(.335,.438,.58);
+      vec3 daylight=vec3(1.44,1.38,1.27);
       float fleck=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float banding=sin(worldP.y*4.+sin(worldP.x*.8)+worldP.z*1.5);
       float rim=pow(1.-abs(dot(normalP,viewRay)),3.);
       float gleam=pow(max(0.,dot(env,normalize(vec3(-driftSun.x,1.,-driftSun.y)))),23.);
       outgoingLight*=mix(shadowColor,daylight,light)*(.974+fleck*.054+.013*banding);
-      outgoingLight+=vec3(.19,.149,.112)*gleam*light+vec3(.09,.097,.11)*rim*(.32+light*.68);
+      outgoingLight+=vec3(.19,.149,.112)*gleam*light+vec3(.036,.044,.051)*rim*(.32+light*.68);
       #include <opaque_fragment>`)
    }
  }
@@ -199,14 +228,15 @@ export function actorShadow(root){
 // Camden Vale shades its curved tiles directly in stationLighting.
 export function districtLighting(stage,lights,venue,walls){
  const contact=contacts(walls)
- const materials=new Set()
+ const materials=new Set(),floors=new Set()
  stage.traverse(o=>{
    if(!o.isMesh||o.isInstancedMesh||!o.material.isMeshBasicMaterial)return
+   if(o.name==='marble'||o.name==='wet paving')floors.add(o.material)
    if(o.material.vertexColors||o.name==='marble'||o.name==='wet paving')materials.add(o.material)
  })
  for(const mat of materials){
    const original=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-   mat.customProgramCacheKey=()=>key+'-district-'+venue
+   mat.customProgramCacheKey=()=>key+'-district-'+venue+'-'+(mat.map?.name||'')+'-'+floors.has(mat)
    mat.onBeforeCompile=shader=>{
      original(shader)
      shader.uniforms.contact={value:contact}
@@ -219,17 +249,29 @@ export function districtLighting(stage,lights,venue,walls){
        vec3 surface=normalize(cross(dFdx(districtPos),dFdy(districtPos)));
        vec3 sight=normalize(cameraPosition-districtPos);
        float groundAO=texture2D(contact,.5+districtPos.xz/${contactUV}).r;
-       outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,districtPos.y,groundAO);
+       float relativeHeight=districtPos.y;
+       ${venue===4?`
+         float court=abs(districtPos.z);
+         relativeHeight-=.4*(clamp(22.-court,0.,5.)+clamp(15.-court,0.,5.));
+       `:''}
+       outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,relativeHeight,groundAO);
+       ${venue===1||venue===4?`
+         // Break up painted road stripes and catch light on the raised aggregate.
+         if(relativeHeight>=0.&&relativeHeight<.037&&surface.y>.9){
+           vec3 grit=texture2D(wear,districtPos.xz*.63).rgb;
+           if(relativeHeight>.006)outgoingLight*=.3+.62*smoothstep(.27,.59,grit.r*.56+grit.g*.44);
+           outgoingLight*=.71+.49*texture2D(wear,districtPos.xz*.068).r;
+         }`:''}
        ${venue===3?'':`
        // Warm pools of shop light break up the cool ambient shadows.
-       float front=abs(abs(districtPos.x)-${venue===0?'9.5':'7.5'});
+       float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':'7.5'});
        float lamp=exp(-.54*front-.61*abs(districtPos.y-2.65));
        float band=.5+.5*cos(districtPos.z*.7854);
        vec3 shop=mix(vec3(.12,.56,.82),vec3(1.28,.48,.16),smoothstep(.08,.93,band));
-       outgoingLight*=vec3(.80,.86,1.)+lamp*shop;
+       outgoingLight*=vec3(.89,.95,1.)+lamp*shop*.66;
        outgoingLight+=lamp*shop*.096;
        // Stretched reflections under the glazed roof and on damp asphalt.
-       if(abs(districtPos.y)<.025){
+       if(abs(relativeHeight)<.025){
          vec2 ground=districtPos.xz;
          vec3 grit=texture2D(wear,ground*vec2(.183,.279)).rgb;
          float grain=grit.g;
@@ -241,10 +283,10 @@ export function districtLighting(stage,lights,venue,walls){
          vec3 neon=mix(vec3(.01,.18,.29),vec3(.43,.16,.055),streak);
          float fresnel=pow(1.-abs(view.y),4.);
          ${venue===1||venue===4?`
-         // Puddles catch the sunset through gaps in the terraces.
-         float sunset=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(-.47,.55,-.9)))),16.);
-         outgoingLight*=1.-.51*wet;
-         outgoingLight+=vec3(1.,.48,.22)*sunset*wet*(grain+.24)*groundAO;
+         // Puddles catch the light through gaps in the terraces.
+         float sunlight=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(-.68,1.,-.59)))),16.);
+         outgoingLight*=1.-.24*wet;
+         outgoingLight+=vec3(.54,.61,.71)*sunlight*wet*(grain+.13)*groundAO;
          `:`
          float vein=abs(grit.r+.064*grit.b+.03*grit.g-.535);
          outgoingLight*=.82+.29*grit.r+.08*grit.g-.119*exp(-vein*82.);
@@ -257,6 +299,8 @@ export function districtLighting(stage,lights,venue,walls){
        float spark=impactGlow.w/(1.+6.*dot(di,di));
        outgoingLight+=(vec3(1.,.42,.085)*flare+vec3(1.,.64,.29)*spark)*(.29+outgoingLight);
        #include <opaque_fragment>`)
+     addRelief(shader,mat.map?.name)
+     if(floors.has(mat))reflectiveFloor(shader,venue===0)
    }
  }
 }

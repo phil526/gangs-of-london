@@ -9,6 +9,29 @@ p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()=
 const src=fs.readFileSync('src/game.js','utf8')+`
 window.sim=()=>{
  init(()=>{})
+ const scans=['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02','brick_pavement_02','marble_01','terrazzo_tiles']
+ for(const stem of scans)for(const suffix of ['','_n']){
+   const tex=$('tex-'+stem+suffix)
+   const pixels=suffix?512:1024
+   if(!tex?.src.startsWith('data:image/webp;')||tex.naturalWidth!==pixels||tex.naturalHeight!==pixels)throw Error('Missing embedded scan '+stem+suffix)
+ }
+ function checkStage(id){
+   const stage=maps[id].stage
+   const materials=new Set()
+   stage.traverse(o=>{if(o.isMesh)materials.add(o.material)})
+   const images=new Set()
+   for(const material of materials){
+     if(material.map?.isTexture)images.add(material.map.image?.id)
+     if(!material.isMeshBasicMaterial||!material.onBeforeCompile)continue
+     const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment> #include <opaque_fragment>'}
+     material.onBeforeCompile(shader)
+     for(const {value} of Object.values(shader.uniforms))if(value?.isTexture)images.add(value.image?.id)
+   }
+   const expected=[['marble_01'],['red_brick_03','asphalt_02','concrete_pavement_02'],['terrazzo_tiles'],['brick_pavement_02','red_brick_03'],['concrete_floor_worn_02','concrete_pavement_02','red_brick_03']][id]
+   for(const stem of expected)for(const suffix of ['','_n'])if(!images.has('tex-'+stem+suffix))throw Error('Unbound material on '+id+' '+stem+suffix)
+   if([0,1,4].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
+   console.log('Surface materials verified on map '+id)
+ }
  // Grahame Rise uses an asymmetric objective and a wider navigation grid.
  for(const defend of [false,true]){
    start(defend?[0,1]:[1,0],4,defend)
@@ -61,14 +84,14 @@ window.sim=()=>{
  keys.KeyW=false;keys.KeyS=true
  for(let i=0;i<1200&&!matchOver();i++)simulate(.01)
  if(stash.winner!==0||!scores[0]||tags)throw Error('Round trip without tags')
- start([0,1],4);tick(.016)
+ start([0,1],4);tick(.016);checkStage(4)
  if(stash.carrier||stash.drop||stash.winner!==null||clock<239||scores.some(Boolean))throw Error('Rematch did not reset')
  console.log('Player raid, return and rematch verified')
  if(renderer.getContext().getError()||!stashView.root.visible)throw Error('Estate rendering')
  start([0,1],3)
  if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 20'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
  for(let venue of [0,1,2,3]){
-   start([1,2],venue)
+   start([1,2],venue);checkStage(venue)
    const other=actors[3]
    const rim=$('bloodRim')
    if(!settings.blood||blood.visible||!rim.hidden)throw Error('Blood not reset on map '+venue)

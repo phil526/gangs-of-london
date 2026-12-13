@@ -62,21 +62,6 @@ export function streetPlate(name,zh){
    label(c,zh,w/2,236,64,650,'#0c1220','Han')
  })
 }
-export function brick(){
- const map=paint(512,512,(c,w,h)=>{
-   c.fillStyle='#bca8a1';c.fillRect(0,0,w,h)
-   for(let y=0;y<24;y++)for(let x=-1;x<8;x++){
-     const val=105+Math.random()*58
-     c.fillStyle='rgb('+val+','+val*.64+','+val*.54+')'
-     c.fillRect((x+y%2*.5)*64,y*h/24,62,h/24-1.6)
-   }
-   for(let i=0;i<18000;i++){
-     c.fillStyle=i%2?'#ffefe81f':'#21152536';c.fillRect(Math.random()*w,Math.random()*h,3,2)
-   }
- })
- map.wrapS=map.wrapT=T.RepeatWrapping;map.name='London brick'
- return map
-}
 export function windowPane(warm){
  return paint(256,400,(c,w,h)=>{
    const g=c.createLinearGradient(0,0,90,h)
@@ -237,14 +222,6 @@ export function streetFloor(stage,walls){
    }
  })
  const mat=new T.MeshBasicMaterial({map,transparent:true,opacity:.84})
- mat.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-     vec2 p=vMapUv*vec2(32.,112.);
-     float grain=fract(8231.45*sin(dot(floor(p*57.),vec2(.34,5.12))));
-     float puddle=sin(p.x*4.4+sin(p.y*5.))+sin(p.y*3.6+p.x)+.63*sin(p.x*7.85-p.y*6.6);
-     diffuseColor.a=.96-(.18+.19*grain)*smoothstep(-1.1,.95,puddle+grain*.44);
-     #include <opaque_fragment>`)
- }
  const floor=new T.Mesh(new T.PlaneGeometry(32,fullLength),mat)
  floor.name="wet paving";floor.rotation.x=-pi/2;floor.renderOrder=-3
  stage.add(floor)
@@ -263,6 +240,10 @@ export function nightLighting(root){
        vec3 glow=mix(vec3(.16,.58,.88),vec3(1.6,.53,.22),smoothstep(-.6,.49,sin(lanePos.z*.51+lanePos.x*.35)));
        outgoingLight*=vec3(.53,.64,1.)+lamp*glow+pool*vec3(.89,.35,.18);
        outgoingLight+=glow*.081*lamp;
+       // Spots spilling up from the projecting signs onto the upper masonry.
+       float wash=exp(-.84*abs(y-5.38)-.82*abs(x-6.71));
+       outgoingLight+=glow*wash*(.047+.08*pool);
+       outgoingLight+=vec3(.24,.039,.008)*exp(-1.37*abs(y-6.18))*pow(.5+.5*cos(lanePos.z*1.26),4.);
        outgoingLight*=.5+.5*smoothstep(0.,.94,y);
        #include <opaque_fragment>`)
    }

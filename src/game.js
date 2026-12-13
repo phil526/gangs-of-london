@@ -909,7 +909,7 @@ export function tick(dt){
  environment.animate?.(time)
  effects.update(time)
  if(settings.blood)blood.update(time)
- for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1,a.dead,a.upper)
+ for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active===ESTATE,a.dead,a.upper)
  for(const o of environment.fine){
    const b=o.geometry.boundingSphere
    o.visible=b.center.distanceTo(cam.position)<b.radius+(software&&slow>=1?12:26)

@@ -75,9 +75,9 @@ export function arcade(scene){
  const root=group(),mirror=group(),bud=new T.IcosahedronGeometry(.5,0)
  scene.add(root,mirror)
  scene.background=new T.Color(0xcfcde0)
- scene.fog=new T.FogExp2(0x827789,.018)
- const sun=new T.DirectionalLight(0xffd49b,1.54);sun.position.set(-7,11,4)
- scene.add(new T.HemisphereLight(0xcddcff,0xffcba7,1.78),sun)
+ scene.fog=new T.FogExp2(0x98989c,.012)
+ const sun=new T.DirectionalLight(0xffe3b3,2.05);sun.position.set(-7,11,4)
+ scene.add(new T.HemisphereLight(0xd9e8ff,0xdbbf9c,1.57),sun)
  const fern=paint(512,128,(c,w,h)=>{
  c.fillStyle='white'
  c.fillRect(0,61,w,6)
@@ -211,7 +211,7 @@ export function arcade(scene){
  box(root,s*14.34,4.255,z,.14,.04,2.43,ceiling)}
  box(root,s*7.55,8.57,0,.56,.34,fullLength+1,stone)
  box(root,s*11.49,8.79,0,8.37,.21,fullLength+1,ivory)
- box(root,s*3.84,10.42,0,8.43,.05,fullLength+1,new T.MeshBasicMaterial({color:0x8eacd6})).rotation.z=-s*.427
+ box(root,s*3.84,10.42,0,8.43,.05,fullLength+1,new T.MeshBasicMaterial({color:0xf1f7ff})).rotation.z=-s*.427
  for(let z=-54;z<=54;z+=3)box(root,s*3.8,10.31,z,8.45,.16,.102,ivory).rotation.z=-s*.427
  for(let k=1;k<=4;k++)box(root,s*k*1.83,12.01-k*.83,0,.081,.11,fullLength+1,bronze)
  for(let z of [-20,-4,4,20]){
@@ -227,6 +227,21 @@ export function arcade(scene){
  for(let k of [-1,1])box(bench,0,.249,k*1.24,1.16,.48,.13,bronze)
 
  }
+ }
+ // Ribbed glass pendants, ceiling rosettes and suspension rods.
+ const opal=new T.MeshBasicMaterial({color:0xffe5af})
+ for(const s of [-1,1])for(let z=-48;z<=48;z+=8){
+   const x=s*5.27
+   cyl(root,x,8.312,z,.043,2.44,.043,bronze)
+   cyl(root,x,9.379,z,.37,.09,.37,gold)
+   cyl(root,x,7.095,z,.394,.164,.394,bronze)
+   cyl(root,x,6.694,z,.532,.661,.532,opal)
+   for(const y of [6.353,6.456,6.996])cyl(root,x,y,z,.599,.058,.599,gold)
+   for(let k=0;k<8;k++){
+     const a=k*pi/4
+     box(root,x+.269*Math.sin(a),6.713,z+.269*Math.cos(a),.034,.637,.034,bronze)
+   }
+   orb(root,x,6.29,z,.35,.184,.35,gold)
  }
  vaultedGallery(root)
  gallery(scene,root)
@@ -294,6 +309,8 @@ export function arcade(scene){
 
     vec3 tint=mix(vec3(1.02,1.,.98),vec3(.68,.73,.84),min(1.,lobby*.53+wallshade*.4));
     outgoingLight*=tint*occlusion*(1.-under*.45);
+    vec3 point=vec3(abs(showroom.x)-5.27,showroom.y-6.72,mod(showroom.z+4.,8.)-4.);
+    outgoingLight+=vec3(.8,.43,.135)*exp(-length(point)*1.53);
     outgoingLight+=vec3(.014,.01,.005)*sin(showroom.y*2.);
     #include <opaque_fragment>`)
    }

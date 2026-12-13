@@ -1,3 +1,4 @@
+import {scan} from './materials.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
 import * as T from 'three'
 import {box,paint,pi} from './world.js'
@@ -202,6 +203,11 @@ export function stationLighting(root,walls,lights){
    const m=o.material,type=m.map?.name
    m.side=T.DoubleSide
    m.onBeforeCompile=shader=>{
+     if(type==='stone'){
+       shader.uniforms.terrazzo={value:scan('terrazzo_tiles')}
+       shader.uniforms.terrazzoN={value:scan('terrazzo_tiles',true)}
+       shader.fragmentShader='uniform sampler2D terrazzo,terrazzoN;\n'+shader.fragmentShader
+     }
      shader.uniforms.contact={value:shade}
      shader.uniforms.wear={value:wearMap()}
      shader.uniforms.burst={value:lights.burst}
@@ -231,15 +237,15 @@ export function stationLighting(root,walls,lights){
        float grime=texture2D(wear,room.xz*.27+vec2(.0,h*.18)).r;
        float entrance=exp(-.54*min(abs(z-11.),abs(z-25.)));
        float landing=exp(-1.35*abs(z-18.));
-       float pool=stairs?.134+.133*well+.20*entrance+.064*landing:.21+.81*well;
+       float pool=stairs?.115+.235*well+.26*entrance+.094*landing:.124+1.17*well;
        float lampHeight=stairs?4.34:4.66;
        float gap=abs(h-lampHeight);
        float strip=stairs?abs(cell.x):abs(cell.y);
        float along=stairs?abs(cell.y):abs(cell.x);
        float edge=max(0.,along-(stairs?1.14:1.91));
        float halo=exp(-1.8*length(vec3(strip,edge,gap)));
-       vec3 tint=mix(vec3(.68,.81,.94),vec3(1.12,.94,.74),.5+.47*sin(room.z*.268+room.x*.44));
-       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*1.65+.025);
+       vec3 tint=mix(vec3(.61,.86,1.08),vec3(1.13,.97,.78),.5+.47*sin(room.z*.268+room.x*.44));
+       vec3 ambient=tint*pool+vec3(.86,.96,1.)*(halo*2.26+.019);
        if(stairs){
          // Indirect light on the lower curved tiles, shadow at each arch.
          float rib=min(min(abs(z-17.),abs(z-19.)),min(abs(z-11.),abs(z-25.)));
@@ -270,6 +276,8 @@ export function stationLighting(root,walls,lights){
          float glint=max(0.,dot(reflected,normalize(ray)));
          float polish=pow(glint,92.)*.69+pow(glint,13.)*.128;
          // Glazed edges and dirt held in the recessed grout.
+         float streaks=texture2D(wear,uv*.394).b;
+         diffuseColor.rgb*=1.-.51*pow(streaks,3.)*(1.-smoothstep(.1,2.1,h));
          float lip=dot(bevel,vec2(.065,.17));
          diffuseColor.rgb*=1.+lip-.176*max(abs(bevel.x),abs(bevel.y));
          // Pick up the light from the landing on the lips of the tiles.
@@ -277,17 +285,23 @@ export function stationLighting(root,walls,lights){
            vec3 end=normalize(vec3(-lane,3.2-h,sign(room.z)*((z<18.?11.:25.)-z)));
            polish+=pow(max(dot(reflected,end),0.),26.)*.34;
          }
-         diffuseColor.rgb+=vec3(.89,.99,1.)*polish*(.54+grime*.62);
+         diffuseColor.rgb+=vec3(.89,.99,1.)*polish*(.41+grime*1.1);
          diffuseColor.rgb*=.38+.62*smoothstep(.08,.86+grime*.37,h);
        `:''}
        ${type==='stone'?`
-         float speckle=texture2D(map,room.xz/1.74).r;
-         vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.15,.62)*(grime+speckle*3.);
+         vec2 floorUV=room.xz/2.8;
+         float speckle=texture2D(terrazzo,floorUV).g;
+         vec2 pitting=texture2D(terrazzoN,floorUV).rg*2.-1.;
+         diffuseColor.rgb*=clamp(.22+speckle*4.6,.28,2.6);
+         float joint=min(abs(fract(floorUV.x*4.)-.5),abs(fract(floorUV.y*4.)-.5));
+         float scuff=smoothstep(.17,.7,grime+.12*pitting.y);
+         diffuseColor.rgb*=.83+.17*smoothstep(.0,.013,joint);
+         vec2 refl=room.xz-4.6*V.xz/max(.12,V.y)+vec2(.11,.32)*(grime+speckle*2.)+pitting*.49;
          diffuseColor.rgb*=.96;
          vec2 off=abs(mod(refl+vec2(3.,0.),6.)-3.);
          float streak=exp(-max(0.,off.x-1.56)*2.24-off.y*off.y*2.1);
          streak*=1.-smoothstep(6.,24.,length(refl-room.xz));
-         diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.215-V.y*.154)*ao*(grime+.14)*(stairs?.04:1.);
+         diffuseColor.rgb+=vec3(.52,.64,.7)*streak*(.42-V.y*.31)*ao*(scuff+.12)*(stairs?.04:1.);
          if(z>26.)diffuseColor.rgb+=vec3(.003,.069,.059)*exp(-.52*abs(abs(refl.x)-11.))*ao;
        `:''}
        // Inlaid diamond band on the sloping walls.

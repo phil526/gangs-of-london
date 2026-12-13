@@ -1,3 +1,6 @@
+import {cable,downpipe,scatter} from './dressing.js'
+import {daylight} from './sky.js'
+import {masonry,asphalt,flags,brick} from './materials.js'
 import {streetBays} from './quarters.js'
 import {fullLength,halfLength} from './bounds.js'
 import {collectProps,fragile} from './breakables.js'
@@ -62,37 +65,8 @@ const black=0x182337,metal=0x384256,cream=0xffebc7,red=0xd92826,white=0xf9f7ed
 const rand=Math.random
 export function buildWorld(scene){
  const root=group();scene.add(root)
- let sky=new T.Mesh(new T.SphereGeometry(125,32,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 dir;void main(){vec3 n=normalize(dir);float s=max(dot(n,normalize(vec3(-.47,.55,-.9))),0.);vec3 c=mix(vec3(.96,.49,.29),vec3(.06,.115,.31),smoothstep(.0,.52,n.y));gl_FragColor=vec4(c+vec3(1.,.68,.4)*(pow(s,18.)*.7+pow(s,500.)*1.3),1.);
- #include <colorspace_fragment>
- }`}))
- sky.renderOrder=4;scene.add(sky);scene.fog=new T.FogExp2(0xb9857e,.021)
- scene.add(new T.HemisphereLight(0xbdd6ff,0xe3a1a1,1.46))
- const sun=new T.DirectionalLight(0xffca90,1.91);sun.position.set(-15,22,-13);scene.add(sun)
- function surface(color,brick=false){
- let map=paint(512,512,(c,w,h)=>{
- c.fillStyle=color;c.fillRect(0,0,w,h)
- if(brick)for(let y=0;y<32;y++)for(let x=-1;x<15;x++){
- const u=x*36+y%2*18,v=y*16
- c.fillStyle=rand()<.5?'rgba(55,27,26,'+rand()*.43+')':'rgba(255,214,155,'+rand()*.22+')'
- c.fillRect(u,v,35,15)
- c.fillStyle='#f5d0a43a';c.fillRect(u,v,35,1.35)
- c.fillStyle='#2411146b';c.fillRect(u,v+14,35,1.25);c.fillRect(u,v,1,15)
- for(let k=0;k<6;k++)c.fillRect(u+rand()*32,v+rand()*12,.5+rand()*2,rand()*2)
- }
- else if(color==='#b1a698'){c.strokeStyle='#776d65';for(let i=0;i<8;i++)for(let j=0;j<8;j++)c.strokeRect(i*64,j*64,64,64)}
- else{
-   for(let i=0;i<8;i++){
-     let x=rand()*w,y=rand()*h
-     c.beginPath();c.moveTo(x,y)
-     for(let j=0;j<27;j++){x+=rand()*8-2;y+=rand()*8-1;c.lineTo(x,y)}
-     c.lineWidth=rand()*1.7+.36;c.strokeStyle='#181c2b39';c.stroke()
-   }
-   for(let i=0;i<620;i++){c.fillStyle=rand()>.5?'#cccac620':'#0f102439';c.fillRect(rand()*w,rand()*h,rand()*2,rand()*2)}
- }
- let im=c.getImageData(0,0,w,h);for(let i=0;i<im.data.length;i+=4){let n=rand()*24-12;for(let j=0;j<3;j++)im.data[i+j]+=n}c.putImageData(im,0,0)})
- map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(brick?3:6,brick?4:14)
- return new T.MeshLambertMaterial({map})
- }
+ daylight(scene)
+ scene.fog=new T.FogExp2(0xa7b6c3,.012)
  const glass=new T.MeshLambertMaterial({map:paint(512,256,(c,w,h)=>{
  const grad=c.createLinearGradient(0,0,36,h)
  grad.addColorStop(0,'#688197');grad.addColorStop(.55,'#3c5267');grad.addColorStop(1,'#162239')
@@ -100,9 +74,9 @@ export function buildWorld(scene){
  for(let i=0;i<10;i++){let x=i*54,y=60+rand()*120;c.fillStyle='#111a2e66';c.fillRect(x,y,54,h);for(let j=0;j<3;j++){c.fillStyle='#f2e6d222';c.fillRect(x+10+j*14,y+8,7,12)}}
  c.transform(1,0,-.52,1,0,0);c.fillStyle='#fff9df20';c.fillRect(135,0,69,h);c.fillRect(218,0,16,h);c.fillRect(484,0,28,h)
  })})
- const bricks=['#aa5840','#ad7358','#965345','#c58960','#945343'].map(c=>surface(c,true))
- box(root,0,-.09,0,32,.18,fullLength+2,surface('#545867'))
- const paving=surface('#b1a698')
+ const bricks=[0xe4d1cb,0xf6f3dd,0xc8c6c5,0xfff6e6,0xd4c4c3].map(c=>masonry(brick,c))
+ box(root,0,-.09,0,32,.18,fullLength+2,masonry(asphalt))
+ const paving=masonry(flags)
  function solid(x,z,w,d,h){blockers.push({x,z,w,d,h});shadow(root,x,z,w*1.75+1,d*1.5+1)}
  const shops=['CHICKEN PALACE','BOSS BARBERS','OFF LICENCE','BRIXTON SOCIAL','NEWS & FOOD','FISH & CHIPS','SOUTH LONDON FC','24/7 LOCAL','HIGH ST PIZZA','THE CROWN','BRIXTON BAKES','KICKS']
  const colours=[0xb51e25,0x20344b,0x13836e,0x742237,0x26529c,0xa43222]
@@ -147,6 +121,8 @@ export function buildWorld(scene){
    for(let j=0;j<2;j++)box(p,x+.29+j*.062,7.064,.579,.024,.47,.027,metal)
    for(const k of [-1,1])box(p,x+k*.398,6.645,.245,.073,.082,.732,metal)
  }
+ downpipe(p,3.798,3.93,.168,h-4.17)
+ cable(p,[[-4,4.55,.2],[-2.2,4.44,.31],[.7,4.475,.255],[3.37,4.59,.23],[4,4.55,.2]])
  localShop(p,i)
  for(let k of [-1,1])if(i%3!==1)flowerBox(p,k*2.48,4.712,.31,1.611)
  box(p,0,1.72,0,7.9,3.45,.26,colour)
@@ -288,6 +264,19 @@ export function buildWorld(scene){
  }}
  }
  extensions(root,false)
+ for(const z of [-44,-31,3,25,44]){
+   // Spans between opposing terraces and a drop to the corner junction.
+   cable(root,[[-15.5,9.31,z],[-8,7.88,z+.43],[0,7.46,z+.83],[9,7.94,z+1.74],[15.5,9.23,z+2.04]],.028)
+   cable(root,[[-15.5,9.49,z],[-8,8.36,z-.67],[0,8.05,z-1.47],[9,8.43,z-2.42],[15.5,9.48,z-3.21]],.022)
+ }
+ for(const side of [-1,1])for(const z of [-47,-30,31,48]){
+   const x=side*13.11
+   solid(x,z,.29,.29,3.45)
+   cyl(root,x,1.71,z,.235,3.45,.235,0x504538)
+   tree(root,x,z)
+   for(let j=-3;j<=3;j++)box(root,x+j*.123,.025,z,.087,.019,.965,metal)
+ }
+ scatter(root)
  streetMarkings(root)
  streetDetails(scene,root)
  streetBays(root)
