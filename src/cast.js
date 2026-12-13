@@ -169,9 +169,9 @@ function portrait(p,index,t,id,hair){
  if(shades)return
  batch(eyes);batch(pupils)
  eyes.add(pupils);p.add(eyes)
- p.userData.expression=(time,turn,look,fall,stun)=>{
+ p.userData.expression=(time,turn,look,fall)=>{
    const blink=(time+id*1.147+t*.83)%(3.01+id*.271)
-   eyes.scale.y=.067+.933*(1-fall)*(stun?.58:T.MathUtils.smoothstep(Math.abs(blink-.107),.012,.095))
+   eyes.scale.y=.067+.933*(1-fall)*T.MathUtils.smoothstep(Math.abs(blink-.107),.012,.095)
    pupils.position.x=.009*Math.sin(time*1.85+id)*.34+.013*turn
    pupils.position.y=T.MathUtils.clamp(look*.013,-.004,.004)
  }
@@ -537,7 +537,7 @@ function upperRig(t,id,near,base){
    part.quaternion.setFromUnitVectors(axis,D.normalize())
  }
  const loose=new T.Vector3()
- function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,stun,pose){
+ function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose){
    const pass=Math.sin(phase),sway=motion*(1-attack),breath=.009*Math.sin(phase*2+id)
    grip.position.set(.028+.068*pass*sway,1.317-.115*sway+.075*attack+breath+.018*kick-.19*fall,.357-.088*sway-.055*kick)
    grip.rotation.order='YXZ'
@@ -550,7 +550,7 @@ function upperRig(t,id,near,base){
    grip.rotation.z+=.48*duck+run*.29
    grip.rotation.x+=run*.27-.11*duck+idle
    grip.visible=!pose?.released
-   const release=Math.max(fall,stun?.86:0,run)
+   const release=Math.max(fall,run)
    for(const {s,wrist,palm,upper,lower} of chains){
      A.set(s*.192,1.327+.021*attack+.013*s*pass*motion,.023+.024*attack-.033*s*pass*run)
      B.copy(wrist).applyQuaternion(grip.quaternion).add(grip.position)
@@ -562,8 +562,6 @@ function upperRig(t,id,near,base){
          (pose.z===1?1.586:lower?.98:1.18)+.085*Math.sin(fall*pi),
          side?(lower?.28:.446):pose.z===1?.062:-.091)
        B.lerp(loose,fall)
-     }else if(stun){
-       if(s<0)B.lerp(loose.set(-.135,1.618,.194),release)
      }else if(s<0&&run){
        B.lerp(loose.set(-.267,1.12+.205*pass,.11+.337*pass),run)
      }
@@ -679,15 +677,15 @@ export function character(t,n){
  p.position.y=.91;a.add(p)
  const belt=orb(a,0,.896,0,.382,.196,.257,trousers)
  a.scale.set([.97,1.022,.934][id],[1,.977,1.026][id],[.971,1,.97][id])
- function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,stun=0,pose=null){
+ function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null){
    const near=distance<22
    for(const part of fine)part.visible=distance<19
    for(const part of coarse)part.visible=distance>=19
    hi.p.visible=near;lo.p.visible=!near
    const active=near?hi:lo
-   active.expression?.(time,turn,look,fall,stun)
+   active.expression?.(time,turn,look,fall)
    active.fabric?.(motion,phase,turn,duck,run,time,fall)
-   active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,stun,pose)
+   active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose)
    if(!pose)loose.visible=smudge.visible=false
    if(pose&&!pose.released){
      // Store the hand transform in character space before letting go.

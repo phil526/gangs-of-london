@@ -2,8 +2,8 @@ import {sleeve as jacket} from './sidearm.js'
 import {detail,flare,souvenir,lacquer} from './finish.js'
 import {factions} from './factions.js'
 import * as T from 'three'
-import {group,pi,box,cyl,round,orb,sign,batch,shadow,paint} from './world.js'
-const ink=0x111723,navy=0x202d42,dark=0x0c1220,black=0x050811,hi=0xe4fa22,white=0xf3f6f7,silver=0xafbed0,gold=0xffb610
+import {group,pi,box,cyl,round,orb,batch,shadow,paint} from './world.js'
+const ink=0x111723,navy=0x202d42,dark=0x0c1220,black=0x050811,hi=0xe4fa22,silver=0xafbed0,gold=0xffb610
 export {character} from './cast.js'
 export function viewModel(team){
  const root=group(),weapon=group();root.add(weapon)
@@ -119,15 +119,4 @@ export function viewModel(team){
  charm.position.set(-.108,-.091,-.14);weapon.add(charm)
  const flash=flare(weapon)
  return {root,weapon,charm,flash,hand,display,insert,sleeves:{left,right}}
-}
-export function teaMug(){
- const mug=group()
- cyl(mug,0,0,0,.28,.32,.28,white)
- cyl(mug,0,.163,0,.25,.01,.25,0xbe6a30)
- cyl(mug,0,-.117,0,.283,.033,.283,0xc6202b)
- cyl(mug,0,.116,0,.283,.034,.283,0x21368c)
- box(mug,.134,.01,0,.119,.119,.119,white,new T.TorusGeometry(1,.24,7,16))
- batch(mug)
- for(let s of [-1,1])sign(mug,0,0,s*.141,.17,.106,'TEA','#fffefa','#163572',s===1?0:pi)
- return mug
 }

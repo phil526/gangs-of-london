@@ -111,8 +111,6 @@ window.sim=()=>{
    updateHud()
    if(blood.visible||!rim.hidden||player.hp!==86||other.hp!==86||$('direction').hidden)throw Error('Blood toggle changed hit feedback or damage')
    setBlood(true)
-   damage(player,other,7,false)
-   if(blood.visible||!rim.hidden)throw Error('Tea should not produce blood')
    damage(player,other,7)
    damage(other,player,7)
    if(!blood.visible||rim.hidden)throw Error('Blood did not resume')
@@ -333,6 +331,35 @@ window.sim=()=>{
  if(puffs.some(o=>o.visible)||props.pieces.some(p=>p.cool)||free(4.1,6.53))throw Error('Station cleanup')
  if(fx.lights.burst.w>.001||fx.lights.impact.w>.001)throw Error('Lingering Tube glow')
  console.log('Tube stairs, occlusion, tile chips, glass, seating and cleanup verified')
+ // Test both scoring modes, with multiple lives and a first-to-ten streak.
+ if($('tea')||$('brew')||$('roll'))throw Error('Old abilities still present')
+ for(const venue of [0,4]){
+   start([1,2],venue)
+   if(streak||bestStreak||+$('bestStreak').textContent)throw Error('Stale killstreak')
+   const enemy=actors[3]
+   const kill=()=>{
+     spawn(enemy);enemy.guard=0
+     damage(player,enemy,100);damage(player,enemy,100)
+     updateHud()
+   }
+   damage(actors[1],actors[4],100)
+   damage(player,enemy,10)
+   if(streak||bestStreak)throw Error('Team or partial hit counted')
+   player.hp=60
+   for(let i=1;i<=10;i++){
+     kill()
+     if(streak!==i||bestStreak!==i||+$('streak').textContent!==i||+$('bestStreak').textContent!==i||player.hp!==60)throw Error('Streak count or health '+i)
+     const amount=({3:50,5:100,10:200})[i]
+     if(!!amount!==$('ribbon').classList.contains('milestone')||amount&&!$('ribbon').textContent.includes('£'+amount+' '))throw Error('Streak tier '+i)
+   }
+   damage(actors[5],player,100);updateHud()
+   if(streak||bestStreak!==10||deaths!==1||+$('streak').textContent||$('ribbon').textContent)throw Error('Streak on death')
+   spawn(player)
+   kill();kill();kill()
+   if(streak!==3||bestStreak!==10||tags!==13||$('ribbon').classList.contains('milestone'))throw Error('Best streak lost or repeated bonus')
+   if(stash&&(scores.some(Boolean)||call))throw Error('Stash objective changed')
+ }
+ console.log('Killstreak tiers, deaths, respawn, rematch and both modes verified')
  // Check the actual foreground transforms, including a cancelled animation.
  for(const team of [0,1,2,3,4,5]){
    start([team,(team+1)%6],0)
@@ -526,7 +553,7 @@ window.sim=()=>{
  start([0,3],0)
  tags=4;damage(player,actors[3],100)
  keys.answer=true;simulate(.02);damage(player,actors[4],100)
- if(scores[0]!==3||rush<11)throw Error("Rush score mismatch")
+ if(scores[0]!==3||rush<11||streak!==2)throw Error("Rush score mismatch")
  for(let k=0;k<60;k++)simulate(.05)
  if(actors[3].dead>0)throw Error("respawn failed")
  console.log("Rush and respawn verified")

@@ -46,13 +46,13 @@ export function stashRound(raid,actors,view,announce){
    }
    if(state.drop){
      state.remaining-=dt
-     if(state.remaining<=0||actors.some(a=>a.team!==raid&&!a.dead&&!a.stun&&distance(a,state.drop)<1.48)){
+     if(state.remaining<=0||actors.some(a=>a.team!==raid&&!a.dead&&distance(a,state.drop)<1.48)){
        state.drop=null;state.remaining=0;announce('STASH RETURNED')
      }
    }
    if(!state.carrier){
      const pickup=point()
-     const next=raiders.find(a=>!a.dead&&!a.stun&&distance(a,pickup)<1.48)
+     const next=raiders.find(a=>!a.dead&&distance(a,pickup)<1.48)
      if(next){
        state.carrier=next;state.drop=null;state.remaining=0
        announce(next===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH')

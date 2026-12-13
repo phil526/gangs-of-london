@@ -5,11 +5,11 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{
    const src=fs.readFileSync('src/main.js','utf8')+`
-   window.complete=(scores,objective)=>{
+   window.complete=(scores,objective,best=0)=>{
      home.hidden=true
      state='playing'
-     finish(scores,4,2,objective)
-     finish(scores,4,2,objective)
+     finish(scores,Math.max(best,4),2,objective,best)
+     finish(scores,Math.max(best,4),2,objective,best)
    }`
    const js=esbuild.buildSync({stdin:{contents:src,resolveDir:path.resolve('src')},bundle:true,write:false}).outputFiles[0].text
    const build=fs.readFileSync('index.html','utf8')
@@ -28,6 +28,10 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        if(process.env.SHOP_SHOTS)await page.screenshot({path:path.join(process.env.SHOP_SHOTS,name+(mobile?'-phone':'')+'.jpg'),quality:91})
      }
      await capture('home')
+     await click('#controls')
+     assert.doesNotMatch(await read('#dialog'),/tea toss|sausage roll/i)
+     assert.match(await read('#dialog'),/killstreak resets on death/)
+     await click('#close')
      await click('#armoury')
      assert.equal(await read('#funds'),'£0')
      assert.equal(await page.locator('[data-buy]:disabled').count(),3)
@@ -52,15 +56,21 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      await page.evaluate(()=>complete([1,0],{winner:0,raid:1}))
      assert.equal(await read('#openShop strong'),'£600')
      await click('#quit')
-     await page.evaluate(()=>complete([6,6]))
-     assert.equal(await read('#openShop strong'),'£975')
+     await page.evaluate(()=>complete([6,6],null,5))
+     assert.equal(await read('#matchBest'),'5')
+     assert.equal(await read('.receipt strong'),'+£475')
+     assert.match(await read('.receipt'),/£100 killstreak bonus/)
+     await capture('streak')
+     await click('#openShop')
+     await click('#close')
+     assert.equal(await read('#openShop strong'),'£1,075')
      instrument=false
      await page.reload()
      await click('#armoury')
-     assert.equal(await read('#funds'),'£975')
+     assert.equal(await read('#funds'),'£1,075')
      assert.equal(await page.locator('.paid').count(),1)
      await click('[data-buy="2"]')
-     assert.equal(await read('#funds'),'£225')
+     assert.equal(await read('#funds'),'£325')
      await page.reload()
      if(mobile){
        await page.setViewportSize({width:320,height:640})
@@ -71,7 +81,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      }
      await click('#armoury')
      assert.equal(await page.locator('.paid').count(),2)
-     assert.equal(await read('#funds'),'£225')
+     assert.equal(await read('#funds'),'£325')
      assert.deepEqual(errors,[])
      console.log(mobile?'Mobile':'Desktop','payouts, shop, re-entry and persistence verified')
      await page.close()

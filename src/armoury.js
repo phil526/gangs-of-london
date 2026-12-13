@@ -5,9 +5,10 @@ export function shopButton(){
  return '<button class="shopLink" id="openShop">BUSMAN’S · '+(orderCount()?'PICKUP':'SHOP')+' <strong>'+money(cash())+'</strong> ›</button>'
 }
 
-export function receipt({total,bonus}){
+export function receipt({total,bonus,streakPay}){
  const extra=bonus?' + '+money(bonus)+(bonus===winBonus?' win':' draw')+' bonus':''
- return '<div class="receipt"><div>MATCH PAYOUT<small>'+money(completion)+' played'+extra+'</small></div><strong>+'+money(total)+'</strong></div>'
+ const streak=streakPay?'<small>'+money(streakPay)+' killstreak bonus</small>':''
+ return '<div class="receipt"><div>MATCH PAYOUT<small>'+money(completion)+' played'+extra+'</small>'+streak+'</div><strong>+'+money(total)+'</strong></div>'
 }
 
 export function saveNote(){

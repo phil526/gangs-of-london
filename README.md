@@ -1,8 +1,14 @@
-# Gangs of London 1.19.0
+# Gangs of London 1.20.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
 Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. You play alongside two bots against three others. All locations are fictional.
+
+## Killstreaks in 1.20
+
+The HUD above the pulse monitor shows your current killstreak and your best streak this match. Each opponent you eliminate counts once. A death resets the current count. Both counters reset for a rematch.
+
+Finish the match to receive a single bonus based on your best streak. Three consecutive kills earn £50, five earn £100 and ten earn £200. Only the highest tier pays. Both modes use the same bonuses. In Stash Run only the objective decides the winner. In Team Deathmatch, Rush Hour doubles team points while each kill still adds one to your streak.
 
 ## Match cash and Busman’s Off Licence
 
@@ -38,7 +44,7 @@ Select **Raid** or **Defend** before choosing teams. Try Police versus Roadmen, 
 
 - **Raid** starts you in South Court. Follow the gold arrow to the bag in North Court. Touch it to pick it up, then follow the green arrow back to the extraction ring in South Court. One successful return wins. If a teammate carries the bag, the arrow points to them.
 - **Defend** starts you near the stash in South Court. Keep the other crew from reaching their extraction ring in North Court for four minutes. You win when the clock runs out, even if the raiders are carrying the bag.
-- **Dropped stash** appears where the carrier was tagged. Any raider can pick it up. Defenders can touch it to send it back, or wait for its 12-second reset. Tags count towards personal stats. Only the objective decides the round.
+- **Dropped stash** appears where the carrier was tagged. Any raider can pick it up. Defenders can touch it to send it back, or wait for its 12-second reset. Kills count towards personal stats. Only the objective decides the round.
 
 Both roles use the same controls and equipment. Pickup, return and extraction happen automatically. Bots pursue the same objectives as the player.
 
@@ -46,7 +52,7 @@ Both roles use the same controls and equipment. Pickup, return and extraction ha
 
 Team Deathmatch ends at 20 points or after four minutes. The team with the higher score wins.
 
-Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. In Team Deathmatch, every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
 
 ## Equipment in 1.15
 
@@ -56,7 +62,7 @@ Switch with **1–5**, scroll the mouse wheel or tap an icon at the bottom of th
 | --- | --- | --- |
 | 1 | SW9 | The original 30-round slot |
 | 2 | Pistol | 12 rounds with a short reload |
-| 3 | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one tag. |
+| 3 | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one kill. |
 | 4 | Sniper | 5 rounds and a magnified view with a circular scope |
 | 5 | Crew melee | Unlimited uses. The bar shows when the next strike is ready. |
 
@@ -203,9 +209,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 120 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 120 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and each map has at least 20% more open cells than in 1.12. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node armoury-smoke.cjs` with the same Chromium setup to test results, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all five maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
+Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all five maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 41 built-in recordings, opening dialogue in both directions for the Travellers and Spice Boys, the four new equipment hotkeys and attacks, the sprint heartbeat on all four Team Deathmatch maps, Grahame Rise ambience and role selection, sound controls and pause behaviour.
 

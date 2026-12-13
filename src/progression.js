@@ -59,11 +59,16 @@ export function collect(slot){
  write()
  return true
 }
-export function payMatch([us,them]){
+// Only the highest tier reached in one life pays, once per completed match.
+export function streakBonus(best){
+ return best>=10?200:best>=5?100:best>=3?50:0
+}
+export function payMatch([us,them],best=0){
  read()
  const bonus=us>them?winBonus:us===them?drawBonus:0
- const total=completion+bonus
+ const streakPay=streakBonus(best)
+ const total=completion+bonus+streakPay
  balance=Math.min(Number.MAX_SAFE_INTEGER,balance+total)
  write()
- return {bonus,total}
+ return {bonus,streakPay,total}
 }

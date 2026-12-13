@@ -110,7 +110,7 @@ export function animateFall(a,range,time){
      sign
    }
  }
- a.char.lod(range,0,pose.motion*(1-early),a.phase,pose.focus*(1-early),0,0,letGo,pose.duck*(1-early),pose.sprint*(1-early),time,0,pose)
+ a.char.lod(range,0,pose.motion*(1-early),a.phase,pose.focus*(1-early),0,0,letGo,pose.duck*(1-early),pose.sprint*(1-early),time,pose)
  pose.tracked=true
  if(pose.released){
    const {at,start,turn,target,sign}=pose.released

@@ -1,5 +1,5 @@
 import {counters,atShop,shopHint,markShops} from './counter.js'
-import {owns,money,pending} from './progression.js'
+import {owns,money,pending,streakBonus} from './progression.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
 import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
 import {extraModel} from './props.js'
@@ -24,15 +24,14 @@ import {tube,tubeHeight,tubeLimit} from './tube.js'
 import {arcade} from './arcade.js'
 import {factions} from './factions.js'
 import * as T from 'three'
-import {buildWorld,blockers,pi,orb} from './world.js'
-import {character,viewModel,teaMug} from './models.js'
+import {buildWorld,blockers,pi} from './world.js'
+import {character,viewModel} from './models.js'
 export const settings={volume:60,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let slide=0,slideLock=0,low=0,sx=0,sz=0,drop=0,damp=0
-let mug,cooldown,velocity,splash=[]
 let vx=0,vz=0,pace=0,lean=0,landing=0,grounded=true,rise=0,altitude=0
-let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,boost,notice,ac,noise,grid=[]
+let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
 export function resetKeys(){Object.keys(keys).forEach(k=>delete keys[k])}
 function tone(hz,end,dur,vol,type='sine'){
@@ -151,11 +150,6 @@ export function init(end){
  let light=new T.DirectionalLight(0xffedd5,2.24);light.position.set(-2,3,1)
  hands.add(new T.HemisphereLight(0xf5faff,0xafbad6,1.55),light)
 
- mug=teaMug();scene.add(mug)
- for(let i=0;i<30;i++){
- let drop=orb(scene,0,0,0,.1,.15,.1,i%3?0xe18a33:0xffedca)
- drop.visible=false;splash.push(drop)
- }
 }
 // Build only the two selected casts on a cold start. Cache them for rematches.
 function loadRoster(team){
@@ -186,7 +180,7 @@ function actorBadge(a){
 function spawn(a){
  resetCover(a);resetPose(a)
  const sign=a.team?-1:1
- Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,stun:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
+ Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:[0,-2.55,2.55][a.n]*sign,z:(a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
  if(time>0&&active!==ESTATE){
  const places=[]
  for(const z of [18.9,26.9,34.7,42.5,openingZ])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
@@ -223,7 +217,7 @@ function spawn(a){
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  vitals.reset();viewMotion.reset()
- slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=boost=reload=streak=0
+ slide=slideLock=low=drop=damp=0;yaw=a.team?pi:0;pitch=0;vx=vz=pace=lean=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
 const maps=[]
@@ -288,7 +282,7 @@ export function start(match,map=0,defend=false){
  coverWorld.actors=actors
  player=actors[0];slot=SW9
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
- call=rush=steps=time=tags=deaths=notice=cooldown=0;mug.visible=false;splash.forEach(s=>s.visible=false);clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
+ call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
  if(active===ESTATE){
    stashView??=stashVisuals(scene)
@@ -375,11 +369,11 @@ export function press(){
    if(!reloadSound(1.36/item.load))tone(260,70,.14,.18,'triangle')
  }
 }
-function damage(a,b,value,showBlood=true){
+function damage(a,b,value){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
  if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
- if(settings.blood&&showBlood){
+ if(settings.blood){
    if(b===player)blood.splash(arc,time)
    else blood.burst(a,b,eyeHeight(b)-.29,time)
  }
@@ -400,12 +394,23 @@ function damage(a,b,value,showBlood=true){
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
  feed.unshift({html:'<div>'+label(a)+' &nbsp;›&nbsp; '+label(b)+'</div>',t:time+4})
  feed.length=Math.min(3,feed.length)
- if(b===player){deaths++;reload=contactAt=0;keys.fire=keys.aim=0}
+ if(b===player){
+   deaths++;streak=0;ribbonTime=0
+   reload=contactAt=0;keys.fire=keys.aim=0
+ }
  if(a===player){
  streak++;tags++
  if(!stash&&tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
- $('ribbon').textContent=(stash?'':rush>0?'+200   •   ':'+100   •   ')+'TAGGED '+names[b.team][b.n].toUpperCase();ribbonTime=1.65
- if(streak%3===0){a.hp=100;boost=10;message('SAUSAGE ROLL!\nFULL HEALTH  ·  SPEED UP',2);tone(350,1100,.5,.3)}
+ const previous=streakBonus(bestStreak)
+ bestStreak=Math.max(bestStreak,streak)
+ const reward=streakBonus(bestStreak)
+ const milestone=reward>previous
+ const ribbon=$('ribbon')
+ ribbon.classList.toggle('milestone',milestone)
+ ribbon.textContent=milestone?streak+' KILLSTREAK   /   '+money(reward)+' MATCH BONUS':
+   names[b.team][b.n].toUpperCase()+'   /   '+(streak>1?streak+' KILLSTREAK':'KILL')
+ ribbonTime=milestone?2.3:1.45
+ if(milestone)tone(330,660,.21,.18,'triangle')
  }
 }
 function ring(dt){
@@ -500,32 +505,7 @@ function shoot(){
  }else if(centre.victim)damage(player,centre.victim,item.points)
  if(!rounds)press()
 }
-function brew(dt){
- cooldown=Math.max(0,cooldown-dt)
- if(keys.tea&&!cooldown&&!player.dead){
- cooldown=12;mug.visible=true
- mug.position.set(player.x,1.52+player.y+altitude-low*.61,player.z)
- velocity=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch)*14,4.8+12*Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)*14)
- tone(425,940,.23,.19,'triangle')
- }
- keys.tea=false
- if(mug.visible){
- const p=mug.position
- mug.rotation.z+=dt*6;velocity.y-=14*dt;p.addScaledVector(velocity,dt)
- if((!active&&p.y<4.98&&p.y>4.1&&Math.abs(p.x)<7.5&&Math.abs(p.z)<1.95)||p.y<ground(p.z)+.18||Math.abs(p.x)>radius||Math.abs(p.z)>halfLength-.55||blockers.some(b=>!b.gone&&p.y<b.h+.15&&Math.abs(p.x-b.x)<b.w*.5+.14&&Math.abs(p.z-b.z)<b.d*.5+.14)||actors.some(a=>a.team!==player.team&&!a.dead&&dist(a,p)<.73&&Math.abs(p.y-a.y-1+.27*a.duck)<1-.27*a.duck)){
- mug.visible=false;p.y=Math.max(p.y,.15)
- tone(1350,240,.21,.29);pop(.24)
- for(let a of actors)if(a.team!==player.team&&!a.dead&&Math.hypot(dist(a,p),p.y-a.y-.8)<4.7&&a.guard<=0){
- a.stun=3;message('SCALDING!   + STUN',1);damage(player,a,45,false)}
- for(let i=0;i<splash.length;i++){
- let s=splash[i],ang=i*2.4,speed=rand()*6+2
- s.position.copy(p);s.visible=true;s.v=new T.Vector3(Math.cos(ang)*speed,rand()*5+2,Math.sin(ang)*speed)}
- }}
- for(let s of splash)if(s.visible){s.v.y-=18*dt;s.position.addScaledVector(s.v,dt);if(s.position.y<ground(s.position.z))s.visible=false}
-}
 function bot(a,dt){
- a.stun=Math.max(0,a.stun-dt)
-
  let target=null,d=100,visible=false
  for(let b of actors){
  if(b.dead||a.team===b.team)continue
@@ -556,7 +536,7 @@ function bot(a,dt){
  }else{
  let side=.74*Math.sin(time*1.41+a.n*3+a.team),fwd=d>10?1:d<4?-.49:.03
  dx=x*fwd+z*side;dz=z*fwd-x*side
- if(visible&&!a.stun&&a.cd<=0&&d<32){
+ if(visible&&a.cd<=0&&d<32){
  a.pulse=1
  a.cd=.47+rand()*.46
  let good=rand()<clamp(.89-d*.025,.18,.78)
@@ -592,19 +572,19 @@ function bot(a,dt){
  }
  const speed=(stash?stash.carrier===a?4.35:4.05:visible?2.85:4.1)*(1+.053*(a.n-1))
  const steering=1-Math.exp(-(cover?21:15)*dt)
- const duck=a.stun?.75:cover?cover.crouch:a.startle>0?.74:0
+ const duck=cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
- a.running+=(((cover?.run||stash&&Math.hypot(dx,dz)>.6)&&!a.stun?1:0)-a.running)*(1-Math.exp(-12*dt))
+ a.running+=(((cover?.run||stash&&Math.hypot(dx,dz)>.6)?1:0)-a.running)*(1-Math.exp(-12*dt))
  a.bank+=((cover?.bank||0)-a.bank)*steering
- a.avx+=((a.stun?0:cover?cover.vx:dx*speed)-a.avx)*steering
- a.avz+=((a.stun?0:cover?cover.vz:dz*speed)-a.avz)*steering
+ a.avx+=((cover?cover.vx:dx*speed)-a.avx)*steering
+ a.avz+=((cover?cover.vz:dz*speed)-a.avz)*steering
  shift(a,a.avx*dt,a.avz*dt,dt)
  for(let other of actors)if(a!==other&&!other.dead&&Math.abs(a.y-other.y)<1&&dist(a,other)<.84)shift(a,(a.x-other.x)*dt*4,(a.z-other.z)*dt*4)
  const {a:obj,p,legs,knees,feet}=a.char
  const stepX=a.x-obj.position.x,stepZ=a.z-obj.position.z
  obj.position.set(a.x,a.y,a.z)
  const watching=visible&&(!stash||d<32)||cover&&!cover.run
- const heading=a.stun?obj.rotation.y:Math.atan2(watching?x:a.avx,watching?z:a.avz)
+ const heading=Math.atan2(watching?x:a.avx,watching?z:a.avz)
  const turn=heading-obj.rotation.y
  const delta=Math.atan2(Math.sin(turn),Math.cos(turn))
  obj.rotation.y+=delta*(1-Math.exp(-10*dt))
@@ -622,7 +602,7 @@ function bot(a,dt){
  a.strideZ+=(forward-a.strideZ)*ease
  a.phase+=distance*2*pi/(1.66+.58*a.motion+.46*a.running)
  a.pulse*=Math.exp(-dt*14)
- a.focus+=((visible&&!a.stun&&d<30?1:0)-a.focus)*(1-Math.exp(-dt*10))
+ a.focus+=((visible&&d<30?1:0)-a.focus)*(1-Math.exp(-dt*10))
  a.look+=(clamp(Math.atan2(eyeHeight(target)-eyeHeight(a)-.11,d),-.78,.78)-a.look)*ease
  const power=a.motion,step=Math.sin(a.phase)
  const bounce=(.01+.026*Math.cos(2*a.phase))*power
@@ -656,7 +636,6 @@ function bot(a,dt){
  p.rotation.x=.075+.145*power+.198*sprint+.47*crouch-.25*Math.sin(pi*a.flinch/.19)+.051*Math.sin(2*a.phase)*sprint
  p.rotation.y=-.246+step*(.185+.088*sprint)*power*(1-.59*a.focus)+a.pulse*.05
  p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank+step*.056*sprint,-.31,.31)
- if(a.stun)p.rotation.z+=Math.sin(time*14)*.185
  p.position.x=0
  if(a.flinch>0){
    const jolt=Math.sin(pi*a.flinch/.19)
@@ -666,7 +645,7 @@ function bot(a,dt){
    p.position.x=a.reactionX*.089*jolt
    p.position.z+=a.reactionZ*.112*jolt
  }
- a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,a.stun)
+ a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time)
 }
 function fall(a){
  animateFall(a,dist(a,player),time)
@@ -679,7 +658,7 @@ function human(dt){
  const sprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint)&&!keys.fire&&!keys.aim
  aim+=((keys.aim&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)
- const r=Math.hypot(x,z),speed=(sprint?7.85:5.02)*(boost>0?1.34:1)*(1-aim*.45)
+ const r=Math.hypot(x,z),speed=(sprint?7.85:5.02)*(1-aim*.45)
  slideLock=Math.max(0,slideLock-dt)
  if(keys.slide&&grounded&&!slideLock&&Math.hypot(vx,vz)>4.4){
    slide=.76;slideLock=1.35
@@ -749,15 +728,13 @@ function human(dt){
  const breath=vitals.sway*handActivity,wave=bobY+idleY*handActivity
  const pendulum=Math.cos(pace+.42)*run
  const heel=Math.sin(bob-.75)*run
- const throwAnim=Math.max(0,(cooldown-11.42)/.58)
- const toss=Math.sin(pi*throwAnim)
  gun.hand.position.set(.067*handOut+.084*dip,-.309*handOut,.35*handOut-.098*dip)
  gun.hand.rotation.set(handOut*.39,-dip*.45,-handOut*.59)
  gun.weapon.scale.set(1,1,1-.285*aim)
  gun.root.position.set((hipX+side+drift*.62+breath+.029*pendulum)*hip-.024*load-.082*run-.081*low*hip,
- -.047-.137*hip-hip*(.009*rise+.082*drop)+(wave+nod*.62+.013*heel)*sway-.069*load-.068*run-.041*dip-.023*low*hip-.19*toss,
+ -.047-.137*hip-hip*(.009*rise+.082*drop)+(wave+nod*.62+.013*heel)*sway-.069*load-.068*run-.041*dip-.023*low*hip,
  -.579-.332*hip-.04*load+.037*pendulum)
- gun.root.rotation.set(.079*hip+load*.173-run*.198+.061*heel+.19*dip-toss*.43+nod*hip,
+ gun.root.rotation.set(.079*hip+load*.173-run*.198+.061*heel+.19*dip+nod*hip,
  .285*hip+load*.36+run*.684+drift*hip+.087*pendulum+.14*low*hip,
  (-.045+.38*run+side*1.52-tilt*.07+.099*pendulum-.42*low)*hip+load*.86)
  if(slot===PISTOL)pistolPose(gun,aim,cycle,entry,run,pendulum,hipX,fit,kick)
@@ -868,15 +845,11 @@ function updateHud(){
  if(ribbonTime<=0)$('ribbon').textContent=''
  $('ticks').firstElementChild.style.width=100*(melee?clamp(1-player.cd/item.delay,0,1):rounds/item.capacity)+'%'
  $('ticks').firstElementChild.style.background=melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white'
- $('brew').textContent=cooldown?Math.ceil(cooldown)+'s':matchMedia('(pointer:coarse)').matches?'1':'Q'
- $('teaFill').style.width=100*(1-cooldown/12)+'%'
- $('perk').textContent=boost>0?Math.ceil(boost)+'s':(streak%3)+'/3'
- $('rollFill').style.width=(boost>0?boost*10:(streak%3)/3*100)+'%'
- $('roll').firstChild.textContent=boost>0?'SPEED BOOST':'SAUSAGE ROLL'
+ number('streak',streak);number('bestStreak',bestStreak)
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
  vitals.display(player.hp,player.dead)
  $('hud').classList.toggle('out',player.dead>0)
- if(player.dead)message('TAGGED OUT\nBACK IN '+Math.ceil(player.dead),.15)
+ if(player.dead)message('DOWN\nBACK IN '+Math.ceil(player.dead),.15)
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
@@ -943,7 +916,7 @@ export function tick(dt){
  if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
- if(matchOver())finish(scores,tags,deaths,stash)
+ if(matchOver())finish(scores,tags,deaths,stash,bestStreak)
 }
 function matchOver(){return stash?stash.winner!==null:clock<=0||Math.max(...scores)>=20}
 function simulate(dt){
@@ -951,8 +924,8 @@ function simulate(dt){
  vitals.tick(dt,player.hp,walk,run,player.dead)
  time+=dt;clock=Math.max(0,clock-dt)
  if(props.tick(dt,actors)){navigation();for(const a of actors)a.route=null}
- ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;boost-=dt;kick=Math.max(0,kick-dt*9)
- ring(dt);brew(dt)
+ ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;kick=Math.max(0,kick-dt*9)
+ ring(dt)
  bursts=bursts.filter(b=>{if(time<b.t)return true;scene.remove(b.m);return false})
  for(let a of actors){
  if(a.dead){
