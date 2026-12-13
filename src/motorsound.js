@@ -241,7 +241,7 @@ export function motorSound(settings){
      hit('grit',2840*pitch,4850,.10,.114,.076,pan)
    }
  }
- const cues={start:[330,494],drop:[659,831,988,1319],bust:[220,196,147],chase:[494,370],escape:[392,587,784],select:[784]}
+ const cues={start:[330,494],drop:[659,831,988,1319],bust:[220,196,147],chase:[494,370],escape:[392,587,784],select:[784],unlock:[523,784,1047]}
  let lastImpact=-1,lastHorn=-1
  function event(name){
    if(closed||paused||document.hidden)return

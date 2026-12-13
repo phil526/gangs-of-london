@@ -4,12 +4,9 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-export const carSpecs=[
- {name:'Vesper GTR',description:'Twin turbo · rear drive',color:0xff810e,mph:192,accel:9.8,grip:1,electric:false},
- {name:'Sabre R',description:'V10 · rear drive',color:0xe72330,mph:206,accel:10.5,grip:.88,electric:false},
- {name:'Apex V12',description:'V12 · all-wheel drive',color:0x175bff,mph:221,accel:10.9,grip:.96,electric:false},
- {name:'Ion S',description:'Dual motor · electric',color:0xe6eff5,mph:162,accel:12,grip:1.15,electric:true}
-]
+import {carSpecs} from './car-specs.js'
+export {carSpecs}
+
 const {sin,cos,PI,abs,sqrt}=Math
 const {lerp,smoothstep}=T.MathUtils
 const sides=[-1,1],vec=p=>new T.Vector3(...p)

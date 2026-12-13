@@ -124,7 +124,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
     for(let i=0;i<4;i++)live.update(.1,{model:i,speed:14,throttle:.75,slip:.18,siren:0,rain:true})
     live.update(.1,{x:400,z:450,time:0})
     live.update(.1,{x:400,z:314,time:0})
-    for(const name of ['horn','start','drop','impact','escape','bust','select','doorOpen','seat','doorClose','fire','hit','reload'])live.event(name)
+    for(const name of ['horn','start','drop','impact','escape','bust','select','unlock','doorOpen','seat','doorClose','fire','hit','reload'])live.event(name)
     live.pause(true)
   }
  })

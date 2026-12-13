@@ -1,6 +1,23 @@
-# Gangs of London 1.37.0
+# Gangs of London 1.38.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Unlock cars with match cash in 1.38
+
+![The West End garage showing car prices, the shared cash balance and the Ion S preview](docs/garage.jpg)
+
+Choose **Open World** to visit the West End garage. The Vesper GTR is ready to drive from the start. Finish a **Team Deathmatch** or **Stash Run** match to earn at least £300. A win pays £450 before any killstreak bonus. Two wins cover the Ion S.
+
+| Car | Unlock price |
+| --- | ---: |
+| Vesper GTR | Free |
+| Ion S | £900 |
+| Sabre R | £1,800 |
+| Apex V12 | £3,000 |
+
+Preview any car for free. The yellow bar tracks your progress towards the price and the button shows any shortfall. Choose **Unlock** to see the balance you’ll have left. Confirm **Buy car**, then select **Drive**. When you visit the garage mid-drive, backing out of a preview leaves your current car and route intact.
+
+Bossman’s and the garage share your balance. Delivery fees still go into the same wallet. You pay once per car. Existing cash, equipment, prepaid orders and car unlocks are saved in this browser on the current site.
 
 ## Three new unlocks at Bossman’s in 1.37
 
@@ -78,7 +95,7 @@ You get one of each unlocked grenade per life. After the throw you switch back t
 
 ![Driving the Vesper GTR through Piccadilly Circus in the rain](docs/west-end.jpg)
 
-Choose **Open World** on the title screen for a night drive around a fictional, condensed West End. **Play Now** still opens the 5v5 matches. The [garage](docs/garage.jpg) has three supercars and a dual-motor electric saloon. Choose a car, drag to look around it, switch the rain on or off and press **Drive**.
+Choose **Open World** on the title screen for a night drive around a fictional, condensed West End. **Play Now** still opens the 5v5 matches. The [garage](docs/garage.jpg) has three supercars and a dual-motor electric saloon. Preview a car, drag to look around it, switch the rain on or off and press **Drive** with an owned car.
 
 Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop in the ring for just over a second to hand over the parcel. The route map lets you choose any outstanding drop or select **Free Drive** to explore. Each circuit has one meeting with each of the Roadmen, Old Boys, Triads, Travellers and Spice Boys. Finish all five for a new set of contacts and destinations. There are now 20 meeting points in rotation.
 
@@ -90,7 +107,9 @@ Crashes or driving over 40 mph near a patrol can start a pursuit. The speed read
 | --- | --- | --- |
 | Open garage from title | Select Open World | X |
 | Change starting location before driving | L | X |
-| Choose car and drive | Left / right, Enter | LB / RB, A |
+| Preview a car | Left / right | LB / RB |
+| Unlock, confirm or drive | Enter | A |
+| Cancel a purchase | Escape | B |
 | Steer | A / D or left / right | Left stick |
 | Accelerate, brake or reverse | W / S or up / down | RT / LT |
 | Handbrake | Space | A |
@@ -226,7 +245,7 @@ The HUD above the pulse monitor shows your current killstreak and your best stre
 
 Finish the match to receive a single bonus based on your best streak. Three consecutive kills earn £50, five earn £100 and ten earn £200. Only the highest tier pays. Both modes use the same bonuses. In Stash Run only the objective decides the winner. In Team Deathmatch, Rush Hour doubles team points while each kill still adds one to your streak.
 
-## Match cash and Bossman’s Off Licence
+## Match cash, the garage and Bossman’s Off Licence
 
 Every player starts with the SW9, their crew's melee item and £0. Finish a Team Deathmatch or Stash Run to earn £300 plus £150 for a win or £75 for a draw. Leaving early earns nothing. The results screen shows the payout and current balance.
 
@@ -234,7 +253,7 @@ Order at **Bossman’s Off Licence** from the main menu, pause screen or results
 
 Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked shortcut or tapping its padlock shows the price or a collection reminder.
 
-Cash, uncollected orders and unlocked items are saved in this browser for the current site. Clearing site data resets progress. If browser storage is unavailable, progress lasts until you reload or close the page.
+Cash, uncollected orders, equipment and unlocked cars are saved in this browser for the current site. Clearing site data resets progress. If browser storage is unavailable, progress lasts until you reload or close the page.
 
 ## Districts in 1.18
 
@@ -437,7 +456,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/drive-scene.js handles the shoulder, chase and interior views. src/drive-light.js renders the wet road, reflections and night lighting. src/westend.js, src/westend-art.js and src/boulevard.js build the city.
 - src/london-bridge.js and src/underpass.js build the Thames crossings, skyline and railway. src/river-traffic.js synchronises the boats and their sounds. src/city-life.js animates the street scenery.
 - src/motorcars.js and src/cockpit.js model the four cars and their interiors. src/fleet.js supplies traffic. src/motorsound.js synthesises engine, weather, siren, hand-off, door, footstep and action sounds.
-- src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
+- src/car-specs.js lists the car IDs, prices and handling. src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
 - src/gadgets.js manages the five new arcade items. src/gadget-models.js draws the held items and animations. src/gadget-fx.js and src/gadget-audio.js handle visual effects and sound cues.
 - src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
 - src/skorpion.js, src/sawn-off.js and src/crossbow.js build and animate the new equipment. src/bolt-flight.js handles the travelling bolt and impact effect.
@@ -452,6 +471,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node garage-save-smoke.cjs` to check old saves, all car prices, duplicate purchases, shared spending, stale tabs and session-only saves. The browser checks in `drive-smoke.cjs` include previewing locked cars, confirming and cancelling purchases, switching cars from the map and restoring ownership after reload. `series-smoke.cjs` spends match payouts on the Ion S, then uses the remaining cash at Bossman’s.
 
 Run `node drive-sim-smoke.cjs` to check all four cars, road length, both crossings on foot, quays, tunnel, pedestrian bounds, traffic loops and spacing, 20 destinations, circuit and streak pay, police pursuits, resets, street boundaries, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering all three starting locations, the full drive through the tunnel onto London Bridge, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, river and tunnel ambience, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
 

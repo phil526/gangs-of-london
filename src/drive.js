@@ -3,8 +3,8 @@ import {cityRun,clamp,newDriver,starts} from './drive-sim.js'
 import {driveMarkup,drivingHUD} from './drive-hud.js'
 import {drivingScene} from './drive-scene.js'
 import {motorSound} from './motorsound.js'
-import {carSpecs} from './motorcars.js'
-import {money,payDelivery} from './progression.js'
+import {carSpecs} from './car-specs.js'
+import {money,payDelivery,buyCar,ownsCar,cash,refreshWallet} from './progression.js'
 
 const step=1/120
 let preferred=0,wet=true
@@ -13,6 +13,7 @@ export function openDrive(settings,touch,usingPad,leave){
  root.id='drive';root.className='full';root.innerHTML=driveMarkup
  document.body.appendChild(root)
  const $=id=>root.querySelector('#'+id),keys=new Set(),audio=motorSound(settings)
+ const purchase=$('garage-purchase')
  let mode='loading',view,started=false,camera=0,orbit=0,clock=0,elapsed=0,dirty=true,lastSize=''
  let model=preferred,pad={},padMode=usingPad,focus=0,waitTrigger=false,origin=0
  const {s,tick,select,reset,vehicle,reload,fire}=cityRun((type,data)=>{
@@ -36,7 +37,19 @@ export function openDrive(settings,touch,usingPad,leave){
    root.querySelectorAll('.pushed').forEach(b=>b.classList.remove('pushed'))
  }
  function change(next){
-   if(mode==='closed')return
+   if(mode==='closed'||purchase.open)return
+   // Only Drive commits a preview. Back restores the car already on the road.
+   if(mode==='garage'&&next==='map')model=preferred
+   if(next==='garage'||next==='drive')refreshWallet()
+   if(next==='garage')model=ownsCar(preferred)?preferred:0
+   if(next==='drive'){
+     if(!ownsCar(model)){
+       if(mode==='garage'){hud.showCar(model,wet);return}
+       model=0
+     }
+     if(model!==preferred)Object.assign(s.p,{speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0})
+     preferred=model
+   }
    clear();mode=next;root.dataset.mode=mode;dirty=true
    for(const key in screens)$(screens[key]).hidden=mode!==key
    audio.pause(mode==='map'||mode==='garage'&&started)
@@ -61,7 +74,8 @@ export function openDrive(settings,touch,usingPad,leave){
    mode='closed';foot.dispose();audio.dispose();view?.dispose();root.remove();leave()
  }
  function toggle(){
-   if(mode==='map')change('drive')
+   if(purchase.open)finishPurchase(false)
+   else if(mode==='map')change('drive')
    else if(mode==='drive')change('map')
    else if(mode==='garage'&&started)change('map')
    else close()
@@ -78,10 +92,27 @@ export function openDrive(settings,touch,usingPad,leave){
  }
  function weather(){wet=!wet;dirty=true;hud.showCar(model,wet)}
  function car(i){
-   const next=(i+carSpecs.length)%carSpecs.length
-   if(model!==next)Object.assign(s.p,{speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0})
-   preferred=model=next
+   model=(i+carSpecs.length)%carSpecs.length
    hud.showCar(model,wet);dirty=true;audio.event('select')
+ }
+ function depart(){
+   if(mode!=='garage'||purchase.open)return
+   if(ownsCar(model))return change('drive')
+   refreshWallet()
+   hud.showCar(model,wet)
+   if(!ownsCar(model)&&cash()>=carSpecs[model].price){
+     hud.confirmCar(model)
+     focus=0
+   }
+ }
+ function finishPurchase(confirm){
+   if(!purchase.open)return
+   purchase.close()
+   const bought=confirm&&buyCar(model)
+   if(bought)audio.event('unlock')
+   hud.showCar(model,wet,bought?carSpecs[model].name+' unlocked':confirm?'Wallet updated':'')
+   focus=0
+   focusButton()
  }
  function getInOrOut(){
    if(mode!=='drive'||s.transfer)return
@@ -105,13 +136,15 @@ export function openDrive(settings,touch,usingPad,leave){
    change('drive')
  }
  function buttons(){
+   if(purchase.open)return [$('garage-confirm'),$('garage-cancel')]
    if(mode==='garage')return [$('depart-drive'),$('drive-start'),$('weather'),$('spin'),$('drive-back')].filter(b=>!b.hidden)
    if(mode==='map')return [$('resume-drive'),...$('routes').querySelectorAll('button:enabled'),$('garage-link'),$('drive-reset'),$('drive-quit')].filter(b=>!b.disabled)
    return []
  }
  function focusButton(){
-   const b=buttons()[focus]
-   if(!b)return
+   let b=buttons()[focus]
+   if(b?.disabled&&mode==='garage')b=root.querySelector('[data-car][aria-pressed=true]')
+   if(!b||b===document.activeElement)return
    b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})
  }
  function controller(dir,hit,down,stick,gas,brake,y,rx,ry){
@@ -131,26 +164,35 @@ export function openDrive(settings,touch,usingPad,leave){
      return
    }
    if(hit(1)){toggle();return}
+   if(purchase.open){
+     if(dir){focus=1-focus;focusButton()}
+     else if(hit(0))buttons()[focus].click()
+     return
+   }
    if(mode==='garage'&&hit(2)){nextStart();return}
    const list=buttons()
    if(!list.length)return
    if(mode==='garage'&&(dir==='ArrowLeft'||dir==='ArrowRight'||hit(4)||hit(5))){
      car(model+((dir==='ArrowLeft'||hit(4))?-1:1));focus=0
    }else if(dir)focus=(focus+(dir==='ArrowUp'||dir==='ArrowLeft'?-1:1)+list.length)%list.length
-   if(dir||!list.includes(document.activeElement))focusButton()
+   if(dir||hit(4)||hit(5)||!list.includes(document.activeElement))focusButton()
    if(hit(0))list[focus]?.click()
    else if(hit(9))change('drive')
  }
  function key(e,on){
    const k=e.code
    if(!on){keys.delete(k);return}
-   if(e.repeat)return
+   if(e.repeat){if(mode==='garage')e.preventDefault();return}
    if(k==='Escape'||k==='KeyP'){e.preventDefault();toggle();return}
    padMode=false;pad={}
+   if(purchase.open){
+     if(k.startsWith('Arrow')){e.preventDefault();focus=1-focus;focusButton()}
+     return
+   }
    if(mode==='garage'){
      if(k==='KeyL')nextStart()
-     else if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();car(model+(k==='ArrowLeft'?-1:1));$('depart-drive').focus()}
-     else if(k==='Enter'&&!root.contains(document.activeElement)){e.preventDefault();change('drive')}
+     else if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();car(model+(k==='ArrowLeft'?-1:1));focus=0;focusButton()}
+     else if(k==='Enter'&&!root.contains(document.activeElement)){e.preventDefault();depart()}
      return
    }
    if(k==='KeyM'||k==='Tab'&&mode==='drive'){e.preventDefault();toggle();return}
@@ -171,7 +213,11 @@ export function openDrive(settings,touch,usingPad,leave){
  }
  $('drive-back').onclick=toggle
  $('drive-start').onclick=nextStart
- $('depart-drive').onclick=()=>change('drive')
+ $('depart-drive').onclick=depart
+ $('garage-confirm').onclick=()=>finishPurchase(true)
+ $('garage-cancel').onclick=()=>finishPurchase(false)
+ purchase.addEventListener('focusin',e=>{focus=e.target===$('garage-cancel')?1:0})
+ purchase.oncancel=e=>{e.preventDefault();finishPurchase(false)}
  $('garage-link').onclick=()=>change('garage')
  $('resume-drive').onclick=()=>change('drive')
  $('drive-quit').onclick=close

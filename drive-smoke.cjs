@@ -1,6 +1,8 @@
 // Browser coverage for the street scene, controls and the shared Bossman's wallet.
 // Freeze the clock in this bundle only so a software GPU can inspect each camera.
 const {chromium}=require('playwright'),esbuild=require('esbuild'),fs=require('node:fs'),assert=require('node:assert/strict')
+const cars=[['Vesper GTR',0],['Sabre R',1800],['Apex V12',3000],['Ion S',900]]
+const money=n=>'£'+n.toLocaleString('en-GB')
 const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
  name:'drive-test',setup(build){
    build.onLoad({filter:/[/]drive\.js$/},args=>({contents:"import {focusHit,shoulderOffset} from './on-foot.js';"+fs.readFileSync(args.path,'utf8').replace('const hud=drivingHUD',`
@@ -32,7 +34,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      const hud=drivingHUD`)}))
    build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
      .replace('requestAnimationFrame(frame);pollController','pollController')
-     .replace('requestAnimationFrame(frame)\n','window.step=()=>frame(last+50)\n')}))
+     .replace('requestAnimationFrame(frame)\n','window.step=()=>frame(last+50)\nwindow.payMatch=payMatch\n')}))
  }
 }]})).outputFiles[0].text
 ;(async()=>{
@@ -58,6 +60,40 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      const click=s=>mobile?page.tap(s):page.click(s)
      const street=()=>page.evaluate(()=>street())
      const status=()=>page.evaluate(()=>driver())
+     const depart=page.locator('#depart-drive'),purchase=page.locator('#garage-purchase[open]')
+     async function garage(model,cash,action){
+       const current=await status()
+       assert.equal(current.mode,'garage')
+       assert.equal(current.model,model)
+       const [name,price]=cars[model]
+       assert.equal(await page.textContent('#drive-title'),name)
+       assert.equal(await page.textContent('#garage-cash'),money(cash))
+       assert.ok(await purchase.isHidden())
+       assert.equal(await depart.isDisabled(),action==='locked')
+       const label=action==='drive'?'Drive':action==='locked'?money(price-cash)+' to go':'Unlock · '+money(price)
+       assert.equal(await page.textContent('#garage-action'),label)
+     }
+     async function unlock(model,before,activate,cancel){
+       const [name,price]=cars[model],after=before-price
+       await garage(model,before,'unlock')
+       await activate()
+       assert.ok(await purchase.isVisible())
+       assert.ok((await page.textContent('#garage-question')).includes(name))
+       assert.equal(await page.textContent('#garage-before'),money(before))
+       assert.ok((await page.textContent('#garage-cost')).includes(money(price)))
+       assert.equal(await page.textContent('#garage-remaining'),money(after))
+       assert.equal(await page.textContent('#garage-cash'),money(before))
+       if(cancel){
+         await shot('confirm')
+         await cancel()
+         await garage(model,before,'unlock')
+         await activate()
+         assert.ok(await purchase.isVisible())
+       }
+       if(mobile)await click('#garage-confirm')
+       else await activate()
+       await garage(model,after,'drive')
+     }
      async function transition(enter){
        const begin=await street()
        assert.ok(Number.isFinite(begin.phase)&&begin.foot)
@@ -94,6 +130,20 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await page.waitForSelector('#garage')
      await tick();await shot('garage')
      assert.equal(await page.locator('#drive-cars button').count(),4)
+     await garage(0,0,'drive')
+     if(mobile){
+       await click('[data-car="3"]')
+       await garage(3,0,'locked')
+       await click('[data-car="0"]')
+     }else{
+       await page.keyboard.press('ArrowRight')
+       await page.keyboard.press('Enter')
+       await garage(1,0,'locked')
+       await press(5);await press(0);await press(9)
+       await garage(2,0,'locked')
+       await press(4);await press(14)
+     }
+     await garage(0,0,'drive')
      // Take the two new starts with touch, controller and keyboard. Drive
      // continuously through both landmarks using the live traffic simulation.
      if(mobile)await click('#drive-start')
@@ -127,14 +177,20 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await tick();await shot('river-map')
      await click('#drive-quit')
      console.log('River garage, London Bridge and Thames footway passed')
+     // Earn the exact cost of these cars through the shared match wallet.
+     await page.evaluate(mobile=>{
+       for(let i=0;i<(mobile?2:10);i++)payMatch([1,0])
+       if(!mobile)payMatch([0,1])
+     },mobile)
      await click('#openWorld');await page.waitForSelector('#garage');await tick()
      assert.equal((await street()).z,60)
      if(!mobile){
-       await press(15)
-       assert.equal((await status()).model,1)
+       await press(15);await press(9)
        await shot('red')
-       await press(14)
-       await press(0)
+       await unlock(1,4800,()=>press(0),()=>press(1))
+       await page.keyboard.press('ArrowRight')
+       await unlock(2,3000,()=>page.keyboard.press('Enter'))
+       await press(14);await press(14);await press(0)
      }else{
        await click('[data-car="3"]')
        await click('#weather')
@@ -142,10 +198,14 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        const ev=await status()
        assert.ok(ev.model===3&&!ev.wet)
        await shot('ev')
+       await unlock(3,900,()=>click('#depart-drive'),()=>click('#garage-cancel'))
        await click('#depart-drive')
      }
      await tick()
      assert.equal((await status()).mode,'drive')
+     const driven=mobile?3:0
+     assert.equal((await status()).model,driven)
+     assert.equal(await page.innerText('#drive-cash'),'£0')
      await shot('chase')
      if(mobile)await click('#vehicle-toggle')
      else await press(4)
@@ -193,8 +253,18 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      }
      assert.equal((await status()).mode,'map')
      await shot('map')
+     // Back out of a locked preview and resume the original car via the map.
+     await click('#garage-link')
+     const preview=mobile?1:3
+     await click('[data-car="'+preview+'"]')
+     await garage(preview,0,'locked')
+     if(mobile)await click('#drive-back')
+     else await press(1)
+     assert.equal((await status()).mode,'map')
+     assert.equal((await status()).model,driven)
      await click('[data-route="-1"]')
      assert.equal((await status()).selected,-1)
+     assert.equal((await status()).model,driven)
      await click('#drive-pause')
      await click('[data-route="2"]')
      await page.evaluate(()=>{park();cruise(.5);step()})
@@ -212,8 +282,15 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        await press(12);await press(12);await press(12);await press(0)
        assert.equal((await status()).mode,'garage')
        assert.equal(await page.evaluate(()=>document.activeElement.id),'depart-drive')
+       const speed=(await status()).speed
+       assert.ok(speed>0)
        await press(15)
+       await garage(1,150,'drive')
+       assert.equal((await status()).speed,speed)
+       await press(0)
+       assert.equal((await status()).mode,'drive')
        assert.equal((await status()).speed,0)
+       await page.keyboard.press('g')
        await press(14);await press(0)
        await page.evaluate(()=>{openingPatrol();cruise(3,1);step()})
        assert.equal((await status()).alert,true)
@@ -282,8 +359,17 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      assert.equal(await page.locator('.team').count(),6)
      await page.reload()
      assert.equal(await page.innerText('#balance'),'£150')
+     await click('#openWorld');await page.waitForSelector('#garage');await tick()
+     const owned=mobile?[0,3]:[0,1,2]
+     assert.equal(await page.textContent('#garage-count'),owned.length+' / '+cars.length)
+     for(const i of cars.keys()){
+       await click('[data-car="'+i+'"]')
+       await garage(i,150,owned.includes(i)?'drive':'locked')
+     }
+     await click('#drive-back')
+     assert.equal(await page.innerText('#balance'),'£150')
      assert.deepEqual(errors,[])
-     console.log((mobile?'Mobile':'Desktop')+' garage, driving, free roam, route change, hand-off, wallet and return to matches verified')
+     console.log((mobile?'Mobile':'Desktop')+' garage locks, purchases, previews, driving, free roam, route change, hand-off and shared wallet verified')
      await page.close()
    }
  }finally{await browser.close()}

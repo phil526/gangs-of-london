@@ -1,6 +1,6 @@
 import {seatsNear,magazine} from './on-foot.js'
-import {carSpecs} from './motorcars.js'
-import {cash,money} from './progression.js'
+import {carSpecs} from './car-specs.js'
+import {cash,money,ownsCar,sessionOnly} from './progression.js'
 import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
 import {first,last,endsAtQuay} from './street-props.js'
 
@@ -11,17 +11,30 @@ export const driveMarkup=`
  <section id="garage" hidden class="full">
    <div id="garage-panel">
      <div id="garage-intro"><div class="kicker">Open world &nbsp; / &nbsp; London</div>
-     <h2><i class="slash"></i>WEST END</h2><p>Explore from Piccadilly to London Bridge. Stop in the ring to deliver to rival crews. Watch for patrols.</p></div>
+     <h2><i class="slash"></i>WEST END</h2>
+     <p>Stop in the ring to make a delivery, or explore London in Free Drive.</p></div>
+     <div class="garage-wallet"><span>Garage <b id="garage-count"></b></span>
+       <span>Cash <b id="garage-cash" aria-live="polite"></b></span></div>
      <div id="drive-cars"></div>
      <button id="drive-start" aria-label="Change starting location">
        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
        Start <b id="drive-origin">Piccadilly</b><span>❯</span>
      </button>
-     <div class="drive-actions"><button id="drive-back">Back</button><button id="depart-drive" class="drive-primary">Drive <span>❯❯</span></button></div>
+     <div class="drive-actions"><button id="drive-back">Back</button><button id="depart-drive" class="drive-primary"><span id="garage-action"></span><span id="garage-arrow" aria-hidden="true">❯❯</span></button></div>
+     <div id="garage-note" role="status"></div>
    </div>
    <div id="drive-preview"><div class="thin" id="drive-stats"></div><b id="drive-title"></b></div>
    <div class="tools car-controls"><button id="weather"></button><button id="spin">Rotate ↻</button></div>
  </section>
+ <dialog id="garage-purchase" aria-labelledby="garage-question" aria-describedby="garage-terms">
+   <div class="kicker">West End &nbsp; / &nbsp; Garage</div>
+   <h2 id="garage-question"></h2>
+   <p id="garage-terms"></p>
+   <div class="garage-price"><span>Cash</span><b id="garage-before"></b></div>
+   <div class="garage-price"><span>Car price</span><b id="garage-cost"></b></div>
+   <div class="garage-price garage-after"><span>Cash remaining</span><b id="garage-remaining"></b></div>
+   <div class="drive-actions"><button id="garage-cancel">Cancel</button><button id="garage-confirm" autofocus class="drive-primary">Buy car</button></div>
+ </dialog>
  <section id="drive-hud" class="full" hidden>
    <div id="district-tag"><div class="dh"><i class="slash"></i><b id="street-name"></b><span>LONDON</span></div>
      <button class="mission" id="job"><span id="mission-crew"></span><b id="mission-name"></b><span id="mission-fee"></span></button>
@@ -160,7 +173,8 @@ export function drivingHUD(root,s,touch){
  const $=id=>root.querySelector('#'+id)
  const elements=Object.fromEntries([...root.querySelectorAll('[id]')].map(o=>[o.id,o]))
  function set(id,text){if(elements[id].textContent!==text)elements[id].textContent=text}
- $('drive-cars').innerHTML=carSpecs.map((spec,i)=>'<button data-car="'+i+'" style="--paint:#'+spec.color.toString(16).padStart(6,'0')+'"><i></i><span><b>'+spec.name+'</b><small>'+spec.description+'</small></span><em>'+spec.mph+' <small>MPH</small></em></button>').join('')
+ $('drive-cars').innerHTML=carSpecs.map((spec,i)=>`<button data-car="${i}" style="--paint:#${spec.color.toString(16).padStart(6,'0')}">
+   <i></i><span><b>${spec.name}</b><small>${spec.description}</small></span><em></em></button>`).join('')
  $('walk-pad').hidden=!touch
  let timeout=0,oldSpeed=-1,oldCar=-1,oldPad,oldFoot
  function notice(title,subtitle='',duration=2.5){
@@ -169,12 +183,39 @@ export function drivingHUD(root,s,touch){
    el.firstElementChild.textContent=title;el.lastElementChild.textContent=subtitle
    el.lastElementChild.hidden=!subtitle
  }
- function showCar(index,rain){
-   root.querySelectorAll('[data-car]').forEach((el,i)=>el.setAttribute('aria-pressed',i===index))
-   const car=carSpecs[index]
+ function showCar(index,rain,note=''){
+   const car=carSpecs[index],owned=ownsCar(index),due=car.price-cash()
+   const action=$('depart-drive')
+   let count=0
+   root.querySelectorAll('[data-car]').forEach((el,i)=>{
+     const spec=carSpecs[i],inGarage=ownsCar(i)
+     if(inGarage)count++
+     el.setAttribute('aria-pressed',i===index)
+     el.classList.toggle('in-garage',inGarage)
+     el.querySelector('em').textContent=inGarage?'Owned':money(spec.price)
+     el.setAttribute('aria-label',spec.name+' · '+(inGarage?'Owned':'Locked · '+money(spec.price)))
+     el.style.setProperty('--funded',inGarage?'0%':Math.min(100,100*cash()/spec.price)+'%')
+   })
+   set('garage-count',count+' / '+carSpecs.length)
+   set('garage-cash',money(cash()))
+   action.disabled=!owned&&due>0
+   set('garage-action',owned?'Drive':due>0?money(due)+' to go':'Unlock · '+money(car.price))
+   $('garage-arrow').hidden=action.disabled
+   set('garage-note',sessionOnly?'Cash and unlocks last until you reload.':note||'Earn cash by finishing 5v5 matches.')
    set('drive-title',car.name)
    set('drive-stats',car.mph+' MPH   /   0–60 IN '+(26.83/car.accel).toFixed(1)+' S')
    set('weather',rain?'Rain on':'Rain off')
+ }
+ function confirmCar(index){
+   const car=carSpecs[index]
+   const dialog=$('garage-purchase')
+   dialog.style.setProperty('--paint','#'+car.color.toString(16).padStart(6,'0'))
+   set('garage-question','Unlock '+car.name+'?')
+   set('garage-terms',sessionOnly?'Storage unavailable. This unlock will last for this session only.':'The garage and Bossman’s share one balance. The car is yours to keep.')
+   set('garage-before',money(cash()))
+   set('garage-cost','−'+money(car.price))
+   set('garage-remaining',money(cash()-car.price))
+   dialog.showModal()
  }
  function plan(pad){
    set('drive-summary','Circuit '+(s.lap+1)+'   /   '+s.done+' delivered   /   '+money(s.earned)+' earned')
@@ -246,5 +287,5 @@ export function drivingHUD(root,s,touch){
    if(speed!==oldSpeed||oldCar!==index)gauge($('dial').firstElementChild,speed,car.mph)
    oldSpeed=speed;oldCar=index
  }
- return {notice,showCar,plan,draw}
+ return {notice,showCar,confirmCar,plan,draw}
 }
