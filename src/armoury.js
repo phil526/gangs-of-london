@@ -31,7 +31,7 @@ export function shop(dialog,atCounter,onPurchase){
  function update(note){
    dialog.querySelector('#funds').textContent=money(cash())
    dialog.querySelector('#saveNote').textContent=saveNote()
-   const hint=atCounter?'Collect to equip. Yours to keep across all crews.':'Order here, then visit the £ counter behind your starting point. Press F or tap to collect.'
+   const hint=atCounter?'Collect to equip. Yours to keep across all crews.':'Order here, then visit the £ counter behind your starting point. Press X on Xbox, F on keyboard or tap to collect.'
    dialog.querySelector('#shopStatus').textContent=note||hint
    for(const i of offers){
      const {name,price}=kit[i],owned=owns(i),paid=pending(i),due=price-cash()

@@ -1,4 +1,5 @@
-import {toggleScores,scoreboard,scoresOpen,pollSelect} from './scores.js'
+import {pollController,padActive,bindings} from './controller.js'
+import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
@@ -95,7 +96,21 @@ function openShop(){
  })
 }
 function menu(){stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
-function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Open the live scoreboard with Tab, controller Select or a tap on the score. Kill Cam replays the last moments before you went down. Press Space or tap Skip to dismiss it.</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>In Team Deathmatch, on your fifth kill, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
+function controls(){
+ previous=state
+ const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
+ let xbox=padActive
+ panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
+   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it.</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>In Team Deathmatch, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
+ function show(){
+   $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
+   $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X switches roles.</p>':'')+
+     (xbox?bindings:standard).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')
+ }
+ show()
+ $('inputType').onclick=()=>{xbox=!xbox;show()}
+ $('controlsBack').onclick=back
+}
 function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,10,50][i]+'" max="'+[100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
  const effects=$('effects')
  function mode(){effects.textContent='LIGHTING   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
@@ -143,7 +158,7 @@ function teams(side=null){
 $('controls').onclick=controls;$('settings').onclick=options;$('play').onclick=()=>teams()
 shade.onclick=e=>{if(e.target===shade&&!['paused','over','loading'].includes(state))back()}
 function lock(){
- if(!touch&&!document.pointerLockElement){
+ if(!touch&&!padActive&&!document.pointerLockElement){
  try{scene.requestPointerLock?.()?.catch(()=>{})}catch{}
  }
 }
@@ -232,6 +247,7 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  let b=stick.getBoundingClientRect(),x=e.clientX-b.left-50,y=e.clientY-b.top-50,r=Math.max(35,Math.hypot(x,y))
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
+const padActions={pause,resume,back,shop:openShop}
 let last=0
-function frame(t){requestAnimationFrame(frame);pollSelect(state==='playing');if(state==='playing')tick(Math.max(0,Math.min(.25,(t-last)*.001)));else if(!home.hidden)animate(t);last=t}
+function frame(t){requestAnimationFrame(frame);pollController(state,t,padActions);if(state==='playing')tick(Math.max(0,Math.min(.25,(t-last)*.001)));else if(!home.hidden)animate(t);last=t}
 requestAnimationFrame(frame)

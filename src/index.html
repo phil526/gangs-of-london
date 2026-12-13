@@ -467,9 +467,35 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  #depart{font-size:clamp(18px,5.5cqw,28px)}
  #roles button{font-size:clamp(15px,4.5cqw,21px)}
 }
+/* Xbox controller focus and prompts */
+#audioUnlock{position:fixed;top:1%;right:1%;z-index:21;padding:6px 11px;border-radius:4px;pointer-events:none;background:#06142aeb;color:#ffda4e;font:13px B}
+#inputType{border:1px solid #ffc62999;color:var(--y);height:38px;margin:0 0 12px}
+#padHelp{position:fixed;bottom:1.2dvh;left:50%;transform:translateX(-50%);display:flex;align-items:center;z-index:20;border:1px solid #ffffff46;box-shadow:0 4px 22px #0007;background:#081222f5;pointer-events:none;padding:6px 14px;border-radius:5px;font:13px B;gap:6px;color:white;white-space:nowrap}
+#padHelp span{color:#c3d2e4;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+#padHelp b{display:grid;place-items:center;width:19px;height:19px;font:14px D;border-radius:50%;color:#071426;margin-left:8px}
+.padA{background:#88da62}.padB{background:#ff827b}.padY{background:#ffd338}.padX{background:#70befd}
+.gamepad .padFocus:not(.stop){outline:3px solid var(--y)!important;outline-offset:3px;box-shadow:0 0 0 3px #0c1733!important}
+.gamepad .cta.padFocus{background:#ffc918;color:#101828;box-shadow:inset 0 0 0 4px #fff!important}
+.gamepad .team.padFocus{border-color:white}
+.gamepad .stop.padFocus span{color:#0c172a;background:var(--y);box-shadow:0 .14em 0 #0e2447}
+.gamepad #touch,.gamepad #kit b{display:none}
+.gamepad #kit:before,.gamepad #kit:after{align-self:center;border:1px solid #fff9;border-radius:5px 5px 2px 2px;color:#fff;background:#071414c9;padding:3px 6px;font:12px D}
+.gamepad #kit:before{content:"LB"}.gamepad #kit:after{content:"RB"}
+.gamepad #dialog{max-height:calc(96dvh - 52px);margin-bottom:34px}
+.gamepad .transit #roles:before{content:"X";display:grid;place-items:center;background:#70befd;color:#071426;border-radius:50%;width:1.45em;height:1.45em;font:14px D}
+.gamepad .transit #depart:before{content:"A";display:grid;place-items:center;background:#101e28;color:#a4ee77;border-radius:50%;width:1.45em;height:1.45em;font:.63em D}
+@media(max-height:600px),(max-width:680px){
+ #padHelp{font-size:11px;padding:3px 7px;gap:4px}
+ #padHelp span,.gamepad #kit:before,.gamepad #kit:after{display:none}
+ .gamepad #dialog{max-height:calc(98dvh - 35px);margin-bottom:28px}
+ .gamepad .transit .venues{min-height:69dvh}
+}
+@media(orientation:portrait){.gamepad .transit .venues{min-height:200px}}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>
+<div id="audioUnlock" role="status" hidden>Click or press a key for sound</div>
+<div id="padHelp" hidden></div>
 <section class="full" id="home">
 <canvas class="full" id="sparks"></canvas>
 <div id="brand">
@@ -477,7 +503,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BUSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.23.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.24.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
@@ -499,7 +525,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 </div>
 <div class="full" id="scores" hidden><section aria-label="Live scoreboard">
 <header>SCOREBOARD <span id="scoreClock"></span></header><div id="scoreVenue"></div>
-<div id="scoreTeams"></div><aside>LIVE &nbsp; / &nbsp; SELECT · TAB <button id="closeScores">CLOSE</button></aside>
+<div id="scoreTeams"></div><aside>LIVE &nbsp; / &nbsp; VIEW · TAB <button id="closeScores">CLOSE</button></aside>
 </section></div>
 <section id="shade" class="full" hidden><div id="dialog"></div></section>
 <div hidden id="surfaces">@surfaces@stops</div>

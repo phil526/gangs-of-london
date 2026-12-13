@@ -1,6 +1,26 @@
-# Gangs of London 1.23.0
+# Gangs of London 1.24.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Xbox controller in 1.24
+
+Connect an Xbox controller by USB or Bluetooth and open the [game](https://phil526.github.io/gangs-of-london/) in a browser that supports the standard Gamepad API. Keep the game tab in focus and press **A**. If the browser blocks audio, click once or press a keyboard key. The game also works with keyboard, mouse and touch.
+
+Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** goes back. **Y** opens Busman’s from the title screen. On the Tube map, move to a stop, use **X** to switch between Raid and Defend at Grahame Rise and press **A** to start. In Settings, use up and down to choose a row, left and right to adjust sliders and **A** to toggle checkboxes.
+
+| Xbox input | In a match |
+| --- | --- |
+| Left stick | Move. Click to toggle sprint while moving. Centring the stick stops sprinting. |
+| Right stick | Look. Click to select the crew melee slot. |
+| LT / RT | Aim / attack |
+| A / B | Jump or skip Kill Cam / slide while moving |
+| X | Reload, or open Busman’s when at the counter |
+| Y or RB / LB | Next / previous unlocked slot |
+| D-pad left / right | Previous / next unlocked slot |
+| D-pad up | Answer Rush Hour |
+| View / Menu | Toggle scoreboard / pause and resume |
+
+Open **Controls** to see the bindings. **Look sensitivity** affects the right stick and mouse. If your active controller disconnects, the game pauses. Reconnect and press **Menu** to resume.
 
 ## London map selection in 1.23
 
@@ -19,9 +39,9 @@ Both Team Deathmatch and Stash Run now have five players per side. Two new membe
 
 After choosing both crews, select **Trafalgar Square** on the map. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Busman’s has a counter at each end.
 
-Press **Select** on a standard gamepad (Back or View on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
+Press **View** on Xbox (Back or Select on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
-In both modes, **Kill Cam** shows 4.3 seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
+In both modes, **Kill Cam** shows 4.3 seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **A** on Xbox, press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
 
 ## Killstreaks in 1.20
 
@@ -35,7 +55,7 @@ Every player starts with the SW9, their crew's melee item and £0. Finish a Team
 
 Order at **Busman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. All cash is earned in the game.
 
-Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked number or tapping its padlock shows the price or a collection reminder.
+Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Play pauses while you browse. Collection equips the item and permanently unlocks it across crews, maps and rematches. The wheel skips locked slots. Pressing a locked number or tapping its padlock shows the price or a collection reminder.
 
 Cash, uncollected orders and unlocked items are saved in this browser for the current site. Clearing site data resets progress. If browser storage is unavailable, progress lasts until you reload or close the page.
 
@@ -192,7 +212,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/network.js draws the six-stop diagram and handles selection. The game embeds the six level views from stops/ during the build. Each JPEG filename corresponds to its venue ID.
 - src/square.js builds Trafalgar Square and animates the fountains.
 - src/replay.js stores a short history in memory and renders Kill Cam.
-- src/scores.js tracks the ten players, displays live scores and reads gamepad Select.
+- src/scores.js tracks the ten players and displays live scores.
+- src/controller.js polls standard gamepads, maps sticks and buttons to game actions, manages menu focus and pauses on disconnect.
 - src/factions.js defines faction names, player aliases, colours and finishes.
 - src/audio.js handles sample playback, spatial effects, faction dialogue and captions.
 - src/game.js contains the simulation, bots, scoring and effects.
@@ -233,6 +254,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 
 Run `node features-smoke.cjs` to check crew selection, all six stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 

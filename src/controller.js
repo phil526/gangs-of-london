@@ -1,0 +1,204 @@
+// Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
+import {keys,nearCounter,cycleSlot,equip,press,skipReplay} from './game.js'
+import {toggleScores,scoresOpen,scoreboard} from './scores.js'
+import {neighbour} from './network.js'
+import {MELEE} from './kit.js'
+
+const $=id=>document.getElementById(id)
+export const bindings=[
+ ['Move / look','Left / right stick'],['Sprint toggle','Click left stick'],
+ ['Aim / attack','LT / RT'],['Jump / skip replay','A'],['Slide in motion','B'],
+ ['Reload / visit shop','X'],['Next slot','Y / RB'],['Previous slot','LB'],
+ ['Melee slot','Click right stick'],['Answer Rush Hour','D-pad up'],
+ ['Scoreboard','View'],['Pause / resume','Menu']
+]
+let current=-1,held=0,direction='',repeatAt=0,focused=null,lastScreen='',sprinting=false,centreMenu=false
+export let padActive=false
+const analog={x:0,y:0,rx:0,ry:0,sprint:false,fire:false,aim:false}
+
+function focus(el){
+ if(focused===el)return
+ focused?.classList.remove('padFocus')
+ focused=el
+ if(!el)return
+ el.classList.add('padFocus')
+ el.focus({preventScroll:true})
+ if($('dialog').contains(el)&&!el.classList.contains('stop'))el.scrollIntoView({block:'nearest'})
+}
+function mode(active){
+ if(active===padActive)return
+ padActive=active
+ document.body.classList.toggle('gamepad',active)
+ $('skipReplay').textContent=active?'A   SKIP':'SKIP'
+ $('padHelp').hidden=true
+ if(!active){
+   focus(null);lastScreen='';sprinting=centreMenu=false
+   delete keys.pad
+ }
+}
+for(const event of ['pointerdown','keydown'])window.addEventListener(event,e=>{
+ if(e.isTrusted)mode(false)
+},true)
+
+function items(state){
+ if(state==='home')return ['play','controls','settings','armoury','sound','screen'].map($)
+ if(state==='network')return [document.querySelector('.stop[aria-pressed=true]')]
+ if(state==='teams')return [...document.querySelectorAll('.team')]
+ const list=[...$('dialog').querySelectorAll('input,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
+ if(!list.length&&$('close'))list.push($('close'))
+ if(state==='over')return [$('again'),...list.filter(b=>b!==$('again'))]
+ return list
+}
+function guide(state){
+ const help=$('padHelp')
+ help.hidden=['playing','loading'].includes(state)
+ if(help.hidden)return
+ const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['Y','Shop']]:[['A','Select'],['B','Back']]
+ if(state==='network'&&!$('roles').hidden)hints.push(['X','Change role'])
+ help.innerHTML='<span>Xbox</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+key+'</b>'+label).join('')
+}
+function menu(state,dir,hit,actions){
+ const root=$('dialog')
+ if(state==='loading')return
+ const list=items(state)
+ if(!list.includes(focused))focus(list[0])
+ if(hit(1)){
+   if(state==='teams'&&root.querySelector('.chosen'))root.querySelector('.back').click()
+   else if(state==='paused')actions.resume()
+   else if(state==='over')$('quit').click()
+   else if(state!=='home')actions.back()
+   return
+ }
+ if(state==='paused'&&hit(9)){actions.resume();return}
+ if(state==='home'&&hit(3)){$('armoury').click();return}
+ if(state==='network'){
+   if(dir){
+     const next=neighbour[dir][Number(focused.dataset.stop)]
+     focus(listing(next));focused.click();guide(state)
+   }
+   if(hit(2)&&!$('roles').hidden)$('roles').querySelector('[aria-pressed=false]').click()
+   if(hit(0)||hit(9))$('depart').click()
+   return
+ }
+ if(state==='controls'&&dir){
+   root.scrollBy(0,dir==='ArrowDown'||dir==='ArrowRight'?105:-105)
+   return
+ }
+ if(!focused)return
+ const n=list.indexOf(focused)
+ if(dir){
+   const step=dir==='ArrowUp'||dir==='ArrowLeft'?-1:1
+   const horizontal=dir==='ArrowLeft'||dir==='ArrowRight'
+   if(horizontal&&focused.type==='range'){
+     focused.value=Number(focused.value)+step*5
+     focused.dispatchEvent(new Event('input'))
+   }else{
+     let offset=step
+     if(state==='teams'&&!horizontal){
+       const columns=getComputedStyle(root.querySelector('.teams')).gridTemplateColumns.split(' ').length
+       if(columns<list.length)offset*=columns
+     }
+     focus(list[(n+offset+list.length)%list.length])
+   }
+ }
+ if(hit(0)){
+   focused.click()
+   if(state==='teams'&&root.querySelector('.chosen')===focused)focus(list[(n+1)%list.length])
+   if(state==='shop'&&focused?.disabled)focus(items(state)[0])
+ }
+}
+function listing(n){return document.querySelector('.stop[data-stop="'+n+'"]')}
+
+// Radial dead zones preserve diagonals and allow a slow walk. A curved right
+// stick response gives small adjustments near centre without slowing full turns.
+function stick(axes,i,dead,curve=false){
+ const x=axes?.[i]||0,y=axes?.[i+1]||0,r=Math.hypot(x,y)
+ if(r<=dead)return [0,0]
+ const v=(Math.min(1,r)-dead)/(1-dead),scale=v*(curve ? .32+.68*v : 1)/r
+ return [x*scale,y*scale]
+}
+function buttonMask(pad){
+ let result=0
+ for(let i=0;i<16;i++){
+   const b=pad.buttons?.[i]
+   if(b?.pressed||b?.value>((i===6||i===7) ? .15 : .5))result|=1<<i
+ }
+ return result
+}
+function play(hit,down,actions){
+ delete keys.pad
+ if(hit(9)){actions.pause();return}
+ if(hit(8)){toggleScores();return}
+ if(scoresOpen()){
+   if(hit(1))scoreboard(false)
+   return
+ }
+ if($('hud').classList.contains('out')){
+   sprinting=false
+   if(hit(0))skipReplay()
+   return
+ }
+ if(hit(2)&&nearCounter()){actions.shop();return}
+ if(hit(10))sprinting=!sprinting
+ if(Math.hypot(analog.x,analog.y)<.12)sprinting=false
+ analog.sprint=sprinting
+ analog.aim=down(6);analog.fire=down(7)
+ keys.pad=analog
+ if(hit(0))keys.Space=true
+ if(hit(1))keys.slide=true
+ if(hit(2))press()
+ if(hit(3)||hit(5)||hit(15))cycleSlot(1)
+ else if(hit(4)||hit(14))cycleSlot(-1)
+ else if(hit(11))equip(MELEE)
+ if(hit(12))keys.answer=true
+}
+function lost(state,actions){
+ const paused=padActive&&state==='playing'
+ current=-1;held=0;direction='';mode(false)
+ if(paused)actions.pause()
+}
+export function pollController(state,t,actions){
+ let pads
+ try{pads=navigator.getGamepads?.()}catch{} // Embeds can block gamepad access.
+ if(current>=0&&(!pads?.[current]||pads[current].connected===false)){
+   lost(state,actions);return
+ }
+ if(!pads?.length)return
+ if(current<0){
+   for(let i=0;i<pads.length;i++){
+     const p=pads[i]
+     if(p&&p.connected!==false&&(buttonMask(p)||p.axes?.some(v=>Math.abs(v)>.35))){current=i;break}
+   }
+   if(current<0)return
+ }
+ const pad=pads[current],mask=buttonMask(pad),edges=mask&~held
+ held=mask
+ const hit=i=>!!(edges&(1<<i)),down=i=>!!(mask&(1<<i))
+ const [x,y]=stick(pad.axes,0,.18),[rx,ry]=stick(pad.axes,2,.15,true)
+ if(document.hidden||!document.hasFocus())return
+ if(edges||x||y||rx||ry)mode(true)
+ if(!padActive)return
+ if(lastScreen!==state){
+   // Moving while pressing Menu must not move the pause selection.
+   centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
+   lastScreen=state;sprinting=false;direction=''
+   focus(null);guide(state)
+   if(!['loading','playing'].includes(state)){
+     const list=items(state)
+     focus(list.includes(document.activeElement)?document.activeElement:list[0])
+   }
+   if(state==='controls')$('dialog').scrollTop=0
+ }
+ if(state==='playing'){
+   Object.assign(analog,{x,y,rx,ry})
+   play(hit,down,actions)
+   return
+ }
+ if(Math.max(Math.abs(x),Math.abs(y))<.4)centreMenu=false
+ const dir=down(12)?'ArrowUp':down(13)?'ArrowDown':down(14)?'ArrowLeft':down(15)?'ArrowRight':
+   centreMenu||Math.max(Math.abs(x),Math.abs(y))<.48?'':Math.abs(x)>Math.abs(y)?(x<0?'ArrowLeft':'ArrowRight'):(y<0?'ArrowUp':'ArrowDown')
+ const move=dir&&(dir!==direction||t>=repeatAt)
+ if(move)repeatAt=t+(dir===direction?150:370)
+ direction=dir
+ if(edges||move)menu(state,move?dir:'',hit,actions)
+}

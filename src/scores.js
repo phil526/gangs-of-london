@@ -1,23 +1,13 @@
 import {factions,teamSize} from './factions.js'
 const $=id=>document.getElementById(id)
 const sheet=$('scores'),button=$('board')
-let rows=[],totals=[],lastPress=false
+let rows=[],totals=[]
 export function scoreboard(open){
  sheet.hidden=!open
  button.setAttribute('aria-expanded',String(open))
 }
 export function toggleScores(){scoreboard(sheet.hidden)}
 export function scoresOpen(){return !sheet.hidden}
-export function pollSelect(playing){
- let pressed=false
- try{
-   for(const pad of navigator.getGamepads?.()||[]){
-     if(pad?.buttons[8]?.pressed){pressed=true;break}
-   }
- }catch{} // Some embeds disallow access to controllers.
- if(playing&&pressed&&!lastPress)toggleScores()
- lastPress=pressed
-}
 export function setupScores(actors,venue,mode){
  scoreboard(false)
  $('scoreVenue').textContent=venue+'   /   '+teamSize+'V'+teamSize+' '+mode

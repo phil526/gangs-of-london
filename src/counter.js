@@ -7,13 +7,13 @@ const distance=p=>Math.hypot(p.x,front-Math.abs(p.z))
 export function atShop(p){
  return Math.abs(p.z)<front&&distance(p)<2.85
 }
-export function shopHint(p,button){
+export function shopHint(p,button,usingPad){
  const d=distance(p),near=atShop(p)
  button.hidden=!!p.dead||d>8.7
  if(button.hidden)return
  button.disabled=!near
  const count=orderCount()
- const label=(near?'[ F ]  ':'£  ')+(count?'COLLECT ORDER':'BUSMAN’S')+(near?'':'  ·  '+Math.ceil(d)+' m')
+ const label=(near?(usingPad?'[ X ]  ':'[ F ]  '):'£  ')+(count?'COLLECT ORDER':'BUSMAN’S')+(near?'':'  ·  '+Math.ceil(d)+' m')
  if(button.textContent!==label)button.textContent=label
 }
 export function markShops(c){

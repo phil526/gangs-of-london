@@ -40,7 +40,7 @@ const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="n
  <g fill="#263d64" transform="translate(749 42)"><text y="-7" font-size="16" text-anchor="middle">N</text><path d="M0 0L-9 25L0 20L9 25Z"/></g>
 </svg>`
 // Adjacent destinations in the diagram, ordered by venue ID.
-const neighbour={
+export const neighbour={
  ArrowUp:   [2,5,2,2,4,3],
  ArrowDown: [1,1,3,5,3,1],
  ArrowLeft: [3,5,4,4,4,3],

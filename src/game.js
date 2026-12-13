@@ -47,7 +47,24 @@ function tone(hz,end,dur,vol,type='sine'){
 export function beep(){
  if(!window.AudioContext)return
  if(!ac){
- ac=new AudioContext();noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate)
+ ac=new AudioContext()
+ // Some browsers require a page gesture before allowing audio from a gamepad.
+ if(ac.state==='suspended'&&document.body.classList.contains('gamepad')){
+   const hint=$('audioUnlock')
+   const unlock=()=>{if(ac.state==='suspended')ac.resume()}
+   const ready=()=>{
+     if(ac.state!=='running')return
+     hint.hidden=true
+     window.removeEventListener('pointerdown',unlock)
+     window.removeEventListener('keydown',unlock)
+     ac.removeEventListener('statechange',ready)
+   }
+   hint.hidden=false
+   window.addEventListener('pointerdown',unlock)
+   window.addEventListener('keydown',unlock)
+   ac.addEventListener('statechange',ready)
+ }
+ noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate)
  let a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=rand()*2-1}
  loadAudio(ac,settings);syncAudio()
  if(ac.state==='suspended')ac.resume();tone(420,850,.11,.14)
@@ -421,7 +438,7 @@ function damage(a,b,value){
  feed.length=Math.min(3,feed.length)
  if(b===player){
    deaths++;streak=0;ribbonTime=0
-   reload=contactAt=0;keys.fire=keys.aim=0
+   reload=contactAt=0;keys.fire=keys.aim=0;delete keys.pad
  }
  if(a===player){
  streak++;tags++
@@ -480,7 +497,7 @@ function trace(angle,elevation,primary,melee=false){
  for(const a of actors){
    if(a.team===player.team||a.dead)continue
    const x=a.x-player.x,z=a.z-player.z,d=dx*x+dz*z,y=height+dy*d-a.y
-   const width=melee?.63:(y>1.52-.535*a.duck?.25:.414)+d*(keys.aim?.004:.008)
+   const width=melee?.63:(y>1.52-.535*a.duck?.25:.414)+d*((keys.aim||keys.pad?.aim)?.004:.008)
    if(d<=0||d>=closest||y<-.06||y>=a.char.height-.535*a.duck||Math.abs(x*dz-z*dx)>=width)continue
    if(melee&&(dist(a,player)>limit||!sight(player,a)))continue
    closest=d;victim=a
@@ -677,12 +694,15 @@ function fall(a){
  if(a.dead<.06)a.char.a.visible=false
 }
 function human(dt){
+ const pad=keys.pad
+ if(pad&&(pad.rx||pad.ry))look(pad.rx*1580*dt,pad.ry*1130*dt)
+ const firing=keys.fire||pad?.fire,aiming=keys.aim||pad?.aim&&slot!==MELEE
  draw=Math.max(0,draw-dt)
  if(contactAt&&time>=contactAt)strike()
  if(reload>0){if(reload>.62&&reload-dt<=.62)tone(590,170,.1,.13,'triangle');reload=Math.max(0,reload-dt);if(!reload){rounds=item.capacity;tone(135,360,.13,.21,'triangle')}}
- const sprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint)&&!keys.fire&&!keys.aim
- aim+=((keys.aim&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
- let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)
+ const sprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
+ aim+=((aiming&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
+ let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
  const r=Math.hypot(x,z),speed=(sprint?7.85:5.02)*(1-aim*.45)
  slideLock=Math.max(0,slideLock-dt)
  if(keys.slide&&grounded&&!slideLock&&Math.hypot(vx,vz)>4.4){
@@ -717,7 +737,7 @@ function human(dt){
  landing*=Math.exp(-dt*13)
  damp+=(-drop*235-damp*19)*dt
  drop+=damp*dt
- if(keys.fire&&player.cd<=0&&!reload)shoot()
+ if(firing&&player.cd<=0&&!reload)shoot()
  const ease=1-Math.exp(-12*dt)
  const motion=Math.min(1,travel/Math.max(dt*4.3,.0001))
  walk+=((grounded&&!slide?motion:0)-walk)*ease
@@ -852,10 +872,11 @@ function number(id,text){
  if(el.textContent!==String(text))el.textContent=text
 }
 function updateHud(){
+ const usingPad=document.body.classList.contains('gamepad')
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){
  $('phone').classList.toggle('live',rush>0)
- $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    [E]'
+ $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':usingPad?'ANSWER    [↑]':matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    [E]'
  }
  $('direction').hidden=hurt<=0||player.dead>0
  $('direction').style.transform='rotate('+arc+'rad)'
@@ -880,7 +901,7 @@ function updateHud(){
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
  refreshScores(actors,scores,$('time').textContent)
- shopHint(player,$('shopPrompt'))
+ shopHint(player,$('shopPrompt'),usingPad)
  drawRadar()
 }
 function drawRadar(){
