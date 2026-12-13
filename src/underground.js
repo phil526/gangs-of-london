@@ -127,17 +127,12 @@ export function monitor(){
  function hit(angle){
    alarm=1;roll=1;injury=1
    side=Math.sin(angle)>=0?1:-1
-   // Directional, broken rim around the screen. Leave the centre clear.
+   // Directional tint around the screen. Leave the centre clear.
    g.clearRect(0,0,800,450)
    g.save();g.translate(400,225);g.scale(400,225);g.rotate(angle)
    const wash=g.createRadialGradient(0,-1,.13,0,-1,1)
    wash.addColorStop(0,'#c51318a6');wash.addColorStop(.52,'#8b000345');wash.addColorStop(1,'#61071500')
    g.fillStyle=wash;g.fillRect(-1.5,-1.5,3,3)
-   for(let k=0;k<49;k++){
-     const a=(rand()-.5)*2.65,r=.7+rand()*.55
-     g.beginPath();g.arc(r*Math.sin(a),-r*Math.cos(a),.003+rand()**4*.036,0,Math.PI*2)
-     g.fillStyle=k%4?'#7a080ca9':'#350305b8';g.fill()
-   }
    g.restore()
  }
  function tick(dt,hp,motion,sprint,dead){

@@ -1,10 +1,14 @@
-# Gangs of London 1.11.1
+# Gangs of London 1.11.2
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
 Choose Chinatown (selected by default), Camden Vale Tube, Crown Arcade or Brixton High Street, then select Police, Roadmen, Old Boys or Triads, then pick any other faction as your rivals. Select your own card again to change sides. Play alongside two bots against three others in fictional London locations. The first side to score 20 points wins, or the higher score wins after four minutes.
 
 Move with WASD, sprint with Shift, jump with Space, slide while moving with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Press Q for a tea toss. The splash stuns opponents for three seconds and recharges in twelve seconds. Three tags in one life grant full health and a ten-second speed boost. Every five personal tags, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+
+## Blood effects
+
+Open **Settings** from the title screen or pause menu to switch **Blood effects** on or off. The default is on. The game remembers the choice in this browser when local storage is available. Turning blood off clears the splashes on characters and at the screen edges across all four maps. The directional warning and health display stay active.
 
 ## Chinatown in 1.10
 
@@ -106,7 +110,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, Tube flash decay, hand motion and recovery, pulse response and knockdown recovery, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, render each district and simulate all faction matchups, escalator crossings, all six station stairways, Tube flash decay, hand motion and recovery, pulse response and knockdown recovery, Chinatown crossings, lanterns, slide recovery, respawning and Rush Hour scoring. They check the blood toggle and fade on all four maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check the built-in recordings, opening dialogue, the Tube sprint heartbeat, sound controls and pause behaviour.
 

@@ -11,7 +11,28 @@ window.sim=()=>{
  init(()=>{})
  for(let venue of [0,1,2,3]){
    start([1,2],venue)
+   const other=actors[3]
+   const rim=$('bloodRim')
+   if(!settings.blood||blood.visible||!rim.hidden)throw Error('Blood not reset on map '+venue)
+   damage(player,other,7)
+   damage(other,player,7)
    tick(.016)
+   if(!blood.visible||rim.hidden)throw Error('Missing hit effects on map '+venue)
+   setBlood(false)
+   if(blood.visible||!rim.hidden)throw Error('Blood did not clear when disabled')
+   damage(player,other,7)
+   damage(other,player,7)
+   updateHud()
+   if(blood.visible||!rim.hidden||player.hp!==86||other.hp!==86||$('direction').hidden)throw Error('Blood toggle changed hit feedback or damage')
+   setBlood(true)
+   damage(player,other,7,false)
+   if(blood.visible||!rim.hidden)throw Error('Tea should not produce blood')
+   damage(player,other,7)
+   damage(other,player,7)
+   if(!blood.visible||rim.hidden)throw Error('Blood did not resume')
+   blood.update(time+1.6)
+   if(blood.visible||!rim.hidden)throw Error('Blood failed to fade')
+   console.log('Blood switch and fade verified on map '+venue)
    if(renderer.getContext().getError())throw Error('WebGL error')
  }
  for(let sx of [-1,1])for(let sz of [-1,1]){

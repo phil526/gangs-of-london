@@ -1,4 +1,5 @@
 import {loadAudio,syncAudio,beginAudio,fireSound,breakSound,footsteps,reloadSound,mixMatch,tagged} from './audio.js'
+import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
 import {startFall,animateFall,resetPose} from './motion.js'
@@ -17,7 +18,7 @@ import {factions} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi,orb} from './world.js'
 import {character,viewModel,teaMug} from './models.js'
-export const settings={volume:60,voices:100,effectsVolume:85,captions:true,sensitivity:60,quality:100,cinema:true},keys={}
+export const settings={volume:60,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,pool=[],particles=[],ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let slide=0,slideLock=0,low=0,sx=0,sz=0,shock=0,rebound=0,drop=0,damp=0
@@ -134,6 +135,7 @@ export function init(end){
  software=debug&&/swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
  resolveScene=optics(renderer,software)
  scene=new T.Scene();cam=new T.PerspectiveCamera(68,1,.045,180);cam.rotation.order='YXZ'
+ blood=bloodEffects(scene)
  hands=new T.Scene();eye=new T.PerspectiveCamera(62,1,.02,4)
  let light=new T.DirectionalLight(0xffedd5,2.24);light.position.set(-2,3,1)
  hands.add(new T.HemisphereLight(0xf5faff,0xafbad6,1.55),light)
@@ -206,7 +208,11 @@ function spawn(a){
  }
 }
 const maps=[]
-let active=-1,props,station
+let active=-1,props,station,blood
+export function setBlood(enabled){
+ settings.blood=enabled
+ if(!enabled)blood?.clear()
+}
 const vitals=monitor(),viewMotion=handMotion()
 function setMap(index){
  if(active===index)return
@@ -245,7 +251,7 @@ function navigation(){
 export function start(match,map=0){
  setMap(map)
  props.reset();navigation()
- station?.clear()
+ station?.clear();blood.clear()
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
@@ -278,10 +284,14 @@ export function look(dx,dy){
 }
 function message(t,d=1){$('msg').innerText=t;notice=d}
 export function press(){if(!reload&&rounds<30&&!player.dead){reload=1.36;if(!reloadSound())tone(260,70,.14,.18,'triangle')}}
-function damage(a,b,value){
+function damage(a,b,value,showBlood=true){
  if(b.guard>0||b.hp<=0)return
  b.hp=Math.max(0,b.hp-value);b.recover=4;b.flinch=.19
  if(b===player){arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;if(station)vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
+ if(settings.blood&&showBlood){
+   if(b===player)blood.splash(arc,time)
+   else blood.burst(a,b,eyeHeight(b)-.29,time)
+ }
  if(a===player){hit=.15;tone(b.hp?550:880,b.hp?320:1490,.16,.16)}
  if(b!==player){
    b.pressure=a
@@ -404,7 +414,7 @@ function brew(dt){
  mug.visible=false;p.y=Math.max(p.y,.15)
  tone(1350,240,.21,.29);pop(.24)
  for(let a of actors)if(a.team!==player.team&&!a.dead&&Math.hypot(dist(a,p),p.y-a.y-.8)<4.7&&a.guard<=0){
- a.stun=3;message('SCALDING!   + STUN',1);damage(player,a,45)}
+ a.stun=3;message('SCALDING!   + STUN',1);damage(player,a,45,false)}
  for(let i=0;i<splash.length;i++){
  let s=splash[i],ang=i*2.4,speed=rand()*6+2
  s.position.copy(p);s.visible=true;s.v=new T.Vector3(Math.cos(ang)*speed,rand()*5+2,Math.sin(ang)*speed)}
@@ -742,6 +752,7 @@ export function tick(dt){
  const environment=maps[active].stage.userData
  environment.animate?.(time)
  station?.update(time)
+ if(settings.blood)blood.update(time)
  for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1,a.dead,a.upper)
  for(const o of environment.fine){
    const b=o.geometry.boundingSphere
