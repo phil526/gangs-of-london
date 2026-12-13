@@ -72,3 +72,11 @@ export function payMatch([us,them],best=0){
  write()
  return {bonus,streakPay,total}
 }
+
+// A hand-off is final even if the player leaves the open world mid-circuit.
+export function payDelivery(amount){
+ if(!Number.isSafeInteger(amount)||amount<=0)return
+ read()
+ balance=Math.min(Number.MAX_SAFE_INTEGER,balance+amount)
+ write()
+}

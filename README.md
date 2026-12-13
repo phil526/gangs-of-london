@@ -1,6 +1,33 @@
-# Gangs of London 1.31.0
+# Gangs of London 1.32.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Open World · West End in 1.32
+
+![Driving the Vesper GTR through Piccadilly Circus in the rain](docs/west-end.jpg)
+
+Choose **Open World** on the title screen for a night drive around a fictional, condensed West End. **Play Now** still opens the 5v5 matches. The [garage](docs/garage.jpg) has three supercars and a dual-motor electric saloon. Choose a car, drag to look around it, switch the rain on or off and press **Drive**.
+
+Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop in the ring for just over a second to hand over the parcel. The route map lets you choose any outstanding drop or select **Free Drive** to explore. Each circuit has one meeting with each of the Roadmen, Old Boys, Triads, Travellers and Spice Boys. Finish all five for a new set of contacts and destinations. There are 15 meeting points in rotation.
+
+Each drop pays £100–£200 into your Bossman’s wallet. Each consecutive delivery adds £25 to the next fee, up to £100 extra per drop. The last drop of the circuit pays another £250. The map shows the full fee. Earnings are saved after each delivery. Leaving the mode ends the current run.
+
+Crashes or driving over 40 mph near a patrol can start a pursuit. The speed readout turns amber above 40 mph. You cannot make a delivery or change cars until the pursuit is over. If the police pull you over, you return to Piccadilly with your cash and completed drops intact. Your streak resets.
+
+| Action | Keyboard | Xbox |
+| --- | --- | --- |
+| Open garage from title | Select Open World | X |
+| Choose car and drive | Left / right, Enter | LB / RB, A |
+| Steer | A / D or left / right | Left stick |
+| Accelerate, brake or reverse | W / S or up / down | RT / LT |
+| Handbrake | Space | A |
+| Chase, wide, bonnet, [cockpit](docs/cockpit.jpg) | V | Y |
+| Look back | Hold C | Hold X |
+| Horn | H | Press left stick |
+| Route map and pause | M, Tab or Esc | View or Menu |
+| Change car or reset | G or R | Choose on route map |
+
+On touchscreens, hold the arrows to drive, use **Slide** for the handbrake and tap **Cam** to change views. Tap the minimap to choose a job, switch cars or return to the main menu. **Settings → Effects** controls the driving sounds. Lower **Render scale** on slower devices.
 
 ## Character portraits in 1.31
 
@@ -327,7 +354,10 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/cover.js finds sheltered locations and manages the bots' movements between them.
 - src/motion.js handles fall direction, impact, settling and recovery on respawn.
 - src/landmarks.js builds the viaduct, train, station clocks, posters, café and street trees.
-- src/progression.js tracks saved cash, ownership and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
+- src/drive.js manages the driving session and inputs. src/drive-sim.js runs the fixed-step vehicle simulation, traffic, routes, police and deliveries. src/drive-hud.js and src/drive.css provide the garage, map and dashboard.
+- src/drive-scene.js handles the chase and interior views. src/drive-light.js renders the wet road, reflections and night lighting. src/westend.js, src/westend-art.js and src/boulevard.js build the city.
+- src/motorcars.js and src/cockpit.js model the four cars and their interiors. src/fleet.js supplies traffic and pedestrians. src/motorsound.js synthesises the engine, tyres, weather, siren and hand-off cues.
+- src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
 - src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
 - src/models.js builds the SW9 and the wristwatch.
 - src/sidearm.js builds the pistol, gloves and shared sleeve geometry. src/poses.js animates the pistol and SW9 using the match clock.
@@ -340,6 +370,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node drive-sim-smoke.cjs` to check all four cars, traffic spacing, 15 destinations, circuit and streak pay, police pursuits, resets and street boundaries. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering the garage, cameras, controls, route selection, free drive, delivery, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, mixer controls, pause and shutdown.
 
 Run `node faces-smoke.cjs` to check all 30 portraits, blinking, gaze, celebration smiles, face reset, zoom, rotation, crew selection, mobile framing and direct portrait links in Cast.html. Set `SNAPSHOTS` to a folder to save one close-up per character.
 

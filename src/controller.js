@@ -41,7 +41,7 @@ for(const event of ['pointerdown','keydown'])window.addEventListener(event,e=>{
 },true)
 
 function items(state){
- if(state==='home')return ['play','controls','settings','armoury','sound','screen'].map($)
+ if(state==='home')return ['play','controls','settings','armoury','sound','screen','openWorld'].map($)
  if(state==='network')return [document.querySelector('.stop[aria-pressed=true]')]
  if(state==='teams')return [...document.querySelectorAll('.team')]
  const list=[...$('dialog').querySelectorAll('input,select,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
@@ -51,9 +51,9 @@ function items(state){
 }
 function guide(state){
  const help=$('padHelp')
- help.hidden=['playing','loading','finale'].includes(state)
+ help.hidden=['playing','loading','finale','drive'].includes(state)
  if(help.hidden)return
- const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['Y','Shop']]:[['A','Select'],['B','Back']]
+ const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
  if(state==='network'){
    if(!$('roles').hidden)hints.push(['X','Role'])
@@ -75,6 +75,7 @@ function menu(state,dir,hit,actions){
    return
  }
  if(state==='paused'&&hit(9)){actions.resume();return}
+ if(state==='home'&&hit(2)){$('openWorld').click();return}
  if(state==='home'&&hit(3)){$('armoury').click();return}
  if(state==='network'){
    if(dir){
@@ -175,6 +176,7 @@ function play(hit,down,actions){
 function lost(state,actions){
  const paused=padActive&&state==='playing'
  current=-1;held=0;direction='';mode(false)
+ if(state==='drive')actions.disconnect()
  if(paused)actions.pause()
 }
 export function pollController(state,t,actions){
@@ -203,7 +205,7 @@ export function pollController(state,t,actions){
    centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
    lastScreen=state;sprinting=false;direction=''
    focus(null);guide(state)
-   if(!['loading','playing','finale'].includes(state)){
+   if(!['loading','playing','finale','drive'].includes(state)){
      const list=items(state)
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
@@ -224,5 +226,10 @@ export function pollController(state,t,actions){
  const move=dir&&(dir!==direction||t>=repeatAt)
  if(move)repeatAt=t+(dir===direction?150:370)
  direction=dir
+ if(state==='drive'){
+   const pressure=i=>Math.max(pad.buttons?.[i]?.value||0,down(i)&&!pad.buttons?.[i]?.value?1:0)
+   actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6))
+   return
+ }
  if(edges||move)menu(state,move?dir:'',hit,actions)
 }

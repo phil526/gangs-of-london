@@ -1,3 +1,4 @@
+import {openDrive} from './drive.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
 import {pollController,padActive,bindings} from './controller.js'
@@ -125,7 +126,8 @@ function controls(){
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
    $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X changes the time of day. At Grahame Rise, use X to change roles and Y to change the time.</p>':'')+
-     (xbox?bindings:standard).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')
+     (xbox?bindings:standard).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+
+     '<p class="gold">OPEN WORLD · WEST END</p><p>'+(xbox?'X on the title opens the garage. Choose a car with LB or RB and press A. Steer with the left stick. RT accelerates and LT brakes or reverses. A slides, X looks back, Y switches camera and View opens the route map.':touch?'Tap a car and press Drive. Hold the arrows to steer, accelerate or reverse. Tap Cam for a new view or the minimap for a new route.':'Steer with A and D. W accelerates and S brakes or reverses. Use Space to slide, C to look back, V for cameras, H for the horn, M for the map and G for the garage.')+' Stop in a delivery ring to earn cash for Bossman’s. Lose any pursuit first.</p>'
  }
  show()
  $('inputType').onclick=()=>{xbox=!xbox;show()}
@@ -201,6 +203,15 @@ function teams(side=null){
  select(side)
  if(side!==null)buttons[match[1]].focus({preventScroll:true})
 }
+let drive
+$('openWorld').onclick=()=>{
+ if(state!=='home')return
+ beep();resetKeys();playMusic(null);home.hidden=true;state='drive'
+ drive=openDrive(settings,touch,padActive,()=>{
+   drive=null;updateCash();menu();$('openWorld').focus({preventScroll:true})
+ })
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)drive?.pause()})
 $('controls').onclick=controls;$('settings').onclick=options;$('play').onclick=()=>teams()
 shade.onclick=e=>{if(e.target===shade&&!['paused','over','round','loading'].includes(state))back()}
 function lock(){
@@ -269,11 +280,12 @@ function results(){
 $('shopPrompt').onclick=()=>{if(state==='playing'&&nearCounter())openShop()}
 $('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='playing')pause()}
-window.onblur=()=>{if(state==='playing')pause()}
+window.onblur=()=>{if(state==='playing')pause();drive?.pause()}
 $('skipReplay').onclick=skipReplay
 $('board').onclick=()=>{if(state==='playing')toggleScores()}
 $('scores').onclick=()=>scoreboard(false)
 document.onkeydown=e=>{
+ if(drive){drive.key(e,true);return}
  if(state==='finale'){
    e.preventDefault()
    if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))advance(e.code==='Escape')
@@ -296,7 +308,7 @@ document.onkeydown=e=>{
  if(e.code==='KeyV')equip(4)
  if(e.code==='KeyR')press();if(e.code==='KeyC'&&!e.repeat)keys.slide=true}
 }
-document.onkeyup=e=>keys[e.code]=0
+document.onkeyup=e=>{if(drive)drive.key(e,false);else keys[e.code]=0}
 let lastScroll=-Infinity
 scene.addEventListener('wheel',e=>{
  if(state!=='playing'||e.ctrlKey||!e.deltaY)return
@@ -322,12 +334,13 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  let b=stick.getBoundingClientRect(),x=e.clientX-b.left-50,y=e.clientY-b.top-50,r=Math.max(35,Math.hypot(x,y))
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
-const padActions={pause,resume,back,shop:openShop,advance}
+const padActions={pause,resume,back,shop:openShop,advance,drive:(...a)=>drive?.controller(...a),disconnect:()=>drive?.disconnect()}
 let last=0
 function frame(t){
  requestAnimationFrame(frame);pollController(state,t,padActions)
  const dt=Math.max(0,Math.min(.25,(t-last)*.001))
- if(state==='playing')tick(dt)
+ if(drive)drive.frame(dt)
+ else if(state==='playing')tick(dt)
  else if(state==='finale'){if(lastMatch.show.draw(dt))results()}
  else if(!home.hidden)animate(t)
  last=t

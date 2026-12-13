@@ -1,0 +1,192 @@
+import {cityRun,clamp} from './drive-sim.js'
+import {driveMarkup,drivingHUD} from './drive-hud.js'
+import {drivingScene} from './drive-scene.js'
+import {motorSound} from './motorsound.js'
+import {carSpecs} from './motorcars.js'
+import {money,payDelivery} from './progression.js'
+
+const step=1/120
+let preferred=0,wet=true
+export function openDrive(settings,touch,usingPad,leave){
+ const root=document.createElement('section')
+ root.id='drive';root.className='full';root.innerHTML=driveMarkup
+ document.body.appendChild(root)
+ const $=id=>root.querySelector('#'+id),keys=new Set(),audio=motorSound(settings)
+ let mode='loading',view,started=false,camera=0,orbit=0,clock=0,elapsed=0,dirty=true,lastSize=''
+ let model=preferred,pad={},padMode=usingPad,focus=0
+ const {s,tick,select,reset}=cityRun((type,data)=>{
+   audio.event(type)
+   if(type==='chase')hud.notice('Patrol alerted','Lose the pursuit before handing over')
+   if(type==='escape')hud.notice('All clear','Back on route')
+   if(type==='bust')hud.notice('Pulled over','Streak lost   ·   Cash kept')
+   if(type==='drop'){
+     payDelivery(data.amount)
+     hud.notice((data.complete?'Circuit complete':'Delivered')+'  +'+money(data.amount),data.job.contact+'   /   '+data.job.crew+(data.complete?'   ·   New routes':''))
+   }
+ })
+ const hud=drivingHUD(root,s,touch)
+ const screens={loading:'drive-load',garage:'garage',drive:'drive-hud',map:'roadbook'}
+ function clear(){
+   keys.clear();pad={}
+   root.querySelectorAll('.pushed').forEach(b=>b.classList.remove('pushed'))
+ }
+ function change(next){
+   if(mode==='closed')return
+   clear();mode=next;root.dataset.mode=mode;dirty=true
+   for(const key in screens)$(screens[key]).hidden=mode!==key
+   audio.pause(mode==='map'||mode==='garage'&&started)
+   focus=0
+   if(mode==='map')hud.plan(padMode)
+   if(mode==='garage')hud.showCar(model,wet)
+   if(mode==='drive'){
+     document.activeElement?.blur()
+     if(!started){
+       audio.event('start');started=true
+     }
+     hud.draw(model,padMode)
+   }
+   if(padMode)focusButton()
+ }
+ function close(){
+   if(mode==='closed')return
+   mode='closed';audio.dispose();view?.dispose();root.remove();leave()
+ }
+ function toggle(){
+   if(mode==='map')change('drive')
+   else if(mode==='drive')change('map')
+   else if(mode==='garage'&&started)change('map')
+   else close()
+ }
+ function rotate(){orbit+=Math.PI*.55;dirty=true}
+ function weather(){wet=!wet;dirty=true;hud.showCar(model,wet)}
+ function car(i){
+   const next=(i+carSpecs.length)%carSpecs.length
+   if(model!==next)Object.assign(s.p,{speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0})
+   preferred=model=next
+   hud.showCar(model,wet);dirty=true;audio.event('select')
+ }
+ function switchView(){
+   camera=(camera+1)%4
+   hud.notice(['Chase','Wide','Bonnet','Cockpit'][camera],'',1.2)
+ }
+ function pause(){if(mode==='drive')change('map')}
+ function restore(){
+   const surrender=s.alert
+   reset()
+   if(!surrender)hud.notice('Back at Piccadilly')
+   change('drive')
+ }
+ function buttons(){
+   if(mode==='garage')return [$('depart-drive'),$('weather'),$('spin'),$('drive-back')]
+   if(mode==='map')return [$('resume-drive'),...$('routes').querySelectorAll('button:enabled'),$('garage-link'),$('drive-reset'),$('drive-quit')].filter(b=>!b.disabled)
+   return []
+ }
+ function focusButton(){
+   const b=buttons()[focus]
+   if(!b)return
+   b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})
+ }
+ function controller(dir,hit,down,stick,gas,brake){
+   padMode=true
+   if(mode==='drive'){
+     if(hit(8)||hit(9)||hit(1)){pause();return}
+     if(hit(3))switchView()
+     if(hit(10))audio.event('horn')
+     pad={steer:stick,gas,brake,slide:down(0),rear:down(2)}
+     return
+   }
+   if(hit(1)){toggle();return}
+   const list=buttons()
+   if(!list.length)return
+   if(mode==='garage'&&(dir==='ArrowLeft'||dir==='ArrowRight'||hit(4)||hit(5))){
+     car(model+((dir==='ArrowLeft'||hit(4))?-1:1));focus=0
+   }else if(dir)focus=(focus+(dir==='ArrowUp'||dir==='ArrowLeft'?-1:1)+list.length)%list.length
+   if(dir||!list.includes(document.activeElement))focusButton()
+   if(hit(0))list[focus]?.click()
+   else if(hit(9))change('drive')
+ }
+ function key(e,on){
+   const k=e.code
+   if(!on){keys.delete(k);return}
+   if(e.repeat)return
+   if(k==='Escape'||k==='KeyP'){e.preventDefault();toggle();return}
+   padMode=false;pad={}
+   if(mode==='garage'){
+     if(k==='ArrowRight'||k==='ArrowLeft'){e.preventDefault();car(model+(k==='ArrowLeft'?-1:1));$('depart-drive').focus()}
+     else if(k==='Enter'&&!root.contains(document.activeElement)){e.preventDefault();change('drive')}
+     return
+   }
+   if(k==='KeyM'||k==='Tab'&&mode==='drive'){e.preventDefault();toggle();return}
+   if(mode!=='drive')return
+   e.preventDefault()
+   if(k==='KeyR'){restore();return}
+   if(k==='KeyV')switchView()
+   if(k==='KeyH')audio.event('horn')
+   if(k==='KeyG'&&!s.alert){change('garage');return}
+   keys.add(k)
+ }
+ $('drive-back').onclick=toggle
+ $('depart-drive').onclick=()=>change('drive')
+ $('garage-link').onclick=()=>change('garage')
+ $('resume-drive').onclick=()=>change('drive')
+ $('drive-quit').onclick=close
+ $('drive-reset').onclick=restore
+ $('weather').onclick=weather;$('spin').onclick=rotate
+ $('drive-pause').onclick=$('mini').onclick=$('job').onclick=pause
+ $('view-car').onclick=switchView
+ $('drive-cars').onclick=e=>{
+   const b=e.target.closest('[data-car]')
+   if(b)car(+b.dataset.car)
+ }
+ $('routes').onclick=e=>{
+   const b=e.target.closest('[data-route]')
+   if(!b)return
+   select(+b.dataset.route);change('drive')
+ }
+ for(const b of root.querySelectorAll('[data-drive]')){
+   const k=b.dataset.drive
+   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(k);b.classList.add('pushed')}
+   b.onlostpointercapture=()=>{keys.delete(k);b.classList.remove('pushed')}
+ }
+ let dragging=null
+ $('garage').onpointerdown=e=>{
+   if(e.target.closest('button'))return
+   $('garage').setPointerCapture(e.pointerId);dragging=e.clientX
+ }
+ $('garage').onpointermove=e=>{
+   if(dragging===null)return
+   orbit+=(e.clientX-dragging)*.012;dragging=e.clientX;dirty=true
+ }
+ $('garage').onlostpointercapture=()=>dragging=null
+ const has=(a,b)=>keys.has(a)||keys.has(b)
+ function frame(dt){
+   if(!view||mode==='closed'||document.hidden)return
+   const size=innerWidth+'x'+innerHeight
+   if(size!==lastSize){dirty=true;lastSize=size}
+   if(mode==='map'||mode==='garage'&&(view.software||!settings.flicker)&&!dirty)return
+   clock+=dt;dirty=false
+   if(mode==='drive'){
+     const input={throttle:has('KeyW','ArrowUp')?1:pad.gas||0,reverse:has('KeyS','ArrowDown')?1:pad.brake||0,
+       steer:clamp(+has('KeyD','ArrowRight')-has('KeyA','ArrowLeft')+(pad.steer||0),-1,1),handbrake:keys.has('Space')||pad.slide}
+     elapsed+=dt
+     while(elapsed>=step){tick(step,input,carSpecs[model]);elapsed-=step}
+     audio.update(dt,{speed:s.p.speed,slip:s.p.slip,throttle:input.throttle,siren:s.siren,model,rain:wet})
+     hud.draw(model,padMode)
+   }
+   view.draw(dt,mode,model,keys.has('KeyC')||pad.rear?4:camera,wet,clock,orbit)
+ }
+ root.dataset.mode=mode
+ setTimeout(async()=>{
+   try{
+     await Promise.all(['48px D','48px B','48px Han'].map(font=>document.fonts.load(font)))
+     if(mode==='closed')return
+     view=drivingScene($('driveScene'),s,settings)
+     change('garage')
+   }catch(error){
+     console.error(error)
+     $('drive-load').innerHTML='<p>The West End needs WebGL 2. Check hardware acceleration in your browser.</p><button>Back</button>'
+     $('drive-load').querySelector('button').onclick=close
+   }
+ },40)
+ return {frame,key,controller,pause,disconnect(){pad={};if(padMode)pause()}}
+}

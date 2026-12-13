@@ -1,0 +1,282 @@
+import {factions} from './factions.js'
+
+export const roads=Array.from({length:9},(_,i)=>(i-4)*100)
+const abs=Math.abs,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,pi=Math.PI
+export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
+export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+const street=v=>clamp(Math.round(v/100)*100,-400,400)
+const angle=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
+const approach=(a,b,n)=>a+clamp(b-a,-n,n)
+export const district=(x,z)=>z<-265?'Oxford Street':z>260?'The Strand':x<-160?'Mayfair':x>200?'Covent Garden':z>115?'Trafalgar Square':z<-55?(x>43?'Chinatown':'Soho'):x>56?'Leicester Square':'Piccadilly Circus'
+
+// Coordinates point to a loading bay in the left lane, not inside a block.
+// Each new circuit changes the meeting places and the crew representatives.
+const stops=[
+ [[-7,-150,'Dean Street'],[150,307,'The Strand'],[207,-50,'Seven Dials']],
+ [[-250,7,'Berkeley Street'],[-93,-250,'Oxford Circus'],[-150,193,'Pall Mall']],
+ [[107,-50,'Gerrard Street'],[150,-207,'Shaftesbury Ave'],[307,50,'Long Acre']],
+ [[-107,250,'The Mall'],[-350,-107,'Grosvenor Square'],[-293,150,'Park Lane']],
+ [[250,107,'Covent Garden'],[-207,-350,'Bond Street'],[350,-307,'Neal Street']]
+]
+function jobs(lap){
+ return stops.map((choices,i)=>{
+   const [x,z,name]=choices[lap%choices.length],team=i+1,f=factions[team]
+   return {x,z,name,team,member:(lap+i)%5,crew:f.name,contact:f.names[(lap+i)%5],color:f.color,fee:100+25*i,done:false}
+ })
+}
+
+// A route joins the nearest street to the destination by one or two turns.
+// Use the same centre lines for satnav, police movement and the map overlay.
+export function route(p,t){
+ const ax=street(p.x),az=street(p.z),bx=street(t.x),bz=street(t.z)
+ const v=abs(p.x-ax)<abs(p.z-az),w=abs(t.x-bx)<abs(t.z-bz)
+ const result=[p]
+ const junction=(a,b)=>{
+   if(abs(a-street(a))<9)return street(a)
+   const next=b<a?Math.floor(a/100)*100:Math.ceil(a/100)*100
+   return abs(a-next)+abs(b-next)<=abs(a-street(a))+abs(b-street(a))?street(next):street(a)
+ }
+ if(v!==w)result.push({x:v?ax:bx,z:v?bz:az})
+ else if(v&&ax!==bx){
+   const z=junction(p.z,t.z)
+   result.push({x:ax,z},{x:bx,z})
+ }else if(!v&&az!==bz){
+   const x=junction(p.x,t.x)
+   result.push({x,z:az},{x,z:bz})
+ }
+ result.push(t)
+ return result
+}
+function constrain(p,margin){
+ const edge=11-margin,bound=400+edge
+ const ox=p.x,oz=p.z
+ p.x=clamp(ox,-bound,bound);p.z=clamp(oz,-bound,bound)
+ const dx=p.x-street(p.x),dz=p.z-street(p.z)
+ if(abs(dx)>edge&&abs(dz)>edge){
+   if(abs(dx)<abs(dz))p.x+=Math.sign(dx)*edge-dx
+   else p.z+=Math.sign(dz)*edge-dz
+ }
+ return ox!==p.x?1:oz!==p.z?2:0
+}
+export function newDriver(){
+ return {x:-3,z:60,yaw:0,speed:0,steer:0,slip:0,brake:false,roll:0,pitch:0,slide:0}
+}
+export function deliveryFee(s,job){
+ const last=s.jobs.every(j=>j.done||j===job)
+ return job.fee+25*Math.min(s.streak,4)+(last?250:0)
+}
+function drive(p,input,spec,dt){
+ const {throttle,reverse,steer,handbrake}=input
+ const speed=p.speed,v=abs(speed),max=spec.mph/2.237
+ const braking=reverse&&speed>0||throttle&&speed<0
+ const power=spec.accel*(1-.79*Math.min(1,v/max)**1.55)
+ const force=braking?(speed>0?-20*reverse:20*throttle):power*throttle-7.5*reverse
+ const loss=handbrake?12:!throttle&&!reverse?3.4+.021*v:.32
+ p.speed=approach(clamp(speed+force*dt,-11,max),0,dt*loss)
+ p.steer=approach(p.steer,steer,dt*(steer?3.35:4.9))
+ const yawRate=p.steer*clamp(v*.24,0,2.06)*Math.sign(speed)*spec.grip/(1+v*.024)*(handbrake?1.52:1)
+ p.yaw+=yawRate*dt
+ const slide=clamp(yawRate*v*(handbrake?.27:.026)/spec.grip,-.58*v,.58*v)
+ p.slide+=(slide-p.slide)*(1-Math.exp(-dt*(handbrake?4:9)))
+ p.brake=!!(braking||handbrake)
+ p.slip=clamp((handbrake?.65:0)+abs(p.slide)*.108,0,1)*Math.min(1,v*.2)
+ p.roll+=(yawRate*v*.003-p.roll)*dt*7
+ p.pitch+=(clamp(force*.002,-.04,.026)-p.pitch)*dt*6
+ p.x+=(sin(p.yaw)*p.speed-cos(p.yaw)*p.slide)*dt
+ p.z-=(cos(p.yaw)*p.speed+sin(p.yaw)*p.slide)*dt
+ const wall=constrain(p,1.55)
+ if(wall){
+   const normal=abs(wall===1?sin(p.yaw):cos(p.yaw))
+   const impact=normal*v
+   if(normal>.81&&impact>4)p.speed=-Math.sign(speed)*2.7
+   else{
+     const tangent=wall===1?(cos(p.yaw)>0?0:pi):(sin(p.yaw)>0?pi/2:-pi/2)
+     p.yaw+=angle(p.yaw,tangent)*Math.min(1,dt*12)
+     p.speed*=1-Math.min(.9,dt*(2+normal*14))
+   }
+   p.slide=0
+   return impact
+ }
+ return 0
+}
+
+// Left-hand traffic follows filleted rectangular circuits around several blocks.
+function circuit(i){
+ const a=i%7,b=(i*3+Math.floor(i/7))%7
+ const x=roads[a],z=roads[b],w=100*Math.min(8-a,2+i%3),h=100*Math.min(8-b,2+(i*5)%4)
+ const r=9,offset=i%2?-3:3
+ const left=x-offset,right=x+w+offset,top=z-offset,bottom=z+h+offset
+ const points=[]
+ for(const [cx,cz,turn] of [[left+r,top+r,pi],[right-r,top+r,1.5*pi],[right-r,bottom-r,0],[left+r,bottom-r,.5*pi]]){
+   for(let k=0;k<=6;k++){
+     const u=turn+pi*k/12
+     points.push({x:cx+r*cos(u),z:cz+r*sin(u)})
+   }
+ }
+ if(i%2)points.reverse()
+ const kind=['cab','saloon','van','saloon','bus','cab','saloon','police'][i%8]
+ // Stagger the two coincident spawns and keep the first approach clear.
+ const index=(i*11+5+(i===12||i===32?7:0))%points.length
+ const p={...points[index],index,path:points,kind,yaw:0,speed:0,cruise:kind==='bus'?8.6:10+i%6,brake:false,pursuing:false}
+ const next=points[(index+1)%points.length]
+ p.yaw=Math.atan2(next.x-p.x,p.z-next.z)
+ return p
+}
+function traffic(){
+ const cars=Array.from({length:40},(_,i)=>circuit(i))
+ // One patrol crosses the player's route as they reach the first junction.
+ const officer=cars[7]
+ // Give the patrol a re-entry point at every junction after a pursuit.
+ officer.path=[...roads.slice().reverse().map(x=>({x,z:3})),{x:-400,z:-100},
+   ...roads.map(x=>({x,z:-203})),{x:400,z:-100}]
+ Object.assign(officer,{x:53,z:3,yaw:-pi/2,speed:10,index:3,cruise:10})
+ return cars
+}
+function navigate(car,target,dt){
+ const points=route(car,target)
+ let goal=points.slice(1).find(q=>distance(car,q)>5)||target
+ // At a junction the nearest axis changes. Stay on the outgoing street.
+ if(abs(car.x-street(car.x))<8&&abs(car.z-street(car.z))<8){
+   const dx=target.x-car.x,dz=target.z-car.z
+   if(abs(dx)>17&&abs(dz)>17)goal=abs(dx)>abs(dz)?{x:target.x,z:street(car.z)}:{x:street(car.x),z:target.z}
+ }
+ const delta=angle(car.yaw,Math.atan2(goal.x-car.x,car.z-goal.z))
+ car.yaw+=clamp(delta,-dt*3.4,dt*3.4)
+ const speed=car.pursuing?clamp(14+distance(car,target)*.22,16,35):car.cruise
+ car.speed=approach(car.speed,speed*Math.max(.22,cos(delta)),dt*14)
+ car.x+=sin(car.yaw)*car.speed*dt
+ car.z-=cos(car.yaw)*car.speed*dt
+ constrain(car,1.15)
+}
+function follow(car,p,dt,cars){
+ const next=(car.index+1)%car.path.length,q=car.path[next]
+ if(car.returning){
+   navigate(car,q,dt)
+   if(distance(car,q)<4)car.returning=false
+   return
+ }
+ const dist=distance(car,q)
+ if(dist<.01){car.index=next;return}
+ const dx=(q.x-car.x)/dist,dz=(q.z-car.z)/dist
+ const ahead=(p.x-car.x)*dx+(p.z-car.z)*dz
+ let limit=car.cruise
+ const half=car.kind==='bus'?5:2.55
+ if(ahead>0&&abs((p.x-car.x)*dz-(p.z-car.z)*dx)<2.4)
+   limit=clamp((ahead-half-3)*1.35,0,limit)
+ // Match slower traffic and leave space for a vehicle turning through
+ // the same junction. The closest vehicle enters first.
+ const cx=street(car.x),cz=street(car.z)
+ const toCrossing=(cx-car.x)*dx+(cz-car.z)*dz
+ const approachDistance=Math.max(abs(cx-car.x),abs(cz-car.z))
+ for(const other of cars){
+   const x=other.x-car.x,z=other.z-car.z
+   if(abs(x)>36||abs(z)>36||other===car)continue
+   const fore=x*dx+z*dz,side=x*dz-z*dx
+   if(fore<=0)continue
+   const ox=sin(other.yaw),oz=-cos(other.yaw)
+   const facing=dx*ox+dz*oz,space=other.kind==='bus'?5:2.55
+   if(toCrossing>7&&toCrossing<30){
+     const otherDistance=Math.max(abs(cx-other.x),abs(cz-other.z))
+     if(otherDistance<Math.min(approachDistance,20))
+       limit=clamp((toCrossing-half-6.5)*1.2,0,limit)
+   }
+   if(facing>.7&&abs(side)<2.65){
+     limit=clamp(other.speed*facing+(fore-half-space-2)*1.3,0,limit)
+   }
+ }
+ car.brake=limit<car.speed-.25
+ car.speed=approach(car.speed,limit,dt*10)
+ car.yaw+=angle(car.yaw,Math.atan2(dx,-dz))*Math.min(1,dt*10)
+ const step=Math.min(dist,dt*car.speed)
+ car.x+=dx*step;car.z+=dz*step
+ if(step===dist)car.index=next
+}
+
+export function cityRun(event=()=>{}){
+ const p=newDriver(),cars=traffic()
+ const s={p,cars,jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,
+   stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
+ function release(){
+   s.alert=false;s.stop=0;s.escape=0;s.siren=0
+   for(const c of cars)if(c.pursuing){
+     c.pursuing=false;c.returning=true
+     let best=Infinity
+     c.path.forEach((q,j)=>{const d=distance(c,q);if(d<best){best=d;c.index=(j+c.path.length-1)%c.path.length}})
+   }
+ }
+ function pullOver(){
+   release();s.busts++;s.streak=0;s.hold=0;s.immunity=8
+   Object.assign(p,newDriver())
+   event('bust')
+ }
+ function reset(){
+   if(s.alert){pullOver();return}
+   Object.assign(p,newDriver());s.hold=0
+ }
+ function select(index){
+   if(index===-1||s.jobs[index]&&!s.jobs[index].done){s.selected=index;s.hold=0}
+ }
+ function handoff(dt){
+   if(s.selected<0)return
+   const job=s.jobs[s.selected]
+   if(s.alert||distance(p,job)>6.8||abs(p.speed)>2.6){s.hold=0;return}
+   s.hold+=dt
+   if(s.hold<1.05)return
+   const amount=deliveryFee(s,job)
+   job.done=true;s.streak++;s.done++
+   s.hold=0
+   const complete=s.jobs.every(j=>j.done)
+   s.earned+=amount
+   if(complete){s.lap++;s.jobs=jobs(s.lap)}
+   let nearest=Infinity
+   s.jobs.forEach((j,i)=>{if(!j.done&&distance(j,p)<nearest){nearest=distance(j,p);s.selected=i}})
+   event('drop',{amount,job,complete})
+ }
+ function impact(){
+   if(s.impact>0)return
+   s.collisions++
+   s.impact=.65
+   event('impact')
+ }
+ function tick(dt,input,spec){
+   s.time+=dt;s.immunity=Math.max(0,s.immunity-dt);s.impact=Math.max(0,s.impact-dt)
+   if(drive(p,input,spec,dt)>4)impact()
+   let nearest=Infinity
+   for(const car of cars){
+     const police=car.kind==='police'
+     if(car.pursuing)navigate(car,p,dt)
+     else follow(car,p,dt,cars)
+     const d=distance(p,car)
+     if(d<9){
+       const half=car.kind==='bus'?4.1:1.18
+       const axis=clamp((p.x-car.x)*sin(car.yaw)-(p.z-car.z)*cos(car.yaw),-half,half)
+       const dx=p.x-(car.x+axis*sin(car.yaw)),dz=p.z-(car.z-axis*cos(car.yaw))
+       const gap=hypot(dx,dz)
+       if(gap<2.18){
+         const hit=abs(p.speed)>4
+         if(hit)impact()
+         if(!car.pursuing){
+           p.x+=(2.18-gap)*dx/(gap||1);p.z+=(2.18-gap)*dz/(gap||1);constrain(p,1.55)
+         }
+         car.speed=0
+         if(hit)p.speed*=car.pursuing?.76:-.19
+       }
+     }
+     if(!police)continue
+     if(!s.immunity&&d<45&&(abs(p.speed)>18||s.impact>.25||s.alert&&d<30)&&!car.pursuing){
+       if(!s.alert)event('chase')
+       s.alert=car.pursuing=true
+     }
+     if(car.pursuing)nearest=Math.min(nearest,d)
+   }
+   if(s.alert){
+     s.siren=clamp(1-nearest/115,.08,1)
+     s.stop=clamp(s.stop+(nearest<12&&abs(p.speed)<4.5?dt:-dt*1.5),0,2.4)
+     s.escape=nearest>60?s.escape+dt:0
+     if(s.stop>=2.4)pullOver()
+     else if(s.escape>=4){release();s.immunity=5;event('escape')}
+   }
+   handoff(dt)
+ }
+ return {s,tick,select,reset}
+}
