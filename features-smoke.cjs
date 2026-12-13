@@ -44,11 +44,31 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.goto('http://localhost:3000/index.html')
    const shot=async name=>{if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:93})}
    await p.click('#play')
-   assert.equal(await p.locator('.venues button').count(),6)
-   await p.getByRole('button',{name:'TRAFALGAR SQUARE',exact:true}).click()
-   assert.equal(await p.textContent('.label'),'5V5 TEAM DEATHMATCH')
+   assert.equal(await p.locator('.stop').count(),0)
    await p.locator('.team').nth(0).click()
+   assert.equal(await p.locator('.stop').count(),0)
    await p.locator('.team').nth(1).click()
+   assert.equal(await p.locator('.stop').count(),6)
+   assert.equal(await p.textContent('#district'),'CHINATOWN')
+   await p.keyboard.press('ArrowUp')
+   assert.equal(await p.textContent('#district'),'CAMDEN VALE TUBE')
+   await p.keyboard.press('Escape')
+   assert.equal(await p.locator('.chosen').textContent(),'POLICE')
+   await p.locator('.team').nth(1).click()
+   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE']
+   for(let i=0;i<names.length;i++){
+     await p.getByRole('button',{name:names[i],exact:true}).tap()
+     assert.equal(await p.textContent('#district'),names[i])
+     assert.equal(await p.locator('.stop[aria-pressed=true]').count(),1)
+     assert.equal(await p.isVisible('#roles'),i===4)
+     await p.locator('#view img').evaluate(img=>img.decode())
+     if(i===4){
+       await p.tap('#roles button:nth-child(2)')
+       assert.match(await p.textContent('#target'),/HOLD/)
+     }
+   }
+   assert.match(await p.textContent('#mode'),/5V5.*TEAM DEATHMATCH/)
+   await p.tap('#depart')
    await p.waitForSelector('#hud:not([hidden])')
    await p.evaluate(()=>lineup())
    const table=p.locator('#scoreTeams tbody tr')

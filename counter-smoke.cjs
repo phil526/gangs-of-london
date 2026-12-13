@@ -18,6 +18,7 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
  await p.click('#play')
  await p.locator('.team').nth(0).click()
  await p.locator('.team').nth(1).click()
+ await p.click('#depart')
  await p.waitForSelector('#pulse')
  console.log('Playing in Chinatown')
  await p.keyboard.press('Digit2')

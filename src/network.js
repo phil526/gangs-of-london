@@ -1,0 +1,103 @@
+import {factions,teamSize} from './factions.js'
+import {ESTATE} from './estate.js'
+
+// The diagram and the real buttons share an 800 × 520 coordinate system.
+// Venue IDs stay in game order, independent of their location on the map.
+const stops=[
+ [666,225,'Crown Arcade','Glass-roofed galleries and a pair of escalators above the food hall.'],
+ [568,435,'Brixton High Street','Double-deckers, market stalls and narrow pavements beneath the railway.'],
+ [450,95,'Camden Vale Tube','Two ticket halls and six stairways lead to the platform below.'],
+ [310,225,'Chinatown','Lanterns light the market, restaurant interiors and back lanes.'],
+ [144,85,'Grahame Rise'],
+ [415,312,'Trafalgar Square','Twin fountains flank the approach to Nelson’s Column and the National Gallery.']
+]
+const lines=[
+ // Each path is followed by the short platform marks on the same line.
+ ['#9360ae','M-10 85H217Q229 85 237 93L299 155Q307 163 319 163H541Q553 163 561 155L609 107Q621 95 635 95H815',
+ 'M49 85v-11m39 11v-11m106 11v-11M264 120l-8 8M364 163v-11m138 11v-11M581 135l8 8M661 95v-11m62 11v-11'],
+ ['#173e9f','M-12 322H146Q158 322 166 314L247 233Q255 225 267 225H326L406 145Q414 137 426 137H557Q569 137 577 145L635 203Q645 213 657 213H703Q715 213 723 205L814 114',
+ 'M60 322v11m48-11v11M197 283l-8-8M366 185l-8-8M498 137v-11M597 165l8-8M752 176l8 8'],
+ ['#ffcb13','M245 120H530Q552 120 552 142V290Q552 312 530 312H245Q223 312 223 290V142Q223 120 245 120Z',
+ 'M271 120v-10m66 10v-10M223 187h-10m10 89h-10M267 312v10m50-10v10M552 182h10m-10 89h10'],
+ ['#008955','M-10 391H110Q122 391 130 383L193 320Q201 312 213 312H652Q664 312 672 304L799 177M613 312L694 393Q702 401 714 401H814',
+ 'M48 391v-11M156 357l8 8M281 312v-11m65 11v-11m142 11v-11M580 312v-11M701 275l8 8M657 356l8-8M758 401v-11'],
+ ['#152331','M450 -10V96Q450 108 442 116L381 177Q373 185 373 197V210Q373 225 358 225H310V362Q310 374 318 382L363 427Q371 435 383 435H815M310 225H249Q237 225 229 217L152 140Q144 132 144 120V85',
+ 'M182 170l8-8M450 28h11M390 168l8 8M310 268h11m-11 81h-11M339 403l8-8M433 435v-11m53 11v-11M701 435v11m52-11v11'],
+ ['#029dda','M355 -12L450 83V95L421 124Q415 130 415 142V279Q415 291 427 303L437 313Q448 324 462 324H516Q528 324 536 332L560 356Q568 364 568 376V435',
+ 'M390 23l-8 8M415 195h11m-11 70h11M568 399h11'],
+ ['#e8332b','M-15 152H64Q76 152 84 160L141 217Q149 225 161 225H813M144 220L83 281Q75 289 63 289H-10',
+ 'M37 152v-11M110 186l8-8M179 225v11M267 225v11M366 225v11m107-11v11m43-11v11m90-11v11M752 225v11M51 289v-11']
+]
+const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="none" aria-hidden="true">
+ <rect width="800" height="520" fill="#f7f7f3"/>
+ <path fill="#e7eaed" d="M0 0H286L62 224H0ZM800 314L594 520H800Z"/>
+ <path d="M-15 349H50Q65 349 76 360L143 427Q154 438 170 438H207Q222 438 233 427L260 400Q271 389 286 389H522Q537 389 548 378L577 349Q588 338 603 338H653Q668 338 679 327L709 297Q720 286 735 286H815" stroke="#94d5ed" stroke-width="17"/>
+ <text class="river" x="432" y="394" fill="#24567c" font-size="14" letter-spacing="1">River Thames</text>
+ ${lines.map(([color,line,ticks])=>`<path stroke="${color}" stroke-width="9" d="${line}"/><path stroke="${color}" stroke-width="5" d="${ticks}"/>`).join('')}
+ <g fill="#fff" stroke="#132338" stroke-width="3">
+ ${[[223,225],[310,312],[415,225],[552,225],[552,312],[415,163],[223,120],[613,312],[223,257],[144,220],[391,435],[627,95],[90,274],[450,137],[666,95]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}
+ </g>
+ <g fill="#263d64" transform="translate(749 42)"><text y="-7" font-size="16" text-anchor="middle">N</text><path d="M0 0L-9 25L0 20L9 25Z"/></g>
+</svg>`
+// Adjacent destinations in the diagram, ordered by venue ID.
+const neighbour={
+ ArrowUp:   [2,5,2,2,4,3],
+ ArrowDown: [1,1,3,5,3,1],
+ ArrowLeft: [3,5,4,4,4,3],
+ ArrowRight:[0,1,0,0,2,1]
+}
+const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
+
+export function network(dialog,match,names,venue,defend,beep,goBack,launch){
+ const $=id=>dialog.querySelector('#'+id)
+ const teams=match.map(i=>`<strong style="color:${factions[i].color}">${factions[i].name}</strong>`).join('<span>VS</span>')
+ dialog.className='transit'
+ dialog.innerHTML=`<header><div class="roundel" aria-hidden="true"><b>LONDON</b></div>
+   <h2>CHOOSE YOUR STOP</h2><div class="pair">${teams}</div>
+   <button id="changeCrews" aria-label="Back to crews">${arrow} CREWS</button></header>
+   <div class="journey"><section class="venues" aria-label="London map">
+   ${diagram}
+   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop ${[1,5].includes(i)?'below':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
+   <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span></div>
+   </section>
+   <section class="destination">
+     <div id="view"><img alt=""><h3 id="district" aria-live="polite"></h3></div>
+     <div class="ticket">
+       <div id="mode" class="gold label"></div>
+       <div id="roles"><button>RAID</button><button>DEFEND</button></div>
+       <p id="detail"></p>
+       <div class="terms"><span>4 MIN</span><span id="target"></span></div>
+       <button class="cta" id="depart">START MATCH ${arrow}</button>
+     </div>
+   </section></div>`
+ const buttons=[...dialog.querySelectorAll('.stop')]
+ const roles=[...$('roles').children]
+ const photo=$('view').querySelector('img')
+ function select(i){
+   venue=i
+   const stash=i===ESTATE
+   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+   roles.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===defend))
+   $('roles').hidden=!stash
+   photo.src=document.getElementById('stop'+i).src
+   $('district').textContent=names[i]
+   $('mode').textContent=teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
+   $('detail').textContent=stash?(defend?'Protect the stash in South Court until time runs out.':'Take the stash from North Court back to South Court.'):stops[i][3]
+   $('target').textContent=stash?(defend?'HOLD THE STASH':'GET THE STASH'):'FIRST TO 20'
+   $('depart').setAttribute('aria-description',names[i]+' · '+$('mode').textContent)
+ }
+ buttons.forEach((button,i)=>{
+   button.onclick=()=>{select(i);beep()}
+   button.onkeydown=e=>{
+     const next=neighbour[e.key]?.[i]
+     if(next===undefined)return
+     e.preventDefault()
+     buttons[next].focus();buttons[next].click()
+   }
+ })
+ roles.forEach((b,i)=>b.onclick=()=>{defend=!!i;select(venue);beep()})
+ $('changeCrews').onclick=goBack
+ $('depart').onclick=()=>launch(venue,defend)
+ select(venue)
+ buttons[venue].focus({preventScroll:true})
+}

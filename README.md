@@ -1,8 +1,15 @@
-# Gangs of London 1.22.0
+# Gangs of London 1.23.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-Choose **Grahame Rise** for Stash Run or play Team Deathmatch in Chinatown (selected by default), Trafalgar Square, Camden Vale Tube, Crown Arcade or Brixton High Street. Pick Police, Roadmen, Old Boys, Triads, Travellers or Spice Boys, then choose a different crew as your rivals. Every match is **5v5**. You play alongside four bots against five opponents. The levels are fictional adaptations of London locations.
+## London map selection in 1.23
+
+Press **Play Now**, choose your crew and pick your rivals. Choose a stop on the London network, then press **Start Match**. Each stop shows a view of the level and its match rules. Tap the name or marker, or use the arrow keys to move between stops. Use **Crews** or Escape to change your rivals without losing your side.
+
+- **Round stops** start Team Deathmatch at Crown Arcade, Brixton High Street, Camden Vale Tube, Chinatown or Trafalgar Square. Chinatown is selected for your first match.
+- **The yellow diamond** marks Grahame Rise. Choose **Raid** or **Defend** for Stash Run.
+
+Every match is **5v5**. You play alongside four bots against five opponents. The diagram and levels are fictional adaptations of London.
 
 ## Five-a-side matches in 1.22
 
@@ -10,7 +17,7 @@ Both Team Deathmatch and Stash Run now have five players per side. Two new membe
 
 ## Trafalgar Square, Kill Cam and scoreboard in 1.21
 
-Select **Play Now → Trafalgar Square**, then pick your crew and rivals. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Busman’s has a counter at each end.
+After choosing both crews, select **Trafalgar Square** on the map. The new Team Deathmatch map stretches from the Whitehall approach past Nelson’s Column and the fountains to the National Gallery. Side streets run past double-deckers and café tables. Busman’s has a counter at each end.
 
 Press **Select** on a standard gamepad (Back or View on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
@@ -52,7 +59,7 @@ The pistol now sits low near the centre of the screen. Both gloved hands rise in
 
 The new 48 × 112 metre estate draws inspiration from Grahame Park in north-west London. Two courts sit below a shopping concourse with striped market stalls and clocks. Each court has two covered stairwells and a central flight. Look for the red North Court signs and teal South Court signs. The shelters have breakable glass and the wooden benches can break and return during play.
 
-Select **Raid** or **Defend** before choosing teams. Try Police versus Roadmen, or play either role with any of the six crews.
+Choose both teams and the **Grahame Rise** stop, then select **Raid** or **Defend**. Try Police versus Roadmen, or play either role with any of the six crews.
 
 - **Raid** starts you in South Court. Follow the gold arrow to the bag in North Court. Touch it to pick it up, then follow the green arrow back to the extraction ring in South Court. One successful return wins. If a teammate carries the bag, the arrow points to them.
 - **Defend** starts you near the stash in South Court. Keep the other crew from reaching their extraction ring in North Court for four minutes. You win when the clock runs out, even if the raiders are carrying the bag.
@@ -182,6 +189,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 - src/index.html contains the UI and responsive styles.
 - src/main.js handles menus and input.
+- src/network.js draws the six-stop diagram and handles selection. The game embeds the six level views from stops/ during the build. Each JPEG filename corresponds to its venue ID.
 - src/square.js builds Trafalgar Square and animates the fountains.
 - src/replay.js stores a short history in memory and renders Kill Cam.
 - src/scores.js tracks the ten players, displays live scores and reads gamepad Select.
@@ -226,7 +234,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
-Run `node features-smoke.cjs` to check the Trafalgar Square menu, keyboard, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
+Run `node features-smoke.cjs` to check crew selection, all six stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 
 Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all six maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 

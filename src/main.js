@@ -2,7 +2,7 @@ import {toggleScores,scoreboard,scoresOpen,pollSelect} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
-import {ESTATE} from './estate.js'
+import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
 import {init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
@@ -69,6 +69,7 @@ function panel(name,title,body,close=true){
 }
 function dismiss(){shade.hidden=true;dialog.innerHTML=''}
 function back(){
+ if(state==='network'){teams(match[0]);return}
  if(previous==='playing')resume()
  else if(previous==='paused')pause()
  else if(previous==='over')results()
@@ -105,29 +106,25 @@ function options(){previous=state;panel('settings','SETTINGS',['volume','effects
  }
  $('captions').onchange=e=>{settings.captions=e.target.checked;syncAudio()}
  dialog.querySelectorAll('input[type=range]').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()});dialog.querySelector('.back:last-child').onclick=back}
-function teams(){
- previous='home';beep()
+function chooseStop(pair){
+ match=pair
+ beep();scoreboard(false);state='network'
+ network(dialog,pair,venuesList,venue,defend,beep,back,(stop,role)=>{
+   venue=stop;defend=role;begin(pair)
+ })
+ dialog.scrollTop=0
+}
+function teams(side=null){
+ previous='home'
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
- panel('teams','CHOOSE YOUR SIDE','<div class="gold label"></div><div class="venues">'+venuesList.map(name=>'<button>'+name+'</button>').join('')+'<span>4 MIN &nbsp; / &nbsp; FIRST TO 20</span></div><div id="roles" hidden><button>RAID</button><button>DEFEND</button><span></span></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
- const venues=dialog.querySelectorAll('.venues button'),roles=$('roles')
- function switchVenue(i){
-   venue=i
-   const objective=i===ESTATE
-   dialog.querySelector('.label').textContent=teamSize+'V'+teamSize+(objective?' STASH RUN   /   4 MIN':' TEAM DEATHMATCH')
-   venues.forEach((el,n)=>el.setAttribute('aria-pressed',i===n))
-   dialog.querySelector('.venues span').hidden=objective
-   roles.hidden=!objective
-   roles.querySelectorAll('button').forEach((el,n)=>el.setAttribute('aria-pressed',defend===!!n))
-   roles.querySelector('span').textContent=defend?'Keep the stash in South Court. Stop the getaway for 4 minutes.':'Take the stash from North Court to the green ring in South Court.'
- }
- roles.querySelectorAll('button').forEach((el,i)=>el.onclick=()=>{defend=!!i;switchVenue(venue);beep()})
- switchVenue(venue);venues.forEach((el,i)=>el.onclick=()=>{switchVenue(i);beep()})
+ panel('teams','CHOOSE YOUR SIDE','<div class="gold label"></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
  const buttons=[...dialog.querySelectorAll('.team')],change=dialog.querySelector('.back')
  const poster=getComputedStyle(home).backgroundImage.split('url("')[1].split('")')[0]
  let picked=null
  function select(i){
    picked=i
    dialog.querySelector('h2').textContent=i===null?'CHOOSE YOUR SIDE':'CHOOSE YOUR RIVALS'
+   dialog.querySelector('.label').textContent=teamSize+'V'+teamSize+'    /    '+(i===null?'01   SIDE     ·     02   RIVALS     ·     03   MAP':'02   RIVALS     ·     03   MAP')
    change.hidden=i===null
    buttons.forEach((button,k)=>{
      button.classList.toggle('chosen',i===k)
@@ -137,11 +134,13 @@ function teams(){
  }
  buttons.forEach((button,i)=>{
    if(i<2)button.querySelector('img').src=poster
-   button.onclick=()=>{if(picked===null)select(i);else if(picked===i)select(null);else begin([picked,i])}
+   button.onclick=()=>{if(picked===null)select(i);else if(picked===i)select(null);else chooseStop([picked,i])}
  })
  change.onclick=()=>select(null)
+ select(side)
+ if(side!==null)buttons[match[1]].focus({preventScroll:true})
 }
-$('controls').onclick=controls;$('settings').onclick=options;$('play').onclick=teams
+$('controls').onclick=controls;$('settings').onclick=options;$('play').onclick=()=>teams()
 shade.onclick=e=>{if(e.target===shade&&!['paused','over','loading'].includes(state))back()}
 function lock(){
  if(!touch&&!document.pointerLockElement){
