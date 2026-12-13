@@ -36,6 +36,8 @@ input{accent-color:var(--accent);width:min(23vw,260px);cursor:pointer}
  nav,.tools{gap:5px}
  button,a{padding:8px;font-size:15px}
  small{display:none}
+}
+@media(max-width:860px),(orientation:portrait){
  aside{top:4%;left:4vw}
  h1{font-size:34px}p{font-size:13px}
 }
@@ -51,9 +53,10 @@ input{accent-color:var(--accent);width:min(23vw,260px);cursor:pointer}
  nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  nav button{padding:6px 1px;font-size:clamp(12px,3.6vw,15px)}
 }
-@media(max-height:460px){header,footer{padding-block:5px}header strong{display:none}aside{top:26%}}
+@media(max-height:460px){header,footer{padding-block:5px}header strong{display:none}}
+@media(max-height:460px) and (orientation:landscape){aside{top:26%}}
 </style></head><body><main>
 <header><strong>GANGS <em>OF LONDON</em></strong><nav aria-label="Factions"></nav><a id="back" href="index.html">PLAY GAME ↗</a></header>
 <section><canvas aria-label="Drag to rotate character"></canvas><aside aria-live="polite"><span>CHARACTER STUDIO</span><h1></h1><p></p></aside></section>
-<footer><div class="tools"><button id="prev" aria-label="Previous character">‹</button><button id="turn">TURN AROUND</button><button id="next" aria-label="Next character">›</button></div><small>DRAG TO ROTATE</small><label>ZOOM <input type="range" min="0" max="100" value="12"></label></footer>
+<footer><div class="tools"><button id="prev" aria-label="Previous character">‹</button><button id="turn">TURN AROUND</button><button id="next" aria-label="Next character">›</button><button id="portrait" aria-pressed="false">PORTRAIT</button></div><small>DRAG TO ROTATE</small><label>ZOOM <input type="range" min="0" max="100" value="12"></label></footer>
 </main>/*game*/</body></html>

@@ -1,0 +1,124 @@
+// Paint in the sculpt's coordinate system. Generate once per cast member,
+// keeping pores, hair strokes and freckles fixed during replays and rematches.
+export function complexion(c,f){
+ const {t,id,soft,mask,eye,span,wide,low,lip,beard,moustache,stubble}=f
+ let seed=471+t*17+id*131
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const hex=n=>'#'+n.toString(16).padStart(6,'0')
+ const hair=hex(f.hair),shade=hex(f.shadow)
+ c.setTransform(2,0,0,-1.6,256,256)
+ c.lineCap='round'
+ c.fillStyle=hex(f.skin);c.fillRect(-128,-160,256,320)
+ function wash(x,y,w,h,color,strength,angle=0){
+   c.save()
+   c.translate(x,y);c.rotate(angle);c.scale(w,h)
+   const grad=c.createRadialGradient(0,0,0,0,0,1)
+   grad.addColorStop(0,color);grad.addColorStop(1,color+'00')
+   c.globalAlpha=strength;c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore()
+ }
+ function line(color,opacity,width,x,y,cx,cy,ex,ey){
+   c.globalAlpha=opacity;c.strokeStyle=color;c.lineWidth=width
+   c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(cx,cy,ex,ey);c.stroke()
+   c.globalAlpha=1
+ }
+ const cap=t===0&&!soft||t===2||t===4&&(id===1||id===4)
+ wash(0,89,210,cap?97:59,'#402339',cap?.36:.19)
+ wash(0,-156,174,36,shade,.6)
+ wash(0,-119,42,20,'#ffdeba',.15)
+ wash(0,38,61,46,'#ffdeba',.13)
+ for(const s of [-1,1]){
+   c.save();c.scale(s,1)
+   wash(101,3,22,133,'#5a2130',.27)
+   wash(78,-66,39,40,shade,.18)
+   wash(65,-35,44,23,'#c84641',soft?.25:.19,.3)
+   wash(62,-25,32,10,'#ffddba',.18,.27)
+   wash(span,eye+6,44,28,'#53162a',.30)
+   wash(span,eye-6,34,13,shade,.36)
+   wash(span,eye+12,32,8,'#381827',.40,.09)
+   wash(span,eye+16,24,5,'#ffbe99',.26,.09)
+   wash(span,eye-13,23,5,'#ffceac',.21)
+   line(shade,.26,1.4,span-22,eye-5,span-14,eye-24,span+18,eye-12)
+   line('#59251e',.43,1.45,span-22,eye+3,span-3,eye+23,span+26,eye+6)
+   if(!soft&&(id===1||t===2||moustache)){
+     for(let k=0;k<3;k++)line(shade,.32-k*.06,1.5,span+24,eye-k*3,span+32,eye-k*5,span+40,eye+2-k*7)
+     line(shade,.34,1.5,7,eye+21,10,eye+31,7,eye+39)
+     line(shade,.26,1.6,wide+6,-52,39,-65,41,-82)
+     wash(33,-70,21,7,shade,.17,-.96)
+   }
+   // Individual arches, with short hairs growing outwards from the bridge.
+   const raise=id===2&&s>0?1.8:0,arch=soft?14:9+id,base=eye+(soft?12:9)+raise
+   wash(44,base+5,37,9,'#361621',.44,.15)
+   const thickness=soft?6.2:id===1?11.6:9.7
+   const brow=soft?'#492d29':t===2?'#53342a':hair
+   c.fillStyle=brow;c.globalAlpha=.85;c.beginPath()
+   c.moveTo(14,base)
+   c.quadraticCurveTo(48,base+arch*1.52,84,base-2)
+   c.bezierCurveTo(67,base+arch*1.52,56,base+arch*1.93,16,base+thickness*.75)
+   c.closePath();c.fill();c.globalAlpha=1
+   for(let i=0;i<248;i++){
+     const u=rand(),x=12+u*65
+     const y=base+arch*Math.sin(u*2.74)-u*u*3+rand()*thickness*(1-.82*u)
+     const dx=3+u*4,dy=3-8*u
+     line(i%8?brow:'#bd8769',i%8?.83:.29,.6+rand()*1.45,x,y,x+dx*.46,y+dy*.75+1,x+dx,y+dy)
+   }
+   if(!mask){
+     wash(15,-28,11,32,shade,.28,.14)
+     wash(wide,-46-low,12,7,shade,.52)
+     wash(11,-50-low,7.6,4.1,'#531c21',.82,.25)
+     line('#39131a',.8,2.7,6,-51-low,12,-46-low,16,-49-low)
+     wash(7,-62,4,10,'#ffcfaa',.27)
+     wash(36,lip+1,7,6,shade,.62)
+     if(soft||id===2||t===2)for(let k=0;k<18;k++){
+       const x=rand()*54+22,y=-26-rand()*17+Math.cos(k)*3
+       wash(x,y,1.2+rand()*1.2,1.85,'#85341e',.1+rand()*.34)
+     }
+   }
+   c.restore()
+ }
+ if(mask)return
+ wash(0,-51-low,23,7,'#7a241e',.45)
+ wash(0,-41-low,23,13,'#e05444',.17)
+ wash(-2,-35-low,10,6,'#ffe8ce',.37)
+ wash(0,-17,6,22,'#ffeacb',.21)
+ wash(0,-63,4,10,shade,.32)
+ wash(0,lip,46,15,'#bd3e4a',.24)
+ wash(0,lip-15,29,6,'#6d2925',.39)
+ for(let j=0;j<2600;j++){
+   const x=rand()*208-104,y=rand()*198-139
+   c.fillStyle=j%2?'#ffdfbd16':'#61263313'
+   c.fillRect(x,y,rand()*.85+.2,rand()*.94+.23)
+ }
+ if(beard||stubble){
+   const edge=x=>Math.max(lip-27+Math.abs(x)*.36,-102+Math.pow(Math.abs(x)/96,3)*64)-245*Math.max(0,(Math.abs(x)-109)/16)
+   c.save()
+   c.beginPath();c.moveTo(-128,-160)
+   for(let x=-128;x<=128;x+=2)c.lineTo(x,edge(x))
+   c.lineTo(128,-160);c.closePath()
+   c.fillStyle=hair;c.globalAlpha=beard?.81:.105;c.fill();c.globalAlpha=1
+   c.restore()
+   wash(0,lip-22,13,9,hair,beard?.9:.22)
+   for(let k=0;k<(beard?3500:2600);k++){
+     const x=rand()*218-109,top=edge(x),y=top+3-rand()*(163+top)
+     const w=-x*(beard?.039:.008),len=beard?rand()*9+3:rand()*1.6+.5
+     line(k%8?hair:'#d3ab88',rand()*(beard?.4:.22),rand()*.72+.44,x,y,x+w*.2,y-len*.51,x+w,y-len)
+   }
+ }
+ if(moustache){
+   const color=t===0&&id===0?'#362322':hair
+   const size=id===1?1.09:id===4?.8:t===0?1.12:1.03
+   for(const s of [-1,1]){
+     c.save();c.scale(s*size,1);c.translate(0,lip)
+     wash(20,14,28,12,color,.96,-.21)
+     c.beginPath();c.moveTo(-.5,23)
+     c.quadraticCurveTo(31,24,46,-4)
+     c.quadraticCurveTo(27,7,-.5,8)
+     c.fillStyle=color;c.fill()
+     for(let k=0;k<460;k++){
+       const u=rand(),x=u*37-1.5,y=22-u*u*15+rand()*2.2
+       const dx=1+u*9,dy=(11+rand()*5)*(1-u*.18)
+       line(k%17?color:'#e6c1a4',k%17?.85:.25,rand()*1.3+.6,x,y,x+dx*.85,y-dy*.34,x+dx,y-dy)
+     }
+     c.restore()
+   }
+ }
+}

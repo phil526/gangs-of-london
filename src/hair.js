@@ -1,0 +1,142 @@
+import * as T from 'three'
+const {sin,cos,abs,PI}=Math,{smoothstep,lerp}=T.MathUtils
+const arc=x=>Math.sign(x)*abs(x)**.905
+// One repeating strand map shared by the entire cast. Mipmaps soften the fine
+// lines at a distance, leaving the larger ridges and temple fades visible.
+function fibres(){
+ const w=512,h=64,bytes=new Uint8Array(4*w*h)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const u=2*PI*x/w,v=2*PI*y/h
+   const f=u+.009*sin(5*u+v)+.004*cos(14*u-v)
+   const level=195+23*cos(44*f)+21*sin(159*f+sin(11*u+v))+16*sin(203*f-v)
+   bytes.set([level,level,level,255],4*(y*w+x))
+ }
+ const map=new T.DataTexture(bytes,w,h)
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true
+ map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+ map.needsUpdate=true
+ return map
+}
+const material=new T.MeshPhongMaterial({vertexColors:true,map:fibres(),shininess:32,specular:0x302d2c})
+
+export function hairstyle(head,t,id,hair,glint){
+ const moore=t===0&&id===2,webb=t===0&&id===0
+ const tied=moore||t===3&&(id===2||id===4)
+ const capped=t===0&&!moore||t===2||t===4&&(id===1||id===4)
+ const curls=t===5&&id===0,sweep=id===1||id===3?-1:1
+ const lift=capped||tied?0:id===2?.011:curls?.036:.032
+ const base=new T.Color(hair),shine=glint?new T.Color(glint):base.clone().lerp(new T.Color(0xb2a199),.075)
+ const salt=new T.Color(webb?0xa5a09d:0x70635b)
+ const pos=[],col=[],uv=[],indices=[],seams=[]
+ function vertex(x,y,z,c,u,v){
+   pos.push(x,y,z);col.push(c.r,c.g,c.b);uv.push(u,v)
+ }
+ function patch(cols,rows,point,closed=true){
+   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+     const k=pos.length/3
+     if(i===0&&closed)seams.push([k,k+cols])
+     point(i/cols,j/rows,j)
+     if(j&&i)indices.push(k-cols-2,k-cols-1,k,k,k-1,k-cols-2)
+   }
+ }
+ // Hairline follows the brow, drops to a sideburn in front of the ear,
+ // arches back over the ear and then runs down the nape.
+ function line(a){
+   const b=abs(a)
+   const brow=tied?1.736-.04*b*b+.003*sin(a*4):1.722+.006*sin(4*b)**2+.002*cos(8*a+id)
+   let y=lerp(brow,tied?1.63:t>=4?1.587:1.619,smoothstep(b,tied?.74:.88,1.23))
+   y=lerp(y,1.648,smoothstep(b,1.22,1.48))
+   y=lerp(y,1.58,smoothstep(b,1.65,2.17))
+   y-=.019*smoothstep(b,2,PI)
+   return y+.0008*sin(17*a+id)+.0005*cos(27*a-id)
+ }
+ // Continue the side profile onto an elliptical crown. The slope is
+ // continuous where the sides curve over, even under a narrow rim light.
+ const steps=capped?6:10,rings=capped?6:11
+ const halfHeight=capped?.086:.098
+ const startAngle=Math.asin(.036/halfHeight)
+ patch(capped?56:80,steps+rings+1,(u,v,j)=>{
+   const a=(u-.5)*2*PI,b=abs(a),start=line(a)
+   const angle=lerp(startAngle,PI/2,(j-steps-1)/rings)
+   const y=j<=steps?lerp(start,1.755,Math.max(0,j-1)/steps):1.719+halfHeight*sin(angle)
+   const edge=j===0?-.014:j===1?-.0015:0
+   const curve=Math.sqrt(Math.max(0,1-(Math.max(0,y-1.719)/halfHeight)**2))
+   const r=curve*(.114+.003*smoothstep(y,1.675,1.719)-.004*(1-smoothstep(y,1.56,1.608)))+edge
+   const d=curve*(.128+.008*smoothstep(y,1.624,1.719)-.021*(1-smoothstep(y,1.55,1.676)))+edge
+   const front=arc(cos(a)),side=arc(sin(a)),up=smoothstep(y,1.721,1.796)
+   // Give the longer cuts a swept quiff, flowing from the hairline over
+   // the crown. Tighter curls have a deeper, shorter wave at the front.
+   const flow=a+sweep*(tied?.1:.57)*up+.085*sin(y*61+id)*up
+   const wave=sin(flow*11+id)+.58*cos(flow*18+sin(y*63))
+   const ripple=wave*up*r*(curls?.029:tied?.003:.012)
+   const volume=lift*up*(1+front*6*r)
+   const temple=1-smoothstep(b,.3,1.32)
+   const taper=tied?temple*r*.048:0
+   const x=(r+ripple-taper)*side+sweep*lift*.26*up
+   const hat=capped?.011*curve*smoothstep(b,1.8,2.6)*smoothstep(y,1.66,1.706):0
+   const z=(d+ripple-taper-hat)*front-.011*smoothstep(y,1.595,1.726)+volume*.44
+   const grey=(webb?.82:tied?0:t===2?.29:.066)*smoothstep(b,.8,1.36)*(1-smoothstep(y,1.625,1.705))*(1-.72*smoothstep(b,1.7,2.68))
+   const shade=base.clone().lerp(shine,.09+.14*(wave+1.6)*up).lerp(salt,grey)
+   shade.multiplyScalar(j===0?.42:j===1?.71:1.02+.13*cos(13*flow))
+   if(tied){
+     // The brushed-back cut follows the temples towards the tie.
+     const comb=1-smoothstep(b,1.9,PI)
+     const band=lerp(flow/PI,side*(.3+.75*(y-1.627)),comb*.76)
+     if(abs(a+.236)<.03)shade.multiplyScalar(.54)
+     vertex(x,y+volume+ripple,z,shade,band,(y-1.55)*3)
+   }else vertex(x,y+volume+ripple,z,shade,flow/PI,(y-1.55)*3)
+ })
+ // Tapered curls break up the silhouette on Zayan's high cut.
+ if(curls)for(let j=-2;j<=2;j++){
+   const x=.032*j,z=.121-.0058*j*j,y=1.77+.008*cos(1.7*j)
+   const lock=new T.CatmullRomCurve3([
+     new T.Vector3(x*.68,y+.011,z-.06),new T.Vector3(x+.011,y+.017,z-.015),
+     new T.Vector3(x+.014,y-.005,z),new T.Vector3(x+.008,y-.029,z+.003),
+     new T.Vector3(x-.014,y-(j===1?.067:.045),z-.006)
+   ])
+   const frames=lock.computeFrenetFrames(12,false)
+   const points=Array.from({length:13},(_,k)=>lock.getPointAt(k/12))
+   patch(8,12,(u,v,k)=>{
+     const a=2*PI*u,r=.017*(1-v**1.8)
+     const p=points[k].clone().addScaledVector(frames.normals[k],r*cos(a)).addScaledVector(frames.binormals[k],r*sin(a))
+     vertex(p.x,p.y,p.z,base.clone().lerp(shine,.4+.27*sin(3*a)),u+.05*v,v)
+   })
+ }
+ // Two tapered lines shaved into Ravi's fade.
+ if(t===5&&id===1)for(const side of [-1,1])for(const dy of [0,.012]){
+   patch(12,1,(u,v)=>{
+     const k=side>0?u:1-u,a=side*(1.27+.68*k)
+     const y=1.685+dy+.021*k+.0035*v*(1-k**3)
+     vertex(arc(sin(a))*.118,y,arc(cos(a))*.133-.01,new T.Color(0x975b3d),0,0)
+   },false)
+ }
+ if(tied){
+   const cy=moore?1.673:1.817,cz=moore?-.154:-.094,size=moore?.047:.056
+   const tilt=moore?-1.44:-.54
+   const knot=(a,r,height,shade,v)=>{
+     const z=r*cos(a)
+     vertex(r*sin(a),cy+height*cos(tilt)-z*sin(tilt),cz+height*sin(tilt)+z*cos(tilt),shade,v,a/(2*PI))
+   }
+   patch(36,12,(u,v)=>{
+     const a=2*PI*u,turn=a+1.31*v
+     const wave=cos(7*turn)
+     knot(a,size*sin(PI*v)*(1+.077*wave),-size*(.91*cos(PI*v)+.42*v**10),base.clone().lerp(shine,.15*(1+wave)),turn/(2*PI))
+   })
+   patch(28,1,(u,v)=>knot(2*PI*u,size*.79,size*(-.72+.14*v),new T.Color(moore?0x242c39:0xe5b459),v))
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geometry.setAttribute('color',new T.Float32BufferAttribute(col,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.setIndex(indices);geometry.computeVertexNormals()
+ // UVs wrap at the nape and the back of each knot. Average the two
+ // normals at each join to keep the moving specular highlight continuous.
+ const normal=geometry.attributes.normal,a=new T.Vector3(),b=new T.Vector3()
+ for(const [i,j] of seams){
+   a.fromBufferAttribute(normal,i).add(b.fromBufferAttribute(normal,j)).normalize()
+   normal.setXYZ(i,a.x,a.y,a.z)
+   normal.setXYZ(j,a.x,a.y,a.z)
+ }
+ const root=new T.Group()
+ root.add(new T.Mesh(geometry,material));head.add(root)
+}

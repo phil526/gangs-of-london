@@ -1,6 +1,14 @@
-# Gangs of London 1.30.0
+# Gangs of London 1.31.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Character portraits in 1.31
+
+![PC Webb and PC Moore posed in Crown Arcade with the daytime lighting](docs/officers.jpg)
+
+Open [PC Webb](https://phil526.github.io/gangs-of-london/Cast.html?portrait=PC+Webb) or [PC Moore](https://phil526.github.io/gangs-of-london/Cast.html?portrait=PC+Moore) in Character Studio. Drag to turn the model, use the arrows to browse all 30 characters and press **Portrait** to switch between a close-up and a full figure. The same viewer works offline in Cast.html.
+
+All six crews use the new faces in matches and replays. Each character has a sculpted nose, cheekbones and jaw. Look for the greying temples and tinted aviators on PC Webb, the swept-back hair and freckles on PC Moore and the eyes moving behind the Roadmen's masks. Eyelids close during a blink or fall, and the winners smile on the podium. Distant players keep simplified models.
 
 ## Lobby and match music in 1.30
 
@@ -311,6 +319,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
 - src/finish.js contains the enamel shader, London bus charm and first-person surface details.
 - src/cast.js builds the articulated characters and their near and distant meshes.
+- src/portraits.js shapes the head and ears. src/complexion.js paints skin and facial hair. src/expression.js animates eyelids, gaze and smiles. src/hair.js and src/eyewear.js add hair and fitted glasses.
 - src/tailoring.js shapes the continuous clothing meshes and trainers.
 - src/streetscape.js builds the gallery details, storefronts and street furniture.
 - src/studio.html and src/studio.js provide the character viewer.
@@ -331,6 +340,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render each district and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on all six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node faces-smoke.cjs` to check all 30 portraits, blinking, gaze, celebration smiles, face reset, zoom, rotation, crew selection, mobile framing and direct portrait links in Cast.html. Set `SNAPSHOTS` to a folder to save one close-up per character.
 
 Run `node daylight-smoke.cjs` to compare rendered frames for all 18 combinations, check existing and new saved preferences, test all Random outcomes across rounds and verify that changes from pause preserve the clock, scores and broken glass. Set `SNAPSHOTS` to an existing directory to save the views used on the stop cards.
 
