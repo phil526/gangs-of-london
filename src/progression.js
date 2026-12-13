@@ -1,0 +1,69 @@
+// One local save for all districts and crews. Only paid slots need storing.
+import {kit} from './kit.js'
+
+const key='gangs-of-london.armoury.v1'
+export const money=n=>'£'+n.toLocaleString('en-GB')
+export const completion=300,winBonus=150,drawBonus=75
+export let sessionOnly=false
+let balance=0
+const purchases=new Set(),orders=new Set()
+
+function read(){
+ if(sessionOnly)return
+ let raw
+ try{raw=localStorage.getItem(key)}catch{sessionOnly=true;return}
+ let save
+ try{save=JSON.parse(raw)}catch{}
+ balance=Number.isSafeInteger(save?.cash)&&save.cash>=0?save.cash:0
+ purchases.clear();orders.clear()
+ if(Array.isArray(save?.owned)){
+   for(const item of kit)if(item.price&&save.owned.includes(item.name))purchases.add(item.name)
+ }
+ if(Array.isArray(save?.orders)){
+   for(const item of kit)if(item.price&&!purchases.has(item.name)&&save.orders.includes(item.name))orders.add(item.name)
+ }
+}
+function write(){
+ if(sessionOnly)return
+ try{localStorage.setItem(key,JSON.stringify({cash:balance,owned:[...purchases],orders:[...orders]}))}
+ catch{sessionOnly=true}
+}
+read()
+export function cash(){return balance}
+export function owns(slot){
+ const item=kit[slot]
+ return !!item&&(!item.price||purchases.has(item.name))
+}
+export function pending(slot){return orders.has(kit[slot]?.name)}
+export function orderCount(){return orders.size}
+export function order(slot){
+ read()
+ const item=kit[slot]
+ if(!item?.price||owns(slot)||pending(slot)||balance<item.price)return false
+ balance-=item.price
+ orders.add(item.name)
+ write()
+ return true
+}
+// In person, settle the price only if this wasn't already paid for.
+export function collect(slot){
+ read()
+ const item=kit[slot]
+ if(!item?.price||owns(slot))return false
+ if(!pending(slot)){
+   if(balance<item.price)return false
+   balance-=item.price
+ }
+ orders.delete(item.name)
+ purchases.add(item.name)
+ write()
+ return true
+}
+export function payMatch([us,them]){
+ read()
+ const bonus=us>them?winBonus:us===them?drawBonus:0
+ const total=completion+bonus
+ balance=Math.min(Number.MAX_SAFE_INTEGER,balance+total)
+ write()
+ return {bonus,total}
+}

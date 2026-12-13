@@ -1,3 +1,5 @@
+import {counters,atShop,shopHint,markShops} from './counter.js'
+import {owns,money,pending} from './progression.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
 import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
 import {extraModel} from './props.js'
@@ -240,6 +242,7 @@ function setMap(index){
    const stage=new T.Scene()
    ;[arcade,buildWorld,tube,chinatown,estate][index](stage,effects.lights)
    if(index<2)atmosphere(stage,index)
+   counters(stage,index===2?tubeHeight(54):0)
    bakeStage(stage)
    if(index<2||index===ESTATE)sunlight(renderer,stage,!index,index===ESTATE)
    stage.userData.afterBake?.()
@@ -308,7 +311,14 @@ export function look(dx,dy){
 function message(t,d=1){$('msg').innerText=t;notice=d}
 const cached=new Map(),ammo=[],readyAt=[]
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
-const showSlot=kitBar($('kit'),equip)
+const showSlot=kitBar($('kit'),equip,owns,pending)
+export function nearCounter(){return player&&!player.dead&&atShop(player)}
+export function pickup(i){
+ if(!nearCounter()||!owns(i))return
+ equip(i)
+ message(kit[i].name+' COLLECTED',1.3)
+}
+export function refreshKit(){showSlot(slot,player.faction)}
 function selectModel(){
  const team=player.faction
  if(gun)gun.root.visible=false
@@ -329,7 +339,7 @@ function selectModel(){
    gun=cached.get(key)
  }
  gun.root.visible=true;gun.flash.visible=false
- showSlot(slot,team)
+ refreshKit()
 }
 function resetKit(){
  for(let i=0;i<kit.length;i++){ammo[i]=kit[i].capacity;readyAt[i]=0}
@@ -339,6 +349,10 @@ function resetKit(){
 }
 export function equip(i){
  if(!player||player.dead||!Number.isInteger(i)||!kit[i]||i===slot)return
+ if(!owns(i)){
+   message(pending(i)?'COLLECT '+kit[i].name+' AT BUSMAN’S':kit[i].name+' LOCKED · '+money(kit[i].price)+'\nPAUSE FOR BUSMAN’S',1.35)
+   return
+ }
  ammo[slot]=rounds
  slot=i;item=kit[i];rounds=ammo[i]
  draw=.235;player.cd=Math.max(draw,readyAt[i]-time)
@@ -349,7 +363,12 @@ export function equip(i){
  tone(170+slot*36,376,.086,.045,'triangle')
  if(!rounds)press()
 }
-export function cycleSlot(step){equip((slot+step+kit.length)%kit.length)}
+export function cycleSlot(step){
+ for(let n=1;n<kit.length;n++){
+   const next=(slot+Math.sign(step)*n+kit.length)%kit.length
+   if(owns(next)){equip(next);return}
+ }
+}
 export function press(){
  if(!reload&&rounds<item.capacity&&!player.dead){
    reload=item.load
@@ -861,6 +880,7 @@ function updateHud(){
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
+ shopHint(player,$('shopPrompt'))
  drawRadar()
 }
 function drawRadar(){
@@ -882,6 +902,7 @@ function drawRadar(){
  map.setLineDash([])
  for(let a of actors)if(!a.dead&&a!==player){
  map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
+ markShops(map)
  stash?.radar(map)
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'

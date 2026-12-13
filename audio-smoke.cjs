@@ -8,6 +8,8 @@ const {chromium}=require('playwright')
  p.on('pageerror',e=>{errs.push(e.message);console.log(e.message)})
  p.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,100))})
  await p.addInitScript(()=>{
+ // This suite exercises every sound. The gameplay suite earns these slots.
+ localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:0,owned:['PISTOL','SHOTGUN','SNIPER']}))
  const start=AudioBufferSourceNode.prototype.start
  const decode=AudioContext.prototype.decodeAudioData
  window.decoded=0;window.sources=[];window.caps=[]

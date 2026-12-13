@@ -294,6 +294,7 @@ export function estate(stage){
      for(let j=0;j<6;j++)box(p,side*3.44,.014,24+j*4,.074,.026,2.16,cream)
    }
    for(let j=0;j<7;j++){
+     if(j===3)continue // Leave the middle of the row open for the shop.
      const x=(j-3)*1.7
      cyl(p,x,.51,51,.22,1.02,.22,ink)
      cyl(p,x,.87,51,.225,.12,.225,yellow)

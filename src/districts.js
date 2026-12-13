@@ -57,7 +57,7 @@ function station(p,indoor){
  box(p,0,4.18,z+1.4,17.6,.29,3.25,iron)
  box(p,0,4.31,z+2.98,17.63,.075,.08,brass)
  for(let s of [-1,1]){
-   for(let i of [1,2,3]){
+   for(let i of [2,3]){
      const x=s*(i*3-1.56)
      cyl(p,x,2,z+2.4,.177,4,.177,iron)
      cyl(p,x,.35,z+2.4,.267,.7,.267,brass)

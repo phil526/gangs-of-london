@@ -7,6 +7,7 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()==='log')console.log(m.text())})
 const src=fs.readFileSync('src/game.js','utf8')+`
+import {payMatch,order,collect,cash} from './progression.js'
 window.sim=()=>{
  init(()=>{})
  const scans=['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02','brick_pavement_02','marble_01','terrazzo_tiles']
@@ -17,6 +18,10 @@ window.sim=()=>{
  }
  function checkStage(id){
    const stage=maps[id].stage
+   for(const s of [-1,1]){
+     for(let z=47;z<=52;z+=.25)if(!free(0,z*s))throw Error('Shop approach blocked '+id+' '+z*s)
+     if(free(0,54*s)||!atShop({x:0,z:52*s})||atShop({x:0,z:47*s}))throw Error('Shop boundary '+id)
+   }
    const materials=new Set()
    stage.traverse(o=>{if(o.isMesh)materials.add(o.material)})
    const images=new Set()
@@ -165,6 +170,30 @@ window.sim=()=>{
    if(getComputedStyle($('kit').querySelector('svg')).fill==='none'||$('kit').querySelectorAll('button[aria-pressed=true]').length!==1)throw Error('Selector icons')
    cycleSlot(1)
    if(slot!==SW9||$('fire').textContent!=='FIRE'||$('aim').hidden||$('reload').hidden)throw Error('Slot wrap')
+ }
+ {
+   start([0,1],0)
+   if(cash()||order(PISTOL)||!owns(SW9)||!owns(MELEE))throw Error('Starter kit')
+   for(const i of [PISTOL,SHOTGUN,SNIPER]){
+     equip(i)
+     $('kit').children[i].click()
+     if(slot!==SW9||owns(i)||$('kit').children[i].ariaDisabled!=='true')throw Error('Locked item selected')
+   }
+   cycleSlot(1)
+   if(slot!==MELEE)throw Error('Wheel did not skip locked slots')
+   cycleSlot(-1)
+   if(slot!==SW9)throw Error('Reverse wheel did not skip locked slots')
+   payMatch([1,2])
+   if(cash()!==300||!order(PISTOL)||cash()||order(PISTOL)||owns(PISTOL)||!pending(PISTOL))throw Error('First purchase')
+   if(!collect(PISTOL)||pending(PISTOL)||cash()||collect(PISTOL))throw Error('Prepaid collection')
+   refreshKit()
+   cycleSlot(1)
+   if(slot!==PISTOL||$('kit').children[PISTOL].ariaDisabled!=='false')throw Error('Purchased slot')
+   payMatch([2,2]);payMatch([20,17])
+   if(cash()!==825||order(PISTOL)||order(SNIPER)||!collect(SHOTGUN)||cash()!==75)throw Error('Match rewards')
+   for(let i=0;i<3;i++)payMatch([1,0])
+   if(!order(SNIPER)||!collect(SNIPER)||cash()!==225)throw Error('Final purchase')
+   console.log('Starter kit, locked inputs, payout amounts, purchase limits and wheel verified')
  }
  {
    start([4,5],0)

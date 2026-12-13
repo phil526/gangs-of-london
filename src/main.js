@@ -1,8 +1,10 @@
+import {payMatch,cash,money} from './progression.js'
+import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {ESTATE} from './estate.js'
 import {stationName} from './tube-art.js'
 import {factions} from './factions.js'
-import {init,start,tick,look,press,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {init,start,tick,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
@@ -65,9 +67,33 @@ function panel(name,title,body,close=true){
  if(close)$('close').onclick=back
 }
 function dismiss(){shade.hidden=true;dialog.innerHTML=''}
-function back(){if(previous==='paused')pause();else menu()}
+function back(){
+ if(previous==='playing')resume()
+ else if(previous==='paused')pause()
+ else if(previous==='over')results()
+ else menu()
+}
+function updateCash(){$('balance').textContent=money(cash())}
+updateCash()
+$('armoury').onclick=openShop
+function openShop(){
+ previous=state
+ const counter=state==='playing'||(state==='paused'&&nearCounter())
+ if(state==='playing'){
+   stopAudio();resetKeys();document.exitPointerLock?.()
+ }
+ panel('shop','BUSMAN’S <span>OFF LICENCE</span>','')
+ dialog.className='shop'
+ shop(dialog,counter,i=>{
+   updateCash()
+   if(i!==null){
+     pickup(i)
+     back()
+   }
+ })
+}
 function menu(){stopAudio();state=previous='home';home.hidden=false;hud.hidden=true;dismiss();document.exitPointerLock?.()}
-function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Tea toss','TEA'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Tea toss','Q'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Splash rivals with tea to stun them. Three tags in one life earn a hot sausage roll for full health and a speed boost. In Team Deathmatch, on your fifth tag, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. A tag drops the bag. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
+function controls(){previous=state;panel('controls','CONTROLS',(touch?[['Move','Left stick'],['Jump','JUMP'],['Slide in motion','SLIDE'],['Look','Drag screen'],['Equipment','Tap the five icons'],['Attack','FIRE / STRIKE'],['Zoom','AIM'],['Reload','LOAD'],['Tea toss','TEA'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Slide in motion','C'],['Look','Mouse'],['Equipment','1–5 / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Tea toss','Q'],['Pause','Esc / P']]).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+'<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee</p><p>Finish matches to earn cash. Order at Busman’s Off Licence or visit the £ counter behind your starting point. Press F or tap at the counter to buy or collect.</p><p>Splash rivals with tea to stun them. Three tags in one life earn a hot sausage roll for full health and a speed boost. In Team Deathmatch, on your fifth tag, answer the Rush Hour call with E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise. Touch the gold bag and reach the green ring. A tag drops the bag. Raiders can recover it and defenders can return it. After 12 seconds it resets. The defence wins if time runs out.</p><button class="back">BACK</button>');dialog.querySelector('.back').onclick=back}
 function options(){previous=state;panel('settings','SETTINGS',['volume','effectsVolume','voices','sensitivity','quality'].map((k,i)=>'<label class="row">'+['Master volume','Effects','Team voices','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,10,50][i]+'" max="'+[100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')+'<label class="row">Banter captions<input type="checkbox" id="captions" '+(settings.captions?'checked':'')+'></label><label class="row">Blood effects<input type="checkbox" id="blood" '+(settings.blood?'checked':'')+'></label><button id="effects" class="back"></button><button class="back">DONE</button>')
  const effects=$('effects')
  function mode(){effects.textContent='LIGHTING   /   '+(settings.cinema?'ADAPTIVE':'PERFORMANCE')}
@@ -134,15 +160,28 @@ function begin(i){
 }
 function pause(){
  stopAudio();resetKeys();document.exitPointerLock?.()
- panel('paused','PAUSED','<button class="cta" id="continue">RESUME</button><button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ panel('paused','PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ $('openShop').onclick=openShop
  $('continue').onclick=resume;$('quit').onclick=menu;$('keys').onclick=controls;$('opts').onclick=options
 }
+// Keep the payout separate from rendering. Returning from the shop can
+// reopen the same results many times without crediting another match.
+let lastMatch
 function finish(scores,tags,deaths,stash){
- const result=stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
+ if(state!=='playing')return
+ lastMatch={scores,tags,deaths,stash,payout:payMatch(scores)}
+ updateCash()
  stopAudio();resetKeys();document.exitPointerLock?.()
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><p>You scored '+tags+' tags and went down '+deaths+' times.</p><button class="cta" id="again">REMATCH</button><button class="back" id="quit">MAIN MENU</button>',false)
+ results()
+}
+function results(){
+ const {scores,tags,deaths,stash,payout}=lastMatch
+ const result=stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><p>You scored '+tags+' tags and went down '+deaths+' times.</p>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p><button class="cta" id="again">REMATCH</button><button class="back" id="quit">MAIN MENU</button>',false)
+ $('openShop').onclick=openShop
  $('again').onclick=()=>begin(match);$('quit').onclick=menu
 }
+$('shopPrompt').onclick=()=>{if(state==='playing'&&nearCounter())openShop()}
 $('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='playing')pause()}
 window.onblur=()=>{if(state==='playing')pause()}
@@ -151,6 +190,7 @@ document.onkeydown=e=>{
  if(e.code==='Escape'||e.code==='KeyP'){
  if(state==='playing')pause();else if(state==='paused')resume();else if(!['over','loading','home'].includes(state))back()
  }else if(state==='playing'){keys[e.code]=1
+ if(e.code==='KeyF'&&nearCounter())openShop()
  if(/^Digit[1-5]$/.test(e.code))equip(Number(e.code.at(-1))-1)
  if(e.code==='KeyV')equip(4)
  if(e.code==='KeyR')press();if(e.code==='KeyQ')keys.tea=true;if(e.code==='KeyC'&&!e.repeat)keys.slide=true}
