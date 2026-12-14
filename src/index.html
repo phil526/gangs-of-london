@@ -568,7 +568,6 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 @media(max-height:750px) and (orientation:portrait){#detail{display:none}}
 /* Xbox controller focus and prompts */
 #audioUnlock{position:fixed;top:1%;right:1%;z-index:21;padding:6px 11px;border-radius:4px;pointer-events:none;background:#06142aeb;color:#ffda4e;font:13px B}
-#inputType{border:1px solid #ffc62999;color:var(--y);height:38px;margin:0 0 12px}
 #padHelp{position:fixed;bottom:1.2dvh;left:50%;transform:translateX(-50%);display:flex;align-items:center;z-index:20;border:1px solid #ffffff46;box-shadow:0 4px 22px #0007;background:#081222f5;pointer-events:none;padding:6px 14px;border-radius:5px;font:13px B;gap:6px;color:white;white-space:nowrap}
 #padHelp span{color:#c3d2e4;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
 #padHelp b{display:grid;place-items:center;width:19px;height:19px;font:14px D;border-radius:50%;color:#071426;margin-left:8px}
@@ -875,6 +874,18 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  .gamepad .online .back{margin:0}
 }
 /* Settings and control assignments */
+#dialog.controls{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:12px;width:min(800px,95vw);height:min(760px,92dvh);padding:clamp(16px,3.2vmin,32px);--mint:#81f4cf}
+.controls h2{margin:0;font-size:clamp(32px,4.5vw,46px)}
+.guideActions{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+#editControls{height:46px;font-size:clamp(17px,3vw,23px)}
+#inputType{background:#0c1626;border:1px solid #76869b;font-size:clamp(12px,2vw,15px)}
+#guideBody{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#7a91ac #0b1728;padding-right:6px}
+#guideBody h3{font-size:21px;color:var(--y);text-transform:uppercase;letter-spacing:.04em;margin:18px 4px 10px}
+#guideBody p{font-size:14px}
+#guideBody .guideIntro{margin:0}
+#guideBody #controlsBack{height:44px;margin:0}
+.controls button:focus-visible,.gamepad .controls .padFocus:not(.stop){outline-offset:-3px!important;outline-color:white!important}
+#editControls:focus-visible{box-shadow:inset 0 0 0 4px white}
 #dialog #remap{width:100%;grid-column:1/-1;min-height:40px;margin:14px 0 0;border:1px solid #ffcf1980;color:var(--y);background:#ffc4250b;font:18px D;letter-spacing:.05em}
 #dialog #remap:after{content:"";width:.43em;height:.43em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
 #dialog #remap:hover{background:var(--y);color:#0a1422}
@@ -897,15 +908,16 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 #cancelBinding,#resetBindings{padding:0 12px;min-height:37px;border:1px solid #77859a;font-size:13px}
 #cancelBinding{color:#071529;background:var(--y);border-color:var(--y)}
 #cancelBinding:hover{background:white}
-#bindingRows{display:grid;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;background:#081322a3;overflow:auto;overscroll-behavior:contain;padding:6px;scrollbar-color:#7a91ac #0b1728}
+.bindList{display:grid;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;background:#081322a3;padding:6px}
+#bindingRows{overflow:auto;overscroll-behavior:contain;scrollbar-color:#7a91ac #0b1728}
 #bindingRows::-webkit-scrollbar{width:7px}
 #bindingRows::-webkit-scrollbar-thumb{background:#7a91ac}
-#bindingRows button{width:100%;height:clamp(45px,6dvh,52px);background:#ffffff0a;justify-content:space-between;text-align:left;padding:0 11px;font-size:15px;letter-spacing:.01em;border-left:3px solid transparent}
-#bindingRows kbd{min-width:38px;text-align:center;padding:5px 9px;color:#fff;white-space:nowrap;box-shadow:0 2px #0008}
-#bindingRows .custom{border-color:var(--mint)}
-#bindingRows .custom kbd{background:#103c36;color:var(--mint)}
-#bindingRows button:hover,#bindingRows button:focus-visible{background:#283f59;color:white}
-#bindingRows button[aria-pressed=true]{background:#ffcf1922;color:var(--y);border-color:var(--y)}
+.bindList button{width:100%;height:clamp(45px,6dvh,52px);background:#ffffff0a;justify-content:space-between;text-align:left;padding:0 11px;font-size:15px;letter-spacing:.01em;border-left:3px solid transparent}
+.bindList kbd{min-width:38px;text-align:center;padding:5px 9px;color:#fff;white-space:nowrap;box-shadow:0 2px #0008}
+.bindList .custom{border-color:var(--mint)}
+.bindList .custom kbd{background:#103c36;color:var(--mint)}
+.bindList button:hover,.bindList button:focus-visible{background:#283f59;color:white}
+.bindList button[aria-pressed=true]{background:#ffcf1922;color:var(--y);border-color:var(--y)}
 #bindingRows [aria-pressed=true] kbd{color:#071529;background:var(--y)}
 .bindFooter{justify-content:space-between}
 .bindFooter .cta{width:34%;height:46px;font-size:22px}
@@ -913,12 +925,13 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 .bindings.listening :is(.bindDevices,.bindModes,.bindFooter,#bindingRows){pointer-events:none}
 body:has(.bindings.listening) #padHelp{display:none}
 @media(max-width:700px){
+ .guideActions{gap:6px}
  #dialog.bindings{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto minmax(0,1fr) auto;padding:14px;gap:9px}
  .bindDevices button{flex:auto;font-size:12px;padding:0 8px}
  .bindModes button{height:38px;font-size:18px}
  .bindPrompt{min-height:48px;font-size:13px}
- #bindingRows{grid-template-columns:minmax(0,1fr)}
- #bindingRows button{font-size:14px}
+ .bindList{grid-template-columns:minmax(0,1fr)}
+ .bindList button{font-size:14px}
  #cancelBinding,#resetBindings{padding:0 8px;font-size:12px}
 }
 @media(max-height:800px){
@@ -933,15 +946,20 @@ body:has(.bindings.listening) #padHelp{display:none}
  #dialog #remap{min-height:33px;font-size:16px}
 }
 @media(max-height:560px) and (orientation:landscape){
+ #dialog.controls{padding:9px 14px;gap:6px}
+ .controls #close{top:1px;right:5px}
+ .controls h2{font-size:26px}
+ #editControls{height:33px}
+ #guideBody h3{margin:10px 4px 6px;font-size:18px}
  #dialog.bindings{padding:9px 14px;gap:6px 12px;grid-template-columns:1fr auto;grid-template-rows:auto auto auto minmax(0,1fr) auto;height:96dvh}
  .bindings h2{font-size:26px}
  .bindDevices button,.bindModes button{height:32px}
  .bindDevices button{padding:0 8px;font-size:12px}
  .bindModes button{font-size:17px}
  .bindPrompt{min-height:30px;font-size:12px}
- #bindingRows{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:4px 6px}
- #bindingRows button{height:36px;font-size:13px;padding:0 6px}
- #bindingRows kbd{font-size:12px;padding:3px 6px}
+ .bindList{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:4px 6px}
+ .bindList button{height:36px;font-size:13px;padding:0 6px}
+ .bindList kbd{font-size:12px;padding:3px 6px}
  #cancelBinding,#resetBindings,.bindFooter .cta{min-height:30px;height:33px}
 }
 @media(max-height:405px) and (min-width:560px) and (orientation:landscape){
@@ -964,7 +982,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.45.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.46.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>

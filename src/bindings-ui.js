@@ -1,4 +1,4 @@
-import {entries,label,assign,reset} from './bindings.js'
+import {entries,label,assign,reset,hint} from './bindings.js'
 
 const $=id=>document.getElementById(id)
 const modes={match:'Match',drive:'Driving',foot:'On foot'}
@@ -6,7 +6,46 @@ const devices={key:'Keyboard & mouse',pad:'Xbox'}
 const keyboard='<svg viewBox="0 0 28 24" aria-hidden="true"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>'
 const xbox='<svg viewBox="0 0 28 24" aria-hidden="true"><path d="M6 5Q14 4 22 5Q25 5 27 17C27 21 24 21 22 19L19 16H9L6 19C4 21 1 21 1 17Q3 5 6 5ZM6 10h5M8.5 7.5v5M18 11h.1M21 9h.1"/></svg>'
 
-export function bindingPanel({panel,done,padActive}){
+function actionButton(entry){
+ const row=document.createElement('button')
+ row.innerHTML='<span></span><kbd></kbd>'
+ row.firstChild.textContent=entry.label
+ row.title='Default · '+label(entry.id)
+ return row
+}
+function updateButton(row,entry,selected=false){
+ row.classList.toggle('custom',entry.id!==entry.value)
+ row.lastChild.textContent=selected?'…':label(entry.value)
+}
+
+export function controlGuide(root,xbox,edit){
+ const device=xbox?'pad':'key'
+ root.innerHTML='<p class="guideIntro">Select an action to change its binding. Changes save automatically.</p>'
+ for(const mode of Object.keys(modes)){
+   const title=document.createElement('h3')
+   title.textContent=(mode==='match'?devices[device]+' · ':'Open world · ')+modes[mode]
+   const group=document.createElement('div')
+   group.className='bindList'
+   for(const entry of entries(mode,device)){
+     const row=actionButton(entry)
+     updateButton(row,entry)
+     row.dataset.mode=mode
+     row.dataset.action=entry.id
+     row.onclick=()=>edit(mode,entry.id)
+     group.append(row)
+   }
+   root.append(title,group)
+   if(mode==='match'){
+     const note=document.createElement('p')
+     note.textContent=xbox?
+       'Left stick to move, right stick to look. '+hint('match',6)+' / '+hint('match',7)+' to aim and fire. Menu pauses. In menus, use the D-pad or left stick to move, A to select and B to go back. X changes the time of day on the map. In Stash Run, X changes roles and Y changes the time.':
+       'Move the mouse to look. Press Esc or P to pause.'
+     root.append(note)
+   }
+ }
+}
+
+export function bindingPanel({panel,done,padActive,initialMode='match',initialAction}){
  panel('bindings','REMAP <span>CONTROLS</span>',`
    <div class="bindDevices" role="group" aria-label="Input device">
      <button id="bindDeviceKey">${keyboard}Keyboard &amp; mouse</button>
@@ -21,7 +60,7 @@ export function bindingPanel({panel,done,padActive}){
      <div id="bindingStatus" role="status"></div>
      <button id="cancelBinding" hidden>CANCEL</button>
    </div>
-   <div id="bindingRows"></div>
+   <div id="bindingRows" class="bindList"></div>
    <div class="bindFooter">
      <button id="resetBindings"></button>
      <button id="bindingsDone" class="cta">DONE</button>
@@ -46,26 +85,23 @@ export function bindingPanel({panel,done,padActive}){
    entries(mode,device).forEach((entry,i)=>{
      let row=rows.children[i]
      if(!row){
-       row=document.createElement('button')
+       row=actionButton(entry)
        row.dataset.bind=entry.id
-       row.innerHTML='<span></span><kbd></kbd>'
-       row.firstChild.textContent=entry.label
        rows.appendChild(row)
      }
      const selected=entry.id===pending?.id
-     row.classList.toggle('custom',entry.id!==entry.value)
+     updateButton(row,entry,selected)
      row.setAttribute('aria-pressed',selected)
-     row.lastChild.textContent=selected?'…':label(entry.value)
-     row.title='Default · '+label(entry.id)
-     row.onclick=()=>{
-       if(pending)return
-       pending=entry
-       refresh()
-       const prompt=device==='pad'?'Press an Xbox button. Menu cancels.':
-         entry.id.startsWith('Wheel')?'Scroll or press a key or mouse button. Esc cancels.':'Press a key or mouse button. Esc cancels.'
-       message(entry.label+' · '+prompt,'waiting')
-     }
+     row.onclick=()=>listen(entry)
    })
+ }
+ function listen(entry){
+   if(pending)return
+   pending=entry
+   refresh()
+   const prompt=device==='pad'?'Press an Xbox button. Menu cancels.':
+     entry.id.startsWith('Wheel')?'Scroll or press a key or mouse button. Esc cancels.':'Press a key or mouse button. Esc cancels.'
+   message(entry.label+' · '+prompt,'waiting')
  }
  function select(nextMode,nextDevice){
    if(pending)return
@@ -111,7 +147,13 @@ export function bindingPanel({panel,done,padActive}){
    refresh()
    report(modes[mode]+' · '+devices[device]+' defaults restored',saved)
  }
- select(mode,device)
- inputs[device].focus({preventScroll:true})
+ select(initialMode,device)
+ const target=entries(mode,device).find(entry=>entry.id===initialAction)
+ if(target){
+   const row=rows.querySelector('[data-bind="'+target.id+'"]')
+   row.focus({preventScroll:true})
+   row.scrollIntoView({block:'nearest'})
+   listen(target)
+ }else inputs[device].focus({preventScroll:true})
  return {capture,cancel,waiting:()=>!!pending}
 }

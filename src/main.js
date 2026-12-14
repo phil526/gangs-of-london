@@ -1,5 +1,5 @@
-import {bindingPanel} from './bindings-ui.js'
-import {resolve,entries,label,hint} from './bindings.js'
+import {bindingPanel,controlGuide} from './bindings-ui.js'
+import {resolve,hint} from './bindings.js'
 import {roomUI} from './room-ui.js'
 import {createRoom} from './rooms.js'
 import {validCode,normalizeCode} from './peers.js'
@@ -132,36 +132,49 @@ function menu(){
  lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
+ showControls(padActive)
+}
+function showControls(xbox){
  const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / stand','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
- let xbox=padActive
- panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
+ panel('controls','CONTROLS',
+   '<div class="guideActions"><button id="editControls" class="cta">REMAP CONTROLS</button><button id="inputType"></button></div>'+
+   '<div id="guideBody" tabindex="0" aria-label="Controls and gameplay tips"><div id="mappings"></div>'+
    '<p>MULTIPLAYER · Choose Host Match, two crews and a Tube stop, then share the room code. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
-   '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouching at a sprint starts a slide and keeps you low when it ends.</p>'+
-   '<p>Settings → Remap controls lets you change keys, mouse buttons and Xbox buttons. Aim and Fire work together.</p><p>Each grenade purchase equips three when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
+   '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouch while sprinting to slide. Keep sprinting to run straight out of the slide, or release sprint to stay low. Sprint again to get moving.</p>'+
+   '<p>Each grenade purchase equips three when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
+ dialog.className='controls'
+ const guide=$('guideBody')
+ function edit(mode,action){
+   const scroll=guide.scrollTop
+   remap({padActive:xbox,initialMode:mode,initialAction:action},()=>{
+     showControls(xbox)
+     $('guideBody').scrollTop=scroll
+     const row=mode&&$('mappings').querySelector(`[data-mode="${mode}"][data-action="${action}"]`)
+     const target=row||$('editControls')
+     target.focus({preventScroll:true})
+   })
+ }
  function show(){
-   $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
-   const device=xbox?'pad':'key'
-   const rows=items=>items.map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')
-   const guide=mode=>entries(mode,device).map(b=>[b.label,label(b.value)])
-   const matchKeys=guide('match')
-   if(xbox)matchKeys.splice(0,2,['Move / look','Left / right stick'],['Aim / attack',hint('match',6)+' / '+hint('match',7)])
-   else matchKeys.unshift(['Look','Mouse'])
-   matchKeys.push(['Pause',xbox?'Menu':'Esc / P'])
-   const controls=xbox||!touch?rows(matchKeys)+'<p class="gold">OPEN WORLD · DRIVING</p>'+rows(guide('drive'))+
-     '<p class="gold">OPEN WORLD · ON FOOT</p>'+rows(guide('foot')):rows(touchscreen)+
+   guide.scrollTop=0
+   $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD'):'SHOW XBOX'
+   const mappings=$('mappings')
+   if(xbox||!touch)controlGuide(mappings,xbox,edit)
+   else mappings.innerHTML='<p class="gold">TOUCH · FIXED LAYOUT</p>'+
+     touchscreen.map(([action,key])=>'<div class="row">'+action+'<kbd>'+key+'</kbd></div>').join('')+
      '<p class="gold">OPEN WORLD · WEST END</p><p>Tap a car and press Drive. Use the arrows to steer, accelerate or reverse. Tap Cam for a new view or the minimap for a new route. Use Get out or Get in beside your car.</p>'
-   $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X changes the time of day. In Stash Run, use X to change roles and Y to change the time.</p>':'')+
-     controls+'<p>Start with the Vesper GTR. Unlock cars in the garage with match cash. The garage and Bossman’s share one balance. Stop in a delivery ring to earn cash and lose any pursuit first.</p>'
+   mappings.insertAdjacentHTML('beforeend','<p>Start with the Vesper GTR. Unlock cars in the garage with match cash. The garage and Bossman’s share one balance. Stop in a delivery ring to earn cash and lose any pursuit first.</p>')
  }
  show()
+ $('editControls').onclick=()=>edit()
  $('inputType').onclick=()=>{xbox=!xbox;show()}
  $('controlsBack').onclick=back
 }
 let editor
-function remap(){
+function remap(config,returnTo){
  resetKeys()
- editor=bindingPanel({panel,padActive,done:()=>{
+ editor=bindingPanel({panel,padActive,...config,done:()=>{
    editor=null
+   if(returnTo)return returnTo()
    options(true)
    $('remap').focus({preventScroll:true})
  }})
@@ -184,7 +197,7 @@ function options(returning){
    </div>
    <button id="remap" class="back">REMAP CONTROLS</button>
    <button id="effects" class="back"></button><button class="back">DONE</button>`)
- $('remap').onclick=remap
+ $('remap').onclick=()=>remap()
  const map=$('timeMap')
  map.selectedIndex=previous==='paused'?currentMap():venue
  const selectTime=bindTimeOfDay($('timeOfDay'),mode=>chooseTime(map.selectedIndex,mode))

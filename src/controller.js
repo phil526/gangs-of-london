@@ -59,6 +59,7 @@ function guide(state){
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
  if(state==='home')hints.push(['View','Multiplayer'])
+ if(state==='controls')hints.push(['RS','Scroll'])
  if(state==='shop'){
    const stock=$('dialog').querySelector('.stock')
    if(stock.scrollHeight>stock.clientHeight)hints.push(['RS','Scroll'])
@@ -127,8 +128,8 @@ function menu(state,dir,hit,actions){
    root.querySelector('.stock').scrollBy(0,dir.endsWith('Down')||dir==='ArrowRight'?115:-115)
    return
  }
- if(state==='controls'&&dir){
-   root.scrollBy(0,dir==='ArrowDown'||dir==='ArrowRight'?105:-105)
+ if(state==='controls'&&dir.startsWith('Scroll')){
+   $('guideBody').scrollBy(0,dir==='ScrollDown'?105:-105)
    return
  }
  if(!focused)return
@@ -147,6 +148,11 @@ function menu(state,dir,hit,actions){
      focused.dispatchEvent(new Event('input'))
    }else{
      let offset=step
+     if(!horizontal&&focused.parentElement.classList.contains('bindList')){
+       const group=focused.parentElement
+       const columns=getComputedStyle(group).gridTemplateColumns.split(' ').length
+       if(list[n+step*columns]?.parentElement===group)offset*=columns
+     }
      if(state==='teams'&&!horizontal){
        const columns=getComputedStyle(root.querySelector('.teams')).gridTemplateColumns.split(' ').length
        if(columns<list.length)offset*=columns
@@ -155,10 +161,15 @@ function menu(state,dir,hit,actions){
    }
  }
  if(hit(0)){
-   if(state==='shop'&&focused.dataset.buy){
-     // After browsing, bring an off-screen selection back before accepting A.
-     const view=root.querySelector('.stock').getBoundingClientRect(),button=focused.getBoundingClientRect()
-     if(button.top<view.top-1||button.bottom>view.bottom+1){revealOffer(focused);return}
+   // Right-stick browsing can leave selection off screen. Reveal it before accepting A.
+   const scroller=focused.closest('.stock,#guideBody')
+   if(scroller){
+     const view=scroller.getBoundingClientRect(),button=focused.getBoundingClientRect()
+     if(button.top<view.top-1||button.bottom>view.bottom+1){
+       if(focused.dataset.buy)revealOffer(focused)
+       else focused.scrollIntoView({block:'nearest'})
+       return
+     }
    }
    focused.click()
    if(state==='teams'&&root.querySelector('.chosen')===focused)focus(list[(n+1)%list.length])
@@ -205,7 +216,7 @@ function play(hit,down,actions){
  if(hit(7))keys.fireTap=.13
  keys.pad=analog
  if(hit(0))keys.Space=true
- if(hit(1)){keys.slide=true;sprinting=false}
+ if(hit(1))keys.slide=true
  if(hit(2))press()
  if(hit(3)||hit(5)||hit(15))cycleSlot(1)
  else if(hit(4)||hit(14))cycleSlot(-1)
@@ -251,7 +262,6 @@ export function pollController(state,t,actions){
      const list=items(state)
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
-   if(state==='controls')$('dialog').scrollTop=0
  }
  if(state==='finale'){
    if(hit(0)||hit(1))actions.advance(hit(1))
@@ -264,7 +274,7 @@ export function pollController(state,t,actions){
    return
  }
  if(Math.max(Math.abs(x),Math.abs(y))<.4)centreMenu=false
- const dir=state==='shop'&&Math.abs(ry)>.35?(ry<0?'ScrollUp':'ScrollDown'):
+ const dir=(state==='shop'||state==='controls')&&Math.abs(ry)>.35?(ry<0?'ScrollUp':'ScrollDown'):
    down(12)?'ArrowUp':down(13)?'ArrowDown':down(14)?'ArrowLeft':down(15)?'ArrowRight':
    centreMenu||Math.max(Math.abs(x),Math.abs(y))<.48?'':Math.abs(x)>Math.abs(y)?(x<0?'ArrowLeft':'ArrowRight'):(y<0?'ArrowUp':'ArrowDown')
  const move=dir&&(dir!==direction||t>=repeatAt)

@@ -1,4 +1,4 @@
-import {hint} from './bindings.js'
+import {hint as controlHint} from './bindings.js'
 import {matchSync,validSnapshot,locate} from './match-sync.js'
 import {interior,maxHallCells} from './indoor.js'
 import {districtLife} from './district-life.js'
@@ -55,7 +55,7 @@ import {character,viewModel} from './models.js'
 export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,timeOfDay:[...defaults]},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
-let crouched=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
+let crouched=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
 let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
@@ -336,7 +336,7 @@ function spawn(a){
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
- crouched=keys.slide=false
+ crouched=slideCrouch=keys.slide=false
  slide=slideLock=slidePose=low=drop=damp=0;yaw=sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
@@ -1013,12 +1013,12 @@ function human(dt){
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
  const r=Math.hypot(x,z)
  slideLock=Math.max(0,slideLock-dt)
- // Consume the press once. A running slide ends in the same low stance.
- if(keys.Space)crouched=false
+ if(keys.Space)crouched=slideCrouch=false
  else if(keys.slide&&grounded){
    crouched=!crouched
    const momentum=Math.hypot(vx,vz)
-   if(crouched&&wantsSprint&&r>.1&&!slideLock&&momentum>4.4){
+   slideCrouch=!!(crouched&&wantsSprint&&r>.1&&!slideLock&&momentum>4.4)
+   if(slideCrouch){
      slide=.76;slideLock=1.35
      sx=vx/momentum;sz=vz/momentum
      tone(105,32,.28,.09,'triangle')
@@ -1026,6 +1026,9 @@ function human(dt){
  }
  keys.slide=false
  slide=crouched?Math.max(0,slide-dt):0
+ // Sprint straight out of a slide, or stop low and sprint away later.
+ // A deliberate crouch stays low even at full touch-stick deflection.
+ if(slideCrouch&&!slide&&wantsSprint&&r>.1)crouched=slideCrouch=false
  low+=(+crouched-low)*(1-Math.exp(-dt*(crouched?21:15)))
  player.duck=low
  slidePose+=((slide>0?1:0)-slidePose)*(1-Math.exp(-dt*(slide?21:11)))
@@ -1248,7 +1251,7 @@ function updateHud(){
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){
  $('phone').classList.toggle('live',rush>0)
- $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':!usingPad&&matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    ['+hint('match',usingPad?12:'KeyE')+']'
+ $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':!usingPad&&matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    ['+controlHint('match',usingPad?12:'KeyE')+']'
  }
  $('direction').hidden=hurt<=0||player.dead>0
  $('direction').style.transform='rotate('+arc+'rad)'

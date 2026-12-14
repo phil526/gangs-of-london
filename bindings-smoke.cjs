@@ -4,11 +4,12 @@ const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
 
 const game=`
+window.showCall=()=>{call=14;updateHud()}
 window.stepInput=(n=0)=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let i=0;i<n;i++)simulate(.01)
  updateHud()
- return {x:player.x,z:player.z,aim,slot,rounds,altitude,low,scoped:!$('scope').hidden}
+ return {x:player.x,z:player.z,aim,slot,rounds,altitude,low,slide,run,scoped:!$('scope').hidden}
 }
 `
 const main=`
@@ -63,6 +64,39 @@ const label=(p,id)=>p.textContent(bind(id)+' kbd')
 const shot=async(p,name)=>{
  if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/bindings-'+name+'.jpg',quality:93})
 }
+const screen=p=>p.evaluate(()=>screenName())
+
+async function controls(p){
+ await p.click('#controls')
+ await shot(p,'controls')
+ await p.click('#editControls')
+ assert.equal(await screen(p),'bindings')
+ assert.equal(await p.getAttribute('#bindDeviceKey','aria-pressed'),'true')
+ await p.click('#bindingsDone')
+ assert.equal(await screen(p),'controls')
+
+ // Pick one action directly from the guide. It should be ready to change
+ // without having to find the corresponding device, tab or row again.
+ const horn='#mappings button[data-mode="drive"][data-action="KeyH"]'
+ await p.click(horn)
+ assert.equal(await p.getAttribute('#bindDrive','aria-pressed'),'true')
+ assert.equal(await p.getAttribute(bind('KeyH'),'aria-pressed'),'true')
+ assert.equal(await p.getAttribute('#bindingStatus','data-state'),'waiting')
+ await p.keyboard.press('k')
+ assert.equal(await label(p,'KeyH'),'K')
+ await p.click('#bindingsDone')
+ assert.equal(await screen(p),'controls')
+ assert.equal(await p.textContent(horn+' kbd'),'K')
+
+ await p.click('#inputType')
+ await p.click('#editControls')
+ assert.equal(await p.getAttribute('#bindDevicePad','aria-pressed'),'true')
+ await p.click('#bindingsDone')
+ assert.equal(await screen(p),'controls')
+ await p.click('#close')
+ assert.equal(await screen(p),'home')
+ console.log('Title Controls, direct action rebinding, updated guide and Xbox editor selection passed')
+}
 
 async function defaults(p){
  const down=button=>p.mouse.down({button}),up=button=>p.mouse.up({button})
@@ -114,12 +148,19 @@ async function defaults(p){
 
 async function rebind(p){
  await p.keyboard.press('Escape')
+ await p.click('#keys')
+ await p.click('#editControls')
+ assert.equal(await screen(p),'bindings')
+ await p.click('#bindingsDone')
+ assert.equal(await screen(p),'controls')
+ await p.keyboard.press('Escape')
+ assert.equal(await screen(p),'paused')
  await p.click('#opts')
  await p.click('#remap')
  await p.click('#bindDeviceKey')
  await p.click('#bindMatch')
  const original={}
- for(const id of ['KeyW','KeyC','Space','Mouse0','Mouse2'])original[id]=await label(p,id)
+ for(const id of ['KeyW','KeyC','Space','ShiftLeft','Mouse0','Mouse2'])original[id]=await label(p,id)
  await p.click(bind('KeyW'))
  await p.click('#cancelBinding')
  assert.equal(await label(p,'KeyW'),original.KeyW)
@@ -138,7 +179,7 @@ async function rebind(p){
  assert.equal(await p.getAttribute('#bindingStatus','data-state'),'error')
  await p.keyboard.press('Escape')
  assert.equal(await label(p,'KeyW'),original.KeyW)
- for(const [action,key] of [['KeyW','i'],['KeyC','Space'],['Mouse0','j']]){
+ for(const [action,key] of [['KeyW','i'],['KeyC','Space'],['ShiftLeft','k'],['Mouse0','j'],['KeyE','u']]){
    await p.click(bind(action))
    await p.keyboard.press(key)
  }
@@ -212,13 +253,33 @@ async function rebind(p){
  await send(p)
  console.log('Keyboard movement, crouch/jump swap, keyboard fire with mouse aim, Xbox action swaps and persistence passed')
 
+ // K is the horn while driving. In a match the same key is now sprint.
+ await p.keyboard.down('i')
+ await p.keyboard.down('k')
+ await step(p,30)
+ await p.keyboard.press('Space')
+ const sliding=await step(p,20)
+ assert.ok(sliding.slide>0&&sliding.low>.95)
+ const running=await step(p,90)
+ assert.ok(!running.slide&&running.low<.01&&running.run>.85)
+ await p.keyboard.up('k')
+ await p.keyboard.up('i')
+ console.log('Remapped movement, sprint and slide returned directly to running')
+
+ await p.evaluate(()=>showCall())
+ assert.match(await p.textContent('#phone em'),/\[U\]/)
+ await p.keyboard.press('u')
+ await step(p,1)
+ assert.match(await p.textContent('#phone em'),/×2/)
+ console.log('Rush Hour prompt displayed and accepted the remapped Answer key')
+
  await p.keyboard.press('Escape')
  await p.click('#opts')
  await p.click('#remap')
  await p.click('#bindDeviceKey')
  await p.click('#bindMatch')
  await p.click('#resetBindings')
- for(const id of ['KeyW','KeyC','Space','Mouse0','Mouse2'])assert.equal(await label(p,id),original[id])
+ for(const id of ['KeyW','KeyC','Space','ShiftLeft','Mouse0','Mouse2'])assert.equal(await label(p,id),original[id])
  await p.click('#bindDevicePad')
  assert.equal(await label(p,7),original[5])
  await p.click('#resetBindings')
@@ -235,6 +296,14 @@ async function rebind(p){
 }
 
 async function phone(p){
+ await p.tap('#controls')
+ await shot(p,'touch-controls')
+ await p.tap('#editControls')
+ assert.equal(await screen(p),'bindings')
+ await p.tap('#bindingsDone')
+ assert.equal(await screen(p),'controls')
+ await p.tap('#close')
+ assert.equal(await screen(p),'home')
  await match(p,true)
  await p.tap('#aim')
  const aimed=await step(p,30)
@@ -269,6 +338,7 @@ async function phone(p){
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
  try{
    const desktop=await setup(browser,html)
+   await controls(desktop)
    await match(desktop)
    await defaults(desktop)
    await rebind(desktop)

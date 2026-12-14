@@ -1,14 +1,18 @@
-# Gangs of London 1.45.0
+# Gangs of London 1.46.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
 
-## Custom controls and aiming in 1.45
+## Controls and slide recovery in 1.46
 
-Open **Settings → Remap Controls** from the title screen or a paused match. Choose **Keyboard & mouse** or **Xbox**, then select **Match**, **Driving** or **On foot**. Match covers both solo and multiplayer. The other two profiles are for Open World.
+Open **Controls** from the title screen or a paused match. Select an action to change it straight away. Choose **Show Xbox** for controller buttons. **Done** takes you back to the same spot, with changed bindings marked in green.
+
+You can also open **Remap Controls** from either **Controls** or **Settings**. Choose **Keyboard & mouse** or **Xbox**, then select **Match**, **Driving** or **On foot**. Match covers both solo and multiplayer. The other two profiles are for Open World.
 
 * Pick an action and press the new key, mouse button or controller button. An occupied input swaps the two actions. Scroll wheel directions work for cycling equipment.
 * Use Escape or Xbox Menu to cancel a change. Reset restores just the current mode and device. Changes save automatically in this browser, with a session-only fallback when storage is unavailable.
 * Pause and menu navigation stay fixed so you can always get back to Settings. Stick axes and the touch layout stay fixed too. The Controls screen and gameplay prompts show your current bindings.
+
+To slide, crouch during a sprint. Keep moving with sprint active to run as soon as the slide ends. Release sprint or stop moving to stay in cover. Moving and sprinting again takes you straight out of cover. On Xbox, keep the stick tilted to continue a sprint or centre it to stop.
 
 You can hold Aim and tap or hold Fire, then release either button independently. Short presses between rendered frames register once. On touchscreens, tap Aim to toggle it, then tap or hold Fire.
 
@@ -340,7 +344,7 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | D-pad up | Answer Rush Hour |
 | View / Menu | Toggle scoreboard / pause and resume |
 
-Open **Controls** to see the bindings. **Look sensitivity** affects the right stick and mouse. If your active controller disconnects, the game pauses. Reconnect and press **Menu** to resume.
+Open **Controls** to view or change the bindings. **Look sensitivity** affects the right stick and mouse. If your active controller disconnects, the game pauses. Reconnect and press **Menu** to resume.
 
 ## London map selection in 1.23
 
@@ -520,7 +524,7 @@ Crown Arcade has new brass arches, hanging lights, balcony planting, display for
 
 ## Movement and cover
 
-In 5v5 matches, press **C**, tap **Crouch** or press **B** on Xbox once to stay low. Press again or jump to stand. Crouching during a sprint starts a slide that finishes in a crouch. You can move slowly and aim while crouched. Solid cover blocks shots when it breaks the line of sight. You can still be hit in the open or from an exposed side.
+In 5v5 matches, press **C**, tap **Crouch** or press **B** on Xbox once to stay low. Press again or jump to stand. Crouching during a sprint starts a slide. Keep sprinting to run out of it, or let go to finish low and sprint again when ready. You can move slowly and aim while crouched. Solid cover blocks shots when it breaks the line of sight. You can still be hit in the open or from an exposed side.
 
 | Standing in Hyde Park | Crouched in the same spot |
 | --- | --- |
@@ -635,7 +639,7 @@ Run `node daylight-smoke.cjs` to compare rendered frames for all 24 combinations
 
 Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all eight maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 
-Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing and crouched across all eight maps, including both Westfield decks. It also checks moving out of cover, jumping and respawning.
+Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing and crouched across all eight maps, including both Westfield decks. It also checks sprinting out of a slide with keyboard and touch controls, moving out of cover, jumping and respawning.
 
 Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, crouching, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 
@@ -657,7 +661,7 @@ Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, r
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 107 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
-Run `node bindings-smoke.cjs` with Chromium for mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, HUD prompts and transitions.
+Run `node bindings-smoke.cjs` with Chromium for direct remapping from the title and pause screens, mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, HUD prompts and transitions.
 
 Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all eight maps, shared scenery and the three Stash Run objectives.
 

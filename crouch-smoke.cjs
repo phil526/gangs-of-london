@@ -72,6 +72,36 @@ window.testCrouch=()=>{
      spawn(player)
      advancePlayer(35)
      check(low<.01&&eyeHeight(player)-player.y>1.5,'respawn clears crouch')
+
+     // Hold sprint through the slide, resume it from cover, or stop moving
+     // until the slide ends. None should require a second crouch press.
+     for(const input of ['held sprint','fresh sprint','restart movement','touch sprint']){
+       resetKeys()
+       spawn(player)
+       Object.assign(player,{x:0,z:52})
+       if(input==='touch sprint'){keys.y=-1;keys.stickSprint=true}
+       else keys.KeyW=keys.ShiftLeft=true
+       advancePlayer(20)
+       keys.slide=true
+       advancePlayer(10)
+       check(slide>0&&low>.95,input+' did not slide')
+       if(input==='fresh sprint')keys.ShiftLeft=false
+       if(input==='restart movement')keys.KeyW=false
+       for(let i=0;i<50&&slide>0;i++)advancePlayer(1)
+       check(!slide,input+' slide did not end')
+       if(input==='fresh sprint'||input==='restart movement'){
+         advancePlayer(10)
+         check(low>.99&&run<.01,input+' left cover prematurely')
+         keys.KeyW=keys.ShiftLeft=true
+         advancePlayer(1)
+       }
+       check(run>.1&&low<.9,input+' did not resume on the first free frame')
+       const from=player.z
+       advancePlayer(15)
+       check(from-player.z>2&&run>.95&&low<.02,input+' failed to regain full sprint')
+     }
+     resetKeys()
+     console.log('Sprint recovery after slides passed for keyboard and touch movement')
    }
    console.log(label+' passed')
  }
