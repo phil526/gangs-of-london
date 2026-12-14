@@ -4,29 +4,14 @@ import {portrait} from './portraits.js'
 import {hairstyle} from './hair.js'
 import {trainer} from './tailoring.js'
 import {seatPose} from './seat-pose.js'
+import {stepSpan,floor} from './on-foot.js'
+import {weave} from './textiles.js'
 
 const {sin,cos,abs,PI,sqrt}=Math
 const {clamp,lerp,smoothstep}=T.MathUtils
 const skin=0xd89774,teal=0x125c5d,knit=0x0b353c,ivory=0xfff6de,black=0x191c28
 const down=new T.Vector3(0,-1,0)
 const hips=.98,shoulders=1.45,ankles=.084
-
-// Fine threads soften into a solid colour beyond the shoulder camera.
-function weave(){
- const bytes=new Uint8Array(128*128*4)
- let seed=18
- for(let i=0;i<128*128;i++){
-   seed=(Math.imul(seed,1664525)+1013904223)>>>0
-   const thread=174+(seed>>>26)+17*((i^(i>>7))&1)
-   bytes[4*i]=bytes[4*i+1]=bytes[4*i+2]=thread
-   bytes[4*i+3]=255
- }
- const map=new T.DataTexture(bytes,128,128)
- map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true
- map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
- map.needsUpdate=true
- return map
-}
 
 // Cut the suit on a straight bind pose. All four limbs, the neck, the collar
 // and both halves of the torso share a single indexed skin.
@@ -184,6 +169,7 @@ function accessories(rig,root){
    root.add(shoe)
    leg.shoe=shoe
    leg.shade=shadow(root,0,0,.274,.493)
+   leg.pin=new T.Vector3()
  }
 
  const muzzle=group(),prop=group()
@@ -235,28 +221,50 @@ function reach(limb,end,pole){
  mid.quaternion.slerpQuaternions(top.quaternion,bottom.quaternion,.5)
 }
 
-function stepLeg(leg,steps,move,run,dx,dz,aim){
- const {side:s,shoe,shade}=leg
- const phase=(steps+(s>0?1:0))%2
- const contact=lerp(.82,.49,run),span=lerp(1.05,1.7,run)
+function stepLeg(leg,root,f,move,run,dx,dz,span,reset){
+ const {side:s,shoe,pin}=leg
+ const phase=(f.steps+(s>0?1:0))%2
+ const across=abs(dx),contact=lerp(.78+.19*f.aim,.46,run)-.17*across
  const lift=clamp((phase-contact)/(2-contact),0,1)
  // Linear travel during contact cancels movement of the root. Match that
  // same velocity at both ends of the airborne part of the stride.
  const t=lift*lift*(3-2*lift)
- const travel=(lerp(.397,.299,run)+span*(2*t-phase))*move
+ const travel=span*(contact*.45+2*t-phase)*move
  const roll=smoothstep(phase,contact*.6,contact)
  const toe=(.27*(1-smoothstep(phase,0,.21))-.81*roll*(1-smoothstep(lift,.17,.74))
    +.27*smoothstep(lift,.7,1)-run*.72*sin(lift*PI)*(1-lift))*move*dz
- const height=sin(PI*lift)*(.083+run*.206)*(1.21-.74*lift)*move
+ const height=sin(PI*lift)*(.112+run*.26)*(1.18-.68*lift)*move
  const support=Math.max(.085*sin(toe)+.082*cos(toe),-.186*sin(toe)+.064*cos(toe))
- const stance=.126+.037*aim+abs(dx)*move*.134
- shoe.position.set(s*stance+dx*travel*.49,Math.max(ankles,support)+height,
-   s*.081*(1-move)-dz*travel)
+ const stance=.126+.031*f.aim+across*move*.175
+ const yaw=root.rotation.y,c=cos(yaw),b=sin(yaw)
+ let x=s*Math.max(.074,stance+s*dx*travel),z=s*(.081*(1-move)+across*move*.099)-dz*travel
+ let turn=PI-s*.108-dx*.28*move
+ // Lock the sole in world space through a turn. Ease out of a plant if
+ // the player reverses, stops, or has been pushed past the leg's reach.
+ const stride=Math.floor((f.steps+(s>0?1:0))*.5)
+ if(reset||!move||phase>contact)leg.plant=null
+ else if(leg.plant===stride){
+   const u=pin.x-f.x,v=pin.z-f.z,px=c*u-b*v,pz=b*u+c*v
+   const weight=move*(1-smoothstep(Math.hypot(px-x,pz-z),.14,.34))*(1-smoothstep(phase,.85*contact,contact))
+   x=lerp(x,px,weight);z=lerp(z,pz,weight)
+   turn+=Math.atan2(sin(leg.turn-yaw-turn),cos(leg.turn-yaw-turn))*weight
+ }else{
+   pin.set(f.x+c*x+b*z,0,f.z-b*x+c*z)
+   leg.plant=stride;leg.turn=yaw+turn
+ }
+ const ground=floor(f.x+c*x+b*z,f.z-b*x+c*z)-root.position.y
+ leg.ground=clamp(ground,-.14,.14)
+ shoe.position.set(x,Math.max(ankles,support)+height+leg.ground,z)
+ shoe.rotation.set(-toe,turn,0,'YXZ')
+}
+
+function solveLeg(leg,dx){
+ const {side:s,shoe,shade}=leg
  reach(leg,shoe.position,dir.set(s*.19+dx*.37,0,-1))
- shoe.rotation.set(-toe,PI-s*.108-dx*.28,0,'YXZ')
  shade.position.x=shoe.position.x
+ shade.position.y=leg.ground+.016
  shade.position.z=shoe.position.z-.051
- shade.scale.setScalar(1-smoothstep(shoe.position.y,.089,.359))
+ shade.scale.setScalar(1-smoothstep(shoe.position.y-leg.ground,.089,.359))
 }
 
 const target=new T.Vector3(),rest=new T.Vector3(),look=new T.Quaternion()
@@ -268,9 +276,9 @@ function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload){
  const snap=smoothstep(cycle,.57,.65)*(1-smoothstep(cycle,.65,.74))
  for(const arm of rig.arms){
    const {side:s,a,b,hand,offset}=arm
-   const swing=-cos(steps*PI+.5)*s*move
+   const swing=-cos(steps*PI+.34-.16*run)*s*move
    const upper=-.163-.025*run-swing*(.465+.34*run)+s*.081*(1-move)
-   const lower=upper+.39+.86*run+.05*cos(steps*2*PI)*move+.043*breath
+   const lower=upper+.39+.86*run+.084*cos(steps*2*PI+.34)*move+.043*breath
    const spread=.083+.026*run+s*.009*(1-move)
    const y=-a*cos(upper)-b*cos(lower)+.006+breath*.003
    const z=-a*sin(upper)-b*sin(lower)
@@ -284,7 +292,8 @@ function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload){
    hand.position.lerpVectors(rest,target,lift)
    hand.position.z-=.115*sin(lift*PI)
    reach(arm,hand.position,dir.set(s*(.19+.53*lift),-lift,1-.61*lift))
-   hand.rotation.set(lower+rig.chest.rotation.x-1.494,-s*.082,s*.06,'YXZ')
+   hand.rotation.set(lower+rig.chest.rotation.x-1.494+.088*move*sin(steps*PI)*s,
+     -s*(.082+.23*run),s*(.06+.094*run),'YXZ')
    look.setFromEuler(turn.set(pitch*(1-check)+kick*.24+check*.55-.43*snap-(left?dip*1.5:0),
      left?-.39-.31*dip:.18*check,left?-.49:.48*check,'YXZ'))
    hand.quaternion.slerp(look,lift)
@@ -298,42 +307,62 @@ export function streetPlayer(scene){
  const {neck,head,muzzle,prop,shade}=accessories(rig,root)
  const {chest,pelvis,legs}=rig
  scene.add(root)
- let dx=0,dz=1,move=0,runner
+ let dx=0,dz=1,move=0,run=0,runner,bank=0,brake=0,pace=0
  function update(f,dt,time){
    prop.visible=!f.stowed
    shade.scale.setScalar(1)
    const {speed,steps,aim,kick,reload,pitch}=f
-   const run=smoothstep(speed,3.3,6.4),k=runner===f?1-Math.exp(-dt*18):1
+   const x=f.x-root.position.x,z=f.z-root.position.z,distance=Math.hypot(x,z)
+   const reset=runner!==f||distance>1.5
+   const k=reset?1:1-Math.exp(-dt*18)
+   const turn=reset?0:Math.atan2(sin(f.facing+root.rotation.y),cos(f.facing+root.rotation.y))
+   bank=lerp(bank,clamp(turn/Math.max(.01,dt),-4,4),k)
+   brake=lerp(brake,reset?0:clamp((pace-speed)/Math.max(.01,dt),-13,13),k)
+   pace=speed
    runner=f
    move=lerp(move,smoothstep(speed,0,1.48),k)
+   run=lerp(run,smoothstep(speed,3.3,6.4),k)
    const idle=(1-move)*(1-aim)
-   const breath=sin(time*2.8),wave=cos(PI*steps+.5)*move,weight=sin(PI*steps-.64)*move
+   const breath=sin(time*2.8),wave=cos(PI*steps+.24)*move,weight=sin(PI*steps-.64)*move
    const delta=Math.atan2(sin(f.yaw-f.facing),cos(f.yaw-f.facing))
-   const relative=delta*(1-aim)
-   root.position.set(f.x,f.y,f.z)
-   root.rotation.y=relative-f.yaw
+   root.position.set(f.x,lerp(root.position.y,f.y,k),f.z)
+   root.rotation.y=-f.facing
    if(speed>.16){
-     dx=lerp(dx,cos(relative)*f.strafe+sin(relative)*f.forward,k)
-     dz=lerp(dz,cos(relative)*f.forward-sin(relative)*f.strafe,k)
+     // Use actual displacement when a wall deflects the requested motion.
+     const travel=distance>.0001&&!reset
+     const a=cos(f.facing),b=sin(f.facing)
+     dx=lerp(dx,travel?(x*a+z*b)/distance:cos(delta)*f.strafe+sin(delta)*f.forward,k)
+     dz=lerp(dz,travel?(x*b-z*a)/distance:cos(delta)*f.forward-sin(delta)*f.strafe,k)
    }
-   const bob=cos(2*PI*steps-run*1.88)
+   const bob=cos(2*PI*steps-1.19)
    pelvis.position.set(-.022*weight+.006*breath+.018*idle,.96-.066*move-.037*aim-.043*run
      -(.022+.014*run)*bob*move,.018*aim)
    pelvis.rotation.set(0,-.146*wave+.135*aim-.116*idle,.054*weight+.025*idle,'YXZ')
+   const span=f.stowed?1.05:stepSpan(speed,aim,f.strafe)
+   for(const leg of legs){
+     stepLeg(leg,root,f,move,run,dx,dz,span,reset)
+     // Keep both feet within reach before solving the knees. Otherwise
+     // clamping an extended leg pulls the heel forward at ground contact.
+     const start=dir.copy(leg.offset).applyQuaternion(pelvis.quaternion).add(pelvis.position)
+     const end=leg.shoe.position
+     const reachY=sqrt(Math.max(.48,.893**2-(end.x-start.x)**2-(end.z-start.z)**2))
+     pelvis.position.y-=Math.max(0,start.y-end.y-reachY)
+   }
+   for(const leg of legs)solveLeg(leg,dx)
    chest.position.copy(pelvis.position).add(dir.set(0,.07,.002).applyQuaternion(pelvis.quaternion))
-   const twist=-.124*wave*(1-aim)-.235*aim-.09*idle
-   const lean=-.044-.057*move-.209*run-.086*aim+.03*kick+.008*breath
-   chest.rotation.set(lean,twist,.041*weight-.064*dx*move-.034*idle,'YXZ')
+   const twist=.135*wave*(1-aim)-.235*aim-.09*idle-.033*bank
+   const lean=-.044-.057*move-.199*run-.086*aim+.03*kick+.008*breath+.005*brake
+   chest.rotation.set(lean,twist,.041*weight-.064*dx*move-.034*idle-.029*bank*move,'YXZ')
    neck.rotation.set(-lean*.73+pitch*.76+.016*breath,
-     -twist*.88-sin(relative)*.56+.075*sin(time*1.16)*idle,-.03*weight+.034*idle,'YXZ')
-   head.userData.expression(time,sin(relative),pitch,0,0)
-   for(const leg of legs)stepLeg(leg,steps,move,run,dx,dz,aim)
+     -twist*.88-sin(delta)*.56+.075*sin(time*1.16)*idle-.046*bank,-.03*weight+.034*idle+.018*bank,'YXZ')
+   head.userData.expression(time,sin(delta),pitch,0,0)
    poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload)
  }
  const driver={root,rig,shade,neck,head,reach,poseArms}
  function seat(car,side,phase,model,time,open){
    runner=null
    prop.visible=false
+   for(const leg of legs)leg.shade.position.y=.026
    seatPose(driver,car,side,phase,model,time,open)
  }
  return {root,update,seat,muzzle}

@@ -231,7 +231,7 @@ export function arcade(scene){
  },side<0?pi:0)
  }
  for(let s of [-1,1]){
- for(let i=-2;i<12;i++)shop(15.32*s,-36+i*8,-s*pi/2,(i+12)%12+(s>0?6:0))
+ for(let i=-2;i<12;i++)if(s<0||i!==4&&i!==5)shop(15.32*s,-36+i*8,-s*pi/2,(i+12)%12+(s>0?6:0))
  for(let i=0;i<4;i++)shop(-11.49+i*7.66,s*(halfLength+.32),s>0?pi:0,i+4,7.66)
  for(let z of [-16,-8,0,8,16])pillar(s*7.5,z)
  for(let z of [-12,0,12])palm(11.15*s,z,3.25)

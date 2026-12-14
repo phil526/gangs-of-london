@@ -2,6 +2,7 @@ import {footInput} from './foot-input.js'
 import {cityRun,clamp,newDriver,starts} from './drive-sim.js'
 import {driveMarkup,drivingHUD} from './drive-hud.js'
 import {drivingScene} from './drive-scene.js'
+import {explore,inside,countVisits} from './night-spots.js'
 import {motorSound} from './motorsound.js'
 import {carSpecs} from './car-specs.js'
 import {money,payDelivery,buyCar,ownsCar,cash,refreshWallet} from './progression.js'
@@ -128,6 +129,17 @@ export function openDrive(settings,touch,usingPad,leave){
    camera=(camera+1)%4
    hud.notice(['Chase','Wide','Bonnet','Cockpit'][camera],'',1.2)
  }
+ function interact(){
+   if(mode!=='drive')return
+   const q=explore(s)
+   if(!q)return
+   const hall=inside(s.foot),n=s.visits[q.index],done=countVisits(s,hall)
+   const result=[s.run?.result,'Wheel  ·  '+(1+n*5%12)*10+' points',n%2?'Lights on':'Lights off',
+     'Print '+(1+n%6)+' / 6',n%2?'In motion':'Still life','Collection '+(1+n%3),
+     n%2?'Lanterns lit':'Lanterns dimmed','Tea is ready','Gong struck'][q.index]
+   hud.notice(result,hall.name+'   /   '+done+' of 3 discovered',1.85)
+   audio.event(q.index===8?'gong':done===3&&n===1?'unlock':'select')
+ }
  function pause(){if(mode==='drive')change('map')}
  function restore(){
    const surrender=s.alert
@@ -156,6 +168,7 @@ export function openDrive(settings,touch,usingPad,leave){
      if(gas<.15&&brake<.15)waitTrigger=false
      if(s.foot){
        if(hit(2))reload()
+       if(hit(3))interact()
      }else{
        if(hit(3))switchView()
        if(hit(10))audio.event('horn')
@@ -202,6 +215,7 @@ export function openDrive(settings,touch,usingPad,leave){
    if(k==='KeyF'){getInOrOut();return}
    if(s.foot){
      if(k==='KeyR')reload()
+     if(k==='KeyE')interact()
      if(k==='Space')fire()
      keys.add(k);return
    }
@@ -225,6 +239,7 @@ export function openDrive(settings,touch,usingPad,leave){
  $('weather').onclick=weather;$('spin').onclick=rotate
  $('drive-pause').onclick=$('mini').onclick=$('job').onclick=pause
  $('vehicle-toggle').onclick=getInOrOut
+ $('spot-use').onclick=interact
  $('view-car').onclick=switchView
  $('drive-cars').onclick=e=>{
    const b=e.target.closest('[data-car]')
@@ -266,7 +281,7 @@ export function openDrive(settings,touch,usingPad,leave){
        tick(step,input,carSpecs[model]);elapsed-=step
        if((walking&&!s.foot)||(boarding&&!s.transfer)){elapsed=0;break}
      }
-     audio.update(dt,{time:s.time,x:s.focus.x,z:s.focus.z,speed:s.p.speed,slip:s.p.slip,throttle:input.throttle||0,foot:s.transfer?.phase<.5?null:s.foot,siren:s.siren,model,rain:wet})
+     audio.update(dt,{time:s.time,x:s.focus.x,z:s.focus.z,speed:s.p.speed,slip:s.p.slip,throttle:input.throttle||0,foot:s.transfer?.phase<.5?null:s.foot,siren:s.siren,model,rain:wet&&!inside(s.foot)})
      hud.draw(model,padMode)
    }
    view.draw(dt,mode,model,keys.has('KeyC')||pad.rear?4:camera,wet,clock,orbit,origin)

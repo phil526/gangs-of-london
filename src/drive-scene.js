@@ -5,6 +5,8 @@ import {cityLight} from './drive-light.js'
 import {fleetVehicle,pedestrians} from './fleet.js'
 import {boulevard} from './boulevard.js'
 import {westEnd} from './westend.js'
+import {nightArt} from './night-art.js'
+import {inside as hallAt,staff} from './night-spots.js'
 import {underpass} from './underpass.js'
 import {londonBridge} from './london-bridge.js'
 import {cityLife} from './city-life.js'
@@ -25,11 +27,11 @@ function contact(scene){
  const marker=new T.Group();marker.add(ring,glow)
  const beacon=new T.Mesh(new T.OctahedronGeometry(.52),ring.material)
  beacon.scale.y=1.32;marker.add(beacon)
- let current
+ let current,lastClient,lastTime=-1
  const clients=new Map()
  scene.add(marker)
  const hands=[-1,1].map(s=>({position:new T.Vector3(s*.27,.856,.1),pole:new T.Vector3(s*.36,1.15,-.3),rotation:new T.Euler()}))
- const pose={hands,nod:0,tilt:0,smile:0}
+ const pose={hands,nod:0,tilt:0,smile:0,clap:true}
  function client(team,id){
    const key=team*5+id
    if(clients.has(key))return clients.get(key)
@@ -37,7 +39,7 @@ function contact(scene){
    const parcel=new T.Group()
    box(parcel,0,0,0,.34,.21,.23,0xd3a064)
    box(parcel,0,0,0,.07,.212,.233,0xffe7ac)
-   m.a.add(parcel)
+   m.p.add(parcel)
    scene.add(m.a);clients.set(key,{m,parcel});return clients.get(key)
  }
  return (s,garage)=>{
@@ -59,14 +61,27 @@ function contact(scene){
    const dx=job.x-Math.round(job.x/100)*100,dz=job.z-Math.round(job.z/100)*100
    const x=job.x+(abs(dx)<10?Math.sign(dx)*5.1:0),z=job.z+(abs(dz)<10?Math.sign(dz)*5.1:0)
    m.a.visible=true;m.a.position.set(x,.15,z)
-   m.a.rotation.y=Math.atan2(s.focus.x-x,s.focus.z-z)
-   const wave=sin(s.time*5),lift=Math.min(1,s.hold*2)
-   hands[1].position.set(.31+.13*wave,1.62+.07*wave,.26)
-   hands[0].position.set(-.26,.956+.25*lift,.33)
-   parcel.visible=s.hold>.14
-   parcel.position.copy(hands[0].position);parcel.position.y+=.09
-   pose.nod=.041*sin(s.time*3)
-   m.lod(3,0,0,0,0,0,0,0,0,0,s.time,pose)
+   const target=Math.atan2(s.focus.x-x,s.focus.z-z),dt=s.time-lastTime
+   const diff=target-m.a.rotation.y
+   m.a.rotation.y=target-(lastClient===m&&dt>=0&&dt<.25?Math.atan2(sin(diff),cos(diff))*Math.exp(-dt*5):0)
+   lastClient=m;lastTime=s.time
+   const {smoothstep,lerp}=T.MathUtils,t=s.time+job.team*7+Number(job.member)
+   const lift=smoothstep(s.hold,0,.68),wave=sin(t*8.5),idle=sin(t*1.25)
+   const hail=smoothstep(sin(t*1.8),-.36,.46)*smoothstep(d,5,12)*(1-lift)
+   m.p.position.x=.016*idle
+   m.p.rotation.set(.056*lift+.009*sin(t*2.8),.115*hail-.117*lift,-.036*idle)
+   hands[1].position.set(.28+.17*hail+.113*wave*hail,lerp(.87,1.61+.043*wave,hail),.14+.099*hail)
+   hands[1].rotation.set(lerp(PI-.27,0,hail),-1.35*hail,-.31*wave*hail,'ZXY')
+   hands[0].position.set(-.29+.14*lift,.971+.2*lift,.21+.23*lift)
+   hands[0].rotation.set(lerp(PI-.42,PI*.5,lift),-1.5*lift,0)
+   parcel.visible=s.hold>.04
+   parcel.scale.setScalar(smoothstep(s.hold,.04,.21))
+   parcel.position.copy(hands[0].position);parcel.position.y+=.136-.91
+   parcel.position.z+=.055*lift
+   pose.nod=.022*sin(t*3)+.133*sin(PI*lift)
+   pose.tilt=-.043*hail
+   pose.smile=1-smoothstep(d,7,13)
+   m.lod(d,.7*sin(target-m.a.rotation.y),0,0,0,0,0,0,0,0,s.time,pose)
    m.project(m,false,false,false)
  }
 }
@@ -183,6 +198,7 @@ export function drivingScene(canvas,s,settings){
  const city=westEnd(scene,roads),lamps=boulevard(scene,roads),walk=pedestrians(scene),effects=streetFX(scene,settings)
  const tunnel=underpass(scene,lamps),bridge=londonBridge(scene,lamps),life=cityLife(scene,roads)
  const light=cityLight(scene,renderer,lamps,software)
+ const interiors=nightArt(scene,s)
  const person=contact(scene),tail=tailLights(scene),spray=tyreSpray(scene)
  // Preview inside each landmark, then start the drive on the approach.
  const showroom=starts.map(({previewZ,z},i)=>({...newDriver(i),z:previewZ??z}))
@@ -279,11 +295,12 @@ export function drivingScene(canvas,s,settings){
    })
    city(clock,cam);lamps.cull(cam,clock)
    tunnel(s.time,cam);bridge(s.time,cam);life(clock,cam,rain)
-   walk(s.time,focus.x,focus.z,cam,s.people,rain)
+   interiors(cam)
+   walk(s.time,focus.x,focus.z,cam,s.people,rain,staff)
    effects(foot,player?.muzzle,s.time,near)
    person(s,garage)
    spray(p,cam,clock,rain&&(abs(p.x-400)>14||abs(p.z-350)>39),garage)
-   light.render(cam,p,clock,rain)
+   light.render(cam,p,clock,rain&&!hallAt(cam.position))
  }
  function dispose(){
    light.dispose()

@@ -221,16 +221,22 @@ function edge(root,side,deck){
  const y=deck*DECK
  const p=at(root,side*24.002,y,0,-side*pi/2)
  const len=deck?80:112
- box(p,0,.456,0,len,.912,.198,precast(0xb2b7b6))
- box(p,0,.862,0,len,.085,.219,zone(side))
- for(let j=-1;j<=1;j++)box(p,0,1.21+j*.225,0,len,.046,.09,steel)
+ const entrance=side>0&&!deck
+ for(const [x,w] of entrance?[[-32,48],[32,48]]:[[0,len]]){
+   box(p,x,.456,0,w,.912,.198,precast(0xb2b7b6))
+   box(p,x,.862,0,w,.085,.219,zone(side))
+   for(let j=-1;j<=1;j++)box(p,x,1.21+j*.225,0,w,.046,.09,steel)
+ }
  for(let j=-len*.5;j<=len*.5;j+=4){
+   if(entrance&&Math.abs(j)<8)continue
    box(p,j,1.188,0,.089,.649,.119,metal)
    if(!deck&&Math.abs(j)<40)box(p,j,2.534,0,.236,3.22,.243,steel)
  }
- const lobbyRoot=at(root,side*24.01,y,0,-side*pi/2)
- lobby(lobbyRoot,deck,side>0)
- solid(deck,23.08*side,0,1.91,12.87,3.82)
+ if(!entrance){
+   const lobbyRoot=at(root,side*24.01,y,0,-side*pi/2)
+   lobby(lobbyRoot,deck,side>0)
+   solid(deck,23.08*side,0,1.91,12.87,3.82)
+ }
  for(const end of sides){
    pay(root,side,deck,end*8.93)
    board(p,side*end*27,.506,.111,4.03,.643,'←   LIFTS   →',deck?'P2':'P1',enamel(side))

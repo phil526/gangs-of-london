@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {box,round,orb,pi} from './world.js'
+import {box,round,pi} from './world.js'
+import {weave} from './textiles.js'
 
 // One indexed surface from the shoulder to the wrist or the hip to the
 // ankle. Cross sections stay perpendicular to the limb as it bends.
@@ -25,6 +26,8 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const count=steps*profile.length
  const pos=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
  const rgb=new T.BufferAttribute(new Float32Array(count*3),3)
+ const uv=new T.BufferAttribute(new Float32Array(count*2),2)
+ const cut=new T.BufferAttribute(new Float32Array(count*2),2)
  const geo=new T.BufferGeometry(),ix=[],samples=[]
  const base=new T.Color(colour),trim=new T.Color(detail)
  const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458][faction])
@@ -39,8 +42,15 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      const pleat=(.52+joint*.5)*wave
      const fold=Math.exp(-(((h-1)/.34)**2))+.78*Math.exp(-(((h-1.72)/.21)**2))
      const seam=fold*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
-     const radius=r*(1+.053*pleat-.096*seam+.035*Math.cos(3*a+3*h)+.025*Math.cos(2*a+5*h))
-     const shade=1+.12*pleat-.31*seam-.08*joint-.17*Math.pow((1-x*s)*.5,3)
+     const tape=x*s>.994?1:0
+     const pressed=isLeg&&faction===3&&Math.abs(z)>.99
+     const volume=isLeg?[1.035,1.066,1.025,.97,1.06,1.028][faction]:[1,1.14,1.015,.964,1.066,1.01][faction]
+     const padding=!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
+     const welt=(pressed?.048:.022*tape)+padding
+     const taper=isLeg?.81+.19*T.MathUtils.smoothstep(h,-.04,.21):1
+     const radius=r*volume*taper*(1+.071*pleat-.114*seam+.037*Math.cos(3*a+3*h)+.03*Math.cos(2*a+5*h)+welt)
+     const shade=1+.18*pleat-.42*seam-.13*joint-.27*Math.pow((1-x*s)*.5,3)+welt*2
+       -.34*Math.max(0,1-h*3)-.17*Math.max(0,(h-1.75)*4)
      let col=base
      if(isLeg){
        if(h>1.88)col=trim
@@ -54,15 +64,30 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
        if(faction===1&&x*s>.994&&h>.08&&h<1.81)col=stripe
      }
      rgb.setXYZ(k,col.r*shade,col.g*shade,col.b*shade)
+     // Rest-space yarns and a signed measure along the outseam. Both stay
+     // attached to the bend instead of crawling as a joint rotates.
+     uv.setXY(k,(z+.44*x)*.36,h*(isLeg?1.49:1.06))
+     cut.setXY(k,x*s>0?z:Math.sign(z||1)*(2-Math.abs(z)),h)
      samples.push([x*radius,z*radius*(isLeg?1.116:1.035),r*.119*Math.sin(a*2+s+h*9)*Math.sin(h*6)])
    }
  }
  geo.setIndex(ix);geo.setAttribute('position',pos);geo.setAttribute('color',rgb)
- const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:13,specular:0x13171c})
+ geo.setAttribute('uv',uv);geo.setAttribute('cut',cut)
+ const mat=new T.MeshPhongMaterial({map:weave(),vertexColors:true,shininess:faction===5?36:14,specular:faction===5?0x51364e:0x191c21})
+ mat.color.setScalar(1.23)
  mat.onBeforeCompile=shader=>{
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-    float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-    outgoingLight=outgoingLight*(.92+.08*normal.y)+vec3(.034,.04,.052)*rim;
+   shader.vertexShader='attribute vec2 cut; varying vec2 tailoring;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntailoring=cut;')
+   shader.fragmentShader='varying vec2 tailoring;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+    float along=tailoring.y;
+    float edge=abs(tailoring.x);
+    float fade=1.-smoothstep(.06,.32,fwidth(tailoring.x));
+    float piping=1.-smoothstep(.012,.052,abs(edge-.12));
+    float thread=1.-smoothstep(.006,.031,abs(edge-.175));
+    float stitch=smoothstep(.21,.45,fract(38.*along));
+    float knit=sin(106.*tailoring.x)*smoothstep(1.82,1.88,along)*(1.-smoothstep(.016,.05,fwidth(tailoring.x)));
+    float trim=fade*(.23*knit-.38*piping+.54*thread*stitch);
+    outgoingLight=outgoingLight*(.98+.12*normal.y+trim)+vec3(.047,.057,.071)*rim;
     #include <opaque_fragment>`)
  }
  const mesh=new T.Mesh(geo,mat);parent.add(mesh)
@@ -134,15 +159,34 @@ export function trainer(parent,s,t){
    box(parent,0,0,0,1,1,1,color,g)
  }
  panel(false,upper);panel(true,sole)
- for(let k=0;k<5;k++){
-   const z=.052+.017*k,y=.077-.012*k
-   orb(parent,0,y,z,.082,.009,.011,pale?0xffffff:0x4f5262).rotation.y=k%2?.11:-.11
-   for(let d of [-1,1])orb(parent,.036*d,y-.003,z,.012,.009,.012,accent)
+ // Narrow stitched strips, the heel cage and the laces are batched
+ // with the sole. Keep the contact plane at -85 mm for both rigs.
+ const line=(coords,r,color)=>{
+   const knots=coords.map(v=>new T.Vector3(...v))
+   const path=new T.CatmullRomCurve3(knots)
+   box(parent,0,0,0,1,1,1,color,new T.TubeGeometry(path,(coords.length-1)*2,r,5))
  }
+ const trim=pale?0xffffff:t===4?0xc89556:0x495263
+ const outsole=t===4?0x372312:pale?0xb1b4bb:0x0b101d
+ const grommet=new T.SphereGeometry(.5,7,5)
+ // Quarter panels and a shaped tongue under a double row of crossed laces.
+ round(parent,0,.049,.083,.071,.013,.103,t===4?0x493121:pale?0xc7ced1:0x111725,.005).rotation.x=.6
  for(let d of [-1,1]){
-   orb(parent,d*.064,-.018,.043,.008,.021,.095,accent).rotation.x=.32
-   orb(parent,d*.065,-.037,.03,.009,.008,.043,accent).rotation.x=.32
+   const x=d*.037
+   for(let j=0;j<=4;j++){
+     const y=.085-.012*j,z=.05+.017*j
+     box(parent,x,y,z,.013,.008,.014,accent,grommet)
+     if(j<4)line([[x,y,z],[0,y-.003,z+.009],[-x,y-.012,z+.017]],.0039,trim)
+   }
+   line([[x,.075,.05],[d*.046,.052,.082],[d*.051,.019,.122]],.004,accent)
+   line([[d*.059,.026,-.066],[d*.066,.003,-.031],[d*.065,-.019,.025],[d*.063,-.006,.073],[d*.069,.001,.1]],.006,accent)
+   line([[d*.059,.014,-.064],[d*.066,-.008,-.031],[d*.065,-.031,.025],[d*.063,-.018,.073]],.002,trim)
+   line(rows.slice(1,-1).map(([z,w])=>[d*w*1.029-s*.009*Math.max(0,z/.2)**2,-.047+.017*Math.max(0,(z-.119)/.08)**2,z]),.0028,trim)
+   for(let i=0;i<6;i++)box(parent,d*.028,-.082+Math.max(0,i-4)*.006,i*.04-.045,.056,.006,.015,outsole).rotation.y=d*.39
  }
- round(parent,0,.007,-.087,.049,.066,.009,accent,.004)
- for(let i=0;i<6;i++)box(parent,0,-.082+Math.max(0,i-4)*.006,i*.04-.045,.106,.006,.012,0x363439)
+ for(let i=-2;i<=2;i++)for(let j=0;j<2;j++)
+   box(parent,i*.011-s*.004,.019-.002*j,.133+.012*j,.004,.003,.005,outsole,grommet)
+ round(parent,0,.012,-.087,.049,.074,.011,accent,.004)
+ round(parent,0,.003,-.093,.034,.009,.004,trim,.001)
+ line([[0,.035,-.088],[0,.073,-.09],[0,.089,-.059],[0,.047,-.052]],.006,accent)
 }

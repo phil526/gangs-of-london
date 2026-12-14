@@ -120,8 +120,8 @@ export function estate(stage){
  const concrete=masonry(slab,new T.Color(0xb3ac9d).multiplyScalar(6.15))
  const garage=garageDoors()
  // Recessed windows, kitchen curtains, balcony panels and services on the deck-access flats.
- function flats(x,z,angle,bays,levels,colour){
-   const p=local(root,x,0,z,angle),length=bays*4,high=3.15*levels
+ function flats(x,z,angle,bays,levels,colour,base=0){
+   const p=local(root,x,base,z,angle),length=bays*4,high=3.15*levels
    box(p,0,high/2,-3,length,high,6,brick)
    for(let j=0;j<levels;j++){
      const y=j*3.15
@@ -158,7 +158,13 @@ export function estate(stage){
  for(const s of sides){
    flats(s*25.8,-39,-s*pi/2,9,s===1?6:5,teal)
    flats(s*25.8,39,-s*pi/2,9,s===1?5:6,red)
-   flats(s*26,0,-s*pi/2,10,9,0x456879)
+   if(s<0)flats(s*26,0,-s*pi/2,10,9,0x456879)
+   else{
+     // A community hall occupies the podium below the central flats.
+     flats(26,0,-pi/2,10,6,0x456879,8.18)
+     for(const end of sides)box(root,29,4.09,end*15,6,8.18,10,brick)
+     box(root,29,2,0,6,4,20,brick)
+   }
    flats(0,s*58,s===1?pi:0,13,4,s===1?teal:red)
    for(let i=0;i<4;i++){
      const x=(i-1.5)*19,high=[35,23,39,30][i]
@@ -169,34 +175,36 @@ export function estate(stage){
  // Upper shopping parade.
  box(root,0,3.85,0,49,.3,20,paving)
  for(const s of sides){
-   const p=local(root,s*22,4,0,-s*pi/2)
-   block(s*22,0,4,20,9)
-   box(p,0,1.93,-.5,20,4.1,5,brick)
-   box(p,0,3.83,2.64,20,.34,2.31,concrete)
-   const shops=s<0?['R I S E   C A F É','NORTHWAY NEWS','KEBABS']:['FRESH CUTS','COIN WASH','NORTH LONDON FOOD']
-   shops.forEach((label,i)=>{
-     const x=(i-1)*6.56
-     sign(p,x,3.08,2.09,6.36,.91,label,['#99412d','#135958','#26364d'][i])
-     box(p,x,1.36,2.035,6.29,2.49,.06,0x182937)
-     for(let j=0;j<4;j++){
-       box(p,x-2.29+1.53*j,1.46,2.082,1.36,1.94,.043,j===2?teal:0x407081)
-       box(p,x-2.31+1.53*j,2.14,2.12,1.37,.065,.05,cream)
-     }
-     for(let j=0;j<4;j++){
-       const u=x-2.29+1.53*j
-       box(p,u,1.33,2.117,1.26,1.49,.024,0x203740)
-       if(j===2){
-         box(p,u+.52,1.05,2.185,.043,.51,.07,cream)
-         sign(p,u,1.73,2.154,.54,.215,'OPEN','#304447')
-       }else{
-         for(const h of [.77,1.17,1.57]){
-           box(p,u,h,2.14,1.25,.049,.066,ink)
-           for(let k=-2;k<=2;k++)box(p,u+k*.23,h+.147,2.143,.178,.206+.06*Math.cos(k*j),.049,[0xb59162,0xb96045,0x8aadb1,0x405f5a][(k+j+i+2)%4])
+   if(s<0){
+     const p=local(root,s*22,4,0,-s*pi/2)
+     block(s*22,0,4,20,9)
+     box(p,0,1.93,-.5,20,4.1,5,brick)
+     box(p,0,3.83,2.64,20,.34,2.31,concrete)
+     const shops=s<0?['R I S E   C A F É','NORTHWAY NEWS','KEBABS']:['FRESH CUTS','COIN WASH','NORTH LONDON FOOD']
+     shops.forEach((label,i)=>{
+       const x=(i-1)*6.56
+       sign(p,x,3.08,2.09,6.36,.91,label,['#99412d','#135958','#26364d'][i])
+       box(p,x,1.36,2.035,6.29,2.49,.06,0x182937)
+       for(let j=0;j<4;j++){
+         box(p,x-2.29+1.53*j,1.46,2.082,1.36,1.94,.043,j===2?teal:0x407081)
+         box(p,x-2.31+1.53*j,2.14,2.12,1.37,.065,.05,cream)
+       }
+       for(let j=0;j<4;j++){
+         const u=x-2.29+1.53*j
+         box(p,u,1.33,2.117,1.26,1.49,.024,0x203740)
+         if(j===2){
+           box(p,u+.52,1.05,2.185,.043,.51,.07,cream)
+           sign(p,u,1.73,2.154,.54,.215,'OPEN','#304447')
+         }else{
+           for(const h of [.77,1.17,1.57]){
+             box(p,u,h,2.14,1.25,.049,.066,ink)
+             for(let k=-2;k<=2;k++)box(p,u+k*.23,h+.147,2.143,.178,.206+.06*Math.cos(k*j),.049,[0xb59162,0xb96045,0x8aadb1,0x405f5a][(k+j+i+2)%4])
+           }
          }
        }
-     }
-     box(p,x,3.64,2.92,3.7,.061,.19,lamp)
-   })
+       box(p,x,3.64,2.92,3.7,.061,.19,lamp)
+     })
+   }
    for(let i=-1;i<=1;i++){
      const x=s*13.1,z=i*7
      block(x,z,3.4,1.48,4.96)

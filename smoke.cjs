@@ -333,7 +333,8 @@ window.sim=()=>{
  player.x=4.1;player.z=9.53;pitch=Math.atan2(.46-1.59,3)
  shoot()
  if(!props.pieces.some(p=>p.cool&&p.kind==='bench')||!free(4.1,6.53))throw Error('Tube bench')
- player.x=12;player.z=0;pitch=0;yaw=-pi/2
+ // The centre is now a steel shutter. Aim at the tiled platform return.
+ player.x=12;player.z=8.9;pitch=0;yaw=-pi/2
  shoot()
  const fx=effects
  if(!fx.lights.burst.w||!fx.lights.impact.w)throw Error('Missing Tube flash or tile reflection')

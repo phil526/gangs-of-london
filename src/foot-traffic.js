@@ -106,6 +106,19 @@ function walk(people,p,focus,dt){
  // Steps and columns take up the full width by the gallery entrance.
  if(gallery&&p.u>half+first+6&&p.u<length-6)p.dir=p.u<length-first*.5?-1:1
  if(p.browse===1&&!p.flee)return
+ // People notice danger at slightly different times. Plant, turn into the
+ // escape lane, then accelerate instead of sliding sideways during a U-turn.
+ if(p.flee&&p.alarmAge<.065+(p.id*13%17)*.009){
+   p.pace=p.speed=0
+   return
+ }
+ const turn=p.heading+(p.dir<0?PI:0)-p.yaw
+ const pivot=Math.atan2(sin(turn),cos(turn))
+ if(abs(pivot)>1.39&&(p.speed===0||abs(pivot)>2.1)){
+   p.yaw+=Math.sign(pivot)*dt*(p.flee?12:7)
+   p.pace=p.speed=0
+   return
+ }
  p.pace=approach(p.pace,p.flee?p.run:walkingPace(p.phase+p.loop.time*.2),8*dt)
  let target=p.dir,pace=p.pace
  let obstacle=3.2,oncoming=6,nearest=null,d2=1
@@ -200,7 +213,7 @@ export function updatePeople(people,focus,dt){
      }
      if(!nearby&&!p.flee)continue
      p.flee=max(0,p.flee-dt)
-     if(p.flee)loop.scattering=true
+     if(p.flee){loop.scattering=true;p.alarmAge+=dt}
      walk(people,p,focus,dt)
    }
  }
@@ -208,6 +221,10 @@ export function updatePeople(people,focus,dt){
 
 export function scatter(people,point,hit){
  if(hit&&hit.down<0){
+   const dx=hit.x-point.x,dz=hit.z-point.z
+   hit.fallSpeed=hit.speed
+   hit.fallDirection=hit.speed>2.8||dx*sin(hit.yaw)-dz*cos(hit.yaw)>0?-1:1
+   hit.fallSide=Math.sign(dx*cos(hit.yaw)+dz*sin(hit.yaw))||1
    hit.down=0
    hit.flee=hit.speed=0
    hit.canopy=false
@@ -219,6 +236,10 @@ export function scatter(people,point,hit){
    const nearHit=hit?(p.x-hit.x)**2+(p.z-hit.z)**2:Infinity
    if(d2>22**2&&nearHit>15**2)continue
    if(nearHit<d2){dx=p.x-hit.x;dz=p.z-hit.z}
+   if(!p.flee){
+     p.alarmAge=0
+     p.lookSide=Math.sign(dx*cos(p.yaw)+dz*sin(p.yaw))||1
+   }
    const a=p.heading,away=dx*sin(a)-dz*cos(a)
    if(abs(away)>.5)p.dir=Math.sign(away)
    p.loop.scattering=true

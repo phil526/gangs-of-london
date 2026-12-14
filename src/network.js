@@ -5,14 +5,14 @@ import {bindTimeOfDay} from './time-menu.js'
 // The diagram and the real buttons share an 800 × 520 coordinate system.
 // Venue IDs stay in game order, independent of their location on the map.
 const stops=[
- [666,225,'Crown Arcade','Glass-roofed galleries and a pair of escalators above the food hall.'],
- [568,435,'Brixton High Street','Double-deckers, market stalls and narrow pavements beneath the railway.'],
- [450,95,'Camden Vale Tube','Two ticket halls and six stairways lead to the platform below.'],
- [310,225,'Chinatown','Lanterns light the market, restaurant interiors and back lanes.'],
- [144,85,'Grahame Rise','Take the stash from North Court back to South Court.','Protect the stash in South Court until time runs out.'],
- [415,312,'Trafalgar Square','Twin fountains flank the approach to Nelson’s Column and the National Gallery.'],
- [216,312,'Hyde Park','Take the stash past the bandstand to your park gate.','Guard the stash by the gate as raiders cross the jogging path.'],
- [90,274,'Westfield Car Park','Bring the stash down from P2. Watch for car alarms.','Guard the P2 stash and watch the four ramps for raiders.']
+ [666,225,'Crown Arcade','Take the escalators or wind up the clock inside Crown Clocks.'],
+ [568,435,'Brixton High Street','Past the market stalls, step into Brixton Sound and start the turntable.'],
+ [450,95,'Camden Vale Tube','Visit the vintage carriage at Lost London on the east side of the platform.'],
+ [310,225,'Chinatown','Follow the dragon to the market. Find Lotus House in the east lane.'],
+ [144,85,'Grahame Rise','Take the stash south past Rise Boxing Club on the concourse.','Guard South Court. Watch the doors of Rise Boxing Club.'],
+ [415,312,'Trafalgar Square','Cross between the fountains to reach the sculpture at Strand Gallery.'],
+ [216,312,'Hyde Park','Take the stash past the Palm House to your park gate.','Guard the gate. Watch the Palm House and the jogging path.'],
+ [90,274,'Westfield Car Park','Bring the stash down from P2. Lane Eight is on P1.','Guard the P2 stash. Watch the ramps up from Lane Eight.']
 ]
 const lines=[
  // Each path is followed by the short platform marks on the same line.

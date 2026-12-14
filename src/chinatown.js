@@ -344,10 +344,12 @@ export function chinatown(stage){
      }
    }
    // Service lanes, loading bays, drainpipes and lit back doors.
-   block(s*15.17,0,.39,fullLength)
+   if(s<0)block(s*15.17,0,.39,fullLength)
+   else for(const side of sides)block(15.17,32*side,.39,48)
    for(let i=-2;i<12;i++){
      const p=at(root,s*15,0,-36+i*8,-s*pi/2)
      upper(p,8,i+4)
+     if(s>0&&(i===4||i===5))continue
      box(p,0,2.177,-.526,8,4.365,1.044,0x3a3947)
      box(p,0,1.35,.024,2.226,2.704,.111,i%2?red:jade)
      box(p,0,3.151,.23,2.082,.11,.297,i%2?bulb:cyan)

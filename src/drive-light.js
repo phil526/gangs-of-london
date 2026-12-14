@@ -105,6 +105,11 @@ function skyDome(scene){
       vec2 u=d.xz/(max(.01,d.y)+.12)*1.8+clock*.01;
       float b=noise(u)*.48+noise(u*2.)*.28+noise(u*4.)*.15+noise(u*9.)*.09;
       vec3 c=mix(vec3(.17,.20,.31),vec3(.012,.023,.065),smoothstep(.0,.68,d.y));
+      // Moonlight dims behind the same cloud layer that drifts over the river.
+      float r=length(d-normalize(vec3(.24,.31,-1.)));
+      float halo=.22*exp(-r*11.)+.46*exp(-r*51.);
+      float disc=1.-smoothstep(.022,.025,r);
+      c+=vec3(.67,.83,1.)*(halo+disc*1.64)*(1.-smoothstep(.44,.81,b));
       c=mix(c,vec3(.015,.026,.067),smoothstep(.29,.7,b));
       c+=vec3(.22,.118,.106)*pow(max(0.,dot(normalize(vec3(-.34,.21,-1.)),d)),4.)*(1.-b);
       gl_FragColor=vec4(mix(vec3(.092,.115,.19),c,smoothstep(.012,.16,d.y)),1.);

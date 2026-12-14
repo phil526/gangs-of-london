@@ -1,3 +1,6 @@
+import {interior,maxHallCells} from './indoor.js'
+import {districtLife} from './district-life.js'
+import {boroughLife} from './borough-life.js'
 import {surfaceDamage} from './impacts.js'
 import {newSeries} from './series.js'
 import {highlights} from './highlights.js'
@@ -30,7 +33,7 @@ import {breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fir
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
-import {startFall,animateFall,resetPose} from './motion.js'
+import {startFall,animateFall,resetPose,gait} from './motion.js'
 let coverWorld,film,venueName,series
 import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
@@ -97,10 +100,11 @@ function pop(vol){
  g.gain.value=vol*settings.volume*settings.effectsVolume/10000;g.gain.exponentialRampToValueAtTime(.0001,t+.18)
  s.connect(f).connect(g).connect(ac.destination);s.start();tone(165,39,.17,vol*.67)
 }
-let radius=15,gridWidth=29,stash=null,stashView,parking
+let hall,radius=15,gridWidth=29,stash=null,stashView,parking
 function free(x,z,upper=false){
  if(active===WESTFIELD&&(upper?Math.abs(z)>=40:isRamp(x,z)))return false
- return Math.abs(x)<radius-.25&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
+ const inBounds=Math.abs(x)<radius-.25||!upper&&x>=radius-.25&&x<hall.x+hall.depth-.36&&Math.abs(z)<hall.half-.36
+ return inBounds&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
 }
 function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):0}
 function shift(a,dx,dz,dt=0){
@@ -162,7 +166,7 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false,contact=null){
 // Reuse the queue for all agents. Choose the furthest clear point on the
 // short route so diagonal movement does not alternate between grid axes.
 const gridCells=(2*estateWidth-1)*(2*gridZ+1)
-const previous=new Int16Array(gridCells*2),queue=new Int16Array(gridCells*2)
+const previous=new Int16Array(gridCells*2+maxHallCells),queue=new Int16Array(previous.length)
 function clearWalk(a,b){
  if(active===WESTFIELD&&!!a.upper!==!!b.upper)return false
  const dx=b.x-a.x,dz=b.z-a.z
@@ -178,6 +182,9 @@ function path(a,target){
  if(clearWalk(a,target))return target
  const index=p=>{
    const upper=active===WESTFIELD&&p.upper,edge=upper?39:gridZ
+   if(!upper&&Math.round(p.x)>=radius&&Math.abs(p.z)<hall.half){
+     return hall.cell(Math.min(Math.round(p.x),hall.x+hall.depth-1),clamp(Math.round(p.z),1-hall.half,hall.half-1))
+   }
    return (upper?gridCells:0)+(Math.round(clamp(p.z,-edge,edge))+gridZ)*gridWidth+Math.round(clamp(p.x,1-radius,radius-1))+radius-1
  }
  const from=index(a)
@@ -254,7 +261,7 @@ const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9]
 const wingRoute=[11,9,9,12.5,16.5,14,16,14]
 function spawn(a){
  resetCover(a);resetPose(a)
- a.stunUntil=0;a.fort=false;a.chute=0
+ a.stunUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=0
  const sign=a.team?-1:1
  const lateral=a.n%2?-1:1,wing=a.n>=3
  const startX=!a.n?0:lateral*(wing?wingStart[active]:isStash(active)?4.5:2.55)
@@ -296,7 +303,9 @@ function spawn(a){
    a.z=sign*(time>0?46:wing?45:47)
  }
  a.y=ground(a.z)
- a.char.lod(4);a.char.legs.forEach((leg,i)=>{leg.rotation.set(-.12,0,(i?1:-1)*.12);a.char.knees[i].rotation.x=.28});a.char.p.position.y=.89;a.char.a.rotation.set(0,a.team?0:pi,0);a.char.p.rotation.set(0,0,0)
+ a.char.a.rotation.set(0,a.team?0:pi,0)
+ gait(a.char,a.phase,0,0,0,0,0,1.66)
+ a.char.lod(4)
  actorBadge(a)
  a.marker.visible=true
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
@@ -341,6 +350,8 @@ function setMap(index){
    }
    if(index<2)atmosphere(stage,index)
    counters(stage,index===2?tubeHeight(54):0)
+   const life=(index<ESTATE?districtLife:boroughLife)(stage,index)
+   const building=interior(stage,index)
    prepareLight(stage,index)
    bakeStage(stage)
    if(index<2||index>=ESTATE)sunlight(renderer,stage,!index,index>=ESTATE)
@@ -349,16 +360,17 @@ function setMap(index){
    const data=stage.userData,animate=data.animate
    if(index===WESTFIELD)data.parking=parkingEffects(stage)
    data.damage=surfaceDamage(stage)
-   data.animate=t=>{animate?.(t);data.damage.update(t)}
+   data.hall=building
+   data.animate=(t,powerAt)=>{animate?.(t);life?.(t);building.animate(t,powerAt);data.damage.update(t)}
    const destructibles=breakables(stage)
-   maps[index]={stage,destructibles,walls:[...blockers]}
+   maps[index]={stage,destructibles,building,walls:[...blockers]}
  }else blockers.push(...maps[index].walls)
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
  $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar','hyde-park','westfield'][index]
  applyTimeOfDay()
- props=maps[index].destructibles
+ props=maps[index].destructibles;hall=maps[index].building
 }
 function navigation(){
  grid=[]
@@ -373,6 +385,7 @@ function navigation(){
    }
  })
  if(active===WESTFIELD)linkRamps(grid,gridCells,gridWidth,gridZ)
+ hall.connect(grid,gridWidth,radius,free)
 
  // In the park a fully crouched character can also use a bench back.
  const spots=shelterPoints(blockers.filter(b=>!b.gone&&b.deck!==1),free,ground,
@@ -387,7 +400,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  setMap(map)
  parking=maps[active].stage.userData.parking
  parking?.reset()
- props.reset();navigation()
+ props.reset();hall.reset();navigation()
  effects.clear();blood.clear();gadgets.clear();bolt.clear()
  maps[active].stage.userData.damage?.reset()
  resetKeys()
@@ -429,7 +442,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  $('objective').hidden=!stash
  $('rule').textContent=stash?'STASH RUN':series.kills?series.target+' KILLS':'FIRST TO '+series.target
  if(continuing)film.nextRound()
- else film=highlights(actors)
+ else film=highlights(actors,hall)
  recordFrame()
  beginAudio(actors,active,continuing)
  updateHud()
@@ -445,6 +458,13 @@ const featured={[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow}
 let previousSlot=SW9,actionStart=-Infinity,releaseRequired=false
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
 const showSlot=kitBar($('kit'),equip,owns,pending)
+export function useHall(){
+ if(!hall?.use(player,time))return false
+ tone(412,720,.17,.12,'triangle')
+ tone(95,184,.85,.057,'triangle')
+ message(hall.name+'   /   SHUTTER OPENING',1.35)
+ return true
+}
 export function nearCounter(){return player&&!player.dead&&atShop(player)}
 export function pickup(i){
  if(!nearCounter()||!owns(i))return
@@ -771,7 +791,6 @@ function bot(a,dt){
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=stunned?.67:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
- a.running+=(((cover?.run||stash&&Math.hypot(dx,dz)>.6)?1:0)-a.running)*(1-Math.exp(-12*dt))
  a.bank+=((cover?.bank||0)-a.bank)*steering
  a.avx+=((cover?cover.vx:dx*speed)-a.avx)*steering
  a.avz+=((cover?cover.vz:dz*speed)-a.avz)*steering
@@ -780,7 +799,7 @@ function bot(a,dt){
    shift(a,a.avx*dt,a.avz*dt,dt)
    for(let other of actors)if(a!==other&&!other.dead&&Math.abs(a.y-other.y)<1&&dist(a,other)<.84)shift(a,(a.x-other.x)*dt*4,(a.z-other.z)*dt*4)
  }
- const {a:obj,p,legs,knees,feet}=a.char
+ const {a:obj,p}=a.char
  const stepX=a.x-obj.position.x,stepZ=a.z-obj.position.z
  obj.position.set(a.x,a.y,a.z)
  const watching=visible&&(!stash||d<32)||cover&&!cover.run
@@ -794,7 +813,11 @@ function bot(a,dt){
  a.marker.visible=a.team===player.team||sight(player,a)
  const distance=Math.hypot(stepX,stepZ)
  const ease=1-Math.exp(-15*dt)
- a.motion+=(Math.min(1,distance/Math.max(3.4*dt,.0001))-a.motion)*ease
+ const travelling=distance/Math.max(.0001,dt)
+ a.motion+=(Math.min(1,travelling/3.4)-a.motion)*ease
+ // A blocked runner should settle even if the requested speed is high.
+ const driving=T.MathUtils.smoothstep(travelling,2.4,4.1)*(1-.75*a.duck)
+ a.running+=(driving-a.running)*(1-Math.exp(-12*dt))
  const sin=Math.sin(obj.rotation.y),cos=Math.cos(obj.rotation.y)
  const right=(stepX*cos-stepZ*sin)/Math.max(.001,distance)
  const forward=(stepX*sin+stepZ*cos)/Math.max(.001,distance)
@@ -802,59 +825,50 @@ function bot(a,dt){
  a.strideZ+=(forward-a.strideZ)*ease
  const carrying=stash?.carrier===a
  const weight=carrying?T.MathUtils.smoothstep(stash.age,0,.42):0
+ a.carry=weight
  const hoist=carrying?Math.sin(pi*clamp(stash.age/.5,0,1)):0
- a.phase+=distance*2*pi/(1.66+.58*a.motion+.46*a.running-.22*weight)
+ const stride=(1.66+.58*a.motion+.46*a.running-.22*weight)*(1-.23*a.duck-.18*Math.abs(a.strideX))
+ a.phase+=distance*2*pi/stride
  a.pulse*=Math.exp(-dt*14)
  a.focus+=((visible&&d<30?1:0)-a.focus)*(1-Math.exp(-dt*10))
  a.look+=(clamp(Math.atan2(eyeHeight(target)-eyeHeight(a)-.11,d),-.78,.78)-a.look)*ease
- const power=a.motion,step=Math.sin(a.phase)
- const bounce=(.01+.026*Math.cos(2*a.phase))*power
+ const power=a.motion,step=Math.sin(a.phase-.14)
  const crouch=a.duck,sprint=a.running
- p.position.y=.878+bounce*(1+sprint*.64)-.012*(1-power)+Math.sin(time*2.8+a.n)*.006-.423*crouch
+ p.position.y=.866-.018*power+.008*sprint+Math.sin(time*2.8+a.n)*.006-.423*crouch
  // Sink into the pickup, then shorten the stride under the load.
  p.position.y-=.147*hoist+weight*power*(.035+.018*Math.cos(2*a.phase-.45))
  p.position.z=-.114*crouch-.048*hoist
- // Opposite contacts on a distance-driven stride. Solve the knee for the
- // height of each ankle and compensate at the foot to avoid toe sliding.
- for(let k=0;k<2;k++){
-   const side=k?1:-1,cycle=a.phase+k*pi
-   const swing=Math.max(0,-Math.cos(cycle))
-   const lift=swing*swing*(.182+.101*sprint+.028*weight)*power*(1-.62*crouch)
-   const length=(.329+.066*sprint-.035*weight)*Math.sin(cycle)*Math.sqrt(power)*(1-.43*crouch)
-   const fore=length*a.strideZ+side*.23*crouch
-   const lateral=length*a.strideX+side*(.061+crouch*.071)
-   const footZ=a.z+fore*cos-lateral*sin
-   const terrain=a.upper?(active===WESTFIELD?deckHeight(a.x,footZ):elevation(footZ))-a.y:ground(footZ)-ground(a.z)
-   const down=p.position.y-.081-lift-terrain
-   const reach=Math.min(.828,Math.hypot(down,fore,lateral))
-   const bend=Math.acos(clamp((reach*reach-.428**2-.401**2)/(2*.428*.401),-1,1))
-   const hip=Math.atan2(.401*Math.sin(bend),.428+.401*Math.cos(bend))
-   legs[k].position.y=p.position.y;legs[k].position.z=p.position.z
-   legs[k].rotation.order='ZXY'
-   legs[k].rotation.x=-Math.atan2(fore,Math.hypot(down,lateral))-hip
-   legs[k].rotation.z=Math.atan2(lateral,down)
-   knees[k].rotation.x=bend
-   feet[k].rotation.x=-bend-legs[k].rotation.x+.33*swing*power
-   feet[k].rotation.z=-legs[k].rotation.z
- }
  a.flinch=Math.max(0,a.flinch-dt)
- p.rotation.x=.075+.145*power+.198*sprint+.47*crouch-.25*Math.sin(pi*a.flinch/.19)+.051*Math.sin(2*a.phase)*sprint
- p.rotation.y=-.246+step*(.185+.088*sprint)*power*(1-.59*a.focus)+a.pulse*.05
- p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank+step*.056*sprint,-.31,.31)
+ p.rotation.x=.075+.145*power+.198*sprint+.47*crouch
+ p.rotation.y=-.246-step*(.176+.102*sprint)*power*(1-.59*a.focus)+a.pulse*.05
+ p.rotation.z=clamp(-a.strideX*power*.13-delta*.065-.21*a.bank,-.31,.31)
  p.position.x=.016*weight*power*step
  p.rotation.x+=.33*hoist+weight*(.063+.067*power+.034*Math.sin(a.phase*2-.35))
- p.rotation.y+=.14*hoist+weight*(.087-.134*step*power)
+ p.rotation.y+=.14*hoist+weight*(.087+.134*step*power)
  p.rotation.z+=weight*(.073+.062*Math.sin(a.phase-.7)*power)-.17*hoist
  if(stunned){p.rotation.z=.15*Math.sin(8*time+a.n);p.rotation.x+=.25}
  if(a.flinch>0){
-   const jolt=Math.sin(pi*a.flinch/.19)
+   // Recoil precedes the weight settling into the supporting knee.
+   const age=1-a.flinch/.19
+   const jolt=T.MathUtils.smoothstep(age,0,.24)-T.MathUtils.smoothstep(age,.24,.89)
+   const dip=Math.sin(pi*T.MathUtils.smoothstep(age,.17,1))
    p.rotation.z-=a.reactionX*.32*jolt
    p.rotation.y+=a.reactionX*.21*jolt
-   p.rotation.x+=a.reactionZ*.225*jolt
-   p.position.x=a.reactionX*.089*jolt
-   p.position.z+=a.reactionZ*.112*jolt
+   p.rotation.x+=(a.reactionZ*.225-.25)*jolt+.077*dip
+   p.position.x+=a.reactionX*.089*jolt
+   p.position.y-=.048*dip
+   p.position.z+=a.reactionZ*(.092*jolt-.033*dip)
  }
+ a.slope=footSlope(a)
+ gait(a.char,a.phase,power,sprint,crouch,a.strideX,a.strideZ,stride,a.slope)
  a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,null,weight)
+}
+// Gradient at the actor, including the parking ramps and raised walkway.
+function footSlope(a){
+ const z=a.z
+ if(!a.upper)return (ground(z+.25)-ground(z-.25))*2
+ if(active===WESTFIELD)return (deckHeight(a.x,z+.25)-deckHeight(a.x,z-.25))*2
+ return (elevation(z+.25)-elevation(z-.25))*2
 }
 function fall(a){
  animateFall(a,dist(a,player),time)
@@ -937,6 +951,13 @@ function human(dt){
  drop+=damp*dt
  if(firing&&player.cd<=0&&!reload)shoot()
  const ease=1-Math.exp(-12*dt)
+ // Record local direction for the third-person camera, including strafes.
+ const facing=yaw+pi,sin=Math.sin(facing),cos=Math.cos(facing)
+ const right=((player.x-ox)*cos-(player.z-oz)*sin)/Math.max(.001,travel)
+ const forward=((player.x-ox)*sin+(player.z-oz)*cos)/Math.max(.001,travel)
+ player.strideX+=(right-player.strideX)*ease
+ player.strideZ+=(forward-player.strideZ)*ease
+ player.slope=footSlope(player)
  const motion=player.chute?0:Math.min(1,travel/Math.max(dt*4.3,.0001))
  walk+=((grounded&&!slide?motion:0)-walk)*ease
  run+=((sprint&&!slide?motion:0)-run)*ease
@@ -1143,6 +1164,7 @@ function updateHud(){
  if(stash)stash.display(player,yaw,time,$('objective'))
  refreshScores(actors,scores,$('time').textContent)
  shopHint(player,$('shopPrompt'),usingPad)
+ hall.hint(player,$('shopPrompt'),usingPad)
  const hint=active===HYDE_PARK&&fortHint(player)
  $('fortHint').hidden=!hint
  if(hint)number('fortHint',hint)
@@ -1151,9 +1173,16 @@ function updateHud(){
 function drawRadar(){
  map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(radius>15?4.7:7,radius>15?4.7:7);map.rotate(yaw);map.translate(-player.x,-player.z)
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
- map.fillRect(-radius,-halfLength,2*radius,fullLength);map.strokeRect(-radius,-halfLength,2*radius,fullLength)
+ map.fillRect(-radius,-halfLength,2*radius,fullLength)
+ if(player.upper)map.strokeRect(-radius,-halfLength,2*radius,fullLength)
+ else{
+   map.beginPath();map.moveTo(radius,-hall.half);map.lineTo(radius,-halfLength)
+   map.lineTo(-radius,-halfLength);map.lineTo(-radius,halfLength)
+   map.lineTo(radius,halfLength);map.lineTo(radius,hall.half);map.stroke()
+ }
  map.strokeStyle='#dbd7eb72'
  if(active<2)for(let i=0;i<fullLength/8;i++)for(let s of [-1,1]){
+   if(s>0&&Math.abs(-halfLength+i*8+4)<hall.half)continue
    map.strokeRect(s*15,-halfLength+i*8,s*(i%2?5:7),8)
    if(i<4)map.strokeRect(-15+i*7.5,s*halfLength,7.5,s*(i%2?5:6))
  }
@@ -1169,13 +1198,14 @@ function drawRadar(){
  if(active===WESTFIELD&&Math.abs(player.y-a.y)>2.4)continue
  map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
  if(active!==WESTFIELD||!player.upper)markShops(map)
+ hall.radar(map,player)
  stash?.radar(map)
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
  const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
  const park=player.x>8&&player.z>=-14&&player.z<=10?'PLAYGROUND':player.x<-12?'SERPENTINE':Math.abs(player.z)<12?'BANDSTAND':player.z>0?'SOUTH GATE':'NORTH GATE'
  const floorLabel=isRamp(player.x,player.z)?'RAMP':player.upper?'P2   /   ROOF':'P1   /   LOWER'
- map.font='bold 17px B';map.fillText(active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ map.font='bold 17px B';map.fillText(hall.inside(player)?hall.name:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.
@@ -1239,7 +1269,8 @@ function simulate(dt){
  time+=dt;clock=Math.max(0,clock-dt)
  gadgets.advance(time,dt,actors)
  bolt.advance(dt)
- if(props.tick(dt,actors,stash?.drop)){navigation();for(const a of actors)a.route=null}
+ const gateOpened=hall.step(time)
+ if(props.tick(dt,actors,stash?.drop)||gateOpened){navigation();for(const a of actors)a.route=null}
  ribbonTime-=dt;hurt-=dt;hit-=dt;notice-=dt;kick=Math.max(0,kick-dt*9)
  ring(dt)
  bursts=bursts.filter(b=>{if(time<b.t)return true;scene.remove(b.m);return false})

@@ -280,7 +280,8 @@ function skyline(root){
      }
    }
  }
- fence(24.25,0,112,pi*.5);fence(-24.21,0,112,pi*.5)
+ for(const side of sides)fence(24.25,33*side,46,pi*.5)
+ fence(-24.21,0,112,pi*.5)
  for(const s of sides)fence(0,s*56.03,48,0)
 }
 

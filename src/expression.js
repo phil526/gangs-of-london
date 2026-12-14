@@ -23,7 +23,9 @@ function eyeMaterial(iris){
      grad.addColorStop(0,'#100e22da');grad.addColorStop(1,'#100e2200')
      circle(0,0,41,grad)
      circle(0,0,22,'#100f18')
-     circle(-12,-15,7,'#fffefa')
+     circle(-10,-12,10,'#c5e3f833')
+     circle(-12,-15,6,'#fffefa')
+     circle(-3,-18,2.3,'#fffefa')
      circle(16,12,3,'#fff2d5')
    })
    eyes.set(iris,new T.MeshPhongMaterial({map,vertexColors:true,side:T.DoubleSide,shininess:42,specular:0x151214}))
@@ -51,7 +53,7 @@ export function expression(parent,f){
    }
  }
  if(!shades)for(const s of [-1,1]){
-   const colors=[skin,shade,shade,new T.Color(0xf2c2ad),new T.Color(0xfff8ed),new T.Color(0xfffaf4),
+   const colors=[skin,shade,shade,skin.clone().lerp(new T.Color(0xf9d4bc),.77),new T.Color(0xfff4e7),new T.Color(0xf6efe8),
      new T.Color(0xab8d81),new T.Color(0x2c171c),new T.Color(0x231621),shade,skin]
    strip(28,colors.length,(u,j)=>{
      const x=s*span+u*width,r=s*u,curve=Math.pow(Math.max(0,1-u*u),.76)
@@ -62,7 +64,8 @@ export function expression(parent,f){
      const offset=[.1,1.9,2.6,1.9,2.75,3.25,1.9,2.5,2.8,2.7,.1][j]*curve
      const fold=closed+[-4,-1,-.6,0,0,0,0,0,1.7,2,5][j]*rim
      const iris=j>=3&&j<=6?[u*width+s*1.4,y-eye]:null
-     return [x,y,offset+.4,x,fold,1+rim*(j===0||j===10?-.8:1),colors[j],iris]
+     const color=j>=4&&j<=6?colors[j].clone().lerp(shade,.5*Math.abs(u)**3):colors[j]
+     return [x,y,offset+.4,x,fold,1+rim*(j===0||j===10?-.8:1),color,iris]
    })
  }
  const mouthAt=pos.length
@@ -70,7 +73,8 @@ export function expression(parent,f){
    const upper=shade.clone().lerp(skin,soft?.5:.38)
    const lower=shade.clone().lerp(skin,.63)
    const crease=new T.Color(0x612b2d),white=new T.Color(0xfff4dc)
-   const colors=[skin,lower,lower,upper,crease,crease,white,white,crease,crease,upper,upper,skin]
+   const shine=lower.clone().lerp(new T.Color(0xffc0ac),.19)
+   const colors=[skin,lower,shine,upper,crease,crease,white,white,crease,crease,upper,upper,skin]
    strip(32,colors.length,(u,j)=>{
      const a=Math.abs(u),curve=1-u*u
      const cupid=1.65*Math.exp(-(((a-.24)/.18)**2))

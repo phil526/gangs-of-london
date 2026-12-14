@@ -141,11 +141,12 @@ export function buildWorld(scene){
  for(let s of [-1,1]){
  box(root,s*11,-.039,0,10,.11,fullLength+2,paving)
  for(let x of [5.42,5.65])box(root,s*x,.009,0,.105,.01,fullLength+1,0xf7c338)
- for(let i=-2;i<12;i++)building(s*15.7,i*8-36,-s*pi/2,(i+12)%12+(s===1?6:0))
+ for(let i=-2;i<12;i++)if(s<0||i!==4&&i!==5)building(s*15.7,i*8-36,-s*pi/2,(i+12)%12+(s===1?6:0))
  for(let i=0;i<4;i++)building(i*8-12,s*(halfLength+.7),s>0?pi:0,i+3)
  for(let i=0;i<10;i++){
  let x=s*(22+rand()*17),z=rand()*104-52,h=15+rand()*17
  if(i<3){x=i*14-12;z=s*66}
+ if(x>0&&Math.abs(z)<13)x=Math.max(36,x)
  box(root,x,h/2,z,8,h,8,0x948577)
  for(let y=2;y<h;y+=2.6){box(root,x,y,z,8.04,1.3,8.04,0x596070);box(root,x,y-.8,z,8.4,.24,8.4,cream)}
  for(let j=-3;j<=3;j+=2)box(root,x+j,h/2,z,1,h,8.14,0x847363)

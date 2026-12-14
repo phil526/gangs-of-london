@@ -37,24 +37,28 @@ function sculpt(f){
    if(y>70||a>=98)return base
    const sockets=-(soft?9:11)*bump(u,v+1,30,21)+5.6*bump(u,v,21,13)
    const brow=(soft?3:5)*bump(u,v-24-u*.13,34,14)
-   const cheeks=(soft?7:6)*bump(a-65,y+32,32,20)-2.5*bump(a-80,y+74,22,28)
+   const cheekbone=soft?6.5:[8,7,6.5,9,8.5][f.id]
+   const cheeks=cheekbone*bump(a-65,y+32,32,20)-(soft?2:4.6)*bump(a-78,y+74,22,28)
    const n=y+low
    const bridge=(soft?13:16)*bump(a,n+27,wide*.78,39)
    const nose=tip*bump(a,n+39,wide,19)+9*bump(a-wide,n+45,8,8)-4*bump(a-10,n+51,5,4)
-   const philtrum=2*bump(a-5,y+63,3,10)
+   const philtrum=2*bump(a-5,y+63,3,10)-.83*bump(a,y+62,3,9)
+   const crease=(soft?1.35:2.8)*bump(a-30+(n+51)*.48,n+62,4.5,21)
+   const browRidge=(soft?1:2.7)*bump(a-9-v*.031,v-29,6.4,17)
    const mouth=5*bump(a,y-lip,31,22)-3*bump(a-38,y-lip,8,8)
    const chin=(soft?4:8)*bump(a,y+127,34,18)-1.8*bump(a,y+107,26,7)
    const whiskers=(moustache?7*bump(a-20,y-lip-16+a*.16,23,9):0)+(beard?5*bump(a,y+130,85,32):0)
-   return base+(1-smooth(a,83,98))*(sockets+brow+cheeks+bridge+nose+philtrum+mouth+chin+whiskers)
+   return base+(1-smooth(a,83,98))*(sockets+brow+browRidge+cheeks+bridge+nose+philtrum-crease+mouth+chin+whiskers)
  }
  return surface
 }
-function headMesh(parent,f){
+function headMesh(parent,f,painted){
  const vertices=[],uv=[],faces=[]
  const levels=[-155,-154,-152,-150,-147,-142,-136,-129,-122,-115,-109]
  for(let y=-105;y<52;y+=y>=-59&&y<-27?2.25:3.6)levels.push(y)
  levels.push(57,64,71,84,96,106,118,130,140,147,148)
- const front=80,back=18,stride=front+back
+ if(painted)levels.splice(0,levels.length,-155,-136,-113,-85,-54,-40,-22,0,24,46,71,111,147)
+ const front=painted?16:80,back=painted?8:18,stride=front+back
  for(const [j,y] of levels.entries()){
    const ring=section(y,f.jaw),[w,d,z]=ring
    for(let i=0;i<stride;i++){
@@ -76,9 +80,21 @@ function headMesh(parent,f){
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(faces);g.computeVertexNormals()
+ if(painted)return parent.add(new T.Mesh(g,painted))
  const map=paint(512,512,c=>complexion(c,f))
- const surface=new T.MeshPhongMaterial({map,specular:0x181418,shininess:18})
+ // Softer, warm falloff at the cheek and temple. Modulate by light already
+ // reaching the surface so the rim remains subtle in evening scenes.
+ const surface=new T.MeshPhongMaterial({map,specular:0x211a16,shininess:29})
+ surface.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+     float bounce=max(0.,-normal.y)*.14;
+     vec3 scatter=diffuseColor.rgb*vec3(1.,.59,.39);
+     outgoingLight+=sqrt(max(outgoingLight,vec3(0.)))*(.26*edge*edge+bounce)*scatter;
+     #include <opaque_fragment>`)
+ }
  parent.add(new T.Mesh(g,surface))
+ return surface
 }
 
 // Fold the ear rim around a tinted recessed bowl, mirrored on either temple.
@@ -125,7 +141,18 @@ export function portrait(head,t,id,index,hair,style){
  f.surface=sculpt(f)
  const pivot=group()
  pivot.scale.setScalar(.001);pivot.position.y=1.647;head.add(pivot)
- headMesh(pivot,f)
+ const painted=headMesh(pivot,f)
+ // Keep the exact skin tone, brow, beard and cheek contours on a lighter
+ // mesh when the player can no longer make out the expression rig.
+ head.userData.profile=target=>{
+   const scaled=group()
+   scaled.scale.copy(pivot.scale);scaled.position.copy(pivot.position)
+   target.add(scaled);headMesh(scaled,f,painted)
+   if(!shades)for(const side of [-1,1]){
+     box(scaled,side*f.span,f.eye,f.surface(f.span,f.eye)+2,36,10,6,0x523432).rotation.y=.29*side
+   }
+   if(!mask)box(scaled,0,f.lip,f.surface(0,f.lip)+1,59,6,3,0x7b4539)
+ }
  if(!mask)ears(pivot,f)
  if(t===3)box(head,-.122,1.58,.002,1,1,1,0xe5b459,new T.TorusGeometry(.011,.0023,5,16)).rotation.y=1.12
  head.userData.expression=expression(pivot,f)

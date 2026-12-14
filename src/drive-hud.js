@@ -3,6 +3,7 @@ import {carSpecs} from './car-specs.js'
 import {cash,money,ownsCar,sessionOnly} from './progression.js'
 import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
 import {first,last,endsAtQuay} from './street-props.js'
+import {halls,inside,nearby,countVisits,starPosition,starRunning} from './night-spots.js'
 
 const {PI,cos,sin,abs}=Math,rad=PI/180
 export const driveMarkup=`
@@ -12,7 +13,7 @@ export const driveMarkup=`
    <div id="garage-panel">
      <div id="garage-intro"><div class="kicker">Open world &nbsp; / &nbsp; London</div>
      <h2><i class="slash"></i>WEST END</h2>
-     <p>Stop in the ring to make a delivery, or explore London in Free Drive.</p></div>
+     <p>Make deliveries or pick a place on the map. Walk into the arcade, gallery and lantern market.</p></div>
      <div class="garage-wallet"><span>Garage <b id="garage-count"></b></span>
        <span>Cash <b id="garage-cash" aria-live="polite"></b></span></div>
      <div id="drive-cars"></div>
@@ -48,6 +49,8 @@ export const driveMarkup=`
    <div id="dial"><canvas width="400" height="400"></canvas><span id="gear"></span><b id="drive-speed">0</b><span class="thin">MPH</span><span id="drive-model"></span></div>
    <div id="drive-help"></div>
    <div id="on-foot" hidden>
+     <button id="spot-use" hidden></button>
+     <div id="star-run" hidden><div id="star-score"></div><div><b>★</b></div></div>
      <div id="walk-cross" aria-hidden="true"><i></i><svg viewBox="-20 -20 40 40"><path d="M0 -14V-8M0 8V14M-14 0H-8M8 0H14"/></svg></div>
      <div id="walk-kit"><span class="thin">Sidearm</span><div><b id="walk-ammo"></b><span id="walk-mag"></span></div><i></i></div>
      <div id="walk-pad" hidden>
@@ -72,12 +75,43 @@ export const driveMarkup=`
    </div></div>
  </section>`
 
+function floorPlan(g,h,s,p){
+ // North is to the top before the same heading rotation as the street map.
+ g.fillStyle='#081b2a';g.fillRect(-340,-340,680,680)
+ g.scale(8.5,8.5);g.translate(14,0)
+ g.fillStyle='#263950';g.fillRect(-28,-14,28,28)
+ g.lineWidth=.43;g.strokeStyle=h.color;g.strokeRect(-28,-14,28,28)
+ g.fillStyle='#57707d';g.fillRect(-.5,-2.6,5.6,5.2)
+ g.fillStyle='#142135'
+ for(const b of h.fixtures)g.fillRect(-b.d-b.l/2,-b.u-b.w/2,b.l,b.w)
+ for(const q of h.stations){
+   g.fillStyle=s.visits[q.index]?'#88ff88':h.color
+   g.beginPath();g.arc(-q.d,-q.u,1,0,PI*2);g.fill()
+ }
+ g.save();g.translate(2.1,0);g.rotate(p.yaw);g.fillStyle='white';g.textAlign='center'
+ g.font='1.5px B';g.fillText('EXIT',0,.51)
+ g.restore();g.translate(p.x-h.x,p.z-h.z);g.rotate(p.yaw)
+ g.scale(1/8.5,1/8.5)
+ arrow(g)
+}
+function arrow(g){
+ g.fillStyle='white';g.strokeStyle='#0b1b33';g.lineWidth=2.6
+ g.beginPath();g.moveTo(0,-15);g.lineTo(10,11);g.lineTo(0,7);g.lineTo(-10,11);g.closePath();g.fill();g.stroke()
+}
+function destination(s,place){
+ return place?(s.foot?place:place.parking):s.jobs[s.selected]
+}
 function map(canvas,s,full){
- const g=canvas.getContext('2d'),p=s.focus,job=s.jobs[s.selected],size=canvas.width
+ const g=canvas.getContext('2d'),p=s.focus,job=s.jobs[s.selected]||halls[-s.selected-2],size=canvas.width
+ const room=!full&&inside(s.foot)
  const sc=full?(size-68)/(last-first+22):1.38,half=size/2,centre=(first+last)/2
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,size,size)
  g.translate(half,half)
  if(!full)g.rotate(-p.yaw)
+ if(room){
+   floorPlan(g,room,s,p)
+   return
+ }
  g.scale(sc,sc)
  if(full)g.translate(-centre,-centre)
  else g.translate(-p.x,-p.z)
@@ -111,7 +145,7 @@ function map(canvas,s,full){
    g.fillStyle='#ffffff';g.font='italic 24px D';g.fillText('LONDON BRIDGE',501,458,157)
  }
  if(job){
-   const path=route(p,job)
+   const path=route(p,destination(s,halls[-s.selected-2]))
    g.lineCap='round';g.lineJoin='round'
    line(path,'#4b3517',full?12:9);line(path,'#ffd02a',full?7:5)
  }
@@ -129,6 +163,15 @@ function map(canvas,s,full){
    g.beginPath();g.arc(x,z,full?18:q===job?9:5,0,PI*2);g.fill();g.stroke()
    if(full){g.fillStyle='#071122';g.font='26px D';g.fillText(i+1,x,z+9)}
  }
+ for(const h of halls){
+   g.save()
+   g.translate(h.x-(full?38:12),h.z-(full?14:0));g.rotate(full?0:p.yaw)
+   const r=full?17:9
+   g.fillStyle=h.color;g.strokeStyle=h===job?'white':'#101629';g.lineWidth=full?4:2
+   g.beginPath();g.moveTo(0,-r);g.lineTo(r,0);g.lineTo(0,r);g.lineTo(-r,0);g.closePath();g.fill();g.stroke()
+   if(full){g.fillStyle='#0b182b';g.font='20px D';g.fillText('ABC'[h.id],0,7)}
+   g.restore()
+ }
  if(s.foot){
    const a=Math.atan2(s.p.z-p.z,s.p.x-p.x),r=clamp(distance(p,s.p),full?25:21,full?Infinity:132)
    g.save();g.translate(p.x+cos(a)*r,p.z+sin(a)*r)
@@ -139,8 +182,7 @@ function map(canvas,s,full){
    g.fillRect(-5,4,2,2);g.fillRect(3,4,2,2);g.restore()
  }
  g.translate(p.x,p.z);g.rotate(p.yaw)
- g.fillStyle='white';g.strokeStyle='#0b1b33';g.lineWidth=2.6
- g.beginPath();g.moveTo(0,-15);g.lineTo(10,11);g.lineTo(0,7);g.lineTo(-10,11);g.closePath();g.fill();g.stroke()
+ arrow(g)
  if(!full){
    g.setTransform(1,0,0,1,half,half)
    g.fillStyle='white';g.font='22px B';g.textAlign='center'
@@ -220,7 +262,10 @@ export function drivingHUD(root,s,touch){
  function plan(pad){
    set('drive-summary','Circuit '+(s.lap+1)+'   /   '+s.done+' delivered   /   '+money(s.earned)+' earned')
    $('routes').innerHTML=s.jobs.map((j,i)=>'<button style="--team:'+j.color+'" data-route="'+i+'" aria-pressed="'+(s.selected===i)+'" '+(j.done?'disabled':'')+'><span><small>'+(i+1)+'   '+j.crew+'</small>'+j.name+'</span>'+(j.done?'PAID':money(deliveryFee(s,j)))+'</button>').join('')+
-   '<button style="--team:#9db5ca" data-route="-1" aria-pressed="'+(s.selected<0)+'">Free drive <span>No route</span></button>'
+   '<button style="--team:#9db5ca" data-route="-1" aria-pressed="'+(s.selected===-1)+'">Free drive <span>No route</span></button>'+
+   '<div class="kicker">Places to explore on foot</div><div class="places">'+halls.map(h=>
+     '<button style="--team:'+h.color+'" data-route="'+(-2-h.id)+'" aria-pressed="'+(s.selected===-2-h.id)+'"><span><small>'+
+     'ABC'[h.id]+'   '+h.area+'</small>'+h.name+'</span>'+countVisits(s,h)+'/3</button>').join('')+'</div>'
    const walkGuide=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':pad?'Sticks to move and look, A to sprint, LT to aim, RT to fire, X to reload. Press LB next to the car to get in.':'WASD to move, Shift to sprint. Use the mouse to look, right click to aim, left click to fire and R to reload. Press F by the car to get in.'
    set('drive-guide',s.foot?walkGuide+' The blue marker shows your car.':(touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop.':pad?'RT to drive, LT to brake or reverse, A to slide, Y for camera.':'WASD or arrows to drive. Space to slide, V for camera, M for map.')+(touch?' Tap Get out':pad?' Press LB':' Press F')+' when stopped to explore on foot. Stop in the ring to deliver. A police stop ends your streak.')
    $('garage-link').disabled=s.alert||!!s.foot
@@ -229,6 +274,20 @@ export function drivingHUD(root,s,touch){
  }
  function draw(index,pad){
    const p=s.focus,walking=!!s.foot,job=s.jobs[s.selected],n=$('drive-nav'),status=$('drive-status')
+   const room=inside(s.foot),station=nearby(s),leaving=room&&s.exitHall===room
+   const place=room&&!leaving?room:halls[-s.selected-2]
+   const target=leaving?room:room?room.stations.find(q=>!s.visits[q.index])||room:destination(s,place)
+   $('spot-use').hidden=!station
+   const running=station?.index===0&&starRunning(s)
+   if(station)set('spot-use',(touch?'':pad?'Y   ·   ':'E   ·   ')+(running?'Catch star':station.label))
+   const game=$('star-run')
+   game.hidden=station?.index!==0||!s.run
+   if(!game.hidden){
+     const r=s.run
+     set('star-score',(running?Math.ceil(r.until-s.time)+'s':'Time up')+'   ·   '+r.score+(r.score===1?' star':' stars')+'   ·   Best '+r.best)
+     game.lastElementChild.hidden=!running
+     if(running)game.lastElementChild.firstElementChild.style.left=100*starPosition(s)+'%'
+   }
    $('drive-hud').classList.toggle('boarding',!!s.transfer)
    $('on-foot').hidden=!walking||!!s.transfer
    $('vehicle-toggle').disabled=!!s.transfer
@@ -253,19 +312,19 @@ export function drivingHUD(root,s,touch){
      set('walk-mag',p.reload?'Loading':'/ '+magazine)
      kit.lastElementChild.style.width=(100*(p.reload?1-p.reload/1.45:s.ammo/magazine))+'%'
    }
-   set('street-name',district(p.x,p.z))
+   set('street-name',room?.name||district(p.x,p.z))
    set('drive-cash',money(cash()));set('drive-count',s.jobs.filter(j=>j.done).length+' / 5 DROPS   ·   ×'+s.streak+' STREAK')
-   $('job').style.setProperty('--team',job?.color||'#87f2ff')
-   set('mission-crew',job?job.crew+'   /   '+job.contact:'LONDON')
-   set('mission-name',job?.name||'Free drive')
-   set('mission-fee',job?'Drop-off   ·   '+money(deliveryFee(s,job)):'Open route map')
+   $('job').style.setProperty('--team',place?.color||job?.color||'#87f2ff')
+   set('mission-crew',place?place.area+'  /  '+countVisits(s,place)+' OF 3':job?job.crew+'   /   '+job.contact:'LONDON')
+   set('mission-name',room&&!leaving?target.label||'All discovered':place?.name||job?.name||'Free drive')
+   set('mission-fee',room?target.label?'Find the next diamond':'Exit to street':place?walking?'Walk through the open doors':'Park and enter on foot':job?'Drop-off   ·   '+money(deliveryFee(s,job)):'Open route map')
    $('drive-hud').classList.toggle('alert',s.alert)
    $('drive-event').hidden=s.time>=timeout
-   n.hidden=!job
+   n.hidden=!target
    const d=job?distance(p,job):Infinity
-   if(job){
-     const path=route(p,job)
-     const goal=path.slice(1).find(q=>distance(q,p)>10)||job
+   if(target){
+     const path=room?[p,target]:route(p,target)
+     const goal=path.slice(1).find(q=>distance(q,p)>10)||target
      const heading=Math.atan2(goal.x-p.x,p.z-goal.z)-p.yaw
      n.firstElementChild.style.transform='rotate('+heading+'rad)'
      n.lastElementChild.textContent=Math.round(path.slice(1).reduce((a,q,i)=>a+distance(path[i],q),0))+' m'

@@ -204,7 +204,7 @@ export function square(stage){
  for(const s of both){
    fountain(root,s*9,-6,mist)
    fixture(stage,s*9,0,-6,7.1,'#28d8ff',0)
-   for(let i=0;i<8;i++)frontage(root,s*24.7,i*14-49,-s*pi/2,i+(s>0?1:3))
+   for(let i=0;i<8;i++)if(s<0||i!==3&&i!==4)frontage(root,s*24.7,i*14-49,-s*pi/2,i+(s>0?1:3))
    box(root,s*16.5,.013,0,.27,.042,112,cream)
    for(const w of [16.88,17.08,23.66])box(root,s*w,.001,0,.085,.018,111,0xebb63e)
    for(let i=-12;i<=12;i++)box(root,s*20,.004,i*4.46,.11,.021,1.66,pale)

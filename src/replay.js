@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {factions,teamSize} from './factions.js'
+import {gait,sampleJoints,poseJoints,animateFall,playerFall} from './motion.js'
 import {riflePose,followWrists} from './poses.js'
 
 // A bounded history of the last life. Sample on the simulation clock, not
@@ -16,9 +17,10 @@ const mix=T.MathUtils.lerp
 let count=0,head=0,next=0,killer=-1,start=0,end=0
 const frame=i=>history[(head-count+i+frames)%frames]
 const hits=[]
+let reaction
 
 export function resetReplay(){
- count=head=next=hits.length=0;killer=-1
+ count=head=next=hits.length=0;killer=-1;reaction=null
  $('hud').classList.remove('replaying')
  $('killcam').hidden=true
 }
@@ -36,6 +38,11 @@ export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,s
    const a=actors[i],o=snap.people[i]
    o.x=a.x;o.y=a.y+(i?0:altitude);o.z=a.z;o.eye=eye(a)
    o.motion=i?a.motion:walk;o.phase=i?a.phase:pace
+   o.strideX=a.strideX;o.strideZ=a.strideZ;o.slope=a.slope||0
+   if(i){
+     o.joints=sampleJoints(a.char,o.joints)
+     o.duck=a.duck;o.run=a.running;o.look=a.look;o.focus=a.focus
+   }
    o.heading=i?a.char.a.rotation.y:yaw+Math.PI
    o.dead=!!a.dead;o.kick=i?a.pulse:shot
  }
@@ -71,58 +78,33 @@ export function replayHUD(dead){
 function interpolate(a,b,f){
  const delta=b.heading-a.heading
  return {x:mix(a.x,b.x,f),y:mix(a.y,b.y,f),z:mix(a.z,b.z,f),eye:mix(a.eye,b.eye,f),
+   strideX:mix(a.strideX,b.strideX,f),strideZ:mix(a.strideZ,b.strideZ,f),slope:mix(a.slope,b.slope,f),
    heading:a.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f,kick:mix(a.kick,b.kick,f)}
 }
-export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime){
- const {char}=a,{p,legs,knees,feet}=char
+export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime,source=body){
+ const {char}=a,{p}=char
  const prop=key=>mix(left[key],right[key],f)
- const weight=(body.carry||0)*(1-fall)
- const pace=prop('pace'),walk=prop('walk'),run=prop('run'),low=prop('low')
- const duck=low*(1-fall),stride=run*(1-duck)
- const load=weight*(1-.8*duck)
+ const pace=prop('pace'),walk=prop('walk'),run=prop('run'),duck=prop('low')
+ const stride=run*(1-duck),drive=walk*(1-duck),step=Math.sin(pace-.14)
+ const weight=body.carry||0,load=weight*(1-.8*duck)
  char.a.position.set(body.x,body.y,body.z)
  char.a.rotation.set(0,body.heading,0)
- p.position.set(0,.89-.554*duck-.51*fall+(.022-.014*duck)*Math.cos(pace*2)*walk,-.205*duck)
- p.rotation.set(.086+.27*stride+.756*duck-.73*fall,-.25,.39*fall)
+ p.position.set(0,.89-.554*duck-.039*drive,-.205*duck)
+ p.rotation.set(.086+.15*drive+.147*stride+.756*duck,-.25-.109*step*drive,-.109*(body.strideX||0)*drive)
  if(weight){
    p.position.y-=load*walk*(.04+.022*Math.cos(2*pace-.48))
    p.rotation.x+=load*(.09+.25*stride+.027*Math.sin(pace*2))
    p.rotation.y+=weight*(.08+.106*Math.sin(pace)*walk)
    p.rotation.z+=load*(.068+.074*Math.sin(pace-.6)*walk)
  }
- // Settle into a staggered squat, then release the feet on the fall.
- // The first few degrees blend from the existing standing stride.
- const plant=T.MathUtils.smoothstep(low,0,.045)*(1-fall)
- for(let i=0;i<2;i++){
-   const side=i?1:-1,phase=pace+i*Math.PI,step=Math.sin(phase)*walk
-   let bend=.22+.51*Math.abs(step)+.92*fall+.17*weight*walk
-   let thigh=-.5*bend+.54*step,roll=side*(.1+.27*fall)
-   const yaw=side*.34*duck
-   if(plant){
-     const lift=Math.max(0,-Math.cos(phase))**2*walk*(.127-.073*duck)
-     const down=p.position.y-.085*feet[i].scale.y-lift
-     const spread=side*(.078+.061*duck)
-     const reach=duck*(.138+side*.036)-step*(.282-.194*duck)
-     // Work in each foot's facing plane so the knees open around the torso.
-     const fore=reach*Math.cos(yaw)+spread*Math.sin(yaw)
-     const lateral=spread*Math.cos(yaw)-reach*Math.sin(yaw)
-     const upper=-knees[i].position.y,lower=-feet[i].position.y
-     const cosine=(down*down+fore*fore+lateral*lateral-upper*upper-lower*lower)/(2*upper*lower)
-     const knee=Math.acos(T.MathUtils.clamp(cosine,-1,1))
-     const hip=Math.atan2(lower*Math.sin(knee),upper+lower*Math.cos(knee))
-     thigh=mix(thigh,-Math.atan2(fore,Math.hypot(down,lateral))-hip,plant)
-     roll=mix(roll,Math.atan2(lateral,down),plant)
-     bend=mix(bend,knee,plant)
-   }
-   legs[i].position.set(side*.101,p.position.y,p.position.z)
-   legs[i].rotation.set(thigh,yaw,roll,'YZX')
-   knees[i].rotation.x=bend
-   feet[i].rotation.set(-thigh-bend,0,-roll*plant)
- }
+ gait(char,pace,walk,stride,duck,body.strideX??0,body.strideZ??1,2*(1.42+.4*run-.48*duck),body.slope)
  // The folded torso already supplies some of the downward reach.
  const pitch=prop('pitch'),look=mix(pitch,Math.max(-.95,pitch),duck)
- char.lod(4,0,walk,pace,1,look,body.kick,fall,duck,stride,now,null,weight)
- char.project(char,outside,false,a.upper,shadowTime)
+ if(fall){
+   reaction??=playerFall(a,{...body,motion:walk,phase:pace,run:stride,duck,focus:1,look},source)
+   animateFall({char,phase:pace,fallPose:reaction,dead:baseRespawn-.91*fall},4,now)
+ }else char.lod(4,0,walk,pace,1,look,body.kick,0,duck,stride,now,null,weight)
+ char.project(char,outside,!!fall,a.upper,shadowTime)
 }
 
 // Only the render pass sees historical positions. The round, scores and
@@ -138,7 +120,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
  const from=pose(killer),target=pose(0),fall=T.MathUtils.smoothstep(elapsed,impact,duration)
  camera.aspect=aspect;camera.updateProjectionMatrix()
  camera.position.set(from.x,from.eye,from.z)
- camera.lookAt(target.x,target.eye-.17-.24*fall,target.z)
+ camera.lookAt(target.x,target.eye-.17-.63*fall,target.z)
  const hidden=[],saved=[]
  for(const o of scene.children)if(o.visible&&o!==stage){hidden.push(o);o.visible=false}
  const victim=actors[0]
@@ -149,22 +131,32 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
      if(n===killer||left.people[n].dead||right.people[n].dead)continue
      const a=actors[n],body=pose(n),root=a.char.a
      if(n&&a.dead)continue
-     saved.push([a,root.position.clone(),root.rotation.clone(),a.marker.visible])
+     saved.push([a,root.position.clone(),root.rotation.clone(),a.marker.visible,n&&sampleJoints(a.char)])
      root.visible=true;a.marker.visible=false
      const carrier=stashView&&n===left.carrier
      const age=carrier?left.age+now-left.t:0
      if(carrier)body.carry=T.MathUtils.smoothstep(age,0,.42)
-     if(!n)posePlayer(victim,body,left,right,f,fall,now,outside,stage.userData.shadowTime)
-     else{root.position.set(body.x,body.y,body.z);root.rotation.y=body.heading}
+     const l=left.people[n],r=right.people[n]
+     body.phase=mix(l.phase,r.phase,f)
+     body.motion=mix(l.motion,r.motion,f)
+     if(!n)posePlayer(victim,body,left,right,f,fall,now,outside,stage.userData.shadowTime,from)
+     else{
+       root.position.set(body.x,body.y,body.z);root.rotation.y=body.heading
+       poseJoints(a.char,l.joints,r.joints,f)
+       const range=Math.hypot(from.x-body.x,from.z-body.z)
+       a.char.lod(range,0,body.motion,body.phase,mix(l.focus,r.focus,f),mix(l.look,r.look,f),body.kick,
+         0,mix(l.duck,r.duck,f),mix(l.run,r.run,f),now,null,body.carry)
+       a.char.project(a.char,outside,false,a.upper,stage.userData.shadowTime)
+     }
      if(carrier){
-       body.phase=mix(left.people[n].phase,right.people[n].phase,f)
-       body.motion=mix(left.people[n].motion,right.people[n].motion,f)
        stashView.root.visible=stashView.bag.visible=true
        stashView.marker.visible=stashView.shade.visible=false
        stashView.carry(a.char,body,now,age,left.origin)
      }
    }
    blood?.replay(hits,elapsed)
+   // Only rewind the visual shutter. Navigation continues on the live clock.
+   stage.userData.hall?.animate(now+Math.max(0,elapsed-impact))
    renderer.clear();renderer.render(scene,camera)
    // Opponents carry the standard model in their own crew colours.
    if(live)live.visible=false
@@ -183,7 +175,8 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
    blood?.clearReplay()
    gun.root.visible=false;gun.flash.visible=false
    if(live)live.visible=true
-   for(const [a,position,rotation,marker] of saved){
+   for(const [a,position,rotation,marker,joints] of saved){
+     if(joints)poseJoints(a.char,joints)
      a.char.a.position.copy(position);a.char.a.rotation.copy(rotation)
      a.char.a.visible=false;a.marker.visible=marker
    }

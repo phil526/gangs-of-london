@@ -204,6 +204,16 @@ function outfit(style,far=false){
    if(worker){
      for(const y of [1.114,1.176])form(torso,cream,0,[[y,.19,.129],[y+.028,.191,.131]],14)
    }
+   if(style===8){
+     // Long apron, pocket, brass fasteners and cream name badge.
+     form(torso,0x14363c,0,[[.813,.213,.144],[.983,.206,.151],[1.05,.196,.143],[1.21,.176,.143],[1.387,.158,.149]],16)
+     for(const s of sides){
+       trim(chest,0x14363c,.019,.01,[s*.11,1.372,-.108],[s*.115,1.467,-.086],[s*.108,1.503,.038])
+       oval(chest,brass,s*.103,1.371,-.118,.006,.006,.005,6,4)
+     }
+     trim(chest,cream,.013,.005,[-.09,1.32,-.135],[-.028,1.32,-.153])
+     trim(waist,0x2e5859,.007,.008,[-.112,1.022,-.123],[0,1.012,-.151],[.112,1.022,-.123])
+   }
    if(style===1||style===2||style===7){
      oval(chest,jacket,0,1.463,.084,.151,.089,.104,14,7)
      for(const s of sides)trim(chest,cream,.0035,.0035,[s*.043,1.345,-.149],[s*.053,1.392,-.145],[s*.06,1.481,-.076])
@@ -324,14 +334,15 @@ function fabric(data){
 
 // Choose an outfit and face independently. This hash stays stable if the
 // simulation reorders its active blocks or a walker crosses the LOD boundary.
-function wardrobe(id){
+function wardrobe(id,staff){
  let seed=Math.imul(id+4019,0x45d9f3b)
  seed^=seed>>>16
  const pick=n=>((seed=Math.imul(seed,1664525)+1013904223>>>0)*n/4294967296)|0
- const style=pick(8),face=pick(8),[tone,cut]=faces[face]
+ const style=staff?8:pick(8),face=pick(8),[tone,cut]=faces[face]
  const colours=[style===4?0xff7726:coats[pick(coats.length)],jeans[pick(jeans.length)],tone,cut,
    [0x202838,0xe5e4df,0xf8f6ec,0x452c27][pick(4)],leather[pick(leather.length)]]
  const paints=new Float32Array(24)
+ if(staff)colours[0]=0xe8dec4
  colours.forEach((value,i)=>new T.Color(value).toArray(paints,i*4))
  paints[skin*4+3]=face+8*(style%2)
  return {style,paints,umbrella:pick(10)<4,phase:pick(1000)/1000,wide:.947+pick(13)*.01}
@@ -350,63 +361,117 @@ function rig(table){
    b.setPosition(v.x+x,v.y+y,v.z+z).premultiply(parent)
  }
  const feet=[{},{}],gaits=new WeakMap()
- return (p,time,index,look,wet)=>{
-   const {id,stride,down}=p
+ return (p,time,index,look,wet,focusX,focusZ)=>{
+   const {id,stride=0,down=-1,height=1.79}=p
+   const speed=down>=0?p.fallSpeed??p.pace??0:p.speed||0
    let cycle=gaits.get(p)
-   const speed=down>=0?(cycle?.speed??p.pace??0):p.speed
-   const walk=smooth(speed,.04,1),run=smooth(speed,1.85,3.9)
-   const length=1.39+1.18*run,stance=.537-.255*run,reach=.5*length*stance*walk
-   if(!cycle||stride<cycle.stride){
-     cycle={phase:look.phase,stride:0}
+   if(!cycle||stride<cycle.stride||time-cycle.time>.3){
+     cycle={phase:look.phase,stride,speed,time,yaw:p.yaw,bank:0,hold:+wet}
      gaits.set(p,cycle)
    }
-   cycle.phase=(cycle.phase+(stride-cycle.stride)*1.79/(p.height*length))%1
-   cycle.stride=stride;cycle.speed=speed
-   const phase=cycle.phase,a=phase*PI*2,swing=cos(a)*walk,lean=sin(a)*walk
-   const fall=smooth(down,0,.63),flinch=sin(PI*fall),rest=smooth(down,.41,.71)
-   const side=id%2?1:-1,leanBack=fall*PI*.5
-   // Shoppers glance between their companion and the window. Their hands
-   // and shoulders relax as they leave the display to rejoin the footway.
-   const browse=(p.browse||0)*(1-fall),beat=time+id
-   const glance=browse?browse*sin(beat*1.19):0
-   const gesture=browse?browse*smooth(sin(beat*1.86),-.64,.69):0
-   let pelvis=.944-(.032+.026*cos(2*a))*walk+.052*run*cos(2*a+1.75)
+   const dt=max(0,time-cycle.time),ease=1-Math.exp(-16*dt)
+   const yaw=p.yaw-cycle.yaw
+   cycle.bank=lerp(cycle.bank,T.MathUtils.clamp(Math.atan2(sin(yaw),cos(yaw))/max(dt,.01),-5,5),ease)
+   cycle.yaw=p.yaw;cycle.time=time
+   cycle.speed=lerp(cycle.speed,speed,ease)
+   cycle.hold=lerp(cycle.hold,+wet,ease)
+   const bank=cycle.bank,individual=look.phase-.5
+   const walk=smooth(cycle.speed,.03,.79),run=smooth(cycle.speed,1.83,3.93)
+   const length=1.4+individual*.18+1.14*run,stance=.553-.259*run
+   cycle.phase=(cycle.phase+(stride-cycle.stride)*1.79/(height*length))%1
+   cycle.stride=stride
+   const phase=cycle.phase,a=phase*PI*2,swing=cos(a+.24)*walk,lean=sin(a-.5)*walk
+   const side=id%2?1:-1,beat=time+id
+   const breathe=sin(beat*(2.5+individual*.47)),idle=1-walk
+   // Stagger the initial recoil and the later look over the shoulder.
+   const age=p.alarmAge||0
+   const startle=p.flee?smooth(age,0,.12)*(1-smooth(age,.15,.55)):0
+   const check=p.flee?smooth(age,.46,.87)*(1-smooth(age,1,1.52)):0
+   const peek=(p.lookSide||side)*check
+   const browse=p.browse||0,glance=browse*sin(beat*1.19)
+   const staff=!!p.staff
+   const dx=focusX-p.x,dz=focusZ-p.z
+   const greet=staff?1-smooth(Math.hypot(dx,dz),2.6,6):0
+   const attention=staff?greet*T.MathUtils.clamp((dx*cos(p.yaw)+dz*sin(p.yaw))*.43,-.88,.88):0
+   const gesture=(browse||greet)*smooth(sin(beat*1.65),-.64,.69)
+   // A linear stance and cubic swing meet at equal ankle velocities. Do
+   // not lift a stationary shopper's heel just because of their phase.
+   const sway=.023*lean+.022*idle*sin(.93*beat)-.013*bank*walk
+   let pelvis=.939-(.052+.021*cos(2*a-1.25))*walk-.052*run
+     -.012*run*cos(2*a-1.72)-.089*startle+.004*breathe*idle
    for(let k=0;k<2;k++){
-     const f=feet[k],u=(phase+.5*k)%1,t=max(0,(u-stance)/(1-stance)),arc=sin(t*PI)
-     f.z=reach*(t?cos(PI*t):2*u/stance-1)+run*.21*sin(2*PI*t)
-     f.pitch=walk*(.16*(1-smooth(min(u,1-u),0,.102))-(.49+.55*run)*smooth(u,stance-.124,stance+.105)*(1-smooth(t,.25,.815)))
-     f.y=ankle+(.042+.203*run)*arc+max(.059*f.pitch,-.187*f.pitch)
-     pelvis=min(pelvis,f.y+Math.sqrt(max(.01,.862**2-f.z*f.z)))
+     const f=feet[k],u=(phase+.5*k)%1,t=max(0,(u-stance)/(1-stance))
+     f.z=length*(u-.455*stance-t*t*(3-2*t))*walk+sides[k]*.066*idle
+     f.pitch=walk*(.184*(1-smooth(min(u,1-u),0,.09))-(.46+.56*run)*smooth(u,stance*.59,stance+.075)*(1-smooth(t,.21,.83)))
+     const contact=max(.083*cos(f.pitch)+.084*sin(f.pitch),.066*cos(f.pitch)-.19*sin(f.pitch))
+     f.y=max(ankle,contact)+(.068+.245*run)*sin(t*PI)*(1.28-.7*t)*walk
+     pelvis=min(pelvis,f.y+Math.sqrt(max(.01,.86**2-f.z*f.z)))
    }
-   const height=lerp(pelvis,.133,1-cos(leanBack))-.045*flinch
-   base.makeRotationX(leanBack)
-   base.setPosition(.022*lean*(1-fall),height-hip*cos(leanBack),-hip*sin(leanBack))
-   pivot(waist,base,0,hip,0,0,.049*swing*(1-fall),-.034*lean*(1-fall))
-   const pitch=-(.032+.202*run)*(1-fall)+.097*flinch-.041*gesture
-   pivot(chest,base,0,hip,0,pitch,(-.113*swing+.023*sin(time*2+id))*(1-fall)+.159*glance,.039*lean*(1-fall)+.017*glance)
-   pivot(head,m[chest],0,1.526,0,-pitch*.79+.027*sin(a*2)*(1-fall)-.179*flinch+.061*gesture,
-     lerp(.13*sin(time*1.33+id)+.087*swing,.59*side,fall)+.38*glance,-.021*sin(a)*(1-fall)-.083*glance)
+   // Buckle at the knees, turn the shoulders and catch the ground in
+   // sequence. The incoming stride carries through the first reaction.
+   const t=down/(1+.22*individual),dir=p.fallDirection??(id%3?-1:1),bias=p.fallSide||side
+   const fold=smooth(t,.02,.38)*(1-smooth(t,.38,.78))
+   const drop=smooth(t,.09,.62),fall=smooth(t,.21,.72),rest=smooth(t,.53,.89)
+   const recoil=smooth(t,0,.09)*(1-smooth(t,.09,.32))
+   const impact=smooth(t,.58,.705)*(1-smooth(t,.705,.84))
+   const roll=dir*(fall*PI*.5+.099*recoil-.052*impact)
+   const shift=bias*(.14+.08*individual)*drop+sway*(1-drop)
+   const carry=dir*(.21+.06*min(speed,4))*drop
+   const centre=lerp(pelvis,.137,drop)+.023*impact
+   base.makeRotationX(roll)
+   base.setPosition(shift,centre-hip*cos(roll),carry-hip*sin(roll))
+   pivot(waist,base,0,hip,0,0,-.087*swing*(1-fall),-.035*lean*(1-fall))
+   const pitch=-(.028+.226*run+.18*startle+.049*gesture+.008*breathe)*(1-drop)-.21*fold+.11*dir*recoil
+   const twist=(.122*swing+.026*sin(beat*2)+.17*glance-.036*bank+.27*peek-.16*attention)*(1-fall)+.21*bias*fold
+   pivot(chest,base,0,hip,0,pitch,twist,(.039*lean-.039*bank+.026*idle*breathe)*(1-drop)-.23*bias*fold)
+   const nod=.027*sin(2*a)*walk+.055*gesture-.21*startle+.013*breathe
+   pivot(head,m[chest],0,1.526,0,-pitch*.74+nod*(1-drop)-.26*recoil-.15*impact,
+     lerp(.12*sin(time*1.33+id)-.08*swing+.43*glance-.67*attention+.79*peek-.05*bank,
+       bias*(dir<0?.99:.53),fall),(-.028*lean-.079*glance+.023*bank)*(1-drop))
    for(let k=0;k<2;k++){
      const s=sides[k],arm=3+5*k,leg=arm+2,ax=s*(look.style%2?.181:.207),x=s*.087
-     const hold=wet&&s===1
-     const wave=s*swing
-     const speak=s===side?gesture:0
-     const raise=hold?-.081:-.135-.31*run+wave*(.335+.477*run)+.31*speak
-     const bend=hold?1.55:.297+.116*wave+1.02*run+1.21*speak
-     pivot(arm,m[chest],ax,shoulder,0,lerp(raise,.165,fall)+.61*flinch,0,
-       s*lerp(.094+.085*run,.58+.205*s*side,fall)+s*(.607*flinch+.089*speak))
-     pivot(arm+1,m[arm],ax,elbow,0,lerp(bend,.195,fall)+.428*flinch,0,lerp(-s*.11,s*.63,fall))
-     if(hold){
+     const hold=s===1?cycle.hold:0
+     const wave=s*swing,speak=s===side?gesture:0
+     const pump=wave*(.313+individual*.086+.446*run)
+     const reach=staff?.23+.22*greet+.15*gesture:0
+     const raise=lerp(-.137-.273*run+pump+.31*speak+.4*startle+reach,-.081,hold)
+     const bend=lerp(.317+.136*wave+1.01*run+1.09*speak+.62*startle+reach,1.55,hold)
+     const brace=s===bias?1:.53
+     pivot(arm,m[chest],ax,shoulder,0,lerp(raise,dir*.093,drop)+(dir<0?.79:.36)*fold*brace+.32*recoil,
+       -s*(.23*run+.18*startle)*(1-drop),
+       s*lerp(.105+.077*run+.37*startle+.106*speak+.026*idle*breathe,.37+.38*brace,drop)+s*.49*fold)
+     pivot(arm+1,m[arm],ax,elbow,0,lerp(bend,.14+.073*brace,drop)+.48*fold,
+       0,lerp(-s*.11,s*(.26+.29*brace),fall))
+     if(wet&&s===1){
        v.set(ax,.79,-.007).applyMatrix4(m[arm+1])
        m[canopy].makeTranslation(v.x-.205,v.y-1.104,v.z+.256)
      }
      const f=feet[k],dy=pelvis-f.y,half=Math.acos(min(1,Math.hypot(f.z,dy)/.864))
-     const fold=s===side?.23:.052
-     const thigh=lerp(Math.atan2(-f.z,dy)+half,fold,fall)+.43*flinch
-     const shin=lerp(-2*half,-2*fold,fall)-.82*flinch
-     pivot(leg,base,x,hip,0,thigh,0,s*(.015+.193*fall))
+     const bendEnd=(s===bias?.19:.046)*(dir===1?1:.54)
+     const thigh=lerp(Math.atan2(-f.z,dy)+half,bendEnd,drop)+(.85+brace*.26)*fold
+     const shin=lerp(-2*half,-2*bendEnd,drop)-(1.71+brace*.32)*fold
+     pivot(leg,base,x,hip,0,thigh,0,lerp(s*.016-sway*1.04,s*(.087+.19*brace),drop))
      pivot(leg+1,m[leg],x,knee,0,shin)
-     pivot(leg+2,m[leg+1],x,ankle,0,lerp(f.pitch-thigh-shin,-.13,rest),-s*(.082+.44*fall))
+     pivot(leg+2,m[leg+1],x,ankle,0,lerp(f.pitch-thigh-shin,-.19*dir,rest),-s*(.082+(dir<0?.98:.42)*fall))
+   }
+   if(down>=0){
+     // Keep the lowest loaded joint on the pavement as contact moves from
+     // the feet to the knees, forearms and torso, including fast falls.
+     let floor=centre-.126
+     function support(bone,x,y,z,r){
+       floor=min(floor,v.set(x,y,z).applyMatrix4(m[bone]).y-r)
+     }
+     support(head,0,1.655,-.021,.114)
+     support(chest,0,1.34,-.01,.135)
+     for(const s of sides){
+       const leg=s<0?5:10,x=s*.087,ax=s*(look.style%2?.181:.207)
+       support(leg,x,knee,0,.068)
+       support(leg+2,x,ankle,-.143,.066)
+       support(leg+2,x,ankle,.027,.069)
+       support(leg-2,ax,elbow,0,.061)
+       support(leg-1,ax,.754,0,.046)
+     }
+     for(const bone of m)bone.elements[13]-=min(0,floor)
    }
    const offset=index*width*4
    for(let i=0;i<bones;i++)m[i].toArray(table,offset+i*16)
@@ -441,7 +506,7 @@ export function pedestrians(scene){
    scene.add(mesh);batches.push(mesh)
    return mesh
  }
- const near=Array.from({length:8},(_,i)=>batch(outfit(i))),far=batch(outfit(0,true))
+ const near=Array.from({length:9},(_,i)=>batch(outfit(i))),far=batch(outfit(0,true))
  const umbrellas=batch(umbrella()),shade=shadows(scene)
  const frustum=new T.Frustum(),bound=new T.Sphere(new T.Vector3(),1.54)
  const transform=new T.Matrix4(),shadow=new T.Matrix4(),point=new T.Vector3(),scale=new T.Vector3()
@@ -449,7 +514,7 @@ export function pedestrians(scene){
    mesh.geometry.attributes.actor.setX(mesh.count,index)
    mesh.setMatrixAt(mesh.count++,transform)
  }
- return (time,playerX,playerZ,camera,people=[],rain=false)=>{
+ return (time,playerX,playerZ,camera,people=[],rain=false,staff=[])=>{
    for(const b of batches)b.count=0
    shade.count=0
    if(camera){
@@ -457,23 +522,25 @@ export function pedestrians(scene){
      frustum.setFromProjectionMatrix(transform.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    }
    let i=0
-   for(const p of people){
-     const {id,x,y,z,yaw,down}=p
+   for(let j=-staff.length;j<people.length;j++){
+     const p=j<0?staff[j+staff.length]:people[j]
+     const {id,x,y,z,yaw,down=-1}=p
      const d2=(x-(camera?.position.x??playerX))**2+(z-(camera?.position.z??playerZ))**2
      if(d2>115**2)continue
      bound.center.set(x,y+.94,z)
      if(camera&&!frustum.intersectsSphere(bound))continue
-     if(!looks.has(id))looks.set(id,wardrobe(id))
-     const look=looks.get(id),size=p.height/1.79,close=d2<22**2
-     const wet=rain&&look.umbrella&&p.canopy!==false&&p.flee<=0&&down<0
+     if(!looks.has(id))looks.set(id,wardrobe(id,p.staff))
+     const look=looks.get(id),size=(p.height||1.79)/1.79,close=d2<27**2
+     const wet=rain&&!p.staff&&look.umbrella&&p.canopy!==false&&p.flee<=0&&down<0
      scale.set(size*look.wide,size,size)
      transform.makeRotationY(-yaw).scale(scale).setPosition(x,y,z)
      add(close?near[look.style]:far,i)
      if(wet)add(umbrellas,i)
-     const joints=animate(p,time,i,look,wet)
-     const fall=smooth(down,0,.63)
+     const joints=animate(p,time,i,look,wet,playerX,playerZ)
+     const fall=smooth(down,.13,.71)
      scale.set(1.02+fall*.3,1,1.28+fall*1.57)
-     shadow.makeRotationY(-yaw).scale(scale).setPosition(x,y+.012,z)
+     point.set(0,hip,0).applyMatrix4(joints[waist]).applyMatrix4(transform)
+     shadow.makeRotationY(-yaw).scale(scale).setPosition(lerp(x,point.x,fall),y+.012,lerp(z,point.z,fall))
      shade.setMatrixAt(shade.count++,shadow)
      if(close&&down<0)for(const foot of [7,12]){
        point.set(foot===7?-.087:.087,0,-.053).applyMatrix4(joints[foot]).applyMatrix4(transform)

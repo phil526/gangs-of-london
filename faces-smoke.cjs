@@ -35,6 +35,19 @@ async function checkExpressions(page){
        const grins=rest.some((v,i)=>i%3===1&&v < -55&&v!==smile[i])
        if(blinks!==looks||grins!==(t!==1))throw Error('Missing facial movement on '+name)
        if(!pose().every((v,i)=>v===rest[i]))throw Error('Face did not reset on '+name)
+       const triangles=distance=>{
+         m.lod(distance,.12,.9,1.43,0,0,0,0,0,.7,9.9)
+         m.project(m,0,0,false)
+         let count=0
+         m.a.traverseVisible(({geometry:g})=>{
+           if(!g)return
+           count+=(g.index?.count??g.attributes.position.count)/3
+           if(!g.attributes.position.array.every(Number.isFinite))throw Error('Broken costume on '+name)
+         })
+         return count
+       }
+       const close=triangles(3),mid=triangles(14),far=triangles(36)
+       if(!far||far>=mid||mid>=close||triangles(3)!==close)throw Error('Detail levels on '+name)
        if(blinks)eyes++
        if(grins)smiles++
      }
@@ -45,7 +58,7 @@ async function checkExpressions(page){
  await page.addScriptTag({content:js})
  const counts=await page.evaluate(()=>window.checkExpressions())
  assert.deepEqual(counts,{eyes:22,smiles:25})
- console.log('Gaze, eyelids, smiles and return to neutral passed')
+ console.log('Gaze, eyelids, smiles, return to neutral and costume detail levels passed')
 }
 
 ;(async()=>{

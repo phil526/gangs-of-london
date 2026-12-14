@@ -1,5 +1,5 @@
 // Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
-import {keys,nearCounter,cycleSlot,equip,press,skipReplay} from './game.js'
+import {keys,nearCounter,useHall,cycleSlot,equip,press,skipReplay} from './game.js'
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
 import {neighbour} from './network.js'
 import {MELEE} from './kit.js'
@@ -182,6 +182,7 @@ function play(hit,down,actions){
    if(hit(0))skipReplay()
    return
  }
+ if(hit(2)&&useHall())return
  if(hit(2)&&nearCounter()){actions.shop();return}
  if(hit(10))sprinting=!sprinting
  if(Math.hypot(analog.x,analog.y)<.12)sprinting=false

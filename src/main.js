@@ -11,7 +11,7 @@ import {playMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
-import {applyTimeOfDay,currentMap,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {applyTimeOfDay,currentMap,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 loadTimes(settings.timeOfDay)
 function chooseTime(map,mode){
@@ -125,7 +125,7 @@ function controls(){
  let xbox=padActive
  panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
    '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouching at a sprint starts a slide and keeps you low when it ends.</p>'+
-   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Each grenade purchase equips three of that type when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
+   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Each grenade purchase equips three of that type when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Look for the mint arrows on the radar near the centre of each map. Enter a building and follow the gold diamond to its power switch. Press F, Xbox X or tap the prompt to start the display and raise the centre shutter.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
    $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X changes the time of day. In Stash Run, use X to change roles and Y to change the time.</p>':'')+
@@ -305,7 +305,7 @@ function results(){
  }
  $('again').focus({preventScroll:touch})
 }
-$('shopPrompt').onclick=()=>{if(state==='playing'&&nearCounter())openShop()}
+$('shopPrompt').onclick=()=>{if(state==='playing'&&!useHall()&&nearCounter())openShop()}
 $('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='playing')pause()}
 window.onblur=()=>{if(state==='playing')pause();drive?.pause()}
@@ -331,7 +331,7 @@ document.onkeydown=e=>{
  }else if(state==='playing'){
  if(e.code==='Space'&&!$('killcam').hidden){skipReplay();e.preventDefault();return}
  keys[e.code]=1
- if(e.code==='KeyF'&&nearCounter())openShop()
+ if(e.code==='KeyF'&&!useHall()&&nearCounter())openShop()
  const shortcut=/^(Digit[0-9]|Key[A-Z])$/.test(e.code)?slotKeys.indexOf(e.code.at(-1)):-1
  if(shortcut>=0)equip(shortcut)
  if(e.code==='KeyV')equip(4)

@@ -286,6 +286,10 @@ export function motorSound(settings){
      hit('grit',1270,4650,.32,.133,.34,.19)
      hit('grit',3800,680,.38,.165,.415,.19)
      hit('triangle',375,182,.135,.12,.415,.19)
+   }else if(name==='gong'){
+     hit('grit',1280,420,.23,.19)
+     for(const [hz,gain,tail] of [[109,.31,3.6],[162,.17,3.2],[220,.16,2.8],[330,.11,2],[461,.08,1.85],[677,.055,1.4]])
+       hit('sine',hz*1.06,hz,gain,tail,.017)
    }else if(cues[name]){
      const short=name==='select'
      cues[name].forEach((note,i)=>{

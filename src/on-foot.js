@@ -1,6 +1,7 @@
 // The orbit and centre-screen selection share one view, including any
 // shortening of the camera boom next to a shop or a passing bus.
 import {pushProps,propDistance,first,last,roadDistance,streetX,street as centre} from './street-props.js'
+import {roomSpace} from './night-spots.js'
 
 const {sin,cos,abs,hypot,min,max,sign}=Math
 const clamp=(v,low,high)=>min(high,max(low,v))
@@ -29,10 +30,20 @@ function street(f){
    else f.z+=sign(dz)*edge-dz
  }
 }
-function constrain(f,s){
+function constrain(f,s,ox,oz){
  body(f,s.p)
  for(const car of s.cars)body(f,car)
  pushProps(f)
+ if(roadDistance(f.x,f.z)>13.62){
+   if(roomSpace(f.x,f.z))return
+   // Slide along the walls and fixtures. Enter only via the open threshold.
+   if(ox!=null&&roomSpace(ox,oz)){
+     if(roomSpace(f.x,oz))f.z=oz
+     else if(roomSpace(ox,f.z))f.x=ox
+     else{f.x=ox;f.z=oz}
+     return
+   }
+ }
  street(f)
 }
 export function footClear(s,x,z){
@@ -49,6 +60,12 @@ export function nextToCar(s,side){
  const x=p.x+a*side*1.76-b*.55,z=p.z+b*side*1.76+a*.55,yaw=p.yaw+side*.48
  return {x,z,y:floor(x,z),yaw,pitch:-.052,facing:yaw,strafe:0,forward:0,speed:0,
    stride:0,steps:0,aim:0,zoom:0,kick:0,reload:0,delay:0,raised:0,shot:null}
+}
+// Measured in metres per footfall. Short, sideways steps keep the trailing
+// leg from crossing the leading one when the shoulders stay facing forward.
+export function stepSpan(speed,aim,strafe){
+ const t=clamp((speed-3.3)/3.1,0,1)
+ return .66+.39*clamp(speed/3.3,0,1)+.65*t*t*(3-2*t)-.19*aim*abs(strafe)
 }
 export function walk(s,input,dt){
  const f=s.foot
@@ -73,14 +90,13 @@ export function walk(s,input,dt){
  const speed=aiming?2.16:input.run?6.4:3.3
  const x0=f.x,z0=f.z
  f.x+=dx*speed*dt;f.z+=dz*speed*dt
- constrain(f,s)
+ constrain(f,s,x0,z0)
  f.y=floor(f.x,f.z)
  const step=min(hypot(dx,dz)*speed*dt,hypot(f.x-x0,f.z-z0))
  f.speed=step/dt
  f.stride+=step
- const t=clamp((f.speed-3.3)/3.1,0,1)
- f.steps+=step/(1.05+.65*t*t*(3-2*t))
- const yaw=aiming?f.yaw:f.speed>.16?Math.atan2(dx,-dz):f.facing
+ f.steps+=step/stepSpan(f.speed,f.aim,f.strafe)
+ const yaw=aiming?f.yaw:f.speed>.16?Math.atan2(f.x-x0,z0-f.z):f.facing
  f.facing+=Math.atan2(sin(yaw-f.facing),cos(yaw-f.facing))*accel
 }
 
@@ -105,7 +121,7 @@ export function clearance(s,x,y,z,dx,dy,dz,limit,ignoreParked=false){
  d=propDistance(x,y,z,dx,dy,dz,d)
  for(let t=.08;t<=d;t+=.16){
    const u=x+t*dx,v=z+t*dz
-   if(roadDistance(u,v)>14||outside(u,v,14)||y+t*dy<floor(u,v))return t
+   if(roadDistance(u,v)>14&&!roomSpace(u,v,.065,y+t*dy)||outside(u,v,14)||y+t*dy<floor(u,v))return t
  }
  return d
 }

@@ -298,8 +298,13 @@ export function tube(stage,lights){
  function platform(){
    floor(root,0,0,0,30,22)
    box(root,-1.6,5.22,0,33.4,.24,22,ceiling)
-   wall(root,15,2.55,0,22,5.1,-pi/2);trim(root,15,0,0,22,pi/2)
-   block(15,0,.18,22);block(-15.2,0,.25,22)
+   // Leave the two entrances to the exhibition hall between the tiled returns.
+   for(const side of sides){
+     wall(root,15,2.55,9.5*side,3,5.1,-pi/2);trim(root,15,0,9.5*side,3,pi/2)
+     block(15,9.5*side,.18,3)
+   }
+   wall(root,15,4.62,0,16,1.05,-pi/2)
+   block(-15.2,0,.25,22)
    for(const s of sides){
      const p=at(root,0,0,0,s>0?0:pi)
      for(const x of [-5,5]){
@@ -310,8 +315,7 @@ export function tube(stage,lights){
      for(const x of [-7,7])column(x,s*4.85,0)
      bench(4.1,s*6.53,s>0?pi:0)
      bench(-4.1,s*6.53,s>0?pi:0)
-     roundel(at(root,14.92,0,s*6,-pi/2),0,2,0,3.25)
-     poster(root,14.9,1.83,s*2,-pi/2,s>0?1:2,2.1)
+     roundel(at(root,14.92,0,s*9.56,-pi/2),0,2,0,2.11)
      // Glazed platform windscreens, with a solid lower kick panel.
      const q=at(root,s*8.9,0,0)
      block(s*8.9,0,3.38,.42,1.39)

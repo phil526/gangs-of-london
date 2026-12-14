@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {westEndAtlas,circusLights} from './westend-art.js'
+import {halls} from './night-spots.js'
 
 const {PI,sin,cos,abs}=Math,turn=PI/2
 const cream=0x9895a1,dark=0x171c2d,slate=0x31374b,gold=0xffce84,blue=0x72eaff
@@ -76,6 +77,7 @@ function architecture(X,Z,atlas,material,display,seed){
  const district=china?12:soho?6:market?16:arts?20:0
  const stores=soho||district===0?6:4
  const side=35.5,r=piccadilly?13:theatre?9:4.5+pick(3),q=side-r
+ const hall=halls.find(h=>h.x===X+side&&h.z===Z)
  const base=3+pick(3),lit=central?.78:.46
  const skins=[0x65718a,0x674d54,0x877a74,0x516581,0x414457,0x595366]
  const frontDoor=(j,offset)=>(district+(j+offset)%stores)
@@ -100,11 +102,13 @@ function architecture(X,Z,atlas,material,display,seed){
    const sign=neon[shop%neon.length]
    const facadeLight=(.72+rand()*.27)*(.9+.08*c)
    const b=9
+   const opening=hall&&a===turn&&(j===1||j===2)
    for(let dir of [-1,1]){
      const e=w*.5*dir
-     quad(pt(e,0,0),pt(e,0,-b),pt(e,h,-b),pt(e,h,0),col,'plain',dir>0?.46:.31)
+     const sill=opening?5.2:0
+     quad(pt(e,sill,0),pt(e,sill,-b),pt(e,h,-b),pt(e,h,0),col,'plain',dir>0?.46:.31)
    }
-   panel(0,0,0,w,5.42,0xffffff,'store'+shop,central?1.25:.96)
+   if(!opening)panel(0,0,0,w,5.42,0xffffff,'store'+shop,central?1.25:.96)
    block(0,5.22,.53,w,.34,.55,slate)
    panel(0,5.39,.545,w,.058,sign,'plain',1.4)
    for(let k=0;k<floors;k++)for(let i=0;i<bays;i++){
@@ -129,7 +133,7 @@ function architecture(X,Z,atlas,material,display,seed){
      block(w*.31,h+.5,-1.8,1.35,4.4,1.26,0x43323b,true)
      block(w*.31,h+4.6,-1.72,1.54,.36,1.46,slate,true)
    }
-   if(rand()<.63){
+   if(rand()<.63&&!opening){
      // A small glowing canopy with a dark underside and two edge tubes.
      const depth=.9+rand()*.89
      block(0,3.57,depth,w-.5,.33,depth,dark)
@@ -233,7 +237,8 @@ function architecture(X,Z,atlas,material,display,seed){
  }
  // Street blocks contain a core behind the perimeter roofs. This hides
  // gaps over lower terraces without a second copy of the detailed facade.
- front(0,0,0).block(0,.12,side-8.1,2*side-16.2,base*3.45+6.1,2*side-16.2,0x2a3043,true)
+ const baseY=hall?5.28:.12
+ front(0,0,0).block(0,baseY,side-8.1,2*side-16.2,base*3.45+6.22-baseY,2*side-16.2,0x2a3043,true)
  if(X===-50&&Z===350)clockTower(batch)
  else if(X===-50&&Z===-150)telecom(batch)
  else if(!(X===450&&Z===550)&&rand()<(central?.55:.66))tower(batch,pick,base)

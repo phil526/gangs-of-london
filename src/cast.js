@@ -3,14 +3,17 @@ import {hairstyle} from './hair.js'
 import {eyewear} from './eyewear.js'
 import {tailored,trainer} from './tailoring.js'
 import {actorShadow} from './light.js'
-import {accessory} from './wardrobe.js'
+import {accessory,waist,trouserTrim} from './wardrobe.js'
 import * as T from 'three'
-import {box,round,cyl,orb as primitive,sign,group,pi,batch,shadow} from './world.js'
+import {box,round,cyl,sign,group,pi,shadow} from './world.js'
+import {stitchMeshes as batch,weave} from './textiles.js'
 import {factions} from './factions.js'
 const ink=0x111721,black=0x060910,navy=0x212c3e,silver=0xb7c6ca,lemon=0xd9f228,gold=0xe5b459,cream=0xfff1d8
-const sphere=new T.SphereGeometry(.5,24,16)
+const detailSphere=new T.SphereGeometry(.5,9,6)
+const sphere=new T.SphereGeometry(.5,18,12)
+const distantSphere=new T.SphereGeometry(.5,8,6)
 function orb(p,x,y,z,w,h,d,c){
- return Math.max(w,h,d)<.114?primitive(p,x,y,z,w,h,d,c):box(p,x,y,z,w,h,d,c,sphere)
+ return box(p,x,y,z,w,h,d,c,Math.max(w,h,d)<.114?detailSphere:sphere)
 }
 const cut=(v,p)=>Math.sign(v)*Math.abs(v)**p
 // Each horizontal section has an elevation, width and depth radii, and a forward offset.
@@ -59,6 +62,7 @@ const looks=[
     {skin:0xc47b53,shadow:0x733825,hair:0x100f14,glint:0x403944,jacket:0x842356}
   ]
 ]
+const complexions=[[0,1,0,2,1],[1,0,1,2,0],[2,2,2,0,2],[3,3,3,3,3],[0,2,0,2,0],[1,1,3,1,3]]
 function crewAccessories(h,t,id){
  if(t===4&&(id===1||id===4)){
    // Ribbed watch cap with a turned-up band.
@@ -78,7 +82,7 @@ function crewAccessories(h,t,id){
 }
 function headgear(h,t,id,near){
  const style=looks[t-4]?.[id]
- const face=[[0,1,0,2,1],[1,0,1,2,0],[2,2,2,0,2],[3,3,3,3,3],[0,2,0,2,0],[1,1,3,1,3]][t][id]
+ const face=complexions[t][id]
  const hair=style?style.hair:t===3&&id===1?0x595854:t===3&&id===3?0x58372b:[0x403022,0x191716,0x796b59,0x14151a][face]
  if(portrait(h,t,id,face,hair,style))eyewear(h,t,id)
  if(t!==1)hairstyle(h,t,id,hair,style?.glint)
@@ -118,7 +122,8 @@ function headgear(h,t,id,near){
    const hood=form(h,ink,[[1.404,.168,.146,-.038],[1.495,.159,.156,-.035],[1.584,.156,.174,-.021],[1.668,.155,.182,-.016],[1.762,.14,.174,-.016],[1.806,.097,.113,-.019],[1.826,0,0]],24,.97)
    let indices=Array.from(hood.geometry.index.array)
    hood.geometry.setIndex(indices.filter((v,k)=>{let f=Math.floor(k/6),j=f%24;return !(Math.floor(f/24)<4&&(j<4||j>19))}))
-   hood.material=new T.MeshPhongMaterial({color:[ink,0x474d55,0x181a20,0x303d56,0x515763][id],side:T.DoubleSide,shininess:16})
+   hood.material=new T.MeshPhongMaterial({map:weave(),color:[ink,0x474d55,0x181a20,0x303d56,0x515763][id],side:T.DoubleSide,shininess:16})
+   hood.material.color.multiplyScalar(1.21)
    for(let s of [-1,1]){
     seam(h,[s*.124,1.49,.058],[s*.125,1.757,.078],.026,navy)
     orb(h,s*.096,1.649,.056,.063,.21,.11,black)
@@ -147,14 +152,8 @@ function headgear(h,t,id,near){
    orb(h,0,1.717,.116,.235,.016,.185,0x382d25).rotation.x=.102
    const cap=orb(h,0,1.754,.014,.288,.136,.349,tweed);cap.rotation.x=.198
    if(near){
-     cap.material=new T.MeshPhongMaterial({color:tweed,shininess:5,specular:0x17191b})
-     cap.material.onBeforeCompile=shader=>{
-       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-         float stripe=step(.5,fract(vViewPosition.x*47.))*2.-1.;
-         float weave=.83+.24*step(.49,fract(165.*(vViewPosition.x+stripe*vViewPosition.y)));
-         outgoingLight*=weave;
-         #include <opaque_fragment>`)
-     }
+     cap.material=new T.MeshPhongMaterial({map:weave(),color:tweed,shininess:5,specular:0x17191b})
+     cap.material.color.multiplyScalar(1.23)
    }
    band(h,1.717,.125,.142,.029,0x47392e)
    if(near){
@@ -206,10 +205,23 @@ function coat(p,t,id,near){
  const style=looks[t-4]?.[id]
  const jacket=style?.jacket??[lemon,0x202534,[maroon,0x552034,0x9c2945,0x682134,0x78293f][id],[0x06654c,0x004434,0x17705f,0x124039,0x167354][id]][t]
  const chest=t===1?.169:.145
- const rings=[[.897,.184,.115],[.916,.193,.124],[.96,.188,.131],[1.012,.18,.124],[1.044,.194,.137],[1.087,.187,.135],[1.15,.195,.14],[1.235,.214,chest],[1.326,.232,chest],[1.388,.229,.132],[1.422,.183,.116],[1.47,.084,.083]]
- form(p,jacket,rings,near?36:10,.93,(v,a,k)=>{v[1]+=.009*Math.sin(2*a+k*.76);v[2]+=.005*Math.cos(7*a+k)})
+ const rings=[[.897,.184,.115],[.916,.193,.124],[.96,.188,.131],[.973,.194,.135],[.99,.194,.134],
+  [1.012,.19,.132],[1.027,.184,.129],[1.044,.194,.137],[1.064,.194,.138],[1.087,.187,.135],
+  [1.12,.192,.138],[1.15,.195,.14],[1.182,.205,.143],[1.235,.214,chest],[1.28,.229,chest],
+  [1.326,.237,chest],[1.36,.239,chest-.005],[1.388,.229,.132],[1.422,.183,.116],[1.47,.084,.083]]
+ // Fuller over the shoulder blades, with varying gathers at the waist.
+ // Keep the jacket fronts under their lapels, straps and insignia.
+ form(p,jacket,rings,44,.886,(v,a,k,x,z)=>{
+   const y=v[1],gather=1-T.MathUtils.smoothstep(y,1.04,1.28)
+   const tension=.37+.63*x*x
+   const pleat=Math.sin(11*a+3*y+.6*Math.sin(19*y+id))+.58*Math.sin(15*a+8*y+id)
+   const roll=Math.sin(83*y+2.2*Math.sin(4*a+11*y)+id)*Math.cos(3*a-4*y)
+   const crease=tension*((.016+.019*gather)*pleat+.054*gather*roll)
+   v[0]*=1+crease;v[2]*=1+crease
+   v[1]+=.009*Math.sin(2*a+7*y)+.009*gather*roll-.008*z*z
+ })
  form(p,[ink,ink,0x61182a,0x094633,0x122f3d,0x311641][t],[[.866,.193,.134],[.877,.202,.143],[.912,.203,.144],[.948,.201,.143],[.962,.194,.139]],28,.91,(v,a)=>{v[1]+=.009*Math.sin(2*a+.5)})
- const tan=style?.skin??[id===1?0x845740:0xb47e62,black,0xb17a5f,0xb87f5e][t]
+ const tan=neckTone(t,id)
  form(p,tan,[[1.394,.129,.095,-.001],[1.43,.102,.087,-.005],[1.481,.078,.075,-.007],[1.53,.076,.082,.003],[1.585,.089,.089,.007]],28,.95)
  if(style)return crewCoat(p,t,id)
  if(!t||t===3){
@@ -331,7 +343,8 @@ function upperRig(t,id,near,base){
    let part=group(),r=lower?.078:.092
    if(!near){
      form(part,c,[[0,r*.93,r],[.16,r,r],[.29,r*.78,r*.78]],9,.93)
-     orb(part,0,0,0,r*1.82,r*1.75,r*1.85,c)
+     box(part,0,0,0,r*1.82,r*1.75,r*1.85,c,distantSphere)
+     if(lower||t===0||t===2)band(part,lower?.264:.127,lower?.066:r,lower?.066:r,lower?.023:.026,accent)
    }else if(!lower&&(t===0||t===2)){
      orb(part,s*.084,.145,0,.014,.065,.063,ink)
      orb(part,s*.09,.145,0,.006,.052,.049,t?gold:navy)
@@ -347,7 +360,7 @@ function upperRig(t,id,near,base){
    const upper=segment(false,s),lower=segment(true,s)
    rig.add(palm);chains.push({s,wrist,palm,upper,lower})
    if(near)skin.push(tailored(rig,upper,lower,s,false,c,t,t===3||t===4?cream:ink))
-   orb(palm,0,-.002,-.008,.098,.112,.111,t===4?cream:ink)
+   box(palm,0,-.002,-.008,.098,.112,.111,t===4?cream:ink,near?sphere:distantSphere)
    if(near&&t===4)for(let j=0;j<5;j++)cyl(palm,0,-.035+j*.017,-.006,.105,.016,.112,j%2?0xd9cdb7:cream).rotation.x=.15
    if(near&&t===5)for(let j=0;j<3;j++)orb(palm,s*.048,.02-j*.02,-.012,.01,.016,.017,gold)
    if(near){
@@ -361,7 +374,22 @@ function upperRig(t,id,near,base){
      orb(palm,s*.031,.04,.041,.044,.028,.034,0x2e3749)
      orb(palm,s*.046,.003,-.018,.011,.069,.063,0x2b3143)
    }
-   palm.scale.setScalar(1.07);batch(palm)
+   if(near){
+     const patch=[0x2b3c53,0x333e52,0x582337,0x114639,0xd6ac76,0x59245e][t]
+     round(palm,s*.047,0,-.012,.013,.07,.066,patch,.006)
+     for(let j=0;j<4;j++){
+       const y=.022*j-.033
+       orb(palm,s*.047,y,.026,.021,.019,.037,t===4?cream:0x303844).rotation.y=-s*.33
+       box(palm,s*.054,y,-.02,.002,.003,.028,t===4?ink:0x788292)
+     }
+     box(palm,s*.055,.001,-.035,.003,.044,.009,t===5||t===3?gold:silver)
+     if(s<0){
+       orb(palm,s*.048,-.004,-.019,.021,.048,.048,t===5?gold:0x5e7184)
+       orb(palm,s*.058,-.004,-.019,.009,.038,.038,black)
+       for(let j=0;j<2;j++)box(palm,s*.063,.001,-.019,.003,.018,.003,cream).rotation.x=.55-j*1.76
+     }
+   }
+   palm.scale.setScalar(1.035);batch(palm);if(near)clothLighting(palm)
  }
  round(grip,.039,.026,0,.087,.103,.579,paint,.018)
  round(grip,.039,.097,-.057,.071,.053,.117,ink,.011)
@@ -409,7 +437,7 @@ function upperRig(t,id,near,base){
  }
  const loose=new T.Vector3()
  function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry){
-   const pass=Math.sin(phase),sway=motion*(1-attack),breath=.009*Math.sin(phase*2+id)
+   const pass=-Math.sin(phase-.18),sway=motion*(1-attack),breath=.009*Math.sin(phase*2+id)
    grip.position.set(.028+.068*pass*sway,1.317-.115*sway+.075*attack+breath+.018*kick-.19*fall,.357-.088*sway-.055*kick)
    grip.rotation.order='YXZ'
    grip.rotation.set(.16+.28*sway-attack*(.16+look)-base.parent.rotation.x*.64-kick*.12-.51*fall,
@@ -450,13 +478,18 @@ function upperRig(t,id,near,base){
        loose.set(side?(lower?s*.157:s*.29):s*.47,
          (pose.z===1?1.586:lower?.98:1.18)+.085*Math.sin(fall*pi),
          side?(lower?.28:.446):pose.z===1?.062:-.091)
+       const braceOut=pose.catch||0,tuck=pose.curl||0,rest=pose.settle||0
+       loose.x+=s*(braceOut*(lower?.025:.104)-tuck*.094+rest*.028)
+       loose.y+=tuck*.126+braceOut*(s>0?.107:.04)-rest*(s<0?.089:.057)
+       loose.z+=braceOut*(pose.z===1?-.11:.127)+tuck*.077-rest*.026
        B.lerp(loose,fall)
      }else if(s<0&&run){
-       B.lerp(loose.set(-.267,1.12+.205*pass,.11+.337*pass),run)
+       B.lerp(loose.set(-.254+.054*pass,1.107+.196*pass+.061*pass*pass,.119+.348*pass),run)
      }
      if(brace&&s<0)B.lerp(loose.set(-.033,1.296,.221+.009*pass*motion),brace)
      palm.position.copy(B);palm.quaternion.copy(grip.quaternion)
      palm.rotation.x+=s*.44*release
+     if(fall&&pose)palm.rotation.z+=s*fall*(.57*(pose.catch||0)-.41*(pose.settle||0))
      if(brace&&s<0){
        palm.rotation.x+=(.66-palm.rotation.x)*brace
        palm.rotation.y+=(-.14-palm.rotation.y)*brace
@@ -475,11 +508,12 @@ function clothLighting(group,satin=false){
   o.material=new T.MeshPhongMaterial({vertexColors:true,shininess:satin?48:18,specular:satin?0x674573:0x1b1920})
   o.material.customProgramCacheKey=()=>satin?'monogram':'weave'
   o.material.onBeforeCompile=shader=>{
+    shader.uniforms.woven={value:weave()}
     shader.vertexShader='varying vec3 pattern;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npattern=position;')
-    shader.fragmentShader='varying vec3 pattern;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-     float angle=1.-abs(dot(normalize(vViewPosition),normal));
-     float thread=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-     float weave=sin(123.*(pattern.y+pattern.z))*sin(103.*(pattern.y-pattern.x));
+    shader.fragmentShader='uniform sampler2D woven; varying vec3 pattern;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float angle=max(0.,1.-abs(dot(normalize(vViewPosition),normal)));
+     vec2 warp=vec2(pattern.x+.63*pattern.z,pattern.y-.48*pattern.z);
+     float thread=texture2D(woven,warp*4.45).r;
      float crease=pow(abs(sin(pattern.y*34.+2.9*sin(pattern.z*14.)+1.85*sin(pattern.x*24.))),11.);
 
      ${satin?`
@@ -491,54 +525,73 @@ function clothLighting(group,satin=false){
      if(vColor.b>vColor.g*2.&&vColor.r>.04)outgoingLight=mix(outgoingLight,vec3(.81,.45,.134),.47*goldMask);
      `:''}
      float hem=.25*exp(-abs(pattern.y-.956)*22.)+.33*exp(-abs(pattern.y-1.459)*27.);
-     outgoingLight=outgoingLight*(.92+.054*thread+.029*weave-hem-.082*crease)+vec3(.031,.041,.059)*pow(angle,3.2);
+     float neck=step(1.446,pattern.y)*(1.-smoothstep(.088,.096,length(pattern.xz)));
+     float cloth=.355+.788*thread-hem-.094*crease;
+     outgoingLight=outgoingLight*mix(cloth,.81-.14*smoothstep(1.472,1.532,pattern.y),neck)+vec3(.041,.047,.059)*pow(angle,3.2);
      #include <opaque_fragment>`)
   }
  }
 }
-function upper(t,id,near){
+function neckTone(t,id){
+ if(t===1)return black
+ return looks[t-4]?.[id].skin??[0xeeb293,0xa76a4e,0xdda782,0xe6ac86][complexions[t][id]]
+}
+function upper(t,id,near,profile){
  const p=group(),head=group()
  if(!near){
    const style=looks[t-4]?.[id]
+   const orb=(p,x,y,z,w,h,d,c)=>box(p,x,y,z,w,h,d,c,distantSphere)
    const c=style?.jacket??[lemon,0x161d28,maroon,0x075740][t]
-   form(p,c,[[.87,.176,.119],[1.12,.19,.133],[1.36,.236,.147],[1.47,.089,.09]],8)
-   band(p,1.01,.195,.141,.058,t===0?silver:ink)
+   form(p,c,[[.879,.208,.151],[1.12,.19,.133],[1.36,.236,.147],[1.47,.089,.09]],10)
+   form(p,neckTone(t,id),[[1.42,.094,.092],[1.553,.082,.09]],10)
+   band(p,1.01,.212,.155,.058,t===0?silver:ink)
    if(!t)box(p,0,1.237,0,.292,.089,.303,navy)
    if(t===2)for(let j=0;j<3;j++)band(p,1.419+j*.044,.159,.139,.045,j===1?cream:maroon)
    if(t===3)box(p,0,1.336,.14,.105,.204,.013,cream)
-   orb(head,0,1.626,0,.237,.323,.258,style?style.skin:t===1?black:0xbf875f)
-   orb(head,0,1.753,0,.258,.143,.296,style?style.hair:t===2?0x604a37:!t&&id===2?0x403022:ink)
+   const shades=!t&&(id===0||id===3)||t===2&&id===1||t===3&&id===0||t===5&&id!==1
+   const hair=style?.hair??(t===2?0x604a37:!t&&id===2?0x403022:ink)
+   if(t!==1)profile(head)
+   form(head,hair,[[1.651,.112,.127,-.006],[1.744,.126,.135,-.004],[1.808,.083,.1],[1.83,0,0]],12,.92,
+     (v,a,k)=>{if(!k)v[1]+=.074*Math.cos(a)})
    if(!t&&id!==2)band(head,1.739,.137,.145,.026,cream)
    if(!t&&id!==2||t===2)orb(head,0,1.713,.125,.241,.024,.189,ink)
    if(t===1){
-     orb(head,0,1.629,-.039,.304,.389,.287,ink)
-     box(head,0,1.66,.129,.123,.026,.016,0x865139)
+     form(head,ink,[[1.427,.153,.149,-.028],[1.685,.157,.177,-.011],[1.802,.112,.139],[1.829,0,0]],12)
+     box(head,0,1.66,.158,.128,.026,.012,0x865139)
    }
    if(t===4)band(p,1.429,.171,.142,.088,cream)
    if(t===5){
-     band(p,.934,.202,.15,.026,gold)
+     band(p,.934,.214,.157,.026,gold)
      orb(p,0,1.24,-.138,.157,.181,.027,gold)
    }
-   if(t===3||t===5&&id!==1)box(head,0,1.663,.11,.173,.044,.026,black)
+   if(shades)for(const s of [-1,1])box(head,s*.047,1.65,.122,.081,.043,.017,black).rotation.y=s*.21
    if(t===2)box(p,.054,1.308,-.15,.078,.296,.037,maroon)
    if(t===3)orb(p,0,1.298,-.145,.148,.152,.015,gold)
- }else coat(p,t,id,near)
+ }else{
+   coat(p,t,id,near)
+   waist(p,t,id)
+ }
  batch(p)
  if(near){headgear(head,t,id,near);clothLighting(p,t===5)}
  batch(head)
  if(near)for(const m of head.children)if(m.material?.vertexColors){
    m.material=new T.MeshPhongMaterial({vertexColors:true,shininess:27,specular:0x252020})
  }
- const neck=group();neck.position.y=1.493;head.position.y=-1.493;neck.add(head);p.add(neck);neck.scale.set(1.134,1.055,1.104);neck.position.y=1.49;neck.position.z=.025
+ const neck=group();head.position.y=-1.493;neck.add(head);p.add(neck)
+ neck.scale.set(1.047,1,1.046);neck.position.set(0,1.502,.023)
  const {animate:pose,grip,skin}=upperRig(t,id,near,p)
  const fabric=near?accessory(p,t,id):null
- return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression}
+ return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression,profile:head.userData.profile}
 }
 export function character(t,n){
- const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[]
+ const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[],details=[],soles=[]
  const shade=shadow(a,0,0,1.31,1.09)
  const contact=[shadow(a,0,0,.88,.74),shadow(a,0,0,.72,.61)]
- const id=n,hi=upper(t,id,true),lo=upper(t,id,false)
+ const id=n,hi=upper(t,id,true),lo=upper(t,id,false,hi.profile)
+ // Reuse the distant head mesh at medium range. The jacket silhouette
+ // and continuous elbows remain sharp after individual eyelashes disappear.
+ const profile=lo.neck.clone()
+ hi.p.add(profile)
  const loose=hi.grip.clone(),smudge=shadow(a,0,0,.49,.88)
  a.add(loose)
  loose.visible=smudge.visible=false
@@ -548,7 +601,7 @@ export function character(t,n){
    leg.position.set(s*.101,.909,0);knee.position.y=-.428;shoe.position.y=-.401
    const cloth=tailored(a,leg,knee,s,true,trousers,t,t===1?0x2c3345:trousers)
    hi.skin.push(cloth);fine.push(cloth.mesh)
-   if(!t)round(leg,s*.091,-.22,0,.044,.137,.143,ink,.009)
+   trouserTrim(leg,knee,s,t,id)
    if(t===1&&s===-1){
      seam(leg,[s*.091,-.27,.044],[s*.103,-.052,.059],.009,0x495463)
      const logo=new T.Shape();logo.moveTo(-.05,.011);logo.quadraticCurveTo(-.062,-.068,.054,.026);logo.quadraticCurveTo(-.042,-.024,-.05,.011)
@@ -556,24 +609,28 @@ export function character(t,n){
    }
    trainer(shoe,s,t);shoe.scale.set(1.071,1.03,1.061)
    batch(leg);batch(knee);batch(shoe);clothLighting(knee);clothLighting(leg);clothLighting(shoe)
-   fine.push(...leg.children,...knee.children,...shoe.children)
-   coarse.push(form(leg,trousers,[[-.456,.078,.081],[-.1,.105,.111],[.035,.096,.097]],7),
-    form(knee,trousers,[[-.39,.059,.067],[-.11,.081,.09], [.04,.08,.08]],7),
-    box(shoe,0,-.026,.054,.142,.11,.27,t===1||t===2||t===5?cream:black))
+   details.push(...leg.children,...knee.children,...shoe.children)
+   coarse.push(form(leg,trousers,[[-.456,.082,.089],[-.1,.112,.119],[.035,.096,.097]],8),
+    form(knee,trousers,[[-.39,.061,.071],[-.11,.081,.09], [.04,.08,.08]],8))
+   soles.push(form(shoe,t===1||t===2||t===5?cream:t===4?0x674329:ink,
+     [[-.083,0,0],[-.081,.067,.137,.05],[-.018,.069,.147,.05],[.026,.064,.102,.025],[.06,.043,.066],[.06,0,0]],8,.67))
    a.add(leg);leg.add(knee);knee.add(shoe)
    legs.push(leg);knees.push(knee);feet.push(shoe)
  }
  for(const model of [hi,lo]){model.p.position.y=-.91;p.add(model.p)}
  p.position.y=.91;a.add(p)
- const belt=orb(a,0,.896,0,.382,.196,.257,trousers)
+ const belt=box(a,0,.896,0,.382,.196,.257,trousers,distantSphere)
  a.scale.set([.97,1.022,.934,1.066,.948][id],[1,.977,1.026,1.015,.965][id],[.971,1,.97,1.038,.958][id])
  function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null,carry=0){
-   const near=distance<22
-   for(const part of fine)part.visible=distance<19
-   for(const part of coarse)part.visible=distance>=19
+   const near=distance<22,portrait=distance<11
+   for(const part of fine)part.visible=distance<16
+   for(const part of coarse)part.visible=distance>=16
+   for(const part of details)part.visible=distance<12
+   for(const part of soles)part.visible=distance>=12
+   hi.neck.visible=portrait;profile.visible=!portrait
    hi.p.visible=near;lo.p.visible=!near
    const active=near?hi:lo
-   active.expression?.(time,turn,look,fall,pose?.smile||0)
+   if(portrait)active.expression(time,turn,look,fall,pose?.smile||0)
    active.fabric?.(motion,phase,turn,duck,run,time,fall)
    active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry)
    if(!pose||pose.hands)loose.visible=smudge.visible=false
@@ -597,6 +654,7 @@ export function character(t,n){
      active.neck.rotation.x+=pose.nod
      active.neck.rotation.z+=pose.tilt
    }
+   if(near&&!portrait)profile.quaternion.copy(hi.neck.quaternion)
    belt.position.copy(p.position);belt.position.y-=.009;belt.rotation.copy(p.rotation);belt.rotation.y*=.55
  }
  lod(4)

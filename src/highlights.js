@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {posePlayer,baseRespawn} from './replay.js'
-import {animateFall,fallStart,resetPose} from './motion.js'
+import {animateFall,playerFall,resetPose,sampleJoints,poseJoints} from './motion.js'
 import {factions} from './factions.js'
 
 // Keep the last few seconds and at most one highlight per player. Clips
@@ -11,20 +11,20 @@ export const replaySeconds=5.4,decisiveMoment=4
 const lead=decisiveMoment/2
 function sample(a){
  if(a.dead)return null
- const {a:root,p,legs,knees,feet}=a.char
+ const root=a.char.a
  return {x:a.x,y:a.y,z:a.z,heading:root.rotation.y,upper:a.upper,
    phase:a.phase,motion:a.motion,duck:a.duck,run:a.running,focus:a.focus,look:a.look,kick:a.pulse,
-   joints:[p.position.x,p.position.y,p.position.z,p.rotation.x,p.rotation.y,p.rotation.z,
-     ...legs.flatMap((l,i)=>[l.rotation.x,l.rotation.z,knees[i].rotation.x,feet[i].rotation.x,feet[i].rotation.z])]}
+   strideX:a.strideX,strideZ:a.strideZ,slope:a.slope||0,
+   joints:sampleJoints(a.char)}
 }
-export function highlights(actors){
+export function highlights(actors,hall){
  const extractions=new Map()
  const recent=[],plays=new Map(),stops=new Map(),defence=new Map()
  let next=0
  function record(t,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim){
    const people=actors.map(sample)
    if(people[0])Object.assign(people[0],{heading:yaw+Math.PI,y:actors[0].y+altitude,phase:pace,motion:walk,run,duck:low,look:pitch,kick})
-   const snap={t,people,pitch,walk,run,pace,low,carrier:actors.indexOf(stash?.carrier),age:stash?.age,origin:stash?.origin}
+   const snap={t,people,pitch,walk,run,pace,low,powerAt:hall?.powerAt,carrier:actors.indexOf(stash?.carrier),age:stash?.age,origin:stash?.origin}
    // Multiple eliminations can happen within a single simulation step.
    if(recent.at(-1)?.t===t)recent.pop()
    recent.push(snap);next=t+1/30
@@ -71,16 +71,7 @@ export function highlights(actors){
 export function nameOf(a){return factions[a.faction].names[a.n].toUpperCase()}
 
 function poseBot(char,left,right,f,body,t){
- const {p,legs,knees,feet}=char
- const j=i=>mix(left.joints[i],right.joints[i],f)
- p.position.set(j(0),j(1),j(2));p.rotation.set(j(3),j(4),j(5))
- for(let k=0;k<2;k++){
-   const i=6+k*5
-   legs[k].position.set(k?.101:-.101,p.position.y,p.position.z)
-   legs[k].rotation.set(j(i),0,j(i+1))
-   knees[k].rotation.x=j(i+2)
-   feet[k].rotation.set(j(i+3),0,j(i+4))
- }
+ poseJoints(char,left.joints,right.joints,f)
  char.lod(4,0,body.motion,body.phase,body.focus,body.look,body.kick,0,body.duck,body.run,t,null,body.carry)
 }
 
@@ -121,6 +112,9 @@ function track(subject,other,aspect,t,wall,reverse){
 // model transforms are animated here. No AI, scoring or combat is run.
 export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,blood){
  const {frames,mvp,victim,fall,start,end}=clip
+ // The winning play can come from a previous round, with its own switch
+ // time. Use that shutter for the camera boom as well as the drawing.
+ const {hall}=stage.userData,{powerAt}=frames.at(-1)
  let reaction
  for(const a of actors){resetPose(a);a.marker.visible=false}
  const visible=scene.children.filter(o=>o.visible&&o!==stage)
@@ -149,7 +143,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        if(!root.visible)return null
        const delta=r.heading-l.heading
        const body={heading:l.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f}
-       for(const key of ['x','y','z','motion','phase','duck','run','focus','look','kick'])body[key]=mix(l[key],r[key],f)
+       for(const key of ['x','y','z','motion','phase','duck','run','focus','look','kick','strideX','strideZ','slope'])body[key]=mix(l[key],r[key],f)
        body.kick*=Math.exp(-after*12)
        body.carry=i===left.carrier?ease(left.age+t-left.t,0,.42):0
        root.position.set(body.x,body.y,body.z);root.rotation.set(0,body.heading,0)
@@ -157,8 +151,11 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        else posePlayer(a,body,left,right,f,0,t+after,outside,stage.userData.shadowTime)
        if(i===victim&&elapsed>=decisiveMoment){
          // Play out the knockdown even when this point ended the match.
-         reaction??=fall?{...fall}:fallStart({...a,motion:body.motion,duck:body.duck,running:body.run},{name:'back',x:0,z:-1})
-         animateFall({char,phase:body.phase,fallPose:reaction,dead:baseRespawn-after},4,t+after)
+         reaction??=fall?{...fall}:playerFall(a,{...body,focus:1},left.people[mvp]||body)
+         // Ease out of slow motion so even a folded landing can settle
+         // before the replay cuts to the podium.
+         const age=after*(1+.69*ease(after,0,.62))
+         animateFall({char,phase:body.phase,fallPose:reaction,dead:baseRespawn-age},4,t+after)
        }
        if(i||after&&i===victim)char.project(char,outside,i===victim&&after,l.upper,stage.userData.shadowTime)
        return body
@@ -172,7 +169,10 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        blood.update(end+after)
      }
      const reverse=elapsed>=3&&!!target
-     track(reverse?target:star,reverse?star:target,aspect,elapsed,wall,reverse)
+     const live=hall?.gate.gone
+     if(hall)hall.gate.gone=hall.open(t+after,powerAt)
+     try{track(reverse?target:star,reverse?star:target,aspect,elapsed,wall,reverse)}
+     finally{if(hall)hall.gate.gone=live}
      if(stashView){
        const b=bodies[left.carrier],bag=stashView.bag
        bag.visible=!!b
@@ -183,7 +183,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        const p=a.char.a.position
        if(Math.hypot(p.x-camera.position.x,p.z-camera.position.z)<.32)a.char.a.visible=false
      }
-     stage.userData.animate?.(t+after)
+     stage.userData.animate?.(t+after,powerAt)
      for(const o of stage.userData.fine){
        const b=o.geometry.boundingSphere
        o.visible=b.center.distanceTo(camera.position)<b.radius+23

@@ -3,6 +3,7 @@ import {roads,first,last,street,streetX,endsAtQuay} from './street-props.js'
 import {makePeople,updatePeople,scatter} from './foot-traffic.js'
 import {startBoarding,animateBoarding} from './boarding.js'
 import {focusHit,magazine,walk} from './on-foot.js'
+import {halls,inside,countVisits} from './night-spots.js'
 
 export {roads}
 const abs=Math.abs,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,pi=Math.PI
@@ -254,6 +255,7 @@ function follow(car,p,dt,cars,foot){
 export function cityRun(event=()=>{}){
  const p=newDriver(),cars=traffic()
  const s={p,cars,foot:null,transfer:null,people:makePeople(roads),ammo:magazine,get focus(){return this.foot||p},
+   visits:Array(halls.length*3).fill(0),changed:Array(halls.length*3).fill(-Infinity),exitHall:null,
    jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,incident:0,
    stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
  const vehicle=()=>startBoarding(s)
@@ -293,6 +295,7 @@ export function cityRun(event=()=>{}){
  }
  function pullOver(){
    const onFoot=!!s.foot
+   s.exitHall=null
    s.transfer=null;s.foot=null;s.ammo=magazine
    release();s.busts++;s.streak=0;s.hold=0;s.immunity=8
    Object.assign(p,newDriver())
@@ -300,11 +303,17 @@ export function cityRun(event=()=>{}){
  }
  function reset(){
    if(s.alert){pullOver();return}
+   s.exitHall=null
    s.transfer=null;s.foot=null;s.ammo=magazine
    Object.assign(p,newDriver());s.hold=0
  }
  function select(index){
-   if(index===-1||s.jobs[index]&&!s.jobs[index].done){s.selected=index;s.hold=0}
+   const hall=halls[-index-2]
+   if(index===-1||hall||s.jobs[index]&&!s.jobs[index].done){
+     const room=inside(s.foot)
+     s.exitHall=room&&hall!==room?room:null
+     s.selected=index;s.hold=0
+   }
  }
  function handoff(dt){
    if(s.selected<0)return
@@ -333,7 +342,13 @@ export function cityRun(event=()=>{}){
    s.incident=Math.max(0,s.incident-dt)
    if(s.transfer)animateBoarding(s,dt,event)
    else if(s.foot){
+     const room=inside(s.foot)
      walk(s,input,dt)
+     if(room&&!inside(s.foot)){
+       s.exitHall=null
+       // A detour into a venue must not cancel an existing delivery.
+       if(halls[-s.selected-2]===room&&countVisits(s,room)===room.stations.length)select(-1)
+     }
      if(input.fire)fire()
      if(!s.ammo&&!s.foot.delay)reload()
    }else if(drive(p,input,spec,dt)>4)impact()

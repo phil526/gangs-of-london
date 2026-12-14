@@ -4,6 +4,22 @@ import {box,orb} from './world.js'
 const glass=new T.MeshPhongMaterial({
  vertexColors:true,side:T.DoubleSide,specular:0x252935,shininess:74
 })
+// Reflect a soft skylight and a broken terrace roofline across the two
+// lenses together. Camera-space reflections move as the head turns.
+glass.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 view=normalize(vViewPosition);
+   vec3 ray=reflect(-view,normal);
+   float block=floor(ray.x*11.);
+   float roof=.08*fract(sin(block*13.5)*5821.);
+   float blur=.014+fwidth(ray.y);
+   float sky=smoothstep(roof-blur,roof+blur,ray.y);
+   float strip=1.-smoothstep(.016,.045+blur,abs(ray.x+.24*ray.y-.39));
+   float glint=1.-smoothstep(.003,.012+blur,abs(ray.x+.24*ray.y-.47));
+   float rim=pow(1.-clamp(dot(normal,view),0.,1.),3.);
+   outgoingLight+=vec3(.68,.83,1.)*(sky*.098+strip*.16+glint*.121+rim*.28);
+   #include <opaque_fragment>`)
+}
 
 // The metalwork joins the static head batch. The two curved, tinted lenses
 // share one draw so highlights move with the wearer's head under streetlights.

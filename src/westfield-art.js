@@ -76,17 +76,20 @@ function advert(p,x,y,z,index){
 // The whole frontage sits behind the playable edge of the parking decks.
 function centre(root){
  const p=at(root,25.6,0,0,-pi/2)
- box(p,0,5.78,-3.2,108,11.56,5,ink)
+ // The lower centre bays connect to the walk-in leisure hall on P1.
+ box(p,0,7.83,-3.2,108,7.46,5,ink)
+ for(const side of [-1,1])box(p,31*side,2.05,-3.2,46,4.1,5,ink)
  for(let j=-13;j<=13;j++){
    const x=4*j,h=12.9+1.22*Math.cos(j*1.13)
-   box(p,x,6,-.37,3.95,12,.22,j%3?glass:0x507487)
-   for(let k=0;k<3;k++){
+   const floor=Math.abs(x)<10?4.1:0
+   box(p,x,6+floor/2,-.37,3.95,12-floor,.22,j%3?glass:0x507487)
+   for(let k=floor?1:0;k<3;k++){
      box(p,x,1.81+4*k,-.202,3.76,2.8,.103,(j+2*k)%4?0x314e5e:warm)
      box(p,x+.56,1.81+4*k,-.123,.052,2.79,.066,silver)
      box(p,x,3.63+4*k,-.048,4,.36,.363,steel)
      box(p,x,3.44+4*k,.121,3.32,.059,.072,k===2?warm:strip)
    }
-   box(p,x-2,6,.04,.107,12,.268,silver)
+   box(p,x-2,6+floor/2,.04,.107,12-floor,.268,silver)
    if(j%2===0)box(p,x,7.98,.224,.28,7.8,.289,white).rotation.z=j%4?.521:-.521
    box(p,x,(h+11.62)/2,-.252,4,h-11.62,.36,steel)
    const b=12.9+1.22*Math.cos((j+1)*1.13)

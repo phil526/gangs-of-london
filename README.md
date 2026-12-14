@@ -1,6 +1,49 @@
-# Gangs of London 1.41.0
+# Gangs of London 1.42.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Inside London in 1.42
+
+| Chinatown on foot | Orbit Arcade in Piccadilly |
+| --- | --- |
+| ![Red lanterns over the wet street on the way to Lantern Hall](docs/lantern-street.jpg) | ![Neon cabinets, prize wheel and dance floor](docs/orbit-arcade.jpg) |
+
+### Three West End venues
+
+In **Open World**, open the route map with **M**, **View** on Xbox or a tap on the minimap. Pick a venue below Free Drive. Park nearby, get out with **F**, **LB** or **Get out** and walk through the lit doorway. Each building has a 28 × 28 metre floor and three activities. Step onto a glowing ring and press **E**, **Y** on Xbox or tap the action on screen.
+
+* **Orbit Arcade, Piccadilly** — Spin the wheel, start a light show or play Star Run. Catch the moving star in the gold zone as many times as you can in 20 seconds.
+* **Prism Gallery, Soho** — Pick a print, turn the sculpture and curate the three panels on the back wall.
+* **Lantern Hall, Chinatown** — Light the lanterns, brew tea and strike the gong.
+
+The route map tracks discoveries. Visits and your Star Run high score last for the current Open World session. You can explore during a delivery and return to your route.
+
+### A new building on every match map
+
+| Lotus House | The Palm House |
+| --- | --- |
+| ![Hanging lanterns and tea service in Lotus House](docs/lotus-house.jpg) | ![Glass roof and planting inside the Palm House](docs/palm-house.jpg) |
+
+Near the middle of each map, look east for the **mint arrows** on the radar. Either side door leads inside. Follow the **gold diamond** to the power console and press **F**, **X** on Xbox or tap **Power On**. The display starts and a central shutter rises, opening a third route for both teams for the rest of the round.
+
+| Stop | Visit | Power up | Look out for |
+| --- | --- | --- | --- |
+| Crown Arcade | Crown Clocks | Clock hands and gears | Art Deco crown under the glass roof |
+| Brixton High Street | Brixton Sound | Spinning record | Electric Avenue lights and market signs |
+| Camden Vale Tube | Lost London on the platform | Vintage carriage doors | Departure boards timed to passing trains |
+| Chinatown | Lotus House in the east lane | Lantern display | Festival dragon above the street |
+| Grahame Rise | Rise Boxing Club on the concourse | Swinging bags | NW9 murals and bunting |
+| Trafalgar Square | Strand Gallery | Moving sculpture | Outdoor prints and flocks of pigeons |
+| Hyde Park | The Palm House | Fountain | Bandstand instruments and butterflies |
+| Westfield Car Park | Lane Eight on P1 | Bowling lane | Deck counts and a passing train |
+
+### Character movement
+
+[Watch one member of every crew run, stumble and fall in the character studio](docs/cast-movement.mp4)
+
+The 30 crew members have new facial detail, clothing textures and accessories. Running now follows the direction and speed of travel, with planted feet, a shift of weight through the hips and an opposing shoulder swing. Five fall sequences carry the character’s momentum through the stagger, landing and final pose. Kill Cam and MVP replays use the same motion.
+
+On the street, pedestrians vary their stride, turn to flee and have eight fall variations. Staff greet visitors and delivery contacts wave you over and reach for the parcel.
 
 ## Next Match and the Hyde Park playground in 1.41
 
@@ -454,6 +497,10 @@ Look for a swinging scarf and football crest on the Old Boys, a checker band and
 Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and serve with `npm start` (requires Python 3). Visit http://localhost:3000. The production HTML file works without the development server.
 
 - src/index.html contains the UI and responsive styles.
+- src/indoor.js connects the eight match interiors to the radar, walking grid and replays. src/hall-art.js and src/hall-exhibits.js build the rooms, shutters and displays.
+- src/district-life.js, src/festival-dragon.js and src/borough-life.js add animated landmarks to the eight maps.
+- src/night-spots.js defines the West End interiors, activities and parking destinations. src/night-art.js builds the street lighting, buildings and exhibits.
+- src/textiles.js supplies shared clothing materials. src/motion.js handles match movement, impacts and falls. src/street-player.js and src/street-crowd.js animate the driver and pedestrians.
 - src/main.js handles menus and input.
 - src/series.js tracks the match rules, round scores and wins, and builds the between-round summary.
 - src/network.js draws the eight-stop diagram and handles selection. The build embeds all 24 district previews from stops/.
@@ -522,6 +569,10 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
 The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 150 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+
+Run `node interiors-smoke.cjs` to walk through the entrances, operate the shutters with keyboard, touch and controller and check navigation on each map. Run `node night-spots-smoke.cjs` to check the three West End routes, doorways, windows, indoor cameras, activities and Star Run. Set `SNAPSHOTS` to an existing directory for rendered views.
+
+Run `node motion-smoke.cjs` and `node street-motion-smoke.cjs` for browser-free checks of foot contact, movement, falling, settling and resets at different frame rates.
 
 Run `node next-match-smoke.cjs` to check the random map and crew choices, results controls, rewards, rematches and series progression. Run `node playground-smoke.cjs` for the climb, bridge, slide, drops and respawn. Run `node hedge-smoke.cjs` for individual hedge sections, open routes, debris and regrowth.
 

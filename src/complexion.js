@@ -23,6 +23,7 @@ export function complexion(c,f){
  }
  const cap=t===0&&!soft||t===2||t===4&&(id===1||id===4)
  wash(0,89,210,cap?97:59,'#402339',cap?.36:.19)
+ if(cap)wash(0,47,158,44,'#30192c',.21,-.021)
  wash(0,-156,174,36,shade,.6)
  wash(0,-119,42,20,'#ffdeba',.15)
  wash(0,38,61,46,'#ffdeba',.13)
@@ -30,9 +31,14 @@ export function complexion(c,f){
    c.save();c.scale(s,1)
    wash(101,3,22,133,'#5a2130',.27)
    wash(78,-66,39,40,shade,.18)
+   wash(92,-59,18,83,'#531f24',.18,-.21)
+   wash(67,-48,43,7,'#ffbc89',.112,.27)
+   wash(74,-49,27,9,shade,.163,.28)
+   wash(76,-99,26,12,'#ffdeb2',.109,.71)
    wash(65,-35,44,23,'#c84641',soft?.25:.19,.3)
    wash(62,-25,32,10,'#ffddba',.18,.27)
    wash(span,eye+6,44,28,'#53162a',.30)
+   if(f.shades)wash(span,eye-9,49,31,'#302035',.42)
    wash(span,eye-6,34,13,shade,.36)
    wash(span,eye+12,32,8,'#381827',.40,.09)
    wash(span,eye+16,24,5,'#ffbe99',.26,.09)
@@ -67,6 +73,9 @@ export function complexion(c,f){
      wash(11,-50-low,7.6,4.1,'#531c21',.82,.25)
      line('#39131a',.8,2.7,6,-51-low,12,-46-low,16,-49-low)
      wash(7,-62,4,10,'#ffcfaa',.27)
+     wash(18,-61,12,7,'#ef8d7a',.14)
+     wash(31,-66,4.1,19,'#ffcca9',.21,.44)
+     if(!soft)line(shade,.29,1.1,wide+8,-49,37,-57,43,-81)
      wash(36,lip+1,7,6,shade,.62)
      if(soft||id===2||t===2)for(let k=0;k<18;k++){
        const x=rand()*54+22,y=-26-rand()*17+Math.cos(k)*3

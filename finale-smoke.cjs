@@ -30,7 +30,8 @@ window.round=(mode)=>{
  else if(!estate){
    if(loss){
      const prev=[player.x,player.y,player.z,pitch,yaw]
-     player.x=12;player.y=player.z=pitch=0;yaw=-pi/2
+     // Hit the platform tiles alongside the exhibition, clear of the shutter.
+     player.x=12;player.z=8.9;player.y=pitch=0;yaw=-pi/2
      shoot()
      ;[player.x,player.y,player.z,pitch,yaw]=prev
      if(!window.dust())throw Error('Missing station dust in fixture')

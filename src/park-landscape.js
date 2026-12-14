@@ -336,10 +336,10 @@ export function landscape(stage,root){
    }
    for(let j=-10;j<=10;j++){
      const h=9+8*noise(j+s)
-     box(root,s===1?28+noise(j)*4:-58-noise(j)*2,h*.49,j*6.1,h*1.24,h,1,distant,quad).rotation.y=pi/2+.31*Math.cos(j)
+     box(root,s===1?(Math.abs(j)<4?39:28)+noise(j)*4:-58-noise(j)*2,h*.49,j*6.1,h*1.24,h,1,distant,quad).rotation.y=pi/2+.31*Math.cos(j)
      if(s===-1)box(root,-64,h*.77,j*6.5+2,h*1.76,h*1.74,1,distant,quad).rotation.y=pi/2+.52*Math.cos(3*j)
    }
-   for(let j=0;j<60;j++)bunch(s*23.72,1.86*j-55.1,1.33,.4+noise(j)*.46,j%4?grass:flowers)
+   for(let j=0;j<60;j++)if(s<0||Math.abs(1.86*j-55.1)>10)bunch(s*23.72,1.86*j-55.1,1.33,.4+noise(j)*.46,j%4?grass:flowers)
  }
  const {width,height}=turf.image
  const pixels=turf.image.getContext('2d').getImageData(0,0,width,height).data

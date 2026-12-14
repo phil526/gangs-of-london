@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {group,box,round,orb,cyl,paint,pi,batch} from './world.js'
+import {group,box,round,orb,cyl,paint,pi} from './world.js'
+import {stitchMeshes as batch} from './textiles.js'
 
 const brass=0xe3b75b,night=0x111928,pearl=0xffe8bb,chrome=0xc5d3dd
 const patches=new Map()
@@ -8,8 +9,15 @@ function stitch(p,x,y,z,w,h,key,draw,angle=0){
    const tx=paint(384,Math.max(64,Math.round(384*h/w)),(ctx,W,H)=>{
      ctx.scale(W/384,H/384);ctx.lineJoin=ctx.lineCap='round'
      draw(ctx)
+     // Stitch into the artwork only, leaving the die-cut edge transparent.
+     ctx.globalCompositeOperation='source-atop'
+     ctx.setLineDash([]);ctx.lineWidth=1.7
+     for(let v=-384;v<768;v+=2){
+       ctx.strokeStyle=v%4?'#251a2f37':'#ffdfae28'
+       ctx.beginPath();ctx.moveTo(v,0);ctx.lineTo(v-234,384);ctx.stroke()
+     }
    })
-   patches.set(key,new T.MeshBasicMaterial({map:tx,alphaTest:.43,side:T.DoubleSide}))
+   patches.set(key,new T.MeshPhongMaterial({map:tx,alphaTest:.43,side:T.DoubleSide,shininess:21,specular:0x362d21}))
  }
  const o=new T.Mesh(new T.PlaneGeometry(w,h),patches.get(key))
  o.position.set(x,y,z);o.rotation.y=angle;p.add(o)
@@ -87,6 +95,78 @@ function monogram(c){
  c.fillText('S',146,235);c.fillText('B',226,254)
  c.font='bold 27px B';c.fillText('S P I C E   B O Y S',192,382)
 }
+// Wrap the hardware to the jacket hem. The belt follows the upper body;
+// the side pockets and turned cuffs belong to their respective legs.
+export function waist(p,t,id){
+ const metal=t>=3?brass:chrome
+ const under=[night,0x222a3a,0x44202d,0x082e27,0x593c30,0x321333][t]
+ const edge=[0x4a5c73,0x526073,0xb47570,0x256255,0xb98152,0x623166][t]
+ function arc(y,w,c){
+   for(const s of [-1,1]){
+     const points=[]
+     for(let i=0;i<9;i++){
+       const angle=i*pi/8
+       points.push([s*.205*Math.sin(angle),y+.006*Math.sin(angle*2),.147*Math.cos(angle)])
+     }
+     rope(p,points,w,c)
+   }
+ }
+ arc(.881,.005,edge)
+ arc(.943,t===1?.006:.008,under)
+ if(t===1||t===2){
+   for(const s of [-1,1]){
+     rope(p,[[s*.011,.928,.146],[s*.025,.889,.161],[s*.027,.861,.163],[s*.038,.813+.016*s,.145]],.0037,t===1?chrome:pearl)
+     cyl(p,s*.038,.812+.016*s,.146,.009,.024,.009,metal)
+   }
+   return
+ }
+ for(const s of [-1,1])for(const a of [.49,1.26,2.56]){
+   const x=.204*Math.sin(a)*s,z=.146*Math.cos(a)
+   round(p,x,.912,z,.033,.081,.025,under,.005).rotation.y=s*a
+   box(p,x*1.068,.931,z*1.087,.009,.009,.006,metal).rotation.y=s*a
+ }
+ round(p,0,.915,.148,.097,.055,.017,metal,.007)
+ round(p,0,.915,.158,.077,.037,.01,under,.005)
+ if(t===5){
+   box(p,0,.915,.164,.025,.025,.007,metal).rotation.z=.785
+   box(p,0,.915,.168,.012,.012,.006,id%2?0xdd4621:0x6ac6da).rotation.z=.785
+ }else box(p,-.012,.915,.166,.054,.007,.006,metal)
+}
+
+export function trouserTrim(leg,knee,s,t,id){
+ const denim=t===2||t===4
+ const accent=[0xb9c7d1,0x7e8799,0xd49e65,0xcb9552,0xdbac67,brass][t]
+ const trim=[0x33455b,0x222937,0x334861,0x113d34,0x405065,0x34203c][t]
+ if(t===0||t===4){
+   const bag=group()
+   leg.add(bag);bag.position.set(.098*s,-.199,.003);bag.rotation.z=-.11*s
+   round(bag,0,0,0,.05,.145,.136,trim,.013)
+   round(bag,s*.022,.046,0,.021,.055,.145,t?0x2d3846:night,.008)
+   for(const d of [-1,1]){
+     box(bag,s*.026,-.026,d*.047,.004,.081,.003,accent)
+     box(bag,s*.034,.041,d*.043,.005,.012,.012,accent)
+   }
+   box(bag,s*.026,-.024,0,.009,.075,.027,t?0x536176:0x1d2841)
+   if(!t)box(bag,s*.033,-.037,0,.004,.012,.082,0x889ba7)
+ }else if(t===1||t===5){
+   const x=s*.107
+   box(leg,x,-.141,.016,.011,.143,.034,trim).rotation.x=.33
+   box(leg,x*1.063,-.142,.016,.004,.135,.005,accent).rotation.x=.33
+   box(leg,x*1.081,-.098,.032,.005,.037,.012,accent)
+ }else{
+   rope(leg,[[.03*s,-.089,.115],[.072*s,-.125,.089],[.098*s,-.149,.041]],.004,trim)
+ }
+ if(denim){
+   round(leg,0,-.129,-.103,.127,.112,.024,trim,.009).rotation.x=-.045
+   rope(leg,[[-.057,-.129,-.117],[0,-.157,-.118],[.057,-.129,-.117]],.0023,accent)
+   box(leg,s*.032,-.094,-.117,.031,.014,.005,id%2?0x912e31:0xb87840)
+ }
+ if(t===0||t===2||t===4){
+   cyl(knee,0,-.373,0,.119,.034,.13,trim)
+   cyl(knee,0,-.383,0,.121,.004,.132,denim?0x707988:0x53657d)
+ }
+}
+
 function crewTrim(trim,swing,t){
  const luxe=t===5,metal=luxe?brass:chrome
  stitch(trim,0,1.202,-.16,.266,.266,luxe?'spice':'club',luxe?monogram:boxingClub,pi)
@@ -166,7 +246,8 @@ export function accessory(p,t,id){
  batch(trim);batch(swing)
  return (motion,phase,turn,duck,run,time,fall)=>{
    const waving=Math.sin(phase+.37)*motion
-   swing.rotation.z=.07*Math.cos(time*2+id)+waving*(.34+.29*run)+turn*.59
-   swing.rotation.x=(t===2||!t?1:-1)*(.19+.18*motion+.29*run+.24*duck+.12*waving+.29*fall)
+   const hang=1-T.MathUtils.smoothstep(fall,.28,.91)
+   swing.rotation.z=hang*(.07*Math.cos(time*2+id)+waving*(.34+.29*run)+turn*.59)
+   swing.rotation.x=hang*(t===2||!t?1:-1)*(.19+.18*motion+.29*run+.24*duck+.12*waving+.29*fall)
  }
 }

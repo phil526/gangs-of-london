@@ -289,3 +289,28 @@
  #garage-panel p{display:none}
  #drive-preview{bottom:calc(195px + 2 * clamp(46px,7.7dvh,79px))}
 }
+
+/* Walk-in venues. Lettered diamonds share the same colours on both maps. */
+#routes .kicker{margin:13px 0 6px;font-size:10px}
+#routes .places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#drive #routes .places button{min-height:47px;padding:6px;gap:3px}
+#routes .places small{display:block;line-height:1.4}
+#drive #spot-use{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);background:#071729ea;border:1px solid var(--cyan);border-bottom-width:3px;font:italic clamp(16px,1.5vw,24px) D;color:var(--cyan);min-height:46px;white-space:nowrap}
+#drive #spot-use:hover{background:#0a3449}
+#drive #spot-use:active{transform:translateX(-50%) scale(.96)}
+@media(max-width:700px){
+ #drive #routes .places button{min-width:0;font-size:11px;text-align:left}
+ #drive #routes .places small{font-size:9px;letter-spacing:0}
+}
+@media(max-aspect-ratio:86/100){
+ #drive #spot-use{bottom:32%}
+ #drive .mission{max-width:44vw}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #drive #spot-use{bottom:6%}
+}
+#star-run{position:absolute;left:50%;bottom:calc(14% + 52px);transform:translateX(-50%);padding:8px 14px 13px;border-radius:5px;background:#07172df2;width:min(275px,48vw);text-align:center;font:clamp(14px,1.5vw,21px) D;text-transform:uppercase}
+#star-run div+div{background:linear-gradient(90deg,#534978 35.5%,#ffd126 35.5% 64.5%,#534978 64.5%);margin-top:9px;border-radius:8px;position:relative;height:12px}
+#star-run b{font:21px/1 sans-serif;color:white;text-shadow:0 1px 4px #140f20;position:absolute;top:50%;transform:translate(-50%,-50%)}
+@media(max-aspect-ratio:86/100){#star-run{bottom:calc(32% + 52px);width:60vw}}
+@media(max-height:480px) and (orientation:landscape){#star-run{bottom:calc(6% + 52px)}}
