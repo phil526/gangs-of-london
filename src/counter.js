@@ -1,3 +1,4 @@
+import {hint as controlHint} from './bindings.js'
 // Both ends use the same red and green shopfront and a till facing the court.
 import * as T from 'three'
 import {group,box,paint,blockers,batch,sign,pi,shadow} from './world.js'
@@ -13,7 +14,7 @@ export function shopHint(p,button,usingPad){
  if(button.hidden)return
  button.disabled=!near
  const count=orderCount()
- const label=(near?(usingPad?'[ X ]  ':'[ F ]  '):'£  ')+(count?'COLLECT ORDER':'BOSSMAN’S')+(near?'':'  ·  '+Math.ceil(d)+' m')
+ const label=(near?('[ '+controlHint('match',usingPad?2:'KeyF')+' ]  '):'£  ')+(count?'COLLECT ORDER':'BOSSMAN’S')+(near?'':'  ·  '+Math.ceil(d)+' m')
  if(button.textContent!==label)button.textContent=label
 }
 export function markShops(c){

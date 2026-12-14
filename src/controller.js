@@ -1,3 +1,4 @@
+import {physical,hint} from './bindings.js'
 // Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
 import {keys,nearCounter,useHall,cycleSlot,equip,press,skipReplay} from './game.js'
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
@@ -5,13 +6,6 @@ import {neighbour} from './network.js'
 import {MELEE} from './kit.js'
 
 const $=id=>document.getElementById(id)
-export const bindings=[
- ['Move / look','Left / right stick'],['Sprint toggle','Click left stick'],
- ['Aim / attack','LT / RT'],['Jump / skip replay','A'],['Crouch / stand','B'],
- ['Reload / visit shop','X'],['Next slot','Y / RB'],['Previous slot','LB'],
- ['Melee slot','Click right stick'],['Answer Rush Hour','D-pad up'],
- ['Scoreboard','View'],['Pause / resume','Menu']
-]
 let current=-1,held=0,direction='',repeatAt=0,focused=null,lastScreen='',sprinting=false,centreMenu=false
 export let padActive=false
 const analog={x:0,y:0,rx:0,ry:0,sprint:false,fire:false,aim:false}
@@ -35,7 +29,7 @@ function mode(active){
  if(active===padActive)return
  padActive=active
  document.body.classList.toggle('gamepad',active)
- $('skipReplay').textContent=active?'A   SKIP':'SKIP'
+ $('skipReplay').textContent=active?hint('match',0)+'   SKIP':'SKIP'
  $('padHelp').hidden=true
  if(!active){
    focus(null);lastScreen='';sprinting=centreMenu=false
@@ -208,6 +202,7 @@ function play(hit,down,actions){
  if(Math.hypot(analog.x,analog.y)<.12)sprinting=false
  analog.sprint=sprinting
  analog.aim=down(6);analog.fire=down(7)
+ if(hit(7))keys.fireTap=.13
  keys.pad=analog
  if(hit(0))keys.Space=true
  if(hit(1)){keys.slide=true;sprinting=false}
@@ -244,6 +239,7 @@ export function pollController(state,t,actions){
  if(document.hidden||!document.hasFocus())return
  if(edges||x||y||rx||ry)mode(true)
  if(!padActive)return
+ if(state==='bindings'&&actions.capture?.(edges))return
  // A room can change from code entry to the lobby, or receive a new
  // roster, without changing the menu state.
  if(lastScreen!==state||state==='online'&&!focused?.isConnected){
@@ -263,7 +259,8 @@ export function pollController(state,t,actions){
  }
  if(state==='playing'){
    Object.assign(analog,{x,y,rx,ry})
-   play(hit,down,actions)
+   const mapped=i=>physical('match',i)
+   play(i=>hit(mapped(i)),i=>down(mapped(i)),actions)
    return
  }
  if(Math.max(Math.abs(x),Math.abs(y))<.4)centreMenu=false
@@ -275,7 +272,7 @@ export function pollController(state,t,actions){
  direction=dir
  if(state==='drive'){
    const pressure=i=>Math.max(pad.buttons?.[i]?.value||0,down(i)&&!pad.buttons?.[i]?.value?1:0)
-   actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6),y,rx,ry)
+   actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6),y,rx,ry,pressure)
    return
  }
  if(edges||move)menu(state,move?dir:'',hit,actions)

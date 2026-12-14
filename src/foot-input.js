@@ -1,6 +1,6 @@
 // Keep the browser's pointer capture scoped to this West End session. Touch
 // players can drag the view from the scene or from the fire button itself.
-export function footInput(root,s,settings,touch,fire,reload,pause){
+export function footInput(root,s,settings,touch,fire,reload,pause,key){
  const $=id=>root.querySelector('#'+id),canvas=$('driveScene'),stick=$('walk-stick')
  const canCapture=()=>s.foot&&!s.transfer?.enter&&root.dataset.mode==='drive'
  const enabled=()=>canCapture()&&!s.transfer
@@ -33,16 +33,15 @@ export function footInput(root,s,settings,touch,fire,reload,pause){
    f.yaw+=dx*gain;f.pitch=Math.max(-1.03,Math.min(.71,f.pitch-dy*gain))
  }
  canvas.oncontextmenu=e=>e.preventDefault()
+ // Mouse events fire for each button in a chord. A pointerdown alone only
+ // reports the first pressed button, which would miss firing while aiming.
  canvas.onmousedown=e=>{
-   if(!enabled()||touch)return
-   capture()
-   if(e.button===0){held=true;fire()}
-   if(e.button===2)aim=true
+   if(touch||root.dataset.mode!=='drive')return
+   if(enabled())capture()
+   key(e,true,'Mouse'+e.button)
  }
  function releaseButton(e){
-   if(touch)return
-   if(e.button===0)held=false
-   if(e.button===2)aim=false
+   if(!touch)key(e,false,'Mouse'+e.button)
  }
  window.addEventListener('mouseup',releaseButton)
  canvas.onmousemove=e=>{
@@ -88,7 +87,7 @@ export function footInput(root,s,settings,touch,fire,reload,pause){
      run:has('ShiftLeft','ShiftRight')||pad.slide||Math.hypot(x,y)>.86,
      turn:(+has('ArrowRight')-has('ArrowLeft')+(pad.rx||0))*3.16*rate,
      tilt:-(pad.ry||0)*2.14*rate,
-     fire:held||has('Space')||pad.gas>.16,aim:aim||has('KeyQ')||pad.brake>.16}
+     fire:held||has('Space','Mouse0')||pad.gas>.16,aim:aim||has('KeyQ','Mouse2')||pad.brake>.16}
  }
  function dispose(){
    clear()

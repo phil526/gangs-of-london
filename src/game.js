@@ -1,3 +1,4 @@
+import {hint} from './bindings.js'
 import {matchSync,validSnapshot,locate} from './match-sync.js'
 import {interior,maxHallCells} from './indoor.js'
 import {districtLife} from './district-life.js'
@@ -632,7 +633,7 @@ function damage(a,b,value,confirmed){
  if(b===player){
    deaths++;streak=0;ribbonTime=0
    bolt.clear();cancelReload()
-   reload=contactAt=0;keys.fire=keys.aim=0;delete keys.pad
+   reload=contactAt=0;keys.fireTap=keys.fire=keys.aim=0;delete keys.pad
  }
  if(a===player){
  streak++;tags++
@@ -993,7 +994,8 @@ function human(dt){
      if(i===slot){rounds=1;gadgetSound(i,'ready',tone)}
    }
  }
- const firing=!stunned&&!releaseRequired&&(keys.fire||pad?.fire)
+ const firing=!stunned&&!releaseRequired&&(keys.fire||pad?.fire||keys.fireTap>0)
+ if(keys.fireTap)keys.fireTap=Math.max(0,keys.fireTap-dt)
  const aiming=!item.gadget&&slot!==MELEE&&(keys.aim||pad?.aim)
  draw=Math.max(0,draw-dt)
  if(contactAt&&time>=contactAt)strike()
@@ -1060,7 +1062,10 @@ function human(dt){
  landing*=Math.exp(-dt*13)
  damp+=(-drop*235-damp*19)*dt
  drop+=damp*dt
- if(firing&&player.cd<=0&&!reload)shoot()
+ if(firing&&player.cd<=0&&!reload){
+   keys.fireTap=0
+   shoot()
+ }
  if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,yaw,pitch,aiming,shot,refill)
  const ease=1-Math.exp(-12*dt)
  // Record local direction for the third-person camera, including strafes.
@@ -1243,7 +1248,7 @@ function updateHud(){
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){
  $('phone').classList.toggle('live',rush>0)
- $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':usingPad?'ANSWER    [↑]':matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    [E]'
+ $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':!usingPad&&matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    ['+hint('match',usingPad?12:'KeyE')+']'
  }
  $('direction').hidden=hurt<=0||player.dead>0
  $('direction').style.transform='rotate('+arc+'rad)'

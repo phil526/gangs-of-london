@@ -1,3 +1,4 @@
+import {hint as controlHint} from './bindings.js'
 // Each street opens into a building on its east side. Depth runs along
 // world +X and the shopfront spans world Z. All dimensions are in metres.
 import {buildHall} from './hall-art.js'
@@ -71,7 +72,7 @@ export function interior(stage,index){
  function hint(a,button,pad){
    if(started!==null||!near(a))return
    button.hidden=button.disabled=false
-   const text=(pad?'[ X ]  ':matchMedia('(pointer:coarse)').matches?'':'[ F ]  ')+'POWER ON  /  OPEN SHUTTER'
+   const text=(!pad&&matchMedia('(pointer:coarse)').matches?'':'[ '+controlHint('match',pad?2:'KeyF')+' ]  ')+'POWER ON  /  OPEN SHUTTER'
    if(button.textContent!==text)button.textContent=text
  }
  // Append just the extra room cells, retaining the street's indexing,

@@ -1,4 +1,5 @@
 import {footInput} from './foot-input.js'
+import {resolve,physical} from './bindings.js'
 import {cityRun,clamp,newDriver,starts} from './drive-sim.js'
 import {driveMarkup,drivingHUD} from './drive-hud.js'
 import {drivingScene} from './drive-scene.js'
@@ -16,7 +17,7 @@ export function openDrive(settings,touch,usingPad,leave){
  const $=id=>root.querySelector('#'+id),keys=new Set(),audio=motorSound(settings)
  const purchase=$('garage-purchase')
  let mode='loading',view,started=false,camera=0,orbit=0,clock=0,elapsed=0,dirty=true,lastSize=''
- let model=preferred,pad={},padMode=usingPad,focus=0,waitTrigger=false,origin=0
+ let model=preferred,pad={},padMode=usingPad,focus=0,held=0,blocked=0,origin=0
  const {s,tick,select,reset,vehicle,reload,fire}=cityRun((type,data)=>{
    audio.event(type)
    if(type==='chase')hud.notice('Patrol alerted',s.selected<0?'':'Lose the pursuit before handing over',s.foot?1.65:2.5)
@@ -31,10 +32,10 @@ export function openDrive(settings,touch,usingPad,leave){
    }
  })
  const hud=drivingHUD(root,s,touch)
- const foot=footInput(root,s,settings,touch,fire,reload,pause)
+ const foot=footInput(root,s,settings,touch,fire,reload,pause,key)
  const screens={loading:'drive-load',garage:'garage',drive:'drive-hud',map:'roadbook'}
  function clear(){
-   keys.clear();pad={};foot.clear()
+   keys.clear();pad={};blocked=held;foot.clear()
    root.querySelectorAll('.pushed').forEach(b=>b.classList.remove('pushed'))
  }
  function change(next){
@@ -121,7 +122,7 @@ export function openDrive(settings,touch,usingPad,leave){
    if(action==='moving')return hud.notice('Slow down','Stop the car to get out',1.5)
    if(action==='blocked')return hud.notice('No room',s.foot?'Try the other door':'Move the car and try again',1.5)
    if(action==='far')return hud.notice('Car out of reach','Follow the blue marker',1.5)
-   clear();waitTrigger=true
+   clear()
    if(s.foot&&!s.transfer?.enter&&!padMode)foot.capture()
    hud.draw(model,padMode)
  }
@@ -159,21 +160,31 @@ export function openDrive(settings,touch,usingPad,leave){
    if(!b||b===document.activeElement)return
    b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})
  }
- function controller(dir,hit,down,stick,gas,brake,y,rx,ry){
+ function controller(dir,hit,down,stick,gas,brake,y,rx,ry,pressure){
    padMode=true
+   // Holding a pedal while getting out must not fire the sidearm. Block
+   // only the buttons crossing modes, until each is released separately.
+   held=0
+   for(let i=0;i<16;i++)if(down(i))held|=1<<i
+   blocked&=held
    if(mode==='drive'){
-     if(hit(8)||hit(9)||hit(1)){pause();return}
-     if(s.transfer)return
-     if(hit(4)){getInOrOut();return}
-     if(gas<.15&&brake<.15)waitTrigger=false
-     if(s.foot){
-       if(hit(2))reload()
-       if(hit(3))interact()
-     }else{
-       if(hit(3))switchView()
-       if(hit(10))audio.event('horn')
+     const context=s.foot?'foot':'drive'
+     const active=(id,read)=>{
+       const button=physical(context,id)
+       return Number.isInteger(button)&&button>=0&&!(blocked&(1<<button))?read(button):0
      }
-     pad={steer:stick,gas:waitTrigger?0:gas,brake:waitTrigger?0:brake,y,rx,ry,slide:down(0),rear:!s.foot&&down(2)}
+     if(active(8,hit)||hit(9)||hit(1)){pause();return}
+     if(s.transfer)return
+     if(active(4,hit)){getInOrOut();return}
+     if(s.foot){
+       if(active(2,hit))reload()
+       if(active(3,hit))interact()
+     }else{
+       if(active(3,hit))switchView()
+       if(active(10,hit))audio.event('horn')
+     }
+     const value=pressure||(i=>i===7?gas:i===6?brake:+down(i))
+     pad={steer:stick,gas:active(7,value),brake:active(6,value),y,rx,ry,slide:active(0,down),rear:!s.foot&&active(2,down)}
      return
    }
    if(hit(1)){toggle();return}
@@ -192,8 +203,8 @@ export function openDrive(settings,touch,usingPad,leave){
    if(hit(0))list[focus]?.click()
    else if(hit(9))change('drive')
  }
- function key(e,on){
-   const k=e.code
+ function key(e,on,code=e.code){
+   const k=mode==='drive'?resolve(s.foot?'foot':'drive',code):code
    if(!on){keys.delete(k);return}
    if(e.repeat){if(mode==='garage')e.preventDefault();return}
    if(k==='Escape'||k==='KeyP'){e.preventDefault();toggle();return}
@@ -211,12 +222,12 @@ export function openDrive(settings,touch,usingPad,leave){
    if(k==='KeyM'||k==='Tab'&&mode==='drive'){e.preventDefault();toggle();return}
    if(mode!=='drive')return
    e.preventDefault()
-   if(s.transfer)return
+   if(!k||s.transfer)return
    if(k==='KeyF'){getInOrOut();return}
    if(s.foot){
      if(k==='KeyR')reload()
      if(k==='KeyE')interact()
-     if(k==='Space')fire()
+     if(k==='Space'||k==='Mouse0')fire()
      keys.add(k);return
    }
    if(k==='KeyR'){restore();return}
@@ -299,5 +310,5 @@ export function openDrive(settings,touch,usingPad,leave){
      $('drive-load').querySelector('button').onclick=close
    }
  },40)
- return {frame,key,controller,pause,disconnect(){pad={};if(padMode)pause()}}
+ return {frame,key,controller,pause,disconnect(){held=blocked=0;pad={};if(padMode)pause()}}
 }

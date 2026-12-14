@@ -1,4 +1,5 @@
 import {seatsNear,magazine} from './on-foot.js'
+import {physical,label,hint} from './bindings.js'
 import {carSpecs} from './car-specs.js'
 import {cash,money,ownsCar,sessionOnly} from './progression.js'
 import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
@@ -211,6 +212,19 @@ function gauge(canvas,mph,top){
  ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.beginPath()
  ctx.moveTo(145*cos(q),145*sin(q));ctx.lineTo(190*cos(q),190*sin(q));ctx.stroke()
 }
+const compactLabels={Mouse0:'LMB',Mouse1:'MMB',Mouse2:'RMB',ShiftLeft:'Shift'}
+function controls(walking,pad,compact=false){
+ const mode=walking?'foot':'drive'
+ const bind=(keyboard,button)=>{
+   const id=physical(mode,pad?button:keyboard)
+   return compact&&compactLabels[id]||label(id)
+ }
+ const movement=pad?[]:['KeyW','KeyA','KeyS','KeyD'].map(key=>bind(key))
+ const move=pad?'LS':movement.join(movement.every(key=>key.length===1)?'':' / ')
+ const shared={move,vehicle:bind('KeyF',4),map:bind('KeyM',8)}
+ return walking?{...shared,sprint:bind('ShiftLeft',0),aim:bind('Mouse2',6),fire:bind('Mouse0',7),reload:bind('KeyR',2)}
+   :{...shared,gas:bind('KeyW',7),brake:bind('KeyS',6),slide:bind('Space',0),camera:bind('KeyV',3)}
+}
 export function drivingHUD(root,s,touch){
  const $=id=>root.querySelector('#'+id)
  const elements=Object.fromEntries([...root.querySelectorAll('[id]')].map(o=>[o.id,o]))
@@ -266,8 +280,18 @@ export function drivingHUD(root,s,touch){
    '<div class="kicker">Places to explore on foot</div><div class="places">'+halls.map(h=>
      '<button style="--team:'+h.color+'" data-route="'+(-2-h.id)+'" aria-pressed="'+(s.selected===-2-h.id)+'"><span><small>'+
      'ABC'[h.id]+'   '+h.area+'</small>'+h.name+'</span>'+countVisits(s,h)+'/3</button>').join('')+'</div>'
-   const walkGuide=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':pad?'Sticks to move and look, A to sprint, LT to aim, RT to fire, X to reload. Press LB next to the car to get in.':'WASD to move, Shift to sprint. Use the mouse to look, right click to aim, left click to fire and R to reload. Press F by the car to get in.'
-   set('drive-guide',s.foot?walkGuide+' The blue marker shows your car.':(touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop.':pad?'RT to drive, LT to brake or reverse, A to slide, Y for camera.':'WASD or arrows to drive. Space to slide, V for camera, M for map.')+(touch?' Tap Get out':pad?' Press LB':' Press F')+' when stopped to explore on foot. Stop in the ring to deliver. A police stop ends your streak.')
+   const k=controls(!!s.foot,pad)
+   if(s.foot){
+     const walk=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':
+       (pad?'Sticks to move and look. ':k.move+' to move. Use the mouse to look. ')+
+       k.sprint+' to sprint, '+k.aim+' to aim, '+k.fire+' to fire and '+k.reload+' to reload. Press '+k.vehicle+' by the car to get in.'
+     set('drive-guide',walk+' The blue marker shows your car.')
+   }else{
+     const drive=touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop. Tap Get out':
+       (pad?k.gas+' to drive, '+k.brake+' to brake or reverse. ':k.move+' or arrows to drive. ')+
+       k.slide+' to slide, '+k.camera+' for camera, '+k.map+' for map. Press '+k.vehicle
+     set('drive-guide',drive+' when stopped to explore on foot. Stop in the ring to deliver. A police stop ends your streak.')
+   }
    $('garage-link').disabled=s.alert||!!s.foot
    set('drive-reset',s.alert?(s.foot?'Surrender':'Pull over'):'Reset car')
    map($('route-map'),s,true)
@@ -279,7 +303,7 @@ export function drivingHUD(root,s,touch){
    const target=leaving?room:room?room.stations.find(q=>!s.visits[q.index])||room:destination(s,place)
    $('spot-use').hidden=!station
    const running=station?.index===0&&starRunning(s)
-   if(station)set('spot-use',(touch?'':pad?'Y   ·   ':'E   ·   ')+(running?'Catch star':station.label))
+   if(station)set('spot-use',(touch?'':hint('foot',pad?3:'KeyE')+'   ·   ')+(running?'Catch star':station.label))
    const game=$('star-run')
    game.hidden=station?.index!==0||!s.run
    if(!game.hidden){
@@ -296,10 +320,17 @@ export function drivingHUD(root,s,touch){
      oldPad=pad;oldFoot=walking
      $('dial').hidden=$('view-car').hidden=walking
      $('pedals').hidden=walking||!touch
-     toggle.firstElementChild.textContent=touch?'':pad?'LB':'F'
+     const k=controls(walking,pad,true)
+     toggle.firstElementChild.textContent=touch?'':k.vehicle
      $('drive-hud').classList.toggle('walking',walking)
-     const hints=walking?(pad?['LS Move','RS Look','A Sprint','LT Aim','RT Fire','X Reload']:['WASD Move','Shift Sprint','RMB Aim','LMB Fire','R Reload','M Map']):pad?['RT Drive','LT Brake','A Slide','Y Camera','View Map']:['WASD Drive','Space Slide','V Camera','M Map','Esc Pause']
-     $('drive-help').innerHTML=hints.map(h=>'<span><b>'+h.split(' ')[0].toUpperCase()+'</b>'+h.split(' ')[1].toUpperCase()+'</span>').join('')
+     const hints=walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,Aim:k.aim,Fire:k.fire,Reload:k.reload,...(pad?{}:{Map:k.map})}
+       :{...(pad?{Drive:k.gas,Brake:k.brake}:{Drive:k.move}),Slide:k.slide,Camera:k.camera,Map:k.map,...(pad?{}:{Pause:'Esc'})}
+     $('drive-help').replaceChildren(...Object.entries(hints).map(([name,key])=>{
+       const line=document.createElement('span'),button=document.createElement('b')
+       button.textContent=key.toUpperCase()
+       line.append(button,name.toUpperCase())
+       return line
+     }))
    }
    set('vehicle-label',near?(walking?'Get in':'Get out'):'Car · '+Math.round(distance(p,s.p))+' m')
    toggle.firstElementChild.hidden=touch||!near

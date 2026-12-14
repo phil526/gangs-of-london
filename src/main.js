@@ -1,3 +1,5 @@
+import {bindingPanel} from './bindings-ui.js'
+import {resolve,entries,label,hint} from './bindings.js'
 import {roomUI} from './room-ui.js'
 import {createRoom} from './rooms.js'
 import {validCode,normalizeCode} from './peers.js'
@@ -7,7 +9,7 @@ import {slotKeys} from './kit.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
 import {isStash} from './venues.js'
-import {pollController,padActive,bindings} from './controller.js'
+import {pollController,padActive} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {payMatch,cash,money} from './progression.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
@@ -97,6 +99,7 @@ function panel(name,title,body,close=true){
 }
 function dismiss(){home.inert=false;shade.hidden=true;dialog.innerHTML=''}
 function back(){
+ if(state==='bindings'){editor.cancel();return}
  if(state==='online'){menu();return}
  if(state==='teams'&&creating){creating=false;online.open();return}
  if(state==='network'){teams(match[0]);return}
@@ -125,28 +128,46 @@ function openShop(){
  })
 }
 function menu(){
- closeRoom()
+ editor=null;closeRoom()
  lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
- const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Crouch / stand','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','Fire, strike, throw or zap'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Crouch / stand','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–0, Z, X, B / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
+ const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / stand','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
  let xbox=padActive
  panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
    '<p>MULTIPLAYER · Choose Host Match, two crews and a Tube stop, then share the room code. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
    '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouching at a sprint starts a slide and keeps you low when it ends.</p>'+
-   '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Each grenade purchase equips three of that type when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Look for the mint arrows on the radar near the centre of each map. Enter a building and follow the gold diamond to its power switch. Press F, Xbox X or tap the prompt to start the display and raise the centre shutter.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
+   '<p>Settings → Remap controls lets you change keys, mouse buttons and Xbox buttons. Aim and Fire work together.</p><p>Each grenade purchase equips three when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
    $('inputType').textContent=xbox?'SHOW '+(touch?'TOUCH':'KEYBOARD')+' CONTROLS':'SHOW XBOX CONTROLS'
+   const device=xbox?'pad':'key'
+   const rows=items=>items.map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')
+   const guide=mode=>entries(mode,device).map(b=>[b.label,label(b.value)])
+   const matchKeys=guide('match')
+   if(xbox)matchKeys.splice(0,2,['Move / look','Left / right stick'],['Aim / attack',hint('match',6)+' / '+hint('match',7)])
+   else matchKeys.unshift(['Look','Mouse'])
+   matchKeys.push(['Pause',xbox?'Menu':'Esc / P'])
+   const controls=xbox||!touch?rows(matchKeys)+'<p class="gold">OPEN WORLD · DRIVING</p>'+rows(guide('drive'))+
+     '<p class="gold">OPEN WORLD · ON FOOT</p>'+rows(guide('foot')):rows(touchscreen)+
+     '<p class="gold">OPEN WORLD · WEST END</p><p>Tap a car and press Drive. Use the arrows to steer, accelerate or reverse. Tap Cam for a new view or the minimap for a new route. Use Get out or Get in beside your car.</p>'
    $('mappings').innerHTML=(xbox?'<p class="gold">XBOX CONTROLLER · D-pad or left stick to move through menus. A selects, B goes back. On the map, X changes the time of day. In Stash Run, use X to change roles and Y to change the time.</p>':'')+
-     (xbox?bindings:standard).map(([a,b])=>'<div class="row">'+a+'<kbd>'+b+'</kbd></div>').join('')+
-     '<p class="gold">OPEN WORLD · WEST END</p><p>Start with the Vesper GTR. Use match cash to unlock cars in the garage. Preview a car and confirm its price to keep it. The garage and Bossman’s share one balance.</p><p>'+(xbox?'X on the title opens the garage. Choose a car with LB or RB and press A. Steer with the left stick. RT accelerates and LT brakes or reverses. A slides, X looks back, Y switches camera and View opens the route map. Press LB to get out or back in. On foot use the sticks to move and look, A to sprint, LT to aim, RT to fire and X to reload.':touch?'Tap a car and press Drive. Hold the arrows to steer, accelerate or reverse. Tap Cam for a new view or the minimap for a new route. Tap Get out or Get in beside your car. On foot, drag to look, move with the stick and use Aim, Fire and Load.':'Steer with A and D. W accelerates and S brakes or reverses. Use Space to slide, C to look back, V for cameras, H for the horn, M for the map and G for the garage. Press F to get out or back in. On foot use WASD, Shift to sprint, mouse to look, right click to aim, left click to fire and R to reload.')+' Stop in a delivery ring to earn cash for Bossman’s. Lose any pursuit first.</p>'
+     controls+'<p>Start with the Vesper GTR. Unlock cars in the garage with match cash. The garage and Bossman’s share one balance. Stop in a delivery ring to earn cash and lose any pursuit first.</p>'
  }
  show()
  $('inputType').onclick=()=>{xbox=!xbox;show()}
  $('controlsBack').onclick=back
 }
-function options(){
- previous=state
+let editor
+function remap(){
+ resetKeys()
+ editor=bindingPanel({panel,padActive,done:()=>{
+   editor=null
+   options(true)
+   $('remap').focus({preventScroll:true})
+ }})
+}
+function options(returning){
+ if(returning!==true)previous=state
  const sliders=['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>
    '<label class="row">'+['Master volume','Effects','Team voices','Music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')
  panel('settings','SETTINGS',`
@@ -161,7 +182,9 @@ function options(){
      <small>${room?'Host sets the current lighting · Changes apply next match':'Saved per map · Random picks once per match'}</small>
    </div>
    </div>
+   <button id="remap" class="back">REMAP CONTROLS</button>
    <button id="effects" class="back"></button><button class="back">DONE</button>`)
+ $('remap').onclick=remap
  const map=$('timeMap')
  map.selectedIndex=previous==='paused'?currentMap():venue
  const selectTime=bindTimeOfDay($('timeOfDay'),mode=>chooseTime(map.selectedIndex,mode))
@@ -307,9 +330,22 @@ function lock(){
  }
 }
 function resume(){
+ heldMouse.clear();resetKeys()
+ for(const [i,button] of [...$('kit').children].entries()){
+   const text=hint('match',(i<10?'Digit':'Key')+slotKeys[i])
+   const key=button.querySelector('b')
+   key.textContent=text
+   key.classList.toggle('longKey',text.length>5)
+   key.title=text
+   if(text.length===1)button.setAttribute('aria-keyshortcuts',text)
+   else button.removeAttribute('aria-keyshortcuts')
+ }
+ $('skipReplay').textContent=padActive?hint('match',0)+'   SKIP':'SKIP'
+ $('scoreShortcut').textContent=(hint('match',8)+' · '+hint('match','Tab')).toUpperCase()
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
 function begin(i,continuing=false){
+ editor=null
  const connection=room
  onlineLive=false
  lastMatch=null;match=i;beep();playMusic(null);lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
@@ -341,6 +377,7 @@ function pause(){
 let lastMatch
 function finish(scores,tags,deaths,stash,bestStreak=0,show=null,series=null){
  if(state!=='playing'&&!onlineLive)return
+ editor=null
  onlineLive=false
  scoreboard(false);stopAudio(true);resetKeys();hud.hidden=true;drag=null
  if(series&&!series.complete){
@@ -419,49 +456,116 @@ window.onblur=()=>{if(state==='playing')pause();drive?.pause()}
 $('skipReplay').onclick=skipReplay
 $('board').onclick=()=>{if(state==='playing')toggleScores()}
 $('scores').onclick=()=>scoreboard(false)
+// A click can start and end between two rendered frames. Keep that edge
+// briefly, separately from the held state used by continuous fire.
+function trigger(on){
+ if(on&&!keys.fire)keys.fireTap=.13
+ keys.fire=+on
+}
+function gameplay(code,on){
+ if(!code)return
+ if(code==='Mouse0'){trigger(on);return}
+ if(code==='Mouse2'){keys.aim=+on;return}
+ // Jump and answer are consumed once by the next simulation step.
+ if(!on){if(code!=='Space')keys[code]=0;return}
+ if(code==='Tab'||code==='Select'){toggleScores();return}
+ if(code==='Space'&&!$('killcam').hidden){skipReplay();return}
+ if(code==='KeyE')keys.answer=true
+ if(code==='WheelUp'||code==='WheelDown'){cycleSlot(code==='WheelUp'?-1:1);return}
+ keys[code]=1
+ if(code==='KeyF'&&!useHall()&&nearCounter())openShop()
+ const shortcut=/^(Digit[0-9]|Key[A-Z])$/.test(code)?slotKeys.indexOf(code.at(-1)):-1
+ if(shortcut>=0)equip(shortcut)
+ if(code==='KeyV')equip(4)
+ if(code==='KeyR')press()
+ if(code==='KeyC')keys.slide=true
+}
 document.onkeydown=e=>{
  if(drive){drive.key(e,true);return}
+ if(state==='bindings'&&editor.waiting()){
+   e.preventDefault()
+   if(!e.repeat)editor.capture('key',e.code)
+   return
+ }
  if(state==='finale'){
    e.preventDefault()
    if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))advance(e.code==='Escape')
    return
  }
- if(state==='playing'&&(e.code==='Tab'||e.key==='Select'||e.code==='Select'||(e.target===$('board')&&e.code==='Enter'))){
-   e.preventDefault()
-   if(!e.repeat)toggleScores()
-   return
- }
  if(state==='playing'&&scoresOpen()&&e.code==='Escape'){scoreboard(false);return}
- if(e.repeat)return
  if(e.code==='Escape'||e.code==='KeyP'){
- if(state==='playing')pause();else if(state==='paused')resume();else if(!['over','round','loading','home'].includes(state))back()
+   if(e.repeat)return
+   if(state==='playing')pause()
+   else if(state==='paused')resume()
+   else if(!['over','round','loading','home'].includes(state))back()
  }else if(state==='playing'){
- if(e.code==='Space'&&!$('killcam').hidden){skipReplay();e.preventDefault();return}
- keys[e.code]=1
- if(e.code==='KeyF'&&!useHall()&&nearCounter())openShop()
- const shortcut=/^(Digit[0-9]|Key[A-Z])$/.test(e.code)?slotKeys.indexOf(e.code.at(-1)):-1
- if(shortcut>=0)equip(shortcut)
- if(e.code==='KeyV')equip(4)
- if(e.code==='KeyR')press();if(e.code==='KeyC')keys.slide=true}
+   const board=e.key==='Select'||(e.target===$('board')&&e.code==='Enter')
+   const action=board?'Select':resolve('match',e.code)
+   if(!e.metaKey&&!e.altKey)e.preventDefault()
+   if(!e.repeat)gameplay(action,true)
+ }
 }
-document.onkeyup=e=>{if(drive)drive.key(e,false);else keys[e.code]=0}
+document.onkeyup=e=>{
+ if(drive)drive.key(e,false)
+ else if(state==='playing')gameplay(resolve('match',e.code),false)
+}
 let lastScroll=-Infinity
+const wheelCode=e=>e.deltaY<0?'WheelUp':'WheelDown'
 scene.addEventListener('wheel',e=>{
  if(state!=='playing'||e.ctrlKey||!e.deltaY)return
  e.preventDefault()
  if(e.timeStamp-lastScroll<105)return
- lastScroll=e.timeStamp;cycleSlot(Math.sign(e.deltaY))
+ lastScroll=e.timeStamp;gameplay(resolve('match',wheelCode(e)),true)
 },{passive:false})
-scene.oncontextmenu=e=>e.preventDefault()
-scene.onmousedown=e=>{if(state==='playing'&&!touch){if(!document.pointerLockElement)lock();keys[e.button===0?'fire':'aim']=1}}
-window.addEventListener('mouseup',e=>keys[e.button===0?'fire':'aim']=0)
+let capturedClick=false
+window.addEventListener('mousedown',e=>{
+ if(state!=='bindings'||!editor.waiting()||e.target.closest?.('#cancelBinding'))return
+ if(e.sourceCapabilities?.firesTouchEvents)return
+ e.preventDefault();e.stopPropagation()
+ capturedClick=e.button===0
+ editor.capture('key','Mouse'+e.button)
+},true)
+window.addEventListener('click',e=>{
+ if(capturedClick){capturedClick=false;e.preventDefault();e.stopPropagation()}
+},true)
+window.addEventListener('contextmenu',e=>{
+ if(state==='bindings'||state==='playing')e.preventDefault()
+})
+window.addEventListener('wheel',e=>{
+ if(state==='bindings'&&editor.waiting()&&e.deltaY){
+   e.preventDefault();editor.capture('key',wheelCode(e))
+ }
+},{passive:false})
+// Pointer Events report a second mouse button as a move while the first
+// is down. Handle those edges as well as normal mouse events, only once.
+const heldMouse=new Set()
+function mouseButton(button,on){
+ if(state!=='playing'||button<0||button>4||heldMouse.has(button)===on)return
+ if(on)heldMouse.add(button)
+ else heldMouse.delete(button)
+ gameplay(resolve('match','Mouse'+button),on)
+}
+scene.onmousedown=e=>{
+ if(state!=='playing'||e.sourceCapabilities?.firesTouchEvents)return
+ if(!document.pointerLockElement)lock()
+ e.preventDefault()
+ mouseButton(e.button,true)
+}
+window.addEventListener('mouseup',e=>{
+ if(capturedClick)setTimeout(()=>{capturedClick=false},0)
+ if(!e.sourceCapabilities?.firesTouchEvents)mouseButton(e.button,false)
+})
 document.onmousemove=e=>{if(state==='playing'&&!touch&&(document.pointerLockElement||e.target===scene))look(e.movementX,e.movementY)}
 let drag
-scene.onpointerdown=e=>{if(touch)drag=e}
-scene.onpointermove=e=>{if(drag?.pointerId===e.pointerId){look((e.clientX-drag.clientX)*2,(e.clientY-drag.clientY)*2);drag=e}}
+scene.onpointerdown=e=>{if(touch&&e.pointerType!=='mouse')drag=e}
+scene.onpointermove=e=>{
+ if(e.pointerType==='mouse'&&e.button>=0&&heldMouse.size){
+   mouseButton(e.button,!!(e.buttons&[1,4,2,8,16][e.button]))
+ }
+ if(drag?.pointerId===e.pointerId){look((e.clientX-drag.clientX)*2,(e.clientY-drag.clientY)*2);drag=e}}
 scene.onpointerup=scene.onpointercancel=()=>drag=null
-$('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);keys.fire=1}
-$('fire').onlostpointercapture=()=>keys.fire=0
+$('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);trigger(true)}
+$('fire').onlostpointercapture=()=>trigger(false)
 $('aim').onclick=()=>keys.aim=!keys.aim
 $('slide').onpointerdown=()=>{if(state==='playing')keys.slide=true}
 $('jump').onpointerdown=()=>keys.Space=true;$('reload').onclick=press
@@ -471,7 +575,12 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  let b=stick.getBoundingClientRect(),x=e.clientX-b.left-50,y=e.clientY-b.top-50,r=Math.max(35,Math.hypot(x,y))
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
-const padActions={pause,resume,back,shop:openShop,advance,drive:(...a)=>drive?.controller(...a),disconnect:()=>drive?.disconnect()}
+const padActions={pause,resume,back,capture:edges=>{
+ if(!editor?.waiting())return false
+ if(edges&(1<<9))editor.cancel()
+ else if(edges)editor.capture('pad',31-Math.clz32(edges&-edges))
+ return true
+},shop:openShop,advance,drive:(...a)=>drive?.controller(...a),disconnect:()=>drive?.disconnect()}
 let last=0
 function frame(t){
  requestAnimationFrame(frame);pollController(state,t,padActions)

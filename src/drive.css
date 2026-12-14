@@ -106,7 +106,8 @@
 #dial #gear{font:italic 20px D;color:#ffcc22;line-height:1}
 #dial .thin{color:white;font-size:11px}
 #dial #drive-model{position:absolute;bottom:0;width:130%;color:#fff;font:italic clamp(14px,1.27vw,22px) D;text-transform:uppercase}
-#drive-help{position:absolute;bottom:4%;left:20%;right:20%;font:11px B;display:flex;justify-content:center;align-items:center;gap:1.7em;letter-spacing:.09em;color:#e6eaf2}
+#drive-help{position:absolute;bottom:4%;left:20%;right:20%;font:11px B;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1.7em;letter-spacing:.09em;color:#e6eaf2}
+#drive-help span{white-space:nowrap}
 #drive-help b{color:var(--y);margin-right:.4em}
 #drive #pedals{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;padding:0 3.5vw max(16px,env(safe-area-inset-bottom))}
 #pedals div{display:flex;align-items:end;gap:5px}

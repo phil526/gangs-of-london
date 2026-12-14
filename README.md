@@ -1,6 +1,16 @@
-# Gangs of London 1.44.0
+# Gangs of London 1.45.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Custom controls and aiming in 1.45
+
+Open **Settings → Remap Controls** from the title screen or a paused match. Choose **Keyboard & mouse** or **Xbox**, then select **Match**, **Driving** or **On foot**. Match covers both solo and multiplayer. The other two profiles are for Open World.
+
+* Pick an action and press the new key, mouse button or controller button. An occupied input swaps the two actions. Scroll wheel directions work for cycling equipment.
+* Use Escape or Xbox Menu to cancel a change. Reset restores just the current mode and device. Changes save automatically in this browser, with a session-only fallback when storage is unavailable.
+* Pause and menu navigation stay fixed so you can always get back to Settings. Stick axes and the touch layout stay fixed too. The Controls screen and gameplay prompts show your current bindings.
+
+You can hold Aim and tap or hold Fire, then release either button independently. Short presses between rendered frames register once. On touchscreens, tap Aim to toggle it, then tap or hold Fire.
 
 ## Private multiplayer in 1.44
 
@@ -531,7 +541,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/district-life.js, src/festival-dragon.js and src/borough-life.js add animated landmarks to the eight maps.
 - src/night-spots.js defines the West End interiors, activities and parking destinations. src/night-art.js builds the street lighting, buildings and exhibits.
 - src/textiles.js supplies shared clothing materials. src/motion.js handles match movement, impacts and falls. src/street-player.js and src/street-crowd.js animate the driver and pedestrians.
-- src/main.js handles menus and input.
+- src/main.js handles menus and input. src/bindings.js stores six independent input profiles, validates saved values and swaps duplicate assignments. src/bindings-ui.js builds the settings editor.
 - src/room-ui.js draws the multiplayer lobby and manages invitations. src/rooms.js owns seat assignments, readiness and round transitions. src/peers.js opens the connections on demand.
 - src/match-sync.js sends client movement and actions to the host, reconciles local prediction and broadcasts shared state. The host runs AI, collision, damage, the clock, objective and scoring. Each browser renders its own first-person camera, local effects, Kill Cam and results. Private rooms rely on a trusted host and local unlocks.
 - src/series.js tracks the match rules, round scores and wins, and builds the between-round summary.
@@ -646,6 +656,8 @@ Run `node crew-talk-smoke.cjs` for all 30 ordered matchups, the five officer cou
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all eight maps, and dialogue spacing with frequent kills and a round change.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 107 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+
+Run `node bindings-smoke.cjs` with Chromium for mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, HUD prompts and transitions.
 
 Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all eight maps, shared scenery and the three Stash Run objectives.
 
