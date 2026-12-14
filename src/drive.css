@@ -127,6 +127,8 @@
 #drive #routes button:disabled{opacity:.5}
 #routes button span{text-align:left}
 #routes small{color:var(--team);display:block;font:10px B;letter-spacing:.07em}
+#drive #routes>button{min-height:34px}
+#routes>button small{display:inline-block;width:104px}
 #drive .drive-menu{display:flex;flex-wrap:wrap;gap:6px;margin:8px auto}
 #drive .drive-menu button{min-height:34px;font-size:11px;flex:auto;padding:0 5px}
 #drive .drive-menu button:disabled{opacity:.5}

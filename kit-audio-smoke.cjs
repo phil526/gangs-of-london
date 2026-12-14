@@ -11,6 +11,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
  assert.equal(new Set(keys.map(k=>bank[k])).size,keys.length,'Duplicate kit recording')
  const bundle=await esbuild.build({stdin:{resolveDir:process.cwd(),contents:`
    export * from './src/audio.js'
+   export {factions} from './src/factions.js'
    export {kit} from './src/kit.js'
    export {gadgetSound} from './src/gadget-audio.js'
    export {motorSound} from './src/motorsound.js'
@@ -116,8 +117,8 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        })
        check(!tones.length,'Extra recording on gadget launch or ready')
        const rates=new Set()
-       for(let crew=0;crew<6;crew++)rates.add(layer(capture(()=>mixer.swish(crew)),'kit4').pitch)
-       check(rates.size===6,'Crew swing rates lost')
+       for(const crew of mixer.factions.keys())rates.add(layer(capture(()=>mixer.swish(crew)),'kit4').pitch)
+       check(rates.size===mixer.factions.length,'Crew swing rates lost')
        mixer.stopAudio()
        const probe=()=>{for(let i=0;i<13;i++)action(i);reload(0)}
        check(!capture(probe).length,'Match audio started while paused')
@@ -193,6 +194,6 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      check(!capture(both).length,'Street cues after disposal')
    })
    assert.deepEqual(errors,[])
-   console.log('All 13 kit layers, original cues, six crew rates, reload timing, cancellation, spatial playback, fallback, mute, pause and Open World passed')
+   console.log('All 13 kit layers, original cues, eight crew rates, reload timing, cancellation, spatial playback, fallback, mute, pause and Open World passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

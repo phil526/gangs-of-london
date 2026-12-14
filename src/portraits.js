@@ -3,6 +3,29 @@ import {paint,group,box} from './world.js'
 import {complexion} from './complexion.js'
 import {expression} from './expression.js'
 
+// Individual landmarks use the same eye-line coordinates as the head mesh.
+// Both levels of detail share the skin map, including the beard edge.
+const profiles={
+ 6:[
+   {jaw:.066,span:45,height:7.5,tip:20,low:2,iris:0x537478,arch:7,tilt:2.2,stubble:true,smirk:false},
+   {jaw:-.019,lip:-88,tip:15,wide:14,iris:0x61727b,arch:12,beard:'trim',smirk:true},
+   {jaw:-.047,span:43,eye:1,height:8.7,tip:14,iris:0x648450,arch:10,tilt:1.4,mouth:34,smirk:true},
+   {jaw:.017,span:46,eye:-1,tip:17,wide:16,iris:0x6d4537,arch:8,tilt:3.9,beard:'full',mouth:39,smirk:false},
+   {jaw:.054,span:42,height:7.3,low:4,iris:0x687870,arch:10,tilt:1.8,moustache:true,stubble:true,smirk:false}
+ ],
+ 7:[
+   {jaw:.012,span:44,eye:1,low:3,tip:19,wide:15,iris:0x784827,arch:11,tilt:2.4,beard:'trim',mouth:38,smirk:true},
+   {jaw:.048,span:43,height:7.8,wide:16,iris:0x816338,arch:9,tilt:2.1,stubble:true,smirk:false},
+   {jaw:-.058,span:45,height:8.6,tip:16,iris:0x604132,arch:13,tilt:4,mouth:35,smirk:true},
+   {jaw:.042,tip:18,wide:15,lip:-86,iris:0x71533b,arch:10,beard:'full',mouth:40,smirk:false},
+   {jaw:-.028,span:44,height:7.5,tip:18,wide:16,iris:0x6a7a57,arch:9,tilt:1.2,moustache:true,stubble:true,smirk:true}
+ ]
+}
+export function wearsShades(t,id){
+ return t===0&&(id===0||id===3)||t===2&&id===1||t===3&&id===0||t===5&&id!==1||
+   t===6&&id===1||t===7&&id===3
+}
+
 // Landmarks in millimetres from the eye line. The contour, skin painting and
 // expression rig share these measurements, including the opening of the hood.
 const rings=[
@@ -27,7 +50,7 @@ function section(y,jaw){
  return [at(1)*(1+at(4)*jaw),at(2),at(3)]
 }
 function sculpt(f){
- const {jaw,eye,span,tip,wide,low,lip,beard,moustache,soft}=f
+ const {jaw,eye,span,tip,wide,low,lip,beard,moustache,soft,mouth}=f
  const power=2/.905
  // One continuous surface from the forehead to the chin. Keep the back of
  // the skull on the existing hat and collar profile.
@@ -45,10 +68,10 @@ function sculpt(f){
    const philtrum=2*bump(a-5,y+63,3,10)-.83*bump(a,y+62,3,9)
    const crease=(soft?1.35:2.8)*bump(a-30+(n+51)*.48,n+62,4.5,21)
    const browRidge=(soft?1:2.7)*bump(a-9-v*.031,v-29,6.4,17)
-   const mouth=5*bump(a,y-lip,31,22)-3*bump(a-38,y-lip,8,8)
+   const lips=5*bump(a,y-lip,mouth-6,22)-3*bump(a-mouth-1,y-lip,8,8)
    const chin=(soft?4:8)*bump(a,y+127,34,18)-1.8*bump(a,y+107,26,7)
    const whiskers=(moustache?7*bump(a-20,y-lip-16+a*.16,23,9):0)+(beard?5*bump(a,y+130,85,32):0)
-   return base+(1-smooth(a,83,98))*(sockets+brow+browRidge+cheeks+bridge+nose+philtrum-crease+mouth+chin+whiskers)
+   return base+(1-smooth(a,83,98))*(sockets+brow+browRidge+cheeks+bridge+nose+philtrum-crease+lips+chin+whiskers)
  }
  return surface
 }
@@ -123,10 +146,10 @@ function ears(parent,f){
 
 export function portrait(head,t,id,index,hair,style){
  const mask=t===1,soft=t===0&&id===2
- const shades=t===0&&(id===0||id===3)||t===2&&id===1||t===3&&id===0||t===5&&id!==1
- const beard=(t>=4&&id!==2)||(t===2&&id===2)
- const moustache=beard||t===0&&[0,1,4].includes(id)||t===2&&id===0
- const stubble=!mask&&!beard&&!soft&&(t===0||t===2||id===1||id===3)
+ const shades=wearsShades(t,id),profile=profiles[t]?.[id]
+ const beard=profile?profile.beard:(t>=4&&id!==2)||(t===2&&id===2)
+ const moustache=!!beard||!!profile?.moustache||t===0&&[0,1,4].includes(id)||t===2&&id===0
+ const stubble=profile?profile.stubble:!mask&&!beard&&!soft&&(t===0||t===2||id===1||id===3)
  const f={
    t,id,mask,soft,shades,beard,moustache,stubble,hair,
    skin:style?.skin??[soft?0xf4c2a2:0xeeb293,0xa76a4e,0xdda782,0xe6ac86][index],
@@ -136,7 +159,8 @@ export function portrait(head,t,id,index,hair,style){
    span:soft?44:[44,46,43,45,42][id],eye:mask?14:0,
    width:soft?25:[23,22,24,21,23][id],height:soft?8.7:[7.9,7.4,8.4,7.1,8.3][id],
    tip:soft?14:[18,16,19,17,16][id],wide:soft?13:[15,18,16,14][index],low:[2,1,-2,0,3][id],
-   lip:soft?-80:[-85,-83,-81,-84,-86][id],smirk:id===2||t>=3
+   lip:soft?-80:[-85,-83,-81,-84,-86][id],mouth:37,smirk:id===2||t>=3,
+   ...profile
  }
  f.surface=sculpt(f)
  const pivot=group()

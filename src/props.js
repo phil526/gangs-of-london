@@ -3,7 +3,8 @@ import {sidearm} from './sidearm.js'
 import * as T from 'three'
 import {group,pi,box,cyl,round,orb,paint} from './world.js'
 import {lacquer,flare} from './finish.js'
-import {PISTOL,SHOTGUN,SNIPER,MELEE} from './kit.js'
+import {PISTOL,SHOTGUN,SNIPER,MELEE,signatures} from './kit.js'
+import {crest} from './wardrobe.js'
 import {factions} from './factions.js'
 
 const ink=0x10141e,rubber=0x222b3b,steel=0x788798,cream=0xffefcb,gold=0xeeb44a,red=0xb12038
@@ -72,11 +73,18 @@ function sniper(p,c,edge,trim){
  const glass=new T.Mesh(new T.CircleGeometry(.089,48),new T.MeshBasicMaterial({map:lens}))
  glass.position.set(0,.015,.227);p.add(glass)
 }
-function boxingGlove(p,s){
- round(p,0,.102,0,.285,.338,.326,red,.122)
- round(p,-s*.116,.052,-.053,.117,.191,.155,0x95172b,.054).rotation.z=-s*.36
- round(p,0,-.115,.017,.232,.161,.274,0x821b2a,.054)
- for(const y of [-.173,-.061])round(p,0,y,.017,.239,.022,.281,cream,.01)
+function boxingGlove(p,s,team){
+ const blue=team===6,[colour,edge,trim]=factions[team].paint
+ round(p,0,.102,0,.285,.338,.326,blue?colour:red,.122)
+ round(p,-s*.116,.052,-.053,.117,.191,.155,blue?trim:0x95172b,.054).rotation.z=-s*.36
+ round(p,0,-.115,.017,.232,.161,.274,blue?trim:0x821b2a,.054)
+ for(const y of [-.173,-.061])round(p,0,y,.017,.239,.022,.281,blue?edge:cream,.01)
+ if(blue){
+   crest(p,team,0,.096,.164,.136)
+   for(let j=-1;j<=1;j+=2)round(p,0,-.115+.016*j,.156,.183,.013,.005,edge,.002)
+   cyl(p,0,-.279,.017,.197,.236,.208,colour)
+   return
+ }
  round(p,0,-.114,.149,.161,.084,.023,cream,.008)
  round(p,0,-.114,.162,.129,.057,.01,ink,.004)
  for(let i=-1;i<=1;i++)box(p,i*.033,-.114,.169,.019,.03,.003,cream).rotation.z=-.24
@@ -84,7 +92,7 @@ function boxingGlove(p,s){
  cyl(p,0,-.279,.017,.197,.236,.208,0x194151)
 }
 function signature(p,team,c,edge){
- if(team===4){boxingGlove(p,1);return}
+ if(signatures[team].gloves){boxingGlove(p,1,team);return}
  cyl(p,0,-.166,0,.073,.403,.073,ink)
  for(let j=0;j<10;j++)cyl(p,0,-.31+.031*j,0,.079,.017,.079,j%4?rubber:edge)
  if(team===0){
@@ -123,12 +131,17 @@ function signature(p,team,c,edge){
    }
    orb(p,0,.019,.01,.084,.084,.038,gold)
  }else{
-   cyl(p,0,.192,0,.042,.41,.042,0x261837)
+   const amber=team===7
+   cyl(p,0,.192,0,.042,.41,.042,amber?0x521d19:0x261837)
    for(let i=0;i<6;i++)cyl(p,0,.223+i*.032,0,.048,.007,.048,gold)
-   box(p,-.082,.395,0,1,1,1,gold,new T.TorusGeometry(.082,.027,10,32,pi))
+   box(p,-.082,.395,0,1,1,1,amber?0xc5641e:gold,new T.TorusGeometry(.082,.027,10,32,pi))
    orb(p,-.164,.395,0,.061,.061,.061,edge)
-   for(let j=0;j<11;j++)orb(p,-.082+.08*Math.cos(j*pi/10),.395+.08*Math.sin(j*pi/10),.024,.014,.014,.011,0xeeeaff)
-   box(p,0,.376,0,1,1,1,c,new T.OctahedronGeometry(.046))
+   for(let j=0;j<11;j++)orb(p,-.082+.08*Math.cos(j*pi/10),.395+.08*Math.sin(j*pi/10),.024,.014,.014,.011,amber?edge:0xeeeaff)
+   if(amber){
+     roll(p,0,.376,0,.092,.06,gold)
+     roll(p,0,.376,.03,.082,.006,0x491a21)
+     crest(p,team,0,.376,.034,.079)
+   }else box(p,0,.376,0,1,1,1,c,new T.OctahedronGeometry(.046))
  }
 }
 
@@ -139,8 +152,8 @@ export function extraModel(team,slot,support){
  let gloves
  if(slot===MELEE){
    signature(weapon,team,c,edge)
-   if(team===4){
-     boxingGlove(hand,-1);lacquer(hand)
+   if(signatures[team].gloves){
+     boxingGlove(hand,-1,team);lacquer(hand)
      hand.position.set(-.63,0,0)
    }else rightHand(weapon,trim,edge)
  }else if(slot===PISTOL){

@@ -19,13 +19,36 @@ function fibres(){
 }
 const material=new T.MeshPhongMaterial({vertexColors:true,map:fibres(),shininess:32,specular:0x302d2c})
 
-export function hairstyle(head,t,id,hair,glint){
+// Lift is measured from the crown. Parting angles follow the combed strands
+// over the head so the line remains visible from both sides in the studio.
+const cuts={
+ 6:[
+   {lift:0,buzz:true,fade:.55},
+   {lift:.027,part:-.55,fade:.41},
+   {lift:.009,wave:.027,fade:.19},
+   {lift:.017,fade:.58,part:.47},
+   {lift:.021,part:-.53,grey:.6}
+ ],
+ 7:[
+   {lift:.034,wave:.032,brushed:true},
+   {lift:.016,part:.59,fade:.32},
+   {lift:.021,curls:true,fade:.17},
+   {lift:.018,brushed:true,fade:.13},
+   {lift:.028,wave:.021,grey:.74,part:-.63}
+ ]
+}
+export function hairstyle(head,t,id,hair,glint,skin){
+ const cut=cuts[t]?.[id],buzz=cut?.buzz
  const moore=t===0&&id===2,webb=t===0&&id===0
  const tied=moore||t===3&&(id===2||id===4)
  const capped=t===0&&!moore||t===2||t===4&&(id===1||id===4)
- const curls=t===5&&id===0,sweep=id===1||id===3?-1:1
- const lift=capped||tied?0:id===2?.011:curls?.036:.032
+ const curls=t===5&&id===0||cut?.curls,sweep=id===1||id===3?-1:1
+ const lift=cut?.lift??(capped||tied?0:id===2?.011:curls?.036:.032)
+ const bend=tied?.1:cut?.brushed?.23:.57
+ const texture=cut?.wave??(buzz?0:curls?.029:tied?.003:.012)
+ const silver=cut?.grey??(webb?.82:tied?0:t===2?.29:.066)
  const base=new T.Color(hair),shine=glint?new T.Color(glint):base.clone().lerp(new T.Color(0xb2a199),.075)
+ const scalp=cut?.fade?new T.Color(skin):null
  const salt=new T.Color(webb?0xa5a09d:0x70635b)
  const pos=[],col=[],uv=[],indices=[],seams=[]
  function vertex(x,y,z,c,u,v){
@@ -43,7 +66,7 @@ export function hairstyle(head,t,id,hair,glint){
  // arches back over the ear and then runs down the nape.
  function line(a){
    const b=abs(a)
-   const brow=tied?1.736-.04*b*b+.003*sin(a*4):1.722+.006*sin(4*b)**2+.002*cos(8*a+id)
+   const brow=buzz?1.721-.007*b*b:tied?1.736-.04*b*b+.003*sin(a*4):1.722+.006*sin(4*b)**2+.002*cos(8*a+id)
    let y=lerp(brow,tied?1.63:t>=4?1.587:1.619,smoothstep(b,tied?.74:.88,1.23))
    y=lerp(y,1.648,smoothstep(b,1.22,1.48))
    y=lerp(y,1.58,smoothstep(b,1.65,2.17))
@@ -53,7 +76,7 @@ export function hairstyle(head,t,id,hair,glint){
  // Continue the side profile onto an elliptical crown. The slope is
  // continuous where the sides curve over, even under a narrow rim light.
  const steps=capped?6:10,rings=capped?6:11
- const halfHeight=capped?.086:.098
+ const halfHeight=buzz?.089:capped?.086:.098
  const startAngle=Math.asin(.036/halfHeight)
  patch(capped?56:80,steps+rings+1,(u,v,j)=>{
    const a=(u-.5)*2*PI,b=abs(a),start=line(a)
@@ -66,33 +89,38 @@ export function hairstyle(head,t,id,hair,glint){
    const front=arc(cos(a)),side=arc(sin(a)),up=smoothstep(y,1.721,1.796)
    // Give the longer cuts a swept quiff, flowing from the hairline over
    // the crown. Tighter curls have a deeper, shorter wave at the front.
-   const flow=a+sweep*(tied?.1:.57)*up+.085*sin(y*61+id)*up
+   const flow=buzz?a:a+sweep*bend*up+.085*sin(y*61+id)*up
    const wave=sin(flow*11+id)+.58*cos(flow*18+sin(y*63))
-   const ripple=wave*up*r*(curls?.029:tied?.003:.012)
+   const ripple=wave*up*r*texture
    const volume=lift*up*(1+front*6*r)
    const temple=1-smoothstep(b,.3,1.32)
-   const taper=tied?temple*r*.048:0
+   const part=cut?.part?(1-smoothstep(abs(flow-cut.part),0,.098))*smoothstep(y,1.724,1.753):0
+   const taper=tied?temple*r*.048:r*(part*.035+(buzz?.02:0))
    const x=(r+ripple-taper)*side+sweep*lift*.26*up
    const hat=capped?.011*curve*smoothstep(b,1.8,2.6)*smoothstep(y,1.66,1.706):0
-   const z=(d+ripple-taper-hat)*front-.011*smoothstep(y,1.595,1.726)+volume*.44
-   const grey=(webb?.82:tied?0:t===2?.29:.066)*smoothstep(b,.8,1.36)*(1-smoothstep(y,1.625,1.705))*(1-.72*smoothstep(b,1.7,2.68))
-   const shade=base.clone().lerp(shine,.09+.14*(wave+1.6)*up).lerp(salt,grey)
-   shade.multiplyScalar(j===0?.42:j===1?.71:1.02+.13*cos(13*flow))
+   const z=(d+ripple-taper-hat)*front-.011*smoothstep(y,1.595,1.726)+volume*(cut?.brushed?-.36:.44)
+   const grey=silver*smoothstep(b,.8,1.36)*(1-smoothstep(y,1.625,1.705))*(1-.72*smoothstep(b,1.7,2.68))
+   const shade=base.clone().lerp(shine,buzz?.08:.09+.14*(wave+1.6)*up).lerp(salt,grey)
+   shade.multiplyScalar((j===0?.42:j===1?.71:1.02+.13*cos(13*flow))*(1-.78*part))
+   if(scalp){
+     const fade=smoothstep(b,.77,1.35)*(1-smoothstep(y,1.619,1.731))
+     shade.lerp(scalp,cut.fade*fade)
+   }
    if(tied){
      // The brushed-back cut follows the temples towards the tie.
      const comb=1-smoothstep(b,1.9,PI)
      const band=lerp(flow/PI,side*(.3+.75*(y-1.627)),comb*.76)
      if(abs(a+.236)<.03)shade.multiplyScalar(.54)
      vertex(x,y+volume+ripple,z,shade,band,(y-1.55)*3)
-   }else vertex(x,y+volume+ripple,z,shade,flow/PI,(y-1.55)*3)
+   }else vertex(x,y+volume+ripple,z,shade,(buzz?3:1)*flow/PI,(y-1.55)*3)
  })
- // Tapered curls break up the silhouette on Zayan's high cut.
+ // Shorten the hanging tips on Cem's curls.
  if(curls)for(let j=-2;j<=2;j++){
-   const x=.032*j,z=.121-.0058*j*j,y=1.77+.008*cos(1.7*j)
+   const x=.032*j,z=.121-.0058*j*j,y=1.77+.008*cos(1.7*j+id)
    const lock=new T.CatmullRomCurve3([
      new T.Vector3(x*.68,y+.011,z-.06),new T.Vector3(x+.011,y+.017,z-.015),
      new T.Vector3(x+.014,y-.005,z),new T.Vector3(x+.008,y-.029,z+.003),
-     new T.Vector3(x-.014,y-(j===1?.067:.045),z-.006)
+     new T.Vector3(x-.014,y-(cut?.038:j===1?.067:.045),z-.006)
    ])
    const frames=lock.computeFrenetFrames(12,false)
    const points=Array.from({length:13},(_,k)=>lock.getPointAt(k/12))

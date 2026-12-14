@@ -33,7 +33,7 @@ async function bundle(){
    name:'multiplayer-test',setup(build){
      build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
      build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
-       // Draw Trafalgar next from Grahame Rise, reusing the same two crews.
+       // Draw Police vs Roadmen at Trafalgar after the Grahame Rise match.
        .replace('random=Math.random','random=()=>0')
        .replace(/^requestAnimationFrame\(frame\)$/m,`
          window.screenName=()=>state
@@ -91,10 +91,10 @@ async function bundle(){
      await guest.waitForSelector('[data-seat="'+id+'"][aria-pressed="true"]')
      await host.waitForSelector('[data-seat="'+id+'"].human')
    }
-   async function room(map){
+   async function room(map,crews){
      await host.click('#multiplayer')
      await host.click('#hostRoom')
-     for(const team of [0,1])await host.locator('.team').nth(team).click()
+     for(const team of crews)await host.locator('.team').nth(team).click()
      assert.equal(await host.locator('.stop').count(),8)
      await host.click('[data-stop="'+map+'"]')
      if(map===5){
@@ -113,6 +113,10 @@ async function bundle(){
      await guest.waitForFunction(()=>document.getElementById('inviteCode')||document.getElementById('roomCode'))
      assert.ok(await guest.isVisible('#inviteCode'),await guest.textContent('#roomNotice'))
      assert.equal((await guest.textContent('#inviteCode')).trim(),code)
+     if(map===4)for(const page of both){
+       assert.match(await page.textContent('[data-seat="0"]'),/^Milan/)
+       assert.match(await page.textContent('[data-seat="5"]'),/^Emre/)
+     }
      if(cloud)for(const page of both)assert.ok(await page.evaluate(()=>rtcLinks.some(pc=>pc.connectionState==='connected')))
      await choose(2)
      if(map===5)await choose(5)
@@ -131,13 +135,14 @@ async function bundle(){
      }
      for(const [i,p] of a.people.entries()){
        const q=b.people[i]
+       assert.equal(p.faction,crews[Math.floor(i/5)])
        assert.deepEqual([p.faction,p.n,p.x,p.z],[q.faction,q.n,q.x,q.z])
        assert.equal(q.team,map===5?1-p.team:p.team)
      }
      return [a,b]
    }
 
-   const [a,b]=await room(5)
+   const [a,b]=await room(5,[0,1])
    for(const p of [a,b])assert.deepEqual([p.rounds,p.target,p.kills],[3,5,true])
    await guest.keyboard.down('w')
    await host.keyboard.down('w')
@@ -236,7 +241,7 @@ async function bundle(){
    await host.click('#quit')
    console.log('Rivals, guest movement and scoring, pause, round progression, results, rematch and bot takeover passed')
 
-   const [c,d]=await room(4)
+   const [c,d]=await room(4,[6,7])
    assert.equal(c.stash.raid,0)
    assert.deepEqual(c.stash,d.stash)
    await step(host,.065,'collect')
@@ -248,7 +253,7 @@ async function bundle(){
    await step(host,.065,'extract')
    await together('finale')
    for(const page of both){
-     assert.equal(await page.textContent('#winnerName'),'POLICE')
+     assert.equal(await page.textContent('#winnerName'),'E BLOCK')
      assert.equal(await page.textContent('#moment'),'STASH EXTRACTED')
      await press(page,'Escape')
      assert.equal(await page.textContent('#dialog h2'),'VICTORY')
@@ -259,6 +264,7 @@ async function bundle(){
    for(const page of both){
      const next=await world(page)
      assert.equal(next.venue,5)
+     assert.deepEqual(next.people.map(p=>p.faction),[0,0,0,0,0,1,1,1,1,1])
      assert.equal(next.stash,null)
      assert.equal(next.seat,page===host?0:2)
    }

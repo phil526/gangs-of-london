@@ -266,12 +266,24 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      assert.equal((await status()).selected,-1)
      assert.equal((await status()).model,driven)
      await click('#drive-pause')
+     for(const [index,crew,contact,fee] of [[5,'E BLOCK','Milan',225],[6,'THE TURKS','Kerem',250]]){
+       const selector='[data-route="'+index+'"]'
+       assert.ok((await page.textContent(selector)).includes(crew))
+       await click(selector)
+       await page.evaluate(()=>{park();step()})
+       assert.equal((await status()).selected,index)
+       assert.equal(await page.textContent('#mission-crew'),crew+'   /   '+contact)
+       assert.ok((await page.textContent('#mission-fee')).includes(money(fee)))
+       assert.match(await page.textContent('#drive-count'),/0 \/ 7 DROPS/)
+       await click('#drive-pause')
+     }
      await click('[data-route="2"]')
      await page.evaluate(()=>{park();cruise(.5);step()})
      await shot('handoff')
      await page.evaluate(()=>{cruise(1.5);step()})
      const after=await status()
      assert.ok(after.done===1&&after.earned===150)
+     assert.match(await page.textContent('#drive-count'),/1 \/ 7 DROPS/)
      assert.equal(await page.innerText('#drive-cash'),'£150')
      if(!mobile){
        await page.keyboard.press('r')
@@ -356,7 +368,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await click('#armoury')
      assert.equal(await page.innerText('#funds'),'£150')
      await click('#close');await click('#play')
-     assert.equal(await page.locator('.team').count(),6)
+     assert.equal(await page.locator('.team').count(),8)
      await page.reload()
      assert.equal(await page.innerText('#balance'),'£150')
      await click('#openWorld');await page.waitForSelector('#garage');await tick()

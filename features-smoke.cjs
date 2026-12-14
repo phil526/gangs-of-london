@@ -45,6 +45,8 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    const shot=async name=>{if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:93})}
    await p.click('#play')
    assert.equal(await p.locator('.stop').count(),0)
+   const teams=p.locator('.team')
+   assert.deepEqual(await teams.allTextContents(),['POLICE','ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS'])
    // The two leads share one poster. Their shoulders meet between 65.7%
    // and 67.5% of its width. Keep that whole strip outside both portraits.
    async function checkPortraits(){
@@ -66,7 +68,23 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    for(const [width,height] of [[1366,561],[390,844],[844,390],[1250,700]]){
      await p.setViewportSize({width,height})
      await checkPortraits()
+     const layout=await teams.evaluateAll(cards=>cards.map(card=>{
+       const box=card.getBoundingClientRect()
+       return {row:box.top,centre:card.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2))}
+     }))
+     assert.ok(layout.every(b=>b.centre),'All crew cards reachable at '+width+'×'+height)
+     if(height>520)assert.equal(new Set(layout.map(b=>b.row)).size,width<height?4:2)
      await shot('crews-'+width)
+     if(width===390){
+       await teams.nth(7).tap()
+       assert.equal(await p.locator('.chosen').textContent(),'THE TURKS')
+       await teams.nth(6).tap()
+       assert.equal(await p.locator('.stop').count(),8)
+       await p.keyboard.press('Escape')
+       assert.equal(await p.locator('.chosen').textContent(),'THE TURKS')
+       await teams.nth(7).tap()
+       assert.equal(await p.locator('.chosen').count(),0)
+     }
    }
    await p.locator('.team').nth(0).click()
    await checkPortraits()

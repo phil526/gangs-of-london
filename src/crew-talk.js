@@ -16,7 +16,9 @@ const calls=[
   "Bruv, them Old Boys are back!",
   "Yo, it's the Triads, fam!",
   "Oi, the Travellers are here!",
-  "Oi, it's the Spice Boys!"
+  "Oi, it's the Spice Boys!",
+  "Yo, it's E Block, fam!",
+  "Oi, bruv, it's the Turks!"
  ],
  [
   "Here we go, lads. It's the Old Bill!",
@@ -24,7 +26,9 @@ const calls=[
   null,
   "Oi, lads, it's the Triads!",
   "Travellers, lads. Here we go!",
-  "Spice Boys, lads. Sunday best!"
+  "Spice Boys, lads. Sunday best!",
+  "E Block, lads. Game on!",
+  "It's the Turks, boys!"
  ],
  [
   "Police. You seeing this?",
@@ -32,7 +36,9 @@ const calls=[
   "Old Boys. I'd know those caps anywhere.",
   null,
   "Travellers. I see them.",
-  "Spice Boys. Right on cue."
+  "Spice Boys. Right on cue.",
+  "E Block. There they are.",
+  "The Turks. Right on time."
  ],
  [
   "Ah, lads, it's the police!",
@@ -40,7 +46,9 @@ const calls=[
   "Would you look at that! The Old Boys.",
   "Here come the Triads, lads.",
   null,
-  "Spice Boys, lads. Fancy seeing you here!"
+  "Spice Boys, lads. Fancy seeing you here!",
+  "Look who's here, lads. E Block!",
+  "Ah, lads, it's the Turks!"
  ],
  [
   "Lads, the police just turned up.",
@@ -48,6 +56,28 @@ const calls=[
   "It's the Old Boys. Love the hats.",
   "Triads, boys. Here we go.",
   "The Travellers just showed up.",
+  null,
+  "Boys, E Block just showed up!",
+  "It's the Turks, lads. Right on cue!"
+ ],
+ [
+  "Police. There goes the quiet night!",
+  "Roadmen, lads. You clocked them?",
+  "Here come the Old Boys!",
+  "Triads. Right on schedule.",
+  "Travellers. See them, lads?",
+  "Spice Boys. Dressed for the occasion!",
+  null,
+  "It's the Turks. Here we go!"
+ ],
+ [
+  "Oi, police! Everyone seeing this?",
+  "Roadmen. Knew I heard you lot!",
+  "Old Boys. Recognise the hats?",
+  "It's the Triads, boys!",
+  "Travellers, mate. There they are!",
+  "The Spice Boys just rocked up!",
+  "E Block, boys. Here we go!",
   null
  ]
 ]
@@ -57,7 +87,9 @@ const answers=[
  ["Right you are, son.","Yeah, I've seen 'em, mate."],
  ["Got it. Eyes on.","Yeah. Right there."],
  ["Aye, I've seen them.","I see them. Grand."],
- ["Yeah, mate. Hard to miss.","Right, boys. Show time."]
+ ["Yeah, mate. Hard to miss.","Right, boys. Show time."],
+ ["Yeah, I've got them.","Seen them, mate."],
+ ["Yeah, I see them.","Already clocked it, mate."]
 ]
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const available=(a,t)=>!a.dead&&!(a.stunUntil>t)

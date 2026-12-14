@@ -54,7 +54,7 @@ export function viewModel(team){
  }
  round(hand,-.174,-.213,-.347,.014,.08,.09,0x303749,.005)
  const sleeve=group()
- const cloth=team>=2?trim:team?ink:navy
+ const cloth=team===6?color:team>=2?trim:team?ink:navy
  for(let i=0;i<12;i++){
  let w=.187+i*.005+Math.sin(i*5)*.012
  cyl(sleeve,0,-i*.029,0,w,.053,w,i<2?ink:cloth).rotation.z=.1*Math.sin(i*4)
@@ -62,6 +62,11 @@ export function viewModel(team){
  cyl(sleeve,0,-.235,0,.221,.35,.223,cloth)
  for(let j of [-1,1])cyl(sleeve,0,-.113+.018*j,0,.224,.018,.22,team===0?hi:edge)
  cyl(sleeve,0,-.06,0,.219,.041,.216,dark)
+ if(team===6)for(const x of [-.021,.021])round(sleeve,x,-.275,.115,.024,.253,.007,edge,.002)
+ if(team===7){
+   cyl(sleeve,0,-.048,0,.225,.059,.224,0xffebca)
+   for(const x of [-.027,.027])orb(sleeve,x,-.049,.108,.021,.021,.012,edge)
+ }
  if(team===4)for(let j=0;j<5;j++)cyl(sleeve,0,-.02-j*.014,0,.225,.014,.225,j%2?0xcabda8:0xf4ead8).rotation.z=.05*Math.sin(j)
  if(team===5)for(let j=0;j<19;j++){
    const a=j*pi/10

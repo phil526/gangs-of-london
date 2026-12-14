@@ -95,12 +95,37 @@ function monogram(c){
  c.fillText('S',146,235);c.fillText('B',226,254)
  c.font='bold 27px B';c.fillText('S P I C E   B O Y S',192,382)
 }
+function blockCrest(c){
+ const shield=new Path2D('M192 13 L356 84 V260 L192 370 L28 260 V84 Z')
+ c.fillStyle='#0a1936';c.fill(shield)
+ c.strokeStyle='#b7d5ff';c.lineWidth=10;c.stroke(shield)
+ c.strokeStyle='#315fad';c.lineWidth=6
+ c.stroke(new Path2D('M192 35 L335 98 V248 L192 343 L49 248 V98 Z'))
+ c.fillStyle='#eff8ff'
+ c.fill(new Path2D('M72 114 H186 L170 145 H107 V173 H164 V204 H107 V232 H178 V263 H72 Z'))
+ c.fill(new Path2D('M196 114 H283 L312 143 V174 L295 190 L312 205 V235 L283 263 H196 Z M230 145 V174 H267 L278 163 V145 Z M230 205 V232 H278 V215 L267 205 Z'),'evenodd')
+ c.fillStyle='#6d9af4'
+ c.fill(new Path2D('M148 88 L192 66 L236 88 Z M148 282 H236 L192 311 Z'))
+}
+function sunburst(c){
+ c.save();c.translate(192,192)
+ for(let j=0;j<20;j++){
+   c.rotate(pi/10)
+   c.fillStyle=j%2?'#d49850':'#ffdb7a'
+   c.beginPath();c.moveTo(-12,62);c.lineTo(0,j%2?141:183);c.lineTo(12,62);c.fill()
+ }
+ for(const [radius,colour] of [[84,'#95511e'],[70,'#ffda74'],[58,'#bf7421'],[49,'#ffaf44']]){
+   c.fillStyle=colour;c.beginPath();c.arc(0,0,radius,0,2*pi);c.fill()
+ }
+ c.fillStyle='#fff1ba';c.beginPath();c.arc(-17,-19,15,0,2*pi);c.fill()
+ c.restore()
+}
 // Wrap the hardware to the jacket hem. The belt follows the upper body;
 // the side pockets and turned cuffs belong to their respective legs.
 export function waist(p,t,id){
- const metal=t>=3?brass:chrome
- const under=[night,0x222a3a,0x44202d,0x082e27,0x593c30,0x321333][t]
- const edge=[0x4a5c73,0x526073,0xb47570,0x256255,0xb98152,0x623166][t]
+ const metal=t>=3&&t!==6?brass:chrome
+ const under=[night,0x222a3a,0x44202d,0x082e27,0x593c30,0x321333,0x0d1d3a,0x241418][t]
+ const edge=[0x4a5c73,0x526073,0xb47570,0x256255,0xb98152,0x623166,0x416baa,0x732b25][t]
  function arc(y,w,c){
    for(const s of [-1,1]){
      const points=[]
@@ -113,9 +138,9 @@ export function waist(p,t,id){
  }
  arc(.881,.005,edge)
  arc(.943,t===1?.006:.008,under)
- if(t===1||t===2){
+ if(t===1||t===2||t===6){
    for(const s of [-1,1]){
-     rope(p,[[s*.011,.928,.146],[s*.025,.889,.161],[s*.027,.861,.163],[s*.038,.813+.016*s,.145]],.0037,t===1?chrome:pearl)
+     rope(p,[[s*.011,.928,.146],[s*.025,.889,.161],[s*.027,.861,.163],[s*.038,.813+.016*s,.145]],.0037,t===2?pearl:chrome)
      cyl(p,s*.038,.812+.016*s,.146,.009,.024,.009,metal)
    }
    return
@@ -135,8 +160,8 @@ export function waist(p,t,id){
 
 export function trouserTrim(leg,knee,s,t,id){
  const denim=t===2||t===4
- const accent=[0xb9c7d1,0x7e8799,0xd49e65,0xcb9552,0xdbac67,brass][t]
- const trim=[0x33455b,0x222937,0x334861,0x113d34,0x405065,0x34203c][t]
+ const accent=[0xb9c7d1,0x7e8799,0xd49e65,0xcb9552,0xdbac67,brass,chrome,brass][t]
+ const trim=[0x33455b,0x222937,0x334861,0x113d34,0x405065,0x34203c,0x1f4073,0x393338][t]
  if(t===0||t===4){
    const bag=group()
    leg.add(bag);bag.position.set(.098*s,-.199,.003);bag.rotation.z=-.11*s
@@ -148,7 +173,7 @@ export function trouserTrim(leg,knee,s,t,id){
    }
    box(bag,s*.026,-.024,0,.009,.075,.027,t?0x536176:0x1d2841)
    if(!t)box(bag,s*.033,-.037,0,.004,.012,.082,0x889ba7)
- }else if(t===1||t===5){
+ }else if(t===1||t===5||t===6){
    const x=s*.107
    box(leg,x,-.141,.016,.011,.143,.034,trim).rotation.x=.33
    box(leg,x*1.063,-.142,.016,.004,.135,.005,accent).rotation.x=.33
@@ -161,9 +186,57 @@ export function trouserTrim(leg,knee,s,t,id){
    rope(leg,[[-.057,-.129,-.117],[0,-.157,-.118],[.057,-.129,-.117]],.0023,accent)
    box(leg,s*.032,-.094,-.117,.031,.014,.005,id%2?0x912e31:0xb87840)
  }
+ if(t===7){
+   round(leg,0,-.13,-.112,.119,.014,.012,trim,.004)
+   orb(leg,0,-.147,-.117,.011,.011,.006,accent)
+ }
  if(t===0||t===2||t===4){
    cyl(knee,0,-.373,0,.119,.034,.13,trim)
    cyl(knee,0,-.383,0,.121,.004,.132,denim?0x707988:0x53657d)
+ }
+}
+// Carry the jacket embroidery over to each crew's signature accessory.
+export function crest(p,team,x,y,z,size,angle=0){
+ return team===6?stitch(p,x,y,z,size,size,'block',blockCrest,angle)
+                :stitch(p,x,y,z,size,size,'sun',sunburst,angle)
+}
+function chainTrim(trim,swing,t,id){
+ const silver=t===6,metal=silver?chrome:brass
+ if(silver){
+   crest(trim,t,0,1.21,-.153,.235,pi)
+   crest(trim,t,-.129,1.287,.133,.081,-.38)
+ }else{
+   crest(trim,t,0,1.219,-.154,.172,pi)
+   crest(trim,t,.115,1.318,.163,.052,.27)
+ }
+ // Alternate the angle of neighbouring links as the curb chain curves
+ // round the neck. Only the pendant swings free of the jacket.
+ const height=(silver?1.321:1.306)-.012*(id%3)
+ const link=new T.TorusGeometry(silver?.0075:.0055,silver?.0025:.002,5,10)
+ for(const s of [-1,1]){
+   const path=new T.CatmullRomCurve3([
+     new T.Vector3(0,height,.172),
+     new T.Vector3(s*.047,height+.021,.171),
+     new T.Vector3(s*(silver?.094:.07),1.411,.143),
+     new T.Vector3(s*(silver?.121:.084),1.469,.053)
+   ])
+   const count=silver?21:24
+   for(let j=0;j<count;j++){
+     const a=(j+.5)/count,point=path.getPointAt(a),tangent=path.getTangentAt(a)
+     const part=box(trim,point.x,point.y,point.z,1.22,1,1,metal,link)
+     part.quaternion.setFromUnitVectors(new T.Vector3(s,0,0),tangent)
+     part.rotateX(j%2?.85:-.47)
+   }
+ }
+ swing.position.set(0,height,.172)
+ box(swing,0,-.006,0,1,1,1,metal,new T.TorusGeometry(.006,.0024,5,10))
+ if(silver){
+   round(swing,0,-.029,0,.031,.041,.007,metal,.003)
+   for(let j=-1;j<=1;j++)box(swing,0,-.029+.008*j,.004,.018,.003,.003,night)
+ }else{
+   cyl(swing,0,-.029,0,.042,.008,.042,metal).rotation.x=pi/2
+   cyl(swing,0,-.029,.005,.033,.005,.033,0x8c4519).rotation.x=pi/2
+   box(swing,0,-.029,.01,1,1,.55,id%2?0xbd3d18:0xffab37,new T.OctahedronGeometry(.014))
  }
 }
 
@@ -192,7 +265,8 @@ export function accessory(p,t,id){
  const trim=group()
  p.add(trim)
  const swing=group();p.add(swing)
- if(t>=4)crewTrim(trim,swing,t)
+ if(t===6||t===7)chainTrim(trim,swing,t,id)
+ else if(t>=4)crewTrim(trim,swing,t)
  else if(!t){
    stitch(trim,0,1.095,-.152,.302,.028,'checker',checker,pi)
    stitch(trim,0,1.093,.151,.31,.026,'checker',checker)

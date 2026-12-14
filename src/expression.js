@@ -36,7 +36,7 @@ function eyeMaterial(iris){
 // Precompute matching surface strips for open/closed lids and neutral/smiling
 // lips. Each face animates in one draw call with no per-frame mesh creation.
 export function expression(parent,f){
- const {surface,mask,shades,soft,eye,span,width,height,lip,smirk,id,t}=f
+ const {surface,mask,shades,soft,eye,span,width,height,lip,smirk,id,t,tilt=3.3,mouth}=f
  const pos=[],target=[],uv=[],color=[],indices=[],pupils=[]
  const skin=new T.Color(f.skin),shade=new T.Color(f.shadow)
  function strip(n,rows,point){
@@ -57,7 +57,7 @@ export function expression(parent,f){
      new T.Color(0xab8d81),new T.Color(0x2c171c),new T.Color(0x231621),shade,skin]
    strip(28,colors.length,(u,j)=>{
      const x=s*span+u*width,r=s*u,curve=Math.pow(Math.max(0,1-u*u),.76)
-     const line=eye+3.3*r,open=height*curve
+     const line=eye+tilt*r,open=height*curve
      const lower=line-open*.7,upper=line+open*(.94-r*.19),closed=line-4.1*curve
      const rim=curve*(soft?1.2:1)
      const y=[lower-5*rim,lower-2*rim,lower-rim,lower,lower+.24*open,line+open*.1,upper,upper,upper+2.3*rim,upper+3*rim,upper+7*rim][j]
@@ -84,7 +84,7 @@ export function expression(parent,f){
      const restY=[-bottom-1,-bottom,-4,-1.4,-1.4,-.4,-.4,-.4,-.4,.9,.9,top,top+.7][j]
      const grinY=[-22,-21,-18,-14,-14,-6,-6,-.4,-.4,.8,.8,top,top+.7][j]
      const depth=[0,1.1,2.8,2,2,2,2.1,2.2,2.2,2.3,3.2,1.7,0][j]*curve
-     return [u*37,rest+curve*restY,depth+.8,u*40,lift+curve*grinY,depth+1.4,colors[j]]
+     return [u*mouth,rest+curve*restY,depth+.8,u*(mouth+3),lift+curve*grinY,depth+1.4,colors[j]]
    })
  }
  const g=new T.BufferGeometry()

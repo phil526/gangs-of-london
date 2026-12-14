@@ -10,7 +10,7 @@ window.placeRival=(d,x=0)=>{
  a.char.a.rotation.y=0
 }
 window.prepare=(team)=>{
- if(team!=null)start([team,(team+1)%6],3)
+ if(team!=null)start([team,(team+1)%factions.length],3)
  settings.cinema=false
  settings.blood=false
  settings.quality=100
@@ -65,6 +65,8 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
    await p.route('**/index.html',r=>r.fulfill({body:html,contentType:'text/html'}))
    await p.goto('http://localhost:3000/index.html')
    await p.click('#play')
+   const crewCount=await p.locator('.team').count()
+   assert.equal(crewCount,8)
    await p.locator('.team').nth(3).click()
    await p.locator('.team').nth(1).click()
    await p.locator('.stop').nth(3).click()
@@ -174,7 +176,7 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
    assert.equal(await p.evaluate(()=>panes()),0)
    await step(12)
    assert.equal(await p.evaluate(()=>panes()),1)
-   for(let crew=0;crew<6;crew++){
+   for(let crew=0;crew<crewCount;crew++){
      await p.evaluate(i=>prepare(i),crew)
      for(let i=0;i<3;i++){
        const idle=await pick(i)
@@ -213,6 +215,6 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
      await shot(names[i]+'-portrait')
    }
    assert.deepEqual(errors,[])
-   console.log('All six crew finishes, animated arms, refills and portrait rendering passed')
+   console.log('All eight crew finishes, animated arms, refills and portrait rendering passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

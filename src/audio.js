@@ -48,9 +48,23 @@ const lines=[
   "Those trainers are a criminal offence!",
   "You've got all that chat on finance!",
   "Table for three, boys. We're done here!"
+ ],
+ [
+  "That's your best? Keep the receipt!",
+  "All that noise and no one home!",
+  "You're a long way from your stop, mate!",
+  "I thought you lot were meant to be good!",
+  "Next time, bring the first team!"
+ ],
+ [
+  "You lot lost? I'll draw you a map!",
+  "That was painful to watch, bruv!",
+  "Mate, even your mates are laughing!",
+  "Go on, send the rest of them!",
+  "That's enough for today, yeah?"
  ]
 ]
-const level=[1,.90,.97,1,.98,.97]
+const level=[1,.90,.97,1,.98,.97,.98,.97]
 // Loop, base level, passing traffic level and its low-pass cutoff.
 const ambience={
  0:['arcade',.054,.046,930],1:['street',.092,.17,7000],2:['tube',.18,.148,5400],
@@ -183,7 +197,7 @@ export function playerHurt(fatal,t){
  nextGrunt=t+.65
  const clip=fatal?'down':alternate?'hurt-alt':'hurt'
  if(!fatal)alternate=!alternate
- const pitch=[1,1.05,.93,1.01,.95,1.04][listener.faction]
+ const pitch=[1,1.05,.93,1.01,.95,1.04,.96,1.03][listener.faction]
  reaction=sound(clip,fatal?.75:.61,pitch*(.975+.05*Math.random()))
 }
 
@@ -324,7 +338,7 @@ function stockCue(slot,loading=false){
 export function fireSound(a,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
- const variation=([1.03,1.13,.92,.99,.96,1.06][a.faction]??1)*(.948+Math.random()*.105)
+ const variation=([1.03,1.13,.92,.99,.96,1.06,.94,1.09][a.faction]??1)*(.948+Math.random()*.105)
  const pitch=([1,1.27,.71,.85][slot]??1)*variation
  const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
@@ -406,13 +420,13 @@ export function reloadSound(speed=1,slot=0){
 // A short band of moving air under each swing, routed via the effects slider.
 export function swish(team){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
- sound('kit4',.35,[1,1.17,.91,1.27,.84,1.08][team]??1,0,deck?.input||fx)
+ sound('kit4',.35,[1,1.17,.91,1.27,.84,1.08,.95,1.13][team]??1,0,deck?.input||fx)
  const t=ac.currentTime,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*.25),ac.sampleRate)
  const data=b.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
  const n=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter()
  n.buffer=b;f.type='bandpass';f.Q.value=.83
- f.frequency.setValueAtTime([1250,2450,940,2660,650,1670][team],t)
+ f.frequency.setValueAtTime([1250,2450,940,2660,650,1670,1090,2170][team],t)
  f.frequency.exponentialRampToValueAtTime(240,t+.24)
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.55,t+.113);g.gain.exponentialRampToValueAtTime(.001,t+.25)
  n.connect(f).connect(g).connect(fx)

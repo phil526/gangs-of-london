@@ -4,14 +4,15 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
 // Check the release against disk and keep the original bank mandatory even
 // if a recording disappears from both the audio directory and the build.
 async function checkSamples(page){
+ const {factions}=await import('./src/factions.js')
  const required=['arcade','chinatown','crack','defeat','down','glass','hurt-alt','hurt',
    'lobby','night-service','pant','passby','rail','reload','snap','step0','step1',
    'street','tube','victory','wood']
- for(let crew=0;crew<6;crew++)for(let line=0;line<5;line++)required.push('v'+crew+line)
- for(let crew=0;crew<6;crew++){
+ for(const crew of factions.keys()){
+   for(let line=0;line<5;line++)required.push('v'+crew+line)
    required.push('copy'+crew+'0','copy'+crew+'1')
    if(crew===0)continue
-   for(let rival=0;rival<6;rival++)if(crew!==rival)required.push('call'+crew+rival)
+   for(const rival of factions.keys())if(crew!==rival)required.push('call'+crew+rival)
  }
  for(let count=0;count<5;count++)required.push('radio'+count)
  for(let slot=0;slot<13;slot++)required.push('kit'+slot)
@@ -42,6 +43,7 @@ function checkOpening([call,reply],[home,away]){
 async function offlineAudio(p){
  const bundle=await esbuild.build({stdin:{resolveDir:process.cwd(),contents:`
    export * from './src/audio.js'
+   export {factions} from './src/factions.js'
    export * from './src/kit.js'
    export * from './src/venues.js'
  `},bundle:true,globalName:'audio',write:false})
@@ -69,7 +71,7 @@ async function offlineAudio(p){
        const when=t+n*item.delay
        checks.push([when,when+.07,item.name])
        at(when,()=>{
-         player.faction=n%6
+         player.faction=n%audio.factions.length
          if(!audio.fireSound(player,slot))throw Error('Missing sound for '+item.name)
          if(n===item.capacity-1&&!audio.reloadSound(1.36/item.load,slot))throw Error('Missing reload')
        })
@@ -185,19 +187,20 @@ async function offlineAudio(p){
  if(!await p.isChecked('#blood'))throw Error('Pause menu did not enable blood')
  await p.click('#close')
  console.log('Blood preference saved and restored across reload, pause and home')
- // Check that both new teams can initiate or answer an exchange.
+ // Check the latest two crew pairs on both sides of the match.
+ const {factions}=await import('./src/factions.js')
  await p.click('#settings');await p.locator('#voices').fill('90');await p.check('#captions');await p.click('#close')
  for(const venue of [3,0,1,2]){
    await p.click('#play')
-   const pair=venue%2?[4,5]:[5,4]
+   const pair=[[5,4],[6,7],[7,6],[4,5]][venue]
    await p.evaluate(()=>window.caps.length=0)
    await p.locator('.team').nth(pair[0]).click();await p.locator('.team').nth(pair[1]).click()
    await p.locator('.stop').nth(venue).click()
    await p.click('#depart')
    await p.waitForSelector('#pulse')
    const names=await p.locator('#board div:not(:nth-child(2)) small').allTextContents()
-   if(names.join('|')!==(venue%2?'TRAVELLERS|SPICE BOYS':'SPICE BOYS|TRAVELLERS'))throw Error('Scoreboard mismatch')
-   if(venue===3||venue===0){
+   assert.deepEqual(names,pair.map(i=>factions[i].name),'Scoreboard mismatch')
+   if(venue===3||venue===1){
      await p.waitForFunction(()=>window.caps.length>=2)
      const exchange=await p.evaluate(()=>window.caps.slice(0,2))
      checkOpening(exchange,names)

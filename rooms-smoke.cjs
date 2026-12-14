@@ -135,6 +135,26 @@ test('load barrier, sender identity, guest departure, round isolation and all ei
  host.room.close()
 })
 
+test('E Block and The Turks can swap sides between matches',()=>{
+ const {join,flush}=network(),host=join()
+ host.port.onOpen()
+ const guest=join()
+ assert.equal(host.room.start({...config,match:[6,6]}),false)
+ assert.equal(host.room.start({...config,match:[7,8]}),false)
+ for(const match of [[6,7],[7,6]]){
+   assert.ok(host.room.start({...config,match}));flush()
+   for(const player of [host,guest]){
+     assert.deepEqual(player.loads.at(-1)[0].match,match)
+     player.room.ready()
+   }
+   flush()
+   host.room.frame({clock:0},true);flush()
+ }
+ assert.equal(guest.plays,2)
+ assert.equal(host.plays,2)
+ host.room.close();flush()
+})
+
 test('missing welcome, invalid settings and unresponsive guest loading',t=>{
  const {join,connect,flush}=network(),host=join()
  host.port.onOpen()
@@ -142,7 +162,7 @@ test('missing welcome, invalid settings and unresponsive guest loading',t=>{
  t.mock.timers.tick(15001);flush()
  assert.ok(stalled.closed)
  assert.match(stalled.errors[0][0],/reply/)
- for(const bad of [{rules:{}},{match:[0,0]},{venue:8},{defend:0},{time:'bad'}]){
+ for(const bad of [{rules:{}},{match:[0,0]},{match:[7,7]},{match:[6,8]},{venue:8},{defend:0},{time:'bad'}]){
    const guest=connect()
    guest.port.onData(0,{type:'lobby',settings:{...config,...bad},seat:5,seats:[0,5]})
    flush()

@@ -6,7 +6,7 @@ const {chromium}=require('playwright')
  const bundle=await esbuild.build({entryPoints:['src/audio.js'],bundle:true,globalName:'matchAudio',write:false,
    plugins:[{name:'observe-dialogue',setup(build){
      build.onLoad({filter:/[/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+
-       '\nexport {buffers,spot,answer,factions};export const state=()=>({speaking,exchange,next,voices,fx})'}))
+       '\nexport {buffers,spot,answer,factions,teamSize,lines};export const state=()=>({speaking,exchange,next,voices,fx})'}))
    }}]})
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{
@@ -18,13 +18,13 @@ const {chromium}=require('playwright')
    await page.addScriptTag({content:bundle.outputFiles[0].text})
    const result=await page.evaluate(async()=>{
      const check=(ok,reason)=>{if(!ok)throw Error(reason)}
-     const {factions,buffers,beginAudio,stopAudio,resumeAudio,mixMatch,state,loadAudio,syncAudio,spot}=matchAudio
+     const {factions,teamSize,lines,buffers,beginAudio,stopAudio,resumeAudio,mixMatch,state,loadAudio,syncAudio,spot}=matchAudio
      const ac=new AudioContext(),prefs={captions:true,voices:90,volume:60,effectsVolume:85,music:0}
      await ac.resume()
      await loadAudio(ac,prefs)
      const box=document.querySelector('#banter')
-     const roster=(crew,rival)=>Array.from({length:10},(_,i)=>({
-       team:+(i>=5),n:i%5,faction:i<5?crew:rival,dead:0,x:i+1,y:0,z:0
+     const roster=(crew,rival)=>Array.from({length:teamSize*2},(_,i)=>({
+       team:+(i>=teamSize),n:i%teamSize,faction:i<teamSize?crew:rival,dead:0,x:i+1,y:0,z:0
      }))
      const visible=()=>true
      const play=(t,sight=visible)=>{
@@ -50,7 +50,7 @@ const {chromium}=require('playwright')
        check(play(first,()=>false)==='v'+team[0].faction+'0','opening crew')
        await stop()
        const reply=state().next
-       check(reply>first+1.2&&reply<first+2&&play(reply)==='v'+team[5].faction+'1','opening answer')
+       check(reply>first+1.2&&reply<first+2&&play(reply)==='v'+team[teamSize].faction+'1','opening answer')
        await stop()
        check(state().next>=reply+24&&state().next<=reply+38,'early exchange')
      }
@@ -67,18 +67,20 @@ const {chromium}=require('playwright')
      stopAudio()
      let pairs=0
      const keys=new Set()
-     for(let i=0;i<6;i++)for(let j=0;j<6;j++){
+     for(const i of factions.keys())for(const j of factions.keys()){
        if(i===j)continue
        const team=roster(i,j)
        await opening(team)
        const t=state().next
        check(!play(t-.1),'spoke before cooldown')
        check(!play(t,()=>false),'spoke through cover')
-       const report=play(t+.3,(a,b)=>a.n===1&&b.n<Math.max(1,j))
-       check(report===(i?'call'+i+j:'radio'+(j-1)),i+'/'+j+' incorrect report '+report)
+       // Police report the number in view, independent of the rival's crew ID.
+       const seen=Math.max(1,Math.min(j,teamSize))
+       const report=play(t+.3,(a,b)=>a.n===1&&b.n<seen)
+       check(report===(i?'call'+i+j:'radio'+(seen-1)),i+'/'+j+' incorrect report '+report)
        check(box.dataset.channel===(i?'crew':'radio')&&!box.hidden,'caption channel')
        const words=box.querySelector('span').textContent.toUpperCase()
-       const expected=i?(j===0&&i===2?'OLD BILL':factions[j].name):['ONE','TWO','THREE','FOUR','FIVE'][j-1]
+       const expected=i?(j===0&&i===2?'OLD BILL':factions[j].name):['ONE','TWO','THREE','FOUR','FIVE'][seen-1]
        check(words.includes(expected),'caption '+words+' expected '+expected)
        keys.add(report)
        check(play(t+.4)===report,'overlap')
@@ -126,7 +128,11 @@ const {chromium}=require('playwright')
      const restart=state().next
      check(!play(restart,()=>false)&&play(restart+11,()=>false).startsWith('v'),'no-sighting fallback')
      stopAudio()
-     for(let i=0;i<6;i++)for(let j=0;j<2;j++)keys.add('copy'+i+j)
+     for(const i of factions.keys()){
+       for(let j=0;j<2;j++)keys.add('copy'+i+j)
+       check(lines[i].length===5&&lines[i].every(Boolean),'missing banter captions '+i)
+       for(const j of lines[i].keys())keys.add('v'+i+j)
+     }
      for(const key of keys){
        const b=buffers.get(key)
        check(b&&b.duration>.4&&b.duration<4.25,'duration '+key)
@@ -135,8 +141,8 @@ const {chromium}=require('playwright')
      await ac.close()
      return [pairs,keys.size]
    })
-   assert.deepEqual(result,[30,42])
+   assert.deepEqual(result,[56,110])
    assert.deepEqual(errors,[])
-   console.log('All 30 matchups and 42 clips, officer counts, replies, silence, sight, captions, pause and round continuity passed')
+   console.log('All 56 matchups and 110 clips, officer counts, replies, silence, sight, captions, pause and round continuity passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

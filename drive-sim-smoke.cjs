@@ -159,13 +159,15 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  s.cars.length=0
  for(let lap=0;lap<4;lap++){
    const jobs=s.jobs
-   assert.equal(new Set(jobs.map(j=>j.crew)).size,5)
+   assert.deepEqual(jobs.map(j=>j.crew),['ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS'])
+   assert.deepEqual(jobs.map(j=>j.fee),[100,125,150,175,200,225,250])
    for(const [i,j] of jobs.entries()){
      bays.push(j);street(j)
+     assert.equal(roadDistance(j.x,j.z),7,'Invalid loading bay at '+j.name)
      select(i);assert.equal(s.selected,i)
      const before=s.earned
      const preview=deliveryFee(s,j)
-     assert.equal(preview,j.fee+25*Math.min(4,s.streak)+(i===4?250:0))
+     assert.equal(preview,j.fee+25*Math.min(4,s.streak)+(i===jobs.length-1?250:0))
      Object.assign(s.p,{x:j.x,z:j.z})
      run(.6)
      assert.equal(s.earned,before)
@@ -184,14 +186,16 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    }
    assert.equal(s.lap,lap+1)
    assert.equal(s.jobs.filter(j=>j.done).length,0)
-   assert.equal(s.done,(lap+1)*5)
+   assert.equal(s.done,(lap+1)*jobs.length)
  }
- assert.equal(count('drop'),20)
+ assert.equal(count('drop'),28)
  assert.equal(events.filter(e=>e.name==='drop'&&e.data.complete).length,4)
  assert.equal(s.earned,events.filter(e=>e.name==='drop').reduce((sum,e)=>sum+e.data.amount,0))
- assert.equal(new Set(bays.map(j=>j.name)).size,20)
+ assert.equal(new Set(bays.map(j=>j.name)).size,28)
+ assert.equal(new Set(bays.map(j=>j.x+','+j.z)).size,28)
+ assert.equal(new Set(bays.map(j=>j.contact)).size,28)
  for(const a of [newDriver(),...bays])for(const b of bays)checkRoute(a,b)
- console.log('20 destinations, street routes, parking, payment and new circuits passed')
+ console.log('28 destinations, street routes, parking, payment and new circuits passed')
 
  const blocked=session()
  blocked.run(3,{throttle:1})

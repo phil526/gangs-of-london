@@ -3,8 +3,9 @@ import * as T from 'three'
 // Shared linear cloth swatch. Shift the ridges one yarn at a time and
 // alternate the twill direction every eight threads. The mip chain lets the
 // tiny fibres disappear naturally while the broader chevrons remain.
-let swatch
-export function weave(){
+let twill,hide
+export function weave(leather=false){
+ const swatch=leather?hide:twill
  if(swatch)return swatch
  const pixels=new Uint8Array(128*128*4)
  let seed=431
@@ -12,14 +13,16 @@ export function weave(){
    seed=(Math.imul(1664525,seed)+1013904223)>>>0
    const pick=(y+(x&8?15-(x&15):x&7))&7
    const fibre=[24,14,0,-17,-24,-13,1,15][pick]
-   const shade=Math.min(255,183+fibre+18*((x+y)&1)+(seed>>>27))
+   // The leather shares the same average brightness without the yarn pattern.
+   const shade=leather?192+(seed>>>27):Math.min(255,183+fibre+18*((x+y)&1)+(seed>>>27))
    pixels.set([shade,shade,shade,255],(x+y*128)*4)
  }
  const map=new T.DataTexture(pixels,128,128)
  map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true
  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
  map.needsUpdate=true
- swatch=map
+ if(leather)hide=map
+ else twill=map
  return map
 }
 

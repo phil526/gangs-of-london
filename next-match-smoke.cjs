@@ -27,20 +27,21 @@ settings.cinema=false
 
 // Cover the full draw without constructing all eight scenes on the GPU.
 async function checkDraw(page){
- const draws=await page.evaluate(()=>Array.from({length:8},(_,previous)=>
+ const crewCount=8
+ const draws=await page.evaluate(count=>Array.from({length:8},(_,previous)=>
    Array.from({length:7},(_,k)=>{
      const pairs=new Set(),roles=new Set(),maps=new Set()
-     for(let a=0;a<6;a++)for(let b=0;b<5;b++)for(const role of [0,.99]){
-       const rolls=[(k+.5)/7,(a+.5)/6,(b+.5)/5,role]
+     for(let a=0;a<count;a++)for(let b=0;b<count-1;b++)for(const role of [0,.99]){
+       const rolls=[(k+.5)/7,(a+.5)/count,(b+.5)/(count-1),role]
        const {map,crews,defend}=pickMatch(previous,()=>rolls.shift())
        maps.add(map)
        roles.add(defend)
        pairs.add(crews.join('-'))
      }
      return {maps:[...maps],roles:[...roles],pairs:[...pairs]}
-   })))
+   })),crewCount)
  const expected=new Set()
- for(let a=0;a<6;a++)for(let b=0;b<6;b++)if(a!==b)expected.add(a+'-'+b)
+ for(let a=0;a<crewCount;a++)for(let b=0;b<crewCount;b++)if(a!==b)expected.add(a+'-'+b)
  for(const [previous,options] of draws.entries()){
    const maps=new Set()
    for(const option of options){
@@ -139,7 +140,7 @@ async function checkDraw(page){
    await page.click('#openShop')
    await page.keyboard.press('Escape')
    await results('VICTORY',450)
-   await page.evaluate(()=>drawNext([0,.4,0,.75]))
+   await page.evaluate(()=>drawNext([0,.3,0,.75]))
    await page.keyboard.press('Tab')
    assert.equal(await focused(),'nextMatch')
    await page.keyboard.press('Enter')
@@ -166,14 +167,14 @@ async function checkDraw(page){
      return bounds.top>=panel.top&&bounds.bottom<=panel.bottom
    }))
    await shot('mobile')
-   await page.evaluate(()=>drawNext([0,.4,0,.1]))
+   await page.evaluate(()=>drawNext([0,.8,0,.1]))
    await page.tap('#nextMatch')
-   await fresh(6,2,3,1)
+   await fresh(6,6,7,1)
    await finish(2)
    await page.keyboard.press('Escape')
    await results('VICTORY',1575)
    await page.tap('#again')
-   await fresh(6,2,3,1)
+   await fresh(6,6,7,1)
    await page.keyboard.press('p')
    assert.equal(await page.locator('#nextMatch').count(),0)
    await page.click('#quit')

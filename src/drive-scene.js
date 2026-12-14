@@ -15,6 +15,7 @@ import {streetPlayer} from './street-player.js'
 import {streetFX} from './street-fx.js'
 import {clearance,shoulderView} from './on-foot.js'
 import {character} from './cast.js'
+import {teamSize} from './factions.js'
 import {box,shadow,paint} from './world.js'
 
 const {sin,cos,abs,PI}=Math
@@ -33,7 +34,7 @@ function contact(scene){
  const hands=[-1,1].map(s=>({position:new T.Vector3(s*.27,.856,.1),pole:new T.Vector3(s*.36,1.15,-.3),rotation:new T.Euler()}))
  const pose={hands,nod:0,tilt:0,smile:0,clap:true}
  function client(team,id){
-   const key=team*5+id
+   const key=team*teamSize+id
    if(clients.has(key))return clients.get(key)
    const m=character(team,id)
    const parcel=new T.Group()

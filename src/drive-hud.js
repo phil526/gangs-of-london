@@ -344,7 +344,7 @@ export function drivingHUD(root,s,touch){
      kit.lastElementChild.style.width=(100*(p.reload?1-p.reload/1.45:s.ammo/magazine))+'%'
    }
    set('street-name',room?.name||district(p.x,p.z))
-   set('drive-cash',money(cash()));set('drive-count',s.jobs.filter(j=>j.done).length+' / 5 DROPS   ·   ×'+s.streak+' STREAK')
+   set('drive-cash',money(cash()));set('drive-count',s.jobs.filter(j=>j.done).length+' / '+s.jobs.length+' DROPS   ·   ×'+s.streak+' STREAK')
    $('job').style.setProperty('--team',place?.color||job?.color||'#87f2ff')
    set('mission-crew',place?place.area+'  /  '+countVisits(s,place)+' OF 3':job?job.crew+'   /   '+job.contact:'LONDON')
    set('mission-name',room&&!leaving?target.label||'All discovered':place?.name||job?.name||'Free drive')

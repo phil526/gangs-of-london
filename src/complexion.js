@@ -1,7 +1,7 @@
 // Paint in the sculpt's coordinate system. Generate once per cast member,
 // keeping pores, hair strokes and freckles fixed during replays and rematches.
 export function complexion(c,f){
- const {t,id,soft,mask,eye,span,wide,low,lip,beard,moustache,stubble}=f
+ const {t,id,soft,mask,eye,span,wide,low,lip,beard,moustache,stubble,mouth=37}=f
  let seed=471+t*17+id*131
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const hex=n=>'#'+n.toString(16).padStart(6,'0')
@@ -52,7 +52,7 @@ export function complexion(c,f){
      wash(33,-70,21,7,shade,.17,-.96)
    }
    // Individual arches, with short hairs growing outwards from the bridge.
-   const raise=id===2&&s>0?1.8:0,arch=soft?14:9+id,base=eye+(soft?12:9)+raise
+   const raise=id===2&&s>0?1.8:0,arch=f.arch??(soft?14:9+id),base=eye+(soft?12:9)+raise
    wash(44,base+5,37,9,'#361621',.44,.15)
    const thickness=soft?6.2:id===1?11.6:9.7
    const brow=soft?'#492d29':t===2?'#53342a':hair
@@ -76,7 +76,7 @@ export function complexion(c,f){
      wash(18,-61,12,7,'#ef8d7a',.14)
      wash(31,-66,4.1,19,'#ffcca9',.21,.44)
      if(!soft)line(shade,.29,1.1,wide+8,-49,37,-57,43,-81)
-     wash(36,lip+1,7,6,shade,.62)
+     wash(mouth-1,lip+1,7,6,shade,.62)
      if(soft||id===2||t===2)for(let k=0;k<18;k++){
        const x=rand()*54+22,y=-26-rand()*17+Math.cos(k)*3
        wash(x,y,1.2+rand()*1.2,1.85,'#85341e',.1+rand()*.34)
@@ -90,7 +90,7 @@ export function complexion(c,f){
  wash(-2,-35-low,10,6,'#ffe8ce',.37)
  wash(0,-17,6,22,'#ffeacb',.21)
  wash(0,-63,4,10,shade,.32)
- wash(0,lip,46,15,'#bd3e4a',.24)
+ wash(0,lip,mouth+9,15,'#bd3e4a',.24)
  wash(0,lip-15,29,6,'#6d2925',.39)
  for(let j=0;j<2600;j++){
    const x=rand()*208-104,y=rand()*198-139
@@ -98,23 +98,31 @@ export function complexion(c,f){
    c.fillRect(x,y,rand()*.85+.2,rand()*.94+.23)
  }
  if(beard||stubble){
-   const edge=x=>Math.max(lip-27+Math.abs(x)*.36,-102+Math.pow(Math.abs(x)/96,3)*64)-245*Math.max(0,(Math.abs(x)-109)/16)
+   const trim=beard==='trim',full=beard==='full',shadow=t===6&&id===0
+   // A narrow line under the cheeks separates the trimmed beard from a
+   // fuller cut. Soften both edges into the sideburn above the jaw.
+   function edge(x){
+     const a=Math.abs(x)
+     const jaw=trim?-108+.46*a:full?-98+.63*a:lip-27+a*.36
+     return Math.max(jaw,-102+(a/96)**3*64)-245*Math.max(0,(a-109)/16)
+   }
    c.save()
    c.beginPath();c.moveTo(-128,-160)
    for(let x=-128;x<=128;x+=2)c.lineTo(x,edge(x))
    c.lineTo(128,-160);c.closePath()
-   c.fillStyle=hair;c.globalAlpha=beard?.81:.105;c.fill();c.globalAlpha=1
+   c.fillStyle=hair;c.globalAlpha=trim?.73:full?.9:beard?.81:shadow?.26:.105;c.fill();c.globalAlpha=1
    c.restore()
    wash(0,lip-22,13,9,hair,beard?.9:.22)
    for(let k=0;k<(beard?3500:2600);k++){
      const x=rand()*218-109,top=edge(x),y=top+3-rand()*(163+top)
-     const w=-x*(beard?.039:.008),len=beard?rand()*9+3:rand()*1.6+.5
-     line(k%8?hair:'#d3ab88',rand()*(beard?.4:.22),rand()*.72+.44,x,y,x+w*.2,y-len*.51,x+w,y-len)
+     const w=-x*(trim?.023:beard?.039:.008),len=trim?rand()*4+2:beard?rand()*9+3:rand()*1.6+.5
+     line(k%8?hair:'#d3ab88',rand()*(beard?.4:shadow?.46:.22),rand()*.72+.44,x,y,x+w*.2,y-len*.51,x+w,y-len)
    }
+   if(shadow)for(const s of [-1,1])wash(s*20,lip+15,25,11,hair,.22,-s*.19)
  }
  if(moustache){
    const color=t===0&&id===0?'#362322':hair
-   const size=id===1?1.09:id===4?.8:t===0?1.12:1.03
+   const size=beard==='trim'?.9:t===7&&id===4?1.15:id===1?1.09:id===4?.8:t===0?1.12:1.03
    for(const s of [-1,1]){
      c.save();c.scale(s*size,1);c.translate(0,lip)
      wash(20,14,28,12,color,.96,-.21)

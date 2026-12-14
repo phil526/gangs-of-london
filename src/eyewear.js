@@ -21,15 +21,21 @@ glass.onBeforeCompile=shader=>{
    #include <opaque_fragment>`)
 }
 
+const frames={
+ // Viktor wears a narrow silver frame, Deniz a rounded double bridge.
+ 6:{metal:0xb1bdce,tint:0x2b5686,edge:.31,height:.021,radius:.0019},
+ 7:{metal:0xc88840,tint:0x90522d,edge:.81,height:.028,radius:.0021,bridge:true}
+}
+
 // The metalwork joins the static head batch. The two curved, tinted lenses
 // share one draw so highlights move with the wearer's head under streetlights.
 export function eyewear(head,team,id){
- const police=team===0,luxe=team===5
- const frame=police?0x5f626a:team===2?0xa57445:luxe?0xe0ae48:0xc59650
- const shade=police?0x805145:team===2?0x414e60:team===3?0x235047:id===2?0x704299:0x995323
+ const police=team===0,luxe=team===5,style=frames[team]
+ const frame=style?.metal??(police?0x5f626a:team===2?0xa57445:luxe?0xe0ae48:0xc59650)
+ const shade=style?.tint??(police?0x805145:team===2?0x414e60:team===3?0x235047:id===2?0x704299:0x995323)
  const tint=new T.Color(shade),smoke=new T.Color(luxe?0x2c162d:police?0x222230:0x151625)
- const width=luxe?.041:.038,height=police?.031:luxe?.025:.023
- const radius=police?.00125:luxe?.0032:.00245
+ const width=luxe?.041:.038,height=style?.height??(police?.031:luxe?.025:.023)
+ const radius=style?.radius??(police?.00125:luxe?.0032:.00245)
  const position=[],color=[],faces=[],brow=[],bridge=[]
  const steps=32,rings=6
  const power=(x,e)=>Math.sign(x)*Math.abs(x)**e
@@ -44,7 +50,7 @@ export function eyewear(head,team,id){
    const centre=position.length/3
    for(let j=0;j<=rings;j++)for(let k=0;k<(j?steps:1);k++){
      const a=k*s*Math.PI*2/steps,r=j/rings
-     const e=police?(Math.sin(a)<0?.95:.73):team===2?.59:.42
+     const e=style?.edge??(police?(Math.sin(a)<0?.95:.73):team===2?.59:.42)
      const u=r*power(Math.cos(a),e),v=r*power(Math.sin(a),e)
      const x=.050+width*u+(police?.007*Math.max(0,-v):0)
      const y=1.648+height*v+(police?0:.003*u)
@@ -70,7 +76,7 @@ export function eyewear(head,team,id){
    orb(head,s*.014,1.645,.129,.008,.015,.009,frame).rotation.z=s*.29
  }
  wire([bridge[0],new T.Vector3(0,1.654,.137),bridge[1]],radius+.0006)
- if(police||luxe)wire(brow,.00155)
+ if(police||luxe||style?.bridge)wire(brow,.00155)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
  g.setAttribute('color',new T.Float32BufferAttribute(color,3))

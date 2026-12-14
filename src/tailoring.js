@@ -30,7 +30,8 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const cut=new T.BufferAttribute(new Float32Array(count*2),2)
  const geo=new T.BufferGeometry(),ix=[],samples=[]
  const base=new T.Color(colour),trim=new T.Color(detail)
- const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458][faction])
+ const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458,0xe9f3ff,0xb3764a][faction])
+ const volume=isLeg?[1.035,1.066,1.025,.97,1.06,1.028,1.044,.981][faction]:[1,1.14,1.015,.964,1.066,1.01,1.054,.996][faction]
  for(let i=0;i<profile.length;i++){
    const [h,r]=profile[i]
    for(let j=0;j<steps;j++){
@@ -43,8 +44,7 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      const fold=Math.exp(-(((h-1)/.34)**2))+.78*Math.exp(-(((h-1.72)/.21)**2))
      const seam=fold*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
      const tape=x*s>.994?1:0
-     const pressed=isLeg&&faction===3&&Math.abs(z)>.99
-     const volume=isLeg?[1.035,1.066,1.025,.97,1.06,1.028][faction]:[1,1.14,1.015,.964,1.066,1.01][faction]
+     const pressed=isLeg&&(faction===3||faction===7)&&Math.abs(z)>.99
      const padding=!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
      const welt=(pressed?.048:.022*tape)+padding
      const taper=isLeg?.81+.19*T.MathUtils.smoothstep(h,-.04,.21):1
@@ -56,6 +56,7 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
        if(h>1.88)col=trim
        if(faction===2&&x*s>.994&&h>.18&&h<1.85)col=new T.Color(0x405777)
        if((faction===1||faction===5)&&x*s>.994&&h>.13&&h<1.87)col=stripe
+       if(faction===6&&x*s>.994&&h>.19&&h<1.87)col=stripe
      }else{
        if(h>=1.81)col=h===1.855?stripe:trim
        if(faction===4&&h>=1.7)col=h===1.815||h===1.93?base:stripe
@@ -73,10 +74,23 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  }
  geo.setIndex(ix);geo.setAttribute('position',pos);geo.setAttribute('color',rgb)
  geo.setAttribute('uv',uv);geo.setAttribute('cut',cut)
- const mat=new T.MeshPhongMaterial({map:weave(),vertexColors:true,shininess:faction===5?36:14,specular:faction===5?0x51364e:0x191c21})
+ const leather=faction===7&&!isLeg,track=faction===6&&!isLeg
+ const mat=new T.MeshPhongMaterial({map:weave(leather),vertexColors:true,shininess:faction===5?36:leather?34:14,specular:faction===5?0x51364e:leather?0x674139:0x191c21})
  mat.color.setScalar(1.23)
+ mat.customProgramCacheKey=()=>track?'double-stripe':'tailored'
  mat.onBeforeCompile=shader=>{
    shader.vertexShader='attribute vec2 cut; varying vec2 tailoring;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntailoring=cut;')
+   // Keep both sleeve stripes crisp through the elbow bend and light them
+   // with the same fabric grain, folds and shadows as the jacket.
+   if(track){
+     shader.uniforms.jacketBlue={value:base.b}
+     shader.fragmentShader='uniform float jacketBlue;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      vec3 whiteTape=diffuseColor.rgb*vec3(.82,.9,1.)*vColor.b/jacketBlue;
+      #include <color_fragment>
+      float aa=clamp(.5*fwidth(tailoring.x),.005,.22);
+      float tape=1.-smoothstep(.105-aa,.105+aa,abs(abs(tailoring.x)-.215));
+      diffuseColor.rgb=mix(diffuseColor.rgb,whiteTape,tape*(1.-smoothstep(1.78,1.81,tailoring.y)));`)
+   }
    shader.fragmentShader='varying vec2 tailoring;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
     float along=tailoring.y;
@@ -136,9 +150,9 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
 
 // Rounded toe box with a shaped instep, a heel counter and a raised sole.
 export function trainer(parent,s,t){
- const pale=t===1||t===2||t===5
- const upper=t===4?0x674329:pale?0xefece3:0x212230,sole=pale?0xe8e3d6:0x10131e
- const accent=[0x505769,0x8f99ac,0x8a2040,0x715123,0xb18153,0x802595][t]
+ const pale=t===1||t===2||t===5||t===6
+ const upper=t===4?0x674329:t===7?0x291a1c:pale?0xefece3:0x212230,sole=pale?0xe8e3d6:0x10131e
+ const accent=[0x505769,0x8f99ac,0x8a2040,0x715123,0xb18153,0x802595,0x214b86,0x73332e][t]
  const rows=[[-.095,0,-.04],[-.09,.037,.038],[-.075,.057,.058],[-.046,.064,.062],[0,.064,.069],[.047,.061,.074],[.086,.065,.045],[.125,.07,.02],[.152,.069,.012],[.18,.053,.006],[.193,.031,-.001],[.198,0,-.036]]
  function panel(bottom,color){
    const arr=[],ix=[],N=24
@@ -166,7 +180,7 @@ export function trainer(parent,s,t){
    const path=new T.CatmullRomCurve3(knots)
    box(parent,0,0,0,1,1,1,color,new T.TubeGeometry(path,(coords.length-1)*2,r,5))
  }
- const trim=pale?0xffffff:t===4?0xc89556:0x495263
+ const trim=pale?0xffffff:t===4?0xc89556:t===7?0x8f6342:0x495263
  const outsole=t===4?0x372312:pale?0xb1b4bb:0x0b101d
  const grommet=new T.SphereGeometry(.5,7,5)
  // Quarter panels and a shaped tongue under a double row of crossed laces.

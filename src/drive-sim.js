@@ -34,12 +34,15 @@ const stops=[
  [[-250,7,'Berkeley Street'],[507,150,'Cheapside'],[-150,193,'Pall Mall'],[-93,-250,'Oxford Circus']],
  [[107,-50,'Gerrard Street'],[150,-207,'Shaftesbury Ave'],[350,407,'Embankment'],[307,50,'Long Acre']],
  [[-107,250,'The Mall'],[-350,-107,'Grosvenor Square'],[-293,150,'Park Lane'],[-50,507,'Waterloo']],
- [[407,550,'Borough Market'],[-207,-350,'Bond Street'],[350,-307,'Neal Street'],[250,107,'Covent Garden']]
+ [[407,550,'Borough Market'],[-207,-350,'Bond Street'],[350,-307,'Neal Street'],[250,107,'Covent Garden']],
+ [[507,-150,'Moorgate'],[50,507,'York Road'],[407,250,'Ludgate Hill'],[-150,-307,'Mortimer Street']],
+ [[50,-307,'Charlotte Street'],[207,150,'King Street'],[-250,-93,'Mount Street'],[250,293,'Fleet Street']]
 ]
 function jobs(lap){
  return stops.map((choices,i)=>{
    const [x,z,name]=choices[lap%choices.length],team=i+1,f=factions[team]
-   return {x,z,name,team,member:(lap+i)%5,crew:f.name,contact:f.names[(lap+i)%5],color:f.color,fee:100+25*i,done:false}
+   const member=(lap+i)%f.names.length
+   return {x,z,name,team,member,crew:f.name,contact:f.names[member],color:f.color,fee:100+25*i,done:false}
  })
 }
 

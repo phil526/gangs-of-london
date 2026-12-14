@@ -125,8 +125,9 @@ window.sim=()=>{
    console.log('Blood switch and fade verified on map '+venue)
    if(renderer.getContext().getError())throw Error('WebGL error')
  }
- for(const pair of [[4,5],[5,4]]){
+ for(const pair of [[4,5],[5,4],[6,7],[7,6]]){
    start(pair,3)
+   checkTeams()
    tick(.016)
    if(renderer.getContext().getError())throw Error('New crew rendering error')
  }
@@ -173,6 +174,7 @@ window.sim=()=>{
   }
   console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+(baseline?' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)':' (Trafalgar Square)'))
  }
+ if(signatures[6]?.name!=='BLUE GLOVES'||signatures[7]?.name!=='AMBER CANE')throw Error('New crew signatures')
  for(let i=0;i<factions.length;i++){
    start([i,(i+1)%factions.length],i%4)
    cycleSlot(-1);updateHud()
@@ -396,8 +398,8 @@ window.sim=()=>{
  }
  console.log('Kill Cam timing, responsible opponent and score integrity verified on all maps')
  // Check the actual foreground transforms, including a cancelled animation.
- for(const team of [0,1,2,3,4,5]){
-   start([team,(team+1)%6],0)
+ for(const team of factions.keys()){
+   start([team,(team+1)%factions.length],0)
    for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
    const advance=n=>{for(let i=0;i<n;i++)simulate(.01)}
    equip(PISTOL);advance(5)

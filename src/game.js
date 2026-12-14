@@ -1198,7 +1198,7 @@ function human(dt){
    const charge=rounds?1:item.throwable?0:clamp(1-(readyAt[slot]-time)/item.delay,0,1)
    gadgetPose(gun,slot,clamp((time-actionStart)/.48,0,1),charge)
  }else if(slot===MELEE){
-   const gloves=player.faction===4
+   const gloves=signatures[player.faction].gloves
    const phase=clamp((time-swingStart)/item.delay,0,1)
    const arc=Math.sin(pi*clamp(phase/.52,0,1))
    const peak=arc**2
