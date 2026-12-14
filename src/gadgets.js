@@ -36,7 +36,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    a.route=null
    fx.stun(a,a.stunUntil,slot)
  }
- function launch(slot,p,yaw,pitch,now){
+ function launch(slot,p,yaw,pitch,now,visual){
    if(!pool.has(slot))pool.set(slot,[])
    let mesh=pool.get(slot).pop()
    if(!mesh){
@@ -46,17 +46,17 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    mesh.visible=false
    mesh.position.set(p.x,eyeHeight(p)-.12,p.z)
    const speed=14*Math.cos(pitch)
-   airborne.push({slot,mesh,launch:now+.09,dx:-Math.sin(yaw),dz:-Math.cos(yaw),speed,rise:3+12*Math.sin(pitch)})
+   airborne.push({slot,mesh,owner:p,visual,launch:now+.09,dx:-Math.sin(yaw),dz:-Math.cos(yaw),speed,rise:3+12*Math.sin(pitch)})
    gadgetSound(slot,'launch',tone)
  }
- function burst(slot,at,now,actors){
+ function burst(slot,at,now,actors,player,visual){
    fx.burst(slot,at,now)
    gadgetSound(slot,'burst',tone,at)
    if(slot===SMOKE_GRENADE){
      clouds.push({at,radius:0,start:now})
      return
    }
-   const player=actors[0]
+   if(visual)return
    let caught=0
    for(const a of actors){
      if(a.team===player.team||a.dead||a.guard>0||ended())continue
@@ -66,7 +66,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      if(slot===GRENADE)damage(player,a,Math.round(112-27*Math.max(0,range-1.65)))
      else{stun(a,now,2.45,STUN_GRENADE);caught++}
    }
-   if(caught&&!player.dead)message(caught===1?'RIVAL STUNNED':caught+' RIVALS STUNNED')
+   if(caught&&player===actors[0]&&!player.dead)message(caught===1?'RIVAL STUNNED':caught+' RIVALS STUNNED')
  }
  function advance(now,dt,actors){
    for(let i=clouds.length-1;i>=0;i--){
@@ -88,12 +88,12 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
        p.y=Math.max(p.y,bottom)
        recycle(orb)
        airborne.splice(i,1)
-       burst(orb.slot,p.clone(),now,actors)
+       burst(orb.slot,p.clone(),now,actors,orb.owner,orb.visual)
      }else mesh.visible=true
    }
  }
- function pulse(slot,actors,yaw,pitch,now){
-   const player=actors[0],eye=eyeHeight(player)
+ function pulse(slot,actors,yaw,pitch,now,player,visual){
+   const eye=eyeHeight(player)
    const dx=-Math.sin(yaw),dz=-Math.cos(yaw),dy=Math.tan(pitch)
    const nearby=slot===STUN_GUN
    let range=Math.min((nearby?2.55:16)*Math.cos(pitch),wall(player,dx,dz,dy,eye)),target
@@ -109,14 +109,14 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    const end=new T.Vector3(player.x+dx*range,eye+dy*range,player.z+dz*range)
    fx.bolt(slot,start,end,now)
    gadgetSound(slot,'pulse',tone)
-   if(target){
+   if(target&&!visual){
      stun(target,now,nearby?2.15:1.75,slot)
-     message('RIVAL STUNNED',.8)
+     if(player===actors[0])message('RIVAL STUNNED',.8)
    }
  }
- function activate(slot,actors,yaw,pitch,now){
-   if(kit[slot].throwable)launch(slot,actors[0],yaw,pitch,now)
-   else pulse(slot,actors,yaw,pitch,now)
+ function activate(slot,actors,yaw,pitch,now,owner=actors[0],visual=false){
+   if(kit[slot].throwable)launch(slot,owner,yaw,pitch,now,visual)
+   else pulse(slot,actors,yaw,pitch,now,owner,visual)
  }
  return {clear,advance,blocks,activate,update:now=>fx.update(now)}
 }

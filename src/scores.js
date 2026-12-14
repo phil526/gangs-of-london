@@ -10,7 +10,8 @@ export function toggleScores(){scoreboard(sheet.hidden)}
 export function scoresOpen(){return !sheet.hidden}
 export function setupScores(actors,venue,mode,continuing=false){
  scoreboard(false)
- $('scoreVenue').textContent=venue+'   /   '+teamSize+'V'+teamSize+' '+mode
+ const online=actors[0].human
+ $('scoreVenue').textContent=(online?'MULTIPLAYER   /   ':'')+venue+'   /   '+teamSize+'V'+teamSize+' '+mode
  rows=[];totals=[]
  const teams=$('scoreTeams')
  teams.replaceChildren()
@@ -27,6 +28,10 @@ export function setupScores(actors,venue,mode,continuing=false){
      const row=body.insertRow()
      row.innerHTML='<th scope="row">'+crew.names[a.n]+(a===actors[0]?' <small>YOU</small>':'')+'</th><td></td><td></td><td></td><td></td>'
      if(a===actors[0])row.className='self'
+     else if(online){
+       row.badge=document.createElement('small')
+       row.cells[0].append(' ',row.badge)
+     }
      rows.push(row)
    }
    teams.append(table)
@@ -46,6 +51,10 @@ export function refreshScores(actors,scores,clock){
  totals.forEach((el,i)=>set(el,scores[i]))
  for(const [i,a] of actors.entries()){
    const row=rows[i],{kills,deaths,streak,best}=a.stats
+   if(row.badge){
+     set(row.badge,a.human?(a.netId?'LIVE':'HOST'):'AI')
+     row.badge.className=a.human?'onlinePlayer':'bot'
+   }
    row.classList.toggle('down',a.dead>0)
    set(row.cells[1],kills);set(row.cells[2],deaths)
    set(row.cells[3],streak);set(row.cells[4],best)

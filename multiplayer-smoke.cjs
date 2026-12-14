@@ -1,0 +1,252 @@
+// Default to the same-browser room transport. PEERJS_CLOUD=1 uses separate
+// browser contexts, internet signalling and WebRTC via a loopback TURN relay.
+// Only the test bundle gets these controls for spawning events and driving
+// the clock. No networking, input handling or game rules are stubbed.
+const fs=require('node:fs'),assert=require('node:assert/strict')
+const {chromium}=require('playwright'),esbuild=require('esbuild')
+const cloud=process.env.PEERJS_CLOUD==='1'
+
+const fixture=`
+window.world=()=>({
+ venue:active,light:$('scene').dataset.timeOfDay,clock,seat:player.netId,
+ people:actors.map(a=>({id:a.netId,team:a.team,faction:a.faction,n:a.n,x:a.x,z:a.z,
+   hp:a.hp,dead:!!a.dead,stats:{...a.stats}})).sort((a,b)=>a.id-b.id),
+ scores:[...scores],wins:[...series.wins],target:series.target,rounds:series.rounds,kills:series.kills,
+ stash:stash&&{raid:stash.raid,base:stash.base,home:stash.home,carrier:stash.carrier?.netId,winner:stash.winner}
+})
+window.step=(dt,action)=>{
+ if(action==='lineUp'){
+   // The guest is walking up the unobstructed north approach in Trafalgar.
+   Object.assign(player,{x:0,z:-41})
+ }else if(action==='timeout')clock=.005
+ else if(action==='limit'){
+   for(const a of actors.filter(a=>a.team===0))damage(actors[5],a,100)
+ }else if(action==='collect')Object.assign(actors[2],stash.home)
+ else if(action==='extract')Object.assign(stash.carrier,stash.base)
+ tick(dt)
+ return world()
+}
+`
+
+async function bundle(){
+ const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
+   name:'multiplayer-test',setup(build){
+     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+       // Draw Trafalgar next from Grahame Rise, reusing the same two crews.
+       .replace('random=Math.random','random=()=>0')
+       .replace(/^requestAnimationFrame\(frame\)$/m,`
+         window.screenName=()=>state
+         settings.quality=50
+         settings.cinema=false
+       `)}))
+   }
+ }]})).outputFiles[0].text
+ return fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'
+}
+
+;(async()=>{
+ const html=await bundle()
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+ let relay
+ try{
+   const createContext=()=>browser.newContext({viewport:{width:960,height:600}})
+   const context=await createContext(),other=cloud?await createContext():context
+   const url='http://localhost:3000/index.html'
+   let sockets=0
+   if(cloud)relay=await require('./peers-relay.cjs')()
+   for(const ctx of new Set([context,other])){
+     ctx.setDefaultTimeout(90000)
+     await ctx.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',body:html}):r.abort())
+     if(cloud)await relay.init(ctx)
+     else await ctx.routeWebSocket('**/*',ws=>{sockets++;ws.close()})
+     await ctx.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>{}})
+   }
+   const errors=[]
+   const host=await context.newPage(),guest=await other.newPage(),both=[host,guest]
+   for(const page of both){
+     page.on('pageerror',error=>{errors.push(error.message);console.error(error)})
+     if(cloud)page.on('websocket',()=>sockets++)
+   }
+   await Promise.all(both.map(page=>page.goto(url)))
+   assert.equal(sockets,0)
+
+   const wait=(page,state)=>page.waitForFunction(s=>screenName()===s,state)
+   const together=state=>Promise.all(both.map(p=>wait(p,state)))
+   const world=page=>page.evaluate(()=>world())
+   const step=(page,dt=.065,action)=>page.evaluate(args=>step(...args),[dt,action])
+   const press=(page,key)=>page.keyboard.press(key)
+   const shot=async(page,name)=>{
+     if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/multiplayer-'+name+'.jpg',quality:93})
+   }
+   async function choose(id){
+     await guest.click('[data-seat="'+id+'"]')
+     await guest.waitForSelector('[data-seat="'+id+'"][aria-pressed="true"]')
+     await host.waitForSelector('[data-seat="'+id+'"].human')
+   }
+   async function room(map){
+     await host.click('#multiplayer')
+     await host.click('#hostRoom')
+     for(const team of [0,1])await host.locator('.team').nth(team).click()
+     assert.equal(await host.locator('.stop').count(),8)
+     await host.click('[data-stop="'+map+'"]')
+     if(map===5){
+       await host.click('#moreRounds')
+       for(let i=0;i<3;i++)await host.click('#lowerTarget')
+       await host.click('#scoring')
+     }else if(await host.textContent('#roundCount')==='3')await host.click('#fewerRounds')
+     await host.click('[data-mode="evening"]')
+     await host.click('#depart')
+     const code=(await host.textContent('#inviteCode')).trim()
+     assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/)
+     assert.ok(await host.isDisabled('#startRoom'))
+     await guest.click('#multiplayer')
+     await guest.fill('#roomCode',map===5?code.toLowerCase():url+'#room='+code)
+     await guest.click('#joinRoom')
+     await guest.waitForFunction(()=>document.getElementById('inviteCode')||document.getElementById('roomCode'))
+     assert.ok(await guest.isVisible('#inviteCode'),await guest.textContent('#roomNotice'))
+     assert.equal((await guest.textContent('#inviteCode')).trim(),code)
+     if(cloud)for(const page of both)assert.ok(await page.evaluate(()=>rtcLinks.some(pc=>pc.connectionState==='connected')))
+     await choose(2)
+     if(map===5)await choose(5)
+     await shot(guest,'lobby-'+map)
+     await host.click('#startRoom')
+     await together('playing')
+     const [a,b]=await Promise.all(both.map(world))
+     assert.equal(a.seat,0)
+     assert.equal(b.seat,map===5?5:2)
+     for(const w of [a,b]){
+       assert.equal(w.venue,map)
+       assert.equal(w.light,'evening')
+       assert.deepEqual(w.scores,[0,0])
+       assert.deepEqual(w.people.map(p=>p.id),[0,1,2,3,4,5,6,7,8,9])
+       assert.equal(w.people[w.seat].team,0)
+     }
+     for(const [i,p] of a.people.entries()){
+       const q=b.people[i]
+       assert.deepEqual([p.faction,p.n,p.x,p.z],[q.faction,q.n,q.x,q.z])
+       assert.equal(q.team,map===5?1-p.team:p.team)
+     }
+     return [a,b]
+   }
+
+   const [a,b]=await room(5)
+   for(const p of [a,b])assert.deepEqual([p.rounds,p.target,p.kills],[3,5,true])
+   await guest.keyboard.down('w')
+   await host.keyboard.down('w')
+   for(let i=0;i<3;i++){
+     await step(guest)
+     await step(host)
+   }
+   await guest.keyboard.up('w')
+   await host.keyboard.up('w')
+   await step(guest)
+   await step(host)
+   for(const page of both){
+     const {people}=await world(page)
+     assert.ok(people[0].z<a.people[0].z-.2,'Host moved on both screens')
+     assert.ok(people[5].z>b.people[5].z+.2,'Guest moved on both screens')
+   }
+
+   await step(host,.065,'lineUp')
+   await guest.locator('#scene').dispatchEvent('mousedown',{button:0})
+   for(let i=0;i<7;i++){
+     await step(guest)
+     const {people}=await step(host)
+     if(people[0].dead)break
+   }
+   await guest.mouse.up()
+   assert.deepEqual((await world(host)).scores,[0,1])
+   await guest.waitForFunction(()=>world().scores[0]===1)
+   assert.deepEqual((await world(guest)).scores,[1,0])
+   for(const page of both){
+     const {people}=await world(page)
+     assert.equal(people[0].stats.deaths,1)
+     assert.equal(people[5].stats.kills,1)
+     assert.ok(people[0].dead)
+   }
+   await press(guest,'Tab')
+   await step(guest)
+   assert.match(await guest.textContent('#scoreTeams .self th'),/Big Gaz.*YOU/i)
+   await shot(guest,'scores')
+   await press(guest,'Tab')
+   await press(guest,'p')
+   await wait(guest,'paused')
+   await step(host,.01,'timeout')
+   await together('round')
+   assert.deepEqual((await world(host)).wins,[0,1])
+   assert.deepEqual((await world(guest)).wins,[1,0])
+   await host.click('#nextRound')
+   await together('playing')
+   assert.deepEqual((await world(guest)).scores,[0,0])
+   await step(host,.01,'limit')
+   await together('finale')
+   for(const page of both){
+     assert.equal(await page.textContent('#winnerName'),'ROADMEN')
+     await press(page,'Escape')
+   }
+   await together('over')
+   assert.equal(await host.textContent('#dialog h2'),'DEFEAT')
+   assert.equal(await guest.textContent('#dialog h2'),'VICTORY')
+   assert.equal(await host.textContent('.receipt strong'),'+£300')
+   assert.equal(await guest.textContent('.receipt strong'),'+£550')
+   assert.deepEqual(await guest.locator('.matchStats b').allTextContents(),['6','0','5'])
+   await host.click('#again')
+   await together('playing')
+   for(const page of both){
+     const reset=await world(page)
+     assert.deepEqual(reset.wins,[0,0])
+     assert.equal(reset.people[5].stats.kills,0)
+   }
+   await press(guest,'p')
+   await guest.click('#quit')
+   await wait(guest,'home')
+   const before=(await world(host)).people[5]
+   for(let i=0;i<4;i++)await step(host,.1)
+   assert.notEqual((await world(host)).people[5].z,before.z,'A bot took over the vacated seat')
+   await press(host,'p')
+   await host.click('#quit')
+   console.log('Rivals, guest movement and scoring, pause, round progression, results, rematch and bot takeover passed')
+
+   const [c,d]=await room(4)
+   assert.equal(c.stash.raid,0)
+   assert.deepEqual(c.stash,d.stash)
+   await step(host,.065,'collect')
+   await guest.waitForFunction(()=>world().stash.carrier===2)
+   await step(guest)
+   assert.match(await guest.textContent('#objective'),/GET TO EXTRACTION/)
+   assert.match(await host.textContent('#objective'),/ESCORT THE CARRIER/)
+   await shot(guest,'stash')
+   await step(host,.065,'extract')
+   await together('finale')
+   for(const page of both){
+     assert.equal(await page.textContent('#winnerName'),'POLICE')
+     assert.equal(await page.textContent('#moment'),'STASH EXTRACTED')
+     await press(page,'Escape')
+     assert.equal(await page.textContent('#dialog h2'),'VICTORY')
+   }
+   assert.equal(await guest.locator('#nextMatch').count(),0)
+   await host.click('#nextMatch')
+   await together('playing')
+   for(const page of both){
+     const next=await world(page)
+     assert.equal(next.venue,5)
+     assert.equal(next.stash,null)
+     assert.equal(next.seat,page===host?0:2)
+   }
+   await press(host,'p')
+   await host.click('#quit')
+   await wait(guest,'online')
+   assert.match(await guest.textContent('#roomNotice'),/host/i)
+   await guest.click('#leaveRoom')
+   await together('home')
+   const connections=sockets
+   await guest.click('#openWorld')
+   await wait(guest,'drive')
+   await guest.click('#drive-back')
+   await together('home')
+   assert.equal(sockets,connections)
+   assert.deepEqual(errors,[])
+   console.log('Teammates, Stash Run pickup, extraction, shared victory, next match, host departure and solo Open World passed')
+ }finally{relay?.close();await browser.close()}
+})()

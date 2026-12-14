@@ -11,8 +11,10 @@ const surfaces=fs.readdirSync('materials').filter(f=>f.endsWith('.webp')).sort()
 page=page.replace('@surfaces',()=>surfaces.map(f=>'<img alt="" id="tex-'+f.slice(0,-5)+'" src="data:image/webp;base64,'+b64('materials/'+f)+'">').join(''))
 const samples=Object.fromEntries(fs.readdirSync('audio').filter(f=>f.endsWith('.mp3')).map(f=>[f.slice(0,-4),b64('audio/'+f)]))
 page=page.replace('@audioBank',()=>JSON.stringify(samples))
-const licenses=file('materials/README.md').toString()+'\n'+file('fonts/LICENSE').toString()+'\n'+['three','@fontsource/barlow','@fontsource/barlow-condensed'].map(mod=>mod+'\n'+file('node_modules/'+mod+'/LICENSE')).join('\n')
-fs.writeFileSync('index.html',page.replace('</body>',()=>'<template id="licenses">'+licenses.replaceAll('&','&amp;').replaceAll('<','&lt;')+'</template></body>').replace('/*game*/',()=>js))
+const license=mod=>mod+'\n'+file('node_modules/'+mod+'/LICENSE'+(mod==='webrtc-adapter'?'.md':''))
+const licenses=file('materials/README.md').toString()+'\n'+file('fonts/LICENSE').toString()+'\n'+['three','@fontsource/barlow','@fontsource/barlow-condensed'].map(license).join('\n')
+const peerLicenses=['peerjs','eventemitter3','webrtc-adapter','sdp','peerjs-js-binarypack','@msgpack/msgpack'].map(license).join('\n')
+fs.writeFileSync('index.html',page.replace('</body>',()=>'<template id="licenses">'+(licenses+'\n'+peerLicenses).replaceAll('&','&amp;').replaceAll('<','&lt;')+'</template></body>').replace('/*game*/',()=>js))
 
 const studio=esbuild.buildSync({entryPoints:['src/studio.js'],bundle:true,minify:true,write:false}).outputFiles[0].text
 const preview=file('src/studio.html').toString().replace('@display',font('barlow-condensed',900)).replace('@body',font('barlow',700))

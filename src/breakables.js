@@ -226,7 +226,7 @@ export function breakables(stage){
    obj.traverse(o=>{
      if((o.isMesh&&o.material.depthWrite!==false)||(o===obj&&local))bounds.expandByObject(o)
    })
-   const p={kind,obj,matrix,local,bounds,inv:matrix.clone().invert(),children:[],cool:0}
+   const p={index:pieces.length,kind,obj,matrix,local,bounds,inv:matrix.clone().invert(),children:[],cool:0}
    pieces.push(p);attached.set(obj,p)
    if(size){
      const [w,d,h]=size
@@ -366,5 +366,42 @@ export function breakables(stage){
    for(const p of broken){p.cool=0;toggle(p,true)}
    broken.clear();fx.reset()
  }
- return {pieces,strike,tick,reset,fx}
+ // Map traversal order is fixed. Send just the missing pieces and the
+ // clock on each one. Only the host checks occupancy before they regrow.
+ function snapshot(){
+   const data=[]
+   for(const p of broken)data.push(p.index,Math.round(p.cool*1000))
+   return data
+ }
+ function restore(data,onBreak){
+   if(!Array.isArray(data)||data.length%2||data.length>pieces.length*2)return false
+   if(!data.length&&!broken.size)return true
+   const gone=new Set()
+   for(let i=0;i<data.length;i+=2){
+     const index=data[i],ms=data[i+1]
+     if(!Number.isInteger(index)||index<0||index>=pieces.length||gone.has(index)||
+        !Number.isInteger(ms)||ms<1||ms>18000)return false
+     gone.add(index)
+   }
+   for(const p of broken)if(!gone.has(p.index)){
+     p.cool=0;toggle(p,true);broken.delete(p)
+   }
+   let bursts=0
+   for(let i=0;i<data.length;i+=2){
+     const p=pieces[data[i]],wasBroken=p.cool>0
+     p.cool=data[i+1]/1000
+     if(!wasBroken){
+       toggle(p,false);broken.add(p)
+       // Repeated snapshots should neither stack particles nor replay sound.
+       if(bursts++<8){
+         const hit=p.bounds.getCenter(new T.Vector3())
+         fx.burst(p,hit,new T.Vector3(0,1,0))
+         onBreak?.({kind:p.kind,hit,vehicle:p.obj.userData.vehicle})
+       }
+     }
+     if(p.layers&&(p.growth||p.cool<.34))grow(p,T.MathUtils.smoothstep(.34-p.cool,0,.34))
+   }
+   return true
+ }
+ return {pieces,strike,tick,reset,fx,snapshot,restore}
 }

@@ -1,6 +1,24 @@
-# Gangs of London 1.43.0
+# Gangs of London 1.44.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Private multiplayer in 1.44
+
+Select **Multiplayer** on the title screen, or press **View** on Xbox. Invite 1–9 friends to a 5v5 match. Play alongside them or take opposite sides. Bots fill the remaining places. **Play Now** still starts a solo match against AI. **Open World** stays single-player.
+
+1. Choose **Host Match**, select your crew and rivals, then pick a Tube stop, lighting and match rules. Press **Create Room**.
+2. Send friends the invite link or eight-character code. Opening the link fills in the code. Each friend presses **Join** and can select any free AI seat on either crew. On Xbox use the D-pad and A to enter the code, X to erase and Y to join.
+3. The host presses **Start Match**. Everyone loads before the round begins. Press Tab or View to see the live scores and who is playing.
+4. The host advances rounds and chooses **Rematch** or **Next Match** for everyone. Cash, purchases, sound and blood settings stay local to each player.
+
+| Mode | Multiplayer maps |
+| --- | --- |
+| Team Deathmatch | Crown Arcade, Brixton High Street, Camden Vale Tube, Chinatown, Trafalgar Square |
+| Stash Run | Grahame Rise, Hyde Park, Westfield Car Park |
+
+Keep the host's tab active. Opening the menu leaves a network match running. If a guest leaves, a bot takes that seat. If the host leaves, the room closes. Set up the roster before starting as rooms lock when the first round loads. These are invite-only matches for friends, with no public matchmaking or host migration.
+
+**Connection and privacy.** Play with people you trust and keep the code private. Hosting or joining uses PeerJS Cloud for signalling, with WebRTC data channels and the library's Google STUN and PeerJS TURN services. Direct peers may see each other's network addresses. No microphone, camera or account is needed. Restricted networks can block WebRTC. For a local test, open the same page in two visible windows of the same browser profile. The guest will try a local BroadcastChannel before using the online room service.
 
 ## Team radio and sound effects in 1.43
 
@@ -514,6 +532,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/night-spots.js defines the West End interiors, activities and parking destinations. src/night-art.js builds the street lighting, buildings and exhibits.
 - src/textiles.js supplies shared clothing materials. src/motion.js handles match movement, impacts and falls. src/street-player.js and src/street-crowd.js animate the driver and pedestrians.
 - src/main.js handles menus and input.
+- src/room-ui.js draws the multiplayer lobby and manages invitations. src/rooms.js owns seat assignments, readiness and round transitions. src/peers.js opens the connections on demand.
+- src/match-sync.js sends client movement and actions to the host, reconciles local prediction and broadcasts shared state. The host runs AI, collision, damage, the clock, objective and scoring. Each browser renders its own first-person camera, local effects, Kill Cam and results. Private rooms rely on a trusted host and local unlocks.
 - src/series.js tracks the match rules, round scores and wins, and builds the between-round summary.
 - src/network.js draws the eight-stop diagram and handles selection. The build embeds all 24 district previews from stops/.
 - src/time-menu.js shares the time selector and saved map preferences between Settings and the map.
@@ -627,7 +647,11 @@ Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, r
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 107 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
-This is a single-player prototype with AI opponents. There is no networked matchmaking. See [surface credits](materials/README.md) for the Poly Haven assets.
+Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all eight maps, shared scenery and the three Stash Run objectives.
+
+Run `node peers-smoke.cjs` to exercise ordered WebRTC delivery in two browser contexts, plus same-browser fallback. Run `node multiplayer-smoke.cjs` to play both modes in two local windows, test rewards, multiple rounds and bot takeover, and check that Open World stays offline. Set `PEERJS_CLOUD=1` on either command to use live PeerJS signalling. In the latter test this also switches the game from two local tabs to two isolated browser contexts. WebRTC tests use a loopback-only TURN fixture in `peers-relay.cjs` so they run where direct UDP is blocked. This fixture is excluded from the game build.
+
+See [surface credits](materials/README.md) for the Poly Haven assets.
 
 ## Arcade deployment
 

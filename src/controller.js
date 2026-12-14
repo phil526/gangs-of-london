@@ -47,13 +47,13 @@ for(const event of ['pointerdown','keydown'])window.addEventListener(event,e=>{
 },true)
 
 function items(state){
- if(state==='home')return ['play','controls','settings','armoury','sound','screen','openWorld'].map($)
+ if(state==='home')return ['play','controls','settings','armoury','sound','screen','openWorld','multiplayer'].map($)
  if(state==='network')return [document.querySelector('.stop[aria-pressed=true]')]
  if(state==='teams')return [...document.querySelectorAll('.team')]
- const list=[...$('dialog').querySelectorAll('input,select,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
+ const list=[...$('dialog').querySelectorAll('input:not(#roomCode,[readonly]),select,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
  if(!list.length&&$('close'))list.push($('close'))
  if(state==='over'){
-   const actions=[$('again'),$('nextMatch')]
+   const actions=[$('again'),$('nextMatch')].filter(Boolean)
    return [...actions,...list.filter(b=>!actions.includes(b))]
  }
  return list
@@ -64,11 +64,13 @@ function guide(state){
  if(help.hidden)return
  const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
+ if(state==='home')hints.push(['View','Multiplayer'])
  if(state==='shop'){
    const stock=$('dialog').querySelector('.stock')
    if(stock.scrollHeight>stock.clientHeight)hints.push(['RS','Scroll'])
  }
  if(state==='network'){
+   if($('depart').textContent.includes('CREATE ROOM'))hints[0][1]='Create room'
    if(!$('roles').hidden)hints.push(['X','Role'])
    hints.push([$('roles').hidden?'X':'Y','Time of day'])
  }
@@ -90,6 +92,24 @@ function menu(state,dir,hit,actions){
  if(state==='paused'&&hit(9)){actions.resume();return}
  if(state==='home'&&hit(2)){$('openWorld').click();return}
  if(state==='home'&&hit(3)){$('armoury').click();return}
+ if(state==='home'&&hit(8)){$('multiplayer').click();return}
+ if(state==='online'&&$('roomCode')){
+   if(hit(2)){$('roomErase').click();return}
+   if(hit(3)){$('joinRoom').click();return}
+   // Cross the four rows of the room keypad with one D-pad press per row.
+   if(focused?.hasAttribute('data-letter')){
+     if(dir==='ArrowUp'||dir==='ArrowDown'){
+       const next=list.indexOf(focused)+(dir==='ArrowUp'?-8:8)
+       focus(list[Math.max(0,Math.min(list.indexOf($('joinRoom')),next))])
+       return
+     }
+     if(hit(0)){
+       focused.click()
+       if($('roomCode').value.length===8)focus($('joinRoom'))
+       return
+     }
+   }
+ }
  if(state==='network'){
    if(dir){
      const next=neighbour[dir][Number(focused.dataset.stop)]
@@ -224,7 +244,9 @@ export function pollController(state,t,actions){
  if(document.hidden||!document.hasFocus())return
  if(edges||x||y||rx||ry)mode(true)
  if(!padActive)return
- if(lastScreen!==state){
+ // A room can change from code entry to the lobby, or receive a new
+ // roster, without changing the menu state.
+ if(lastScreen!==state||state==='online'&&!focused?.isConnected){
    // Moving while pressing Menu must not move the pause selection.
    centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
    lastScreen=state;sprinting=false;direction=''

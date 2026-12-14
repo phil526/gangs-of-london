@@ -58,6 +58,16 @@ export function interior(stage,index){
    started=null;gate.gone=false
    animate(0)
  }
+ // Send the collision change as well as the animation start. A guest's
+ // clock may be one render frame either side of the opening threshold.
+ function snapshot(){return [started,!!gate.gone]}
+ function restore(data){
+   if(!Array.isArray(data)||data.length!==2)return false
+   const [at,gone]=data
+   if(typeof gone!=='boolean'||(at===null?gone:!Number.isFinite(at)||at<0||at>241))return false
+   started=at;gate.gone=gone
+   return true
+ }
  function hint(a,button,pad){
    if(started!==null||!near(a))return
    button.hidden=button.disabled=false
@@ -112,5 +122,5 @@ export function interior(stage,index){
    c.restore()
  }
  return {name,x,y,depth,half,door,consoleX,gate,get powerAt(){return started},
-   reset,near,inside,use,step,open,animate,hint,radar,connect,cell}
+   reset,near,inside,use,step,open,animate,hint,radar,connect,cell,snapshot,restore}
 }

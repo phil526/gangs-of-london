@@ -1,0 +1,161 @@
+// Host and peers use world seat IDs even though every renderer puts its own
+// character first. Only the host advances bots, objectives and the match clock.
+import {kit,MELEE} from './kit.js'
+import {teamSize} from './factions.js'
+const round=n=>Math.round(n*1000)/1000
+const inRange=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
+const index=(n,count)=>Number.isInteger(n)&&n>=0&&n<count
+const validRow=(r,length)=>Array.isArray(r)&&r.length===length&&r.every(n=>inRange(n,-1e6,1e6))
+const validMove=m=>validRow(m,10)&&inRange(m[0],0,.01001)&&Math.hypot(m[1],m[2])<=11*m[0]+.00001&&
+  inRange(m[3],0,1)&&inRange(m[4],0,.8)&&Math.abs(m[6])<=1.28&&index(m[7],2)&&index(m[8]+1,kit.length+1)&&index(m[9]+1,kit.length+1)
+
+export function validSnapshot(s){
+ if(!s||!inRange(s.time,0,241)||!inRange(s.clock,0,240)||!validRow(s.scores,2)||
+   !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
+   !Array.isArray(s.events)||s.events.length>256)return false
+ for(const p of s.people){
+   if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
+      !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,5)||
+      !index(p[12],1e5)||!index(p[13],1e6)||!p.slice(16).every(n=>index(n,1e5)))return false
+ }
+ return s.events.every(e=>{
+   if(!Array.isArray(e)||!index(e[1],10))return false
+   switch(e[0]){
+     case 0:return validRow(e,4)&&index(e[2],10)&&inRange(e[3],0,100) // hit
+     case 1:return validRow(e,6)&&index(e[2],kit.length)&&Math.abs(e[4])<=1.28 // action
+     case 2:return validRow(e,9) // tracer
+     default:return false
+   }
+ })
+}
+
+export function matchSync(info,actors){
+ const {room,hosting,seat}=info
+ const world=[]
+ for(const a of actors)world[a.netId]=a
+ const self=world[seat]
+ const guest=!hosting
+ let sequence=0,pending=[],moves=[],elapsed=0,events=[],buttons=0
+ function seats(ids){
+   for(const a of actors){
+     a.human=ids.includes(a.netId)
+     if(!a.human&&a.remote){
+       a.remote=null
+       a.air=0
+       a.route=null
+       a.roaming=false
+     }
+   }
+ }
+ seats(info.seats)
+ function life(a){
+   a.life++
+   a.air=0
+   a.targetPose=null
+   if(a===self){
+     pending=[];moves=[];buttons=0
+   }
+   if(hosting&&a.human&&a!==self){
+     const {kills=0,rush=0,call=0}=a.remote||{}
+     a.remote={queue:[],budget:.12,kills,rush,call,elapsed:0,last:kit.map(()=>-Infinity),
+       spent:kit.map(()=>0),ready:kit.map(()=>0),swap:0,ack:0,queued:0}
+     a.cd=0
+   }
+ }
+ // The guest predicts its own movement immediately. Retain only unacknowledged
+ // steps for reconciliation against host collision and respawn decisions.
+ function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill){
+   moves.push([dt,dx,dz,low,height,yaw,pitch,+!!aim,shot,refill])
+ }
+ function button(bit){buttons|=bit}
+ function receive(seat,packet){
+   const a=world[seat],r=a?.remote
+   if(!r||!packet||packet.life!==a.life||!index(packet.id,1e6)||packet.id<=r.queued||
+     !index(packet.buttons,8)||!Array.isArray(packet.moves)||packet.moves.length>32||
+     !packet.moves.every(validMove)||r.queue.length>=24)return
+   r.queued=packet.id
+   r.queue.push(packet)
+ }
+ function advance(a,dt,shift,action,use){
+   const r=a.remote
+   r.budget=Math.min(.5,r.budget+dt)
+   // Limit catch-up after a stall. Positions, hits, pickups, and scores
+   // are never supplied by clients. Every move passes local collision.
+   while(r.queue.length){
+     const p=r.queue[0]
+     const cost=p.moves.reduce((n,m)=>n+m[0],0)
+     if(r.budget<cost-1e-6)break
+     r.ack=p.id;r.queue.shift();r.budget-=cost
+     if(a.dead){
+       if((p.buttons&1)&&!r.skipped){r.skipped=true;a.dead=Math.max(.001,a.dead-2)}
+       continue
+     }
+     for(const [step,x,z,duck,air,yaw,pitch,aim,shot,refill] of p.moves){
+       r.elapsed+=step
+       // Only accept a completed reload after enough input time has elapsed.
+       if(refill>=0&&!kit[refill].gadget&&r.elapsed-r.last[refill]>=kit[refill].load-.0001)
+         r.spent[refill]=0
+       r.heading=yaw+Math.PI;r.pitch=pitch;r.aim=aim
+       if(a.stunned)continue
+       shift(a,x,z,step)
+       a.duck=duck;a.air=air
+       if(shot<0||r.ready[shot]>r.elapsed+.0001||r.swap>r.elapsed+.0001)continue
+       const item=kit[shot]
+       if(shot!==MELEE&&(!item.gadget||item.throwable)){
+         if(r.spent[shot]>=item.capacity)continue
+         r.spent[shot]++
+       }
+       r.last[shot]=r.elapsed
+       r.ready[shot]=r.elapsed+item.delay
+       r.swap=r.elapsed+Math.min(item.delay,.235)
+       a.guard=0
+       action(a,shot,yaw,pitch,aim)
+     }
+     if(p.buttons&2)use(a)
+     if((p.buttons&4)&&r.call>0){r.call=0;r.rush=12}
+   }
+   r.call=Math.max(0,(r.call||0)-dt)
+   r.rush=Math.max(0,(r.rush||0)-dt)
+ }
+ function correct(p,shift){
+   const ack=p[13]
+   if(!ack||ack===self.lastAck)return
+   self.lastAck=ack
+   pending=pending.filter(rec=>rec.id>ack)
+   const old={x:self.x,y:self.y,z:self.z,upper:self.upper,fort:self.fort,chute:self.chute}
+   locate(self,p)
+   for(const batch of [...pending.map(rec=>rec.moves),moves]){
+     for(const [dt,x,z] of batch)shift(self,x,z,dt)
+   }
+   if(self.upper===old.upper&&self.fort===old.fort&&Math.hypot(self.x-old.x,self.z-old.z,self.y-old.y)<.045)
+     Object.assign(self,old)
+ }
+ function event(...e){if(hosting&&events.length<256)events.push(e.map(round))}
+ function send(dt,state,ended){
+   elapsed+=dt
+   if(guest){
+     if(!buttons&&elapsed<.04&&moves.length<8&&!moves.some(m=>m[8]>=0))return
+     const rec={id:++sequence,life:self.life,moves,buttons}
+     room.input(rec)
+     pending.push(rec)
+     if(pending.length>60)pending.shift()
+     moves=[];buttons=elapsed=0
+     return
+   }
+   if(elapsed<.05&&!ended&&!events.length)return
+   const {time,clock,scores,yaw,pitch,altitude,stash,hall,props}=state
+   const people=world.map(a=>{
+     const {kills,deaths,streak,best}=a.stats
+     return [a.x,a.y,a.z,a===self?yaw+Math.PI:a.char.a.rotation.y,a.duck,a===self?altitude:a.air,
+       +a.upper,a===self?pitch:a.look,a.hp,a.dead,a.guard,a.stunUntil,a.life,a.remote?.ack||0,+a.fort,a.chute,
+       kills,deaths,streak,best].map(round)
+   })
+   room.frame({time,clock,scores:[...scores],people,events,bag:stash?.snapshot(),hall:hall.snapshot(),props:props.snapshot()},ended)
+   events=[];elapsed=0
+ }
+ return {world,guest,flip:seat>=teamSize,life,seats,move,button,receive,advance,correct,event,send}
+}
+
+export function locate(a,p){
+ a.x=p[0];a.y=p[1];a.z=p[2];a.upper=!!p[6];a.fort=!!p[14];a.chute=p[15]
+}

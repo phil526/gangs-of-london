@@ -64,9 +64,12 @@ export function stashVisuals(scene){
  }
  return {root,bag,pad,marker,shade,carry,rest}
 }
-export function stashRound(raid,actors,view,announce,venue=4){
+export function stashRound(raid,actors,view,announce,venue=4,flip=false){
  const parking=venue===WESTFIELD,park=venue===HYDE_PARK
- const side=raid?-1:1,base={x:0,z:43*side}
+ // The HUD numbers the local crew first. Keep the bag and exit in world
+ // space even when a guest is playing for the host's rival crew.
+ const swap=team=>flip&&team!==null?1-team:team
+ const side=swap(raid)?-1:1,base={x:0,z:43*side}
  const home=parking?{x:0,z:-29*side,y:DECK,upper:true}:{x:0,z:-34*side}
  const inReach=(a,p)=>distance(a,p)<1.48&&(!parking&&!park||Math.abs((a.y??0)-(p.y??0))<1.3)
  const raiders=actors.filter(a=>a.team===raid)
@@ -79,8 +82,39 @@ export function stashRound(raid,actors,view,announce,venue=4){
  }
  const resting=dropped(home)
  pad.position.set(base.x,0,base.z)
- const state={raid,base,home,carrier:null,age:0,origin:null,drop:null,remaining:0,winner:null,step,goal,display,radar}
+ const state={raid,base,home,carrier:null,age:0,origin:null,drop:null,remaining:0,winner:null,step,goal,display,radar,snapshot,restore}
  const point=()=>state.carrier||state.drop||home
+ const pickupMessage=a=>announce(a===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH')
+ // A pickup is animated from home or from the last drop. Recompute the
+ // ground and slope here so the bag follows the correct deck and ramp.
+ const location=p=>p&&[p.x,p.z,+!!p.upper,p.angle]
+ function snapshot(){
+   const {carrier,age,remaining,drop,origin,winner}=state
+   return [carrier?.netId??null,age,remaining,location(drop),origin===resting?null:location(origin),swap(winner)]
+ }
+ function valid(p){
+   return p===null||Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)&&
+     Math.abs(p[0])<=40&&Math.abs(p[1])<=56&&(p[2]===0||p[2]===1)&&Math.abs(p[3])<1e6
+ }
+ function unpack([x,z,level,angle]){
+   const upper=!!level
+   return {...dropped({x,z,upper,angle}),upper}
+ }
+ function restore(data){
+   if(!Array.isArray(data)||data.length!==6)return false
+   const [id,age,remaining,drop,origin,winner]=data
+   const carrier=id===null?null:raiders.find(a=>a.netId===id)
+   if(id!==null&&(!Number.isInteger(id)||!carrier||drop!==null)||
+      !Number.isFinite(age)||age<0||age>241||!Number.isFinite(remaining)||remaining<0||remaining>12||
+      !valid(drop)||!valid(origin)||!!drop!==(remaining>0)||![null,0,1].includes(winner))return false
+   const previous=state.carrier,wasDropped=!!state.drop
+   Object.assign(state,{carrier,age,remaining,drop:drop&&unpack(drop),winner:swap(winner),
+     origin:origin?unpack(origin):resting})
+   if(carrier&&carrier!==previous)pickupMessage(carrier)
+   else if(drop&&!wasDropped)announce('STASH DROPPED')
+   else if(!drop&&!carrier&&(wasDropped||previous))announce('STASH RETURNED')
+   return true
+ }
  function step(dt,clock){
    if(state.winner!==null)return
    if(clock<=0){state.winner=1-raid;return}
@@ -103,7 +137,7 @@ export function stashRound(raid,actors,view,announce,venue=4){
      if(next){
        state.origin=state.drop||resting;state.age=0
        state.carrier=next;state.drop=null;state.remaining=0
-       announce(next===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH')
+       pickupMessage(next)
      }
    }
    if(state.carrier&&(!parking||!state.carrier.upper)&&distance(state.carrier,base)<=2.45)state.winner=raid

@@ -51,7 +51,7 @@ export function highlights(actors,hall){
    const side=actors.filter(a=>winner===null||a.team===winner)
    side.sort((a,b)=>(extractions.get(b)?.count||0)-(extractions.get(a)?.count||0)||
      (stops.get(b)||0)-(stops.get(a)||0)||b.stats.kills-a.stats.kills||
-     b.stats.best-a.stats.best||a.stats.deaths-b.stats.deaths||Number(!!a.dead)-Number(!!b.dead))
+     b.stats.best-a.stats.best||a.stats.deaths-b.stats.deaths||Number(!!a.dead)-Number(!!b.dead)||(a.netId??0)-(b.netId??0))
    const star=side[0]
    const mvp=actors.indexOf(star)
    const play=extracted?extractions.get(star):plays.get(star)

@@ -363,6 +363,8 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #scoreTeams .down th:before{background:transparent;box-shadow:0 0 0 1px #99a6ac}
 #scoreTeams .down th{color:#a7afb4}
 #scoreTeams .self{background:#ffcf1914;color:#ffdd5a}
+#scoreTeams small.bot{background:#c5d7e414;color:#b0c3cc}
+#scoreTeams small.onlinePlayer{background:#76f6cf}
 #scoreTeams small{background:var(--y);color:#0a161d;font-size:.68em;padding:.13em .38em;margin-left:.5em}
 #closeScores{border:1px solid #ffffff69;border-radius:3px;padding:9px 16px;color:white}
 @media(min-width:720px), (max-height:610px) and (orientation:landscape){
@@ -724,6 +726,153 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 }
 /*shop*/
 /*driving*/
+/* Private matches */
+#multiplayer{display:flex;width:85%;height:calc(4.3 * var(--u));margin-top:calc(.67 * var(--u));padding:0 5%;gap:.62em;background:linear-gradient(115deg,#4a2360fa,#170e2df7);border:1px solid #d396f5ac;clip-path:polygon(2.5% 0,100% 0,97.5% 100%,0 100%);font:italic calc(1.63 * var(--u)) D;letter-spacing:.036em}
+#multiplayer svg{color:#edbcff;width:1.65em}
+#multiplayer small{margin-left:auto;color:#edbcff;font:calc(.81 * var(--u)) B;letter-spacing:.09em}
+#multiplayer:hover{background:#602f7d}
+#brand :is(#play,#multiplayer,#openWorld):is(:focus-visible,.padFocus){box-shadow:inset 0 0 0 3px white!important}
+@media(max-aspect-ratio:1/1){
+ #multiplayer{margin:1.2vh auto 0;height:min(11vw,8.6dvh);font-size:min(4.5vw,3.5dvh)}
+ #multiplayer small{font-size:min(2.15vw,1.6dvh)}
+ #home #brand{width:min(74vw,54dvh)}
+ #home #brand .links{font-size:min(3vw,2.35dvh)}
+}
+@media(max-height:560px) and (orientation:landscape){
+ #home #brand{top:52%}
+ #home #logo{width:80%}
+ #home #brand .links{font-size:calc(1.55 * var(--u))}
+ #multiplayer,#openWorld{font-size:calc(1.92 * var(--u))}
+ #multiplayer small,#openWorld small{font-size:calc(1.04 * var(--u))}
+}
+#dialog.online{width:min(560px,94vw);padding:clamp(16px,3.4vmin,32px);touch-action:pan-y;--mint:#7cf8cb}
+#dialog.online.lobby{width:min(690px,94vw)}
+.online h2{font-size:clamp(32px,6vmin,48px);line-height:1;margin-bottom:15px}
+.online h2 span{color:var(--mint);font:14px B;letter-spacing:.05em;transform:skew(8deg);display:inline-block;vertical-align:middle}
+.online h2 span:before{content:"";display:inline-block;vertical-align:.08em;width:.6em;height:.6em;background:currentColor;border-radius:50%;margin-right:.5em}
+.online .cta{height:52px;font-size:24px}
+.online .cta:focus-visible{box-shadow:inset 0 0 0 3px white}
+.online .cta:disabled{background:#243650;color:#b3c1d1;cursor:default}
+.online .cta svg{width:1em}
+.online .back{margin:10px 0 0;min-height:36px}
+.online p{margin:12px 0;line-height:1.4;text-wrap:pretty}
+.online small{font:12px B;letter-spacing:.08em}
+.roomModes,.roomTeams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.roomArt{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:end;min-height:clamp(90px,16dvh,136px);padding:14px;gap:4px;background:#060e1e;font:italic clamp(18px,4.6vw,25px)/1 D}
+.roomArt img,.roomArt:before{position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover}
+.roomArt:before{content:"";z-index:-1;background:linear-gradient(0deg,#06101bf7,transparent 85%)}
+.roomModes .roomArt{border-bottom:3px solid var(--blue)}
+.roomModes .roomArt+div{border-bottom-color:var(--y)}
+.roomModes+p{font-size:14px}
+.online .roomPrivacy{color:#b6c5d7;font-size:13px;margin:14px 0 0}
+.online label{display:flex;align-items:center;gap:12px;justify-content:center;font-size:12px;letter-spacing:.13em;color:#b6c5d7;margin:18px 0 14px}
+.online label:before,.online label:after{content:"";height:1px;background:#ffffff35;flex:1}
+.roomJoin{display:grid;grid-template-columns:minmax(0,1fr) 33%;gap:10px}
+#padHelp .padView{width:auto;padding:0 5px;border-radius:3px;background:#c1d4ec}
+.roomKeys,#roomErase{display:none}
+.gamepad .roomKeys{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;grid-column:1/-1;grid-row:2}
+.roomKeys button{height:clamp(26px,4dvh,42px);background:#32435e;font:18px D}
+.gamepad #joinRoom{grid-column:2;grid-row:1}
+.gamepad #roomErase{display:flex;grid-column:1/-1;min-height:28px;font-size:13px}
+.gamepad #joinRoom:before,.gamepad #roomErase:before{content:"Y";font:15px D;color:#071426;background:#ffd338;display:grid;place-items:center;width:21px;height:21px;border-radius:50%}
+.gamepad #roomErase:before{content:"X";background:#70befd}
+#roomCode,#roomManual{width:100%;border:1px solid #728da8;background:#070f21;user-select:text;cursor:text;border-radius:0}
+#roomCode{text-align:center;font:25px D;letter-spacing:.18em;text-transform:uppercase}
+#roomCode::placeholder{font:15px B;letter-spacing:.1em;color:#96a9c0;vertical-align:middle}
+#roomCode:focus{outline:2px solid var(--mint)}
+#joinRoom:not(:hover,:focus-visible,.padFocus){background:var(--mint)}
+#roomManual{margin-top:8px;padding:8px}
+#roomNotice{font-size:14px;color:var(--y);overflow-wrap:anywhere}
+#roomNotice:empty{display:none}
+.lobby .roomArt{min-height:clamp(85px,15dvh,121px);justify-content:center;font:italic clamp(28px,6vw,42px)/1 D}
+.lobby .roomArt:before{background:linear-gradient(95deg,#061120fa,#071124ae 43%,transparent)}
+.lobby .roomArt small{color:var(--y)}
+.lobby .roomArt small:last-child{color:#fff;letter-spacing:.03em}
+.roomInvite{display:flex;align-items:center;gap:8px;margin:14px 0}
+.roomInvite button{border:1px solid #768297;font-size:13px;padding:0 13px;min-height:42px}
+.roomInvite button:hover{background:#203657}
+.roomInvite button svg{color:var(--mint)}
+.roomInvite>div{margin-right:auto;line-height:1;color:#bdcada}
+#inviteCode{display:block;font:30px/1 D;letter-spacing:.11em;color:var(--mint);user-select:all;cursor:text}
+.roomTeams header,.roomTeams button{display:flex;justify-content:space-between;align-items:center;padding:0 13px;width:100%}
+.roomTeams header{font:italic 25px/1 D;color:var(--side);border-left:4px solid;background:linear-gradient(90deg,color-mix(in srgb,var(--side) 22%,#0a1220),#091325);height:42px}
+.roomTeams button{height:clamp(35px,5dvh,46px);margin-top:4px;background:#ffffff0b;gap:3px;letter-spacing:.01em;color:#d1dae6}
+.roomTeams button:disabled{cursor:default}
+.roomTeams button:enabled:hover,.roomTeams button:enabled:focus-visible{color:white;background:#344764}
+.roomTeams button:enabled small:before{content:"+ ";color:var(--mint)}
+.roomTeams .human{color:white;background:color-mix(in srgb,var(--side) 13%,#0f1a2a)}
+.roomTeams .human small{color:var(--mint)}
+.roomTeams [aria-pressed=true]{color:#071426;background:var(--side)}
+.roomTeams [aria-pressed=true] small{color:inherit}
+.lobby p{text-align:center}
+@media(max-width:500px){
+ #padHelp:has(.padView){font-size:10px;gap:3px;padding-inline:4px}
+ #padHelp:has(.padView) b{margin-left:2px}
+ .online small{font-size:11px;letter-spacing:.04em}
+ .online h2 span{font-size:12px;letter-spacing:0}
+ .roomTeams,.roomModes{gap:6px}
+ .roomTeams header,.roomTeams button,.roomInvite button{padding:0 7px}
+ .roomTeams header{font-size:clamp(16px,4.7vw,22px)}
+ .roomTeams button{font-size:14px;height:40px}
+ .roomInvite button{font-size:11px;letter-spacing:.03em}
+ .roomInvite button svg{display:none}
+ #inviteCode{font-size:23px;letter-spacing:.08em}
+ .roomArt{padding:10px}
+}
+@media(max-width:370px){
+ .roomTeams header{flex-direction:column;align-items:start;justify-content:center;gap:2px}
+ .online h2{font-size:28px}
+ .roomModes .roomArt{font-size:16px;padding:6px}
+}
+@media(max-height:760px) and (orientation:portrait){
+ #dialog.online{padding:12px}
+ .online h2,.roomInvite,.online p{margin-block:6px}
+ .lobby .roomArt{min-height:70px;font-size:23px;gap:2px}
+ .roomTeams button{height:clamp(30px,5.3dvh,40px)}
+ .lobby p{font-size:13px}
+ .lobby .back{margin:0}
+ .lobby .cta{height:42px}
+}
+@media(max-height:620px) and (orientation:landscape){
+ #dialog.online{padding:12px 18px}
+ .online h2{font-size:28px;margin-bottom:9px}
+ .online .back{margin:0}
+ .online p,.online .roomPrivacy,.online label,.roomInvite{margin:7px 0}
+ .online .cta{height:40px;font-size:20px}
+ .roomArt,.lobby .roomArt{min-height:64px;padding:8px}
+ .lobby .roomArt{font-size:23px;gap:1px}
+ .roomTeams header{height:32px;font-size:19px}
+ .roomTeams button{height:28px;font-size:14px}
+}
+@media(min-width:560px) and (max-height:500px){
+ #dialog.online.lobby{display:grid;grid-template-columns:40% 1fr;gap:0 14px;width:min(900px,97vw);padding:12px}
+ .lobby .roomTeams{grid-area:1/2/10/3;align-content:center;gap:6px}
+ .lobby .roomTeams button{height:min(8dvh,36px);padding:0 7px}
+ .lobby .roomTeams header{padding:0 7px}
+ .lobby h2,.lobby .roomArt{font-size:22px}
+ .lobby .roomArt{min-height:58px}
+ .lobby .roomTeams header{font-size:17px}
+ .lobby small{font-size:10px}
+ .lobby p{font-size:13px;margin:4px 0}
+ .lobby .roomInvite{gap:4px}
+ .roomInvite button{font-size:10px;padding:0 6px}
+ .roomInvite button svg{display:none}
+ #inviteCode{font-size:21px;letter-spacing:.06em}
+}
+@media(min-width:560px) and (max-width:680px) and (max-height:500px){
+ .lobby .roomTeams header{height:38px;flex-direction:column;justify-content:center;align-items:start}
+ .lobby .roomInvite{display:grid;grid-template-columns:1fr 1fr}
+ .roomInvite>div{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+ .roomInvite button{min-height:30px}
+ .lobby .roomArt{font-size:20px}
+ .lobby h2{font-size:19px}
+ .lobby h2 span{font-size:11px}
+}
+@media(max-height:830px){
+ .gamepad .online .roomModes .roomArt{min-height:52px;padding:8px;font-size:18px}
+ .gamepad .online .roomPrivacy{margin-top:8px}
+ .gamepad .online .back{margin:0}
+}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>
@@ -734,10 +883,11 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 <div id="brand">
 <canvas id="logo" width="1500" height="1060" role="img" aria-label="Gangs of London"></canvas>
 <button id="play" class="cta"><svg viewBox="0 0 24 24"><path d="M3 1L23 12 3 23Z"/></svg>PLAY NOW<svg viewBox="0 0 42 24" stroke-width="0" style="stroke:none;fill:currentColor"><path d="M0 0H7L15 12 7 24H0L8 12Z" opacity=".3"/><path d="M13 0H20L28 12 20 24H13L21 12Z" opacity=".6"/><path d="M26 0H33L41 12 33 24H26L34 12Z"/></svg></button>
+<button id="multiplayer" aria-label="Multiplayer"><svg viewBox="0 0 34 23" aria-hidden="true"><circle cx="12" cy="7" r="5"/><path d="M2 21c0-10 20-10 20 0zM22 2a5 5 0 1 1 0 10m3 2c4 0 7 3 7 7h-6"/></svg>MULTIPLAYER<small>5V5 »</small></button>
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.43.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.44.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>

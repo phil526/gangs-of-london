@@ -1,3 +1,7 @@
+import {roomUI} from './room-ui.js'
+import {createRoom} from './rooms.js'
+import {validCode,normalizeCode} from './peers.js'
+import {onlineInput,onlineFrame,onlineSeats,endOnline} from './game.js'
 import {openDrive} from './drive.js'
 import {slotKeys} from './kit.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
@@ -17,7 +21,7 @@ loadTimes(settings.timeOfDay)
 function chooseTime(map,mode){
  settings.timeOfDay[map]=mode
  saveTimes(settings.timeOfDay)
- if(state==='settings'&&previous==='paused'&&currentMap()===map)applyTimeOfDay()
+ if(!room&&state==='settings'&&previous==='paused'&&currentMap()===map)applyTimeOfDay()
 }
 const flickerKey='gangs-of-london.flicker'
 settings.flicker=!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -86,13 +90,15 @@ let saved=60
 $('sound').onclick=()=>{if(settings.volume){saved=settings.volume;settings.volume=0}else settings.volume=saved;soundIcon();beep()}
 $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{panel('display','FULLSCREEN','<p>Fullscreen is unavailable in this view. Open the downloaded game in a browser window for fullscreen play.</p>')}}
 function panel(name,title,body,close=true){
- scoreboard(false);state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
+ home.inert=true;scoreboard(false);state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
  dialog.innerHTML=(close?'<button aria-label="Close" id="close">✕</button>':'')+'<h2>'+title+'</h2>'+body
  if(name==='paused'||name==='over')addArcadeLink(dialog)
  if(close)$('close').onclick=back
 }
-function dismiss(){shade.hidden=true;dialog.innerHTML=''}
+function dismiss(){home.inert=false;shade.hidden=true;dialog.innerHTML=''}
 function back(){
+ if(state==='online'){menu();return}
+ if(state==='teams'&&creating){creating=false;online.open();return}
  if(state==='network'){teams(match[0]);return}
  if(previous==='playing')resume()
  else if(previous==='paused')pause()
@@ -118,12 +124,15 @@ function openShop(){
    }
  })
 }
-function menu(){lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
+function menu(){
+ closeRoom()
+ lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
  const standard=touch?[['Move','Left stick'],['Jump','JUMP'],['Crouch / stand','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','Fire, strike, throw or zap'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]:[['Move','W A S D'],['Sprint','Shift'],['Jump','Space'],['Crouch / stand','C'],['Look','Mouse'],['Scoreboard','Tab / Select'],['Equipment','1–0, Z, X, B / Wheel'],['Melee slot','V or 5'],['Attack','Left click'],['Aim','Right click'],['Reload','R'],['Pause','Esc / P']]
  let xbox=padActive
  panel('controls','CONTROLS','<button id="inputType" class="back"></button><div id="mappings"></div>'+
+   '<p>MULTIPLAYER · Choose Host Match, two crews and a Tube stop, then share the room code. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
    '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouching at a sprint starts a slide and keeps you low when it ends.</p>'+
    '<p>1 SW9 · 2 Pistol · 3 Shotgun · 4 Sniper · 5 Crew melee<br>6 Stun grenade · 7 Grenade · 8 Smoke grenade<br>9 Stun gun · 0 Taser<br>Z Skorpion · X Sawn-off · B Crossbow</p><p>Each grenade purchase equips three of that type when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Look for the mint arrows on the radar near the centre of each map. Enter a building and follow the gold diamond to its power switch. Press F, Xbox X or tap the prompt to start the display and raise the centre shutter.</p><p>Open the live scoreboard with Tab, controller View or a tap on the score. Kill Cam replays the last moments before you went down. Press A, Space or tap Skip to dismiss it. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Press X, F or tap at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call with D-pad up, E or tap the phone for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button>')
  function show(){
@@ -149,7 +158,7 @@ function options(){
    <div class="timeSettings">
      <div>Time of day <select id="timeMap" aria-label="Map">${venuesList.map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select></div>
      <div id="timeOfDay"></div>
-     <small>Saved per map · Random picks once per match</small>
+     <small>${room?'Host sets the current lighting · Changes apply next match':'Saved per map · Random picks once per match'}</small>
    </div>
    </div>
    <button id="effects" class="back"></button><button class="back">DONE</button>`)
@@ -176,8 +185,14 @@ function chooseStop(pair){
  match=pair
  beep();scoreboard(false);state='network'
  network(dialog,pair,venuesList,venue,defend,beep,back,(stop,role)=>{
-   venue=stop;defend=role;begin(pair)
+   venue=stop;defend=role
+   if(creating)connect(undefined,matchConfig(pair,stop,role))
+   else begin(pair)
  },matchOptions,{times:settings.timeOfDay,choose:chooseTime})
+ if(creating){
+   $('depart').firstChild.textContent='CREATE ROOM '
+   $('depart').setAttribute('aria-label','Create room')
+ }
  dialog.scrollTop=0
 }
 function teams(side=null){
@@ -207,6 +222,74 @@ function teams(side=null){
  select(side)
  if(side!==null)buttons[match[1]].focus({preventScroll:true})
 }
+// A room is opt-in. Solo Play and the West End never open a connection.
+let room,creating=false,onlineLive=false,roomInfo,warning=''
+const online=roomUI({panel,host:()=>{creating=true;teams()},join:code=>connect(code),
+ leave:menu,seat:i=>room?.seat(i),start:()=>room?.start()})
+$('multiplayer').onclick=()=>{if(state==='home'){beep();online.open()}}
+const invite=location.hash.match(/^#room=([a-zA-Z0-9-]+)$/)?.[1]
+if(invite&&validCode(invite))online.open(normalizeCode(invite))
+function matchConfig(pair,stop,role){
+ const lighting=settings.timeOfDay[stop]
+ const time=lighting==='random'?['day','evening','night'][Math.floor(Math.random()*3)]:lighting
+ return {match:pair,venue:stop,defend:role,rules:{...matchOptions},time}
+}
+function closeRoom(){
+ creating=onlineLive=false;warning=''
+ const connection=room
+ room=roomInfo=null
+ connection?.close()
+ endOnline()
+}
+function connect(code,config){
+ creating=false
+ beep();playMusic('lobby');previous='home'
+ const connection=createRoom({code,config,
+   onLobby(info){
+     if(room!==connection)return
+     roomInfo=info
+     online.lobby({...info,venueName:venuesList[info.venue],message:warning})
+   },
+   onError(message,fatal){
+     if(room!==connection)return
+     if(!fatal){
+       warning=message
+       if(state==='online')online.notice(message)
+       return
+     }
+     if(state==='finale')lastMatch.show.advance(true)
+     resetKeys()
+     menu()
+     online.error(message)
+   },
+   onLoad(info,continuing){
+     if(room!==connection)return
+     if(state==='finale')lastMatch.show.advance(true)
+     roomInfo=info
+     venue=info.venue
+     const flip=info.seat>=teamSize
+     defend=flip?!info.defend:info.defend
+     begin(flip?[...info.match].reverse():info.match,continuing)
+   },
+   onPlay(){
+     if(room!==connection)return
+     onlineLive=true
+     home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+   },
+   onInput(seat,packet){if(room===connection&&onlineLive)onlineInput(seat,packet)},
+   onFrame(snapshot,ended){
+     if(room!==connection||!onlineLive)return
+     if(onlineFrame(snapshot,ended)&&ended)tick(0)
+   },
+   onSeats(seats){
+     if(room!==connection)return
+     roomInfo.seats=seats
+     onlineSeats(seats)
+   }
+ })
+ room=connection
+ online.connecting(room.code,!code)
+}
 let drive
 $('openWorld').onclick=()=>{
  if(state!=='home')return
@@ -227,16 +310,29 @@ function resume(){
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
 function begin(i,continuing=false){
+ const connection=room
+ onlineLive=false
  lastMatch=null;match=i;beep();playMusic(null);lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
  setTimeout(async()=>{
  if(venue===3)await lettering
+ if(connection!==room||state!=='loading')return
  if(!initialised){init(finish);initialised=true}
- start(i,venue,defend,venuesList[venue],matchOptions,continuing);home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+ start(i,venue,defend,venuesList[venue],roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null)
+ if(room){
+   dialog.querySelector('p').textContent='WAITING FOR PLAYERS…'
+   room.ready()
+   return
+ }
+ home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
  },60)
 }
 function pause(){
  stopAudio();resetKeys();document.exitPointerLock?.()
- panel('paused','PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ if(room){
+   $('continue').insertAdjacentHTML('beforebegin','<p class="gold">The match keeps running.'+(roomInfo.hosting?' Leaving closes the room for everyone.':'')+'</p>')
+   if(roomInfo.hosting)$('quit').textContent='CLOSE ROOM'
+ }
  $('openShop').onclick=openShop
  $('continue').onclick=resume;$('quit').onclick=menu;$('keys').onclick=controls;$('opts').onclick=options
 }
@@ -244,13 +340,17 @@ function pause(){
 // reopen the same results many times without crediting another match.
 let lastMatch
 function finish(scores,tags,deaths,stash,bestStreak=0,show=null,series=null){
- if(state!=='playing')return
+ if(state!=='playing'&&!onlineLive)return
+ onlineLive=false
  scoreboard(false);stopAudio(true);resetKeys();hud.hidden=true;drag=null
  if(series&&!series.complete){
    playMusic('lobby')
    const {title,body}=roundSummary(series,match)
    panel('round',title,body,false)
-   $('nextRound').onclick=()=>begin(match,true)
+   if(room&&!roomInfo.hosting){
+     $('nextRound').disabled=true
+     $('nextRound').textContent='WAITING FOR HOST…'
+   }else $('nextRound').onclick=()=>room?room.start(undefined,true):begin(match,true)
    $('quit').onclick=menu
    document.exitPointerLock?.()
    return
@@ -297,11 +397,18 @@ function results(){
  panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
  $('openShop').onclick=openShop
  if(show)$('watchAgain').onclick=watchFinale
- $('again').onclick=()=>begin(match);$('quit').onclick=menu
+ $('quit').onclick=menu
+ if(room&&!roomInfo.hosting){
+   dialog.querySelector('.matchActions').outerHTML='<p class="gold">Waiting for the host to start another match…</p>'
+   $('quit').textContent='LEAVE ROOM'
+   return
+ }
+ $('again').onclick=()=>room?room.start(matchConfig(match,venue,defend)):begin(match)
  $('nextMatch').onclick=()=>{
    const next=randomMatch(venue)
    venue=next.map;defend=next.defend
-   begin(next.crews)
+   if(room)room.start(matchConfig(next.crews,venue,defend))
+   else begin(next.crews)
  }
  $('again').focus({preventScroll:touch})
 }
@@ -371,6 +478,7 @@ function frame(t){
  const dt=Math.max(0,Math.min(.25,(t-last)*.001))
  if(drive)drive.frame(dt)
  else if(state==='playing')tick(dt)
+ else if(onlineLive){resetKeys();tick(dt)}
  else if(state==='finale'){if(lastMatch.show.draw(dt))results()}
  else if(!home.hidden)animate(t)
  last=t

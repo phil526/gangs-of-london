@@ -86,7 +86,8 @@ export function buildWorld(scene){
  const html=n=>'#'+n.toString(16).padStart(6,'0')
  function building(x,z,angle,i){
  let p=group();root.add(p);p.position.set(x,0,z);p.rotation.y=angle
- let h=10+Math.floor(rand()*3)*3,colour=colours[i%6]
+ // Floor counts fix the number and order of breakable panes for every peer.
+ const h=[13,10,16,16,13,10,10,16,13,10,13,16][i%12],colour=colours[i%6]
  box(p,0,h/2,-3.1,8,h,6,bricks[i%5])
  box(p,0,h,-3.1,8.1,.35,6.4,cream)
  // Layered coping, gutter, brick chimney caps and rooftop aerials.
