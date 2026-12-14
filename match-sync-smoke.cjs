@@ -89,6 +89,40 @@ test('reject malformed, duplicate, over-budget and previous-life moves',()=>{
  assert.ok(!validSnapshot(packet))
  assert.equal(frame().events.length,0)
 })
+test('only confirmed lethal hits carry the host point gain, in order, with legacy hit rows',()=>{
+ const {host,frame}=simulation()
+ host.hit(0,7,0,2)
+ host.hit(5,1,28)
+ host.event(1,5,0,0,0,0)
+ host.hit(5,1,0,1)
+ host.hit(3,8,0,0)
+ const packet=frame()
+ assert.deepEqual(packet.events,[[0,0,7,0],[0,5,1,28],[1,5,0,0,0,0],[0,5,1,0],[0,3,8,0]])
+ assert.deepEqual(packet.killPoints,[2,1,0])
+ assert.ok(validSnapshot(packet))
+ for(const killPoints of [null,'210',[],[2,1],[2,1,0,0],[2,1,-1],[2,1,3],[2,1,.5],[2,1,'0'],[2,,0]]){
+   assert.ok(!validSnapshot({...packet,killPoints}))
+ }
+ delete packet.killPoints
+ assert.ok(validSnapshot(packet),'older host without point gains')
+ host.hit(1,8,.0001)
+ const partial=frame()
+ assert.ok(validSnapshot(partial))
+ assert.ok(partial.events[0][3]>0)
+ assert.ok(!('killPoints' in partial))
+ assert.ok(!validSnapshot({...partial,killPoints:[0]}))
+})
+test('event cap discards hit and points together and does not leak into the next frame',()=>{
+ const {host,frame}=simulation()
+ for(let n=0;n<255;n++)host.event(1,0,0,0,0,0)
+ host.hit(4,6,0,1)
+ host.hit(8,1,0,2)
+ const full=frame()
+ assert.equal(full.events.length,256)
+ assert.deepEqual(full.killPoints,[1])
+ assert.ok(validSnapshot(full))
+ assert.ok(!('killPoints' in frame()))
+})
 test('delays between actions, early reload, throwable stock, replay skip and respawn',()=>{
  const {host,actors,step,actions}=simulation()
  let id=0

@@ -1,3 +1,4 @@
+import {matchXP,clearAward} from './kill-award.js'
 import {bindingPanel,controlGuide} from './bindings-ui.js'
 import {resolve,hint} from './bindings.js'
 import {roomUI} from './room-ui.js'
@@ -128,6 +129,7 @@ function openShop(){
  })
 }
 function menu(){
+ clearAward()
  editor=null;closeRoom()
  lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
@@ -431,6 +433,7 @@ function randomMatch(previousMap,random=Math.random){
  return {map,crews:[side,other(factions.length,side)],defend:isStash(map)&&random()<.5}
 }
 function results(){
+ clearAward()
  const {scores,tags,deaths,stash,bestStreak,payout,show,series}=lastMatch
  const watch=show?'<button class="back" id="watchAgain">▶ &nbsp; WATCH AGAIN &nbsp; / &nbsp; MVP '+show.name+'</button>':''
  const actions=`<div class="matchActions">
@@ -444,7 +447,7 @@ function results(){
    </button>
  </div>`
  const result=series?'<p class="gold">ROUND WINS   /   BEST OF '+series.rounds+'</p>':stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span><span>EXPERIENCE<strong id="matchXP">'+matchXP(tags)+'</strong></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
  $('openShop').onclick=openShop
  if(show)$('watchAgain').onclick=watchFinale
  $('quit').onclick=menu

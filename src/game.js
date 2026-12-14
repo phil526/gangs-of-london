@@ -9,6 +9,7 @@ import {highlights} from './highlights.js'
 import {finale} from './finale.js'
 import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {setupScores,recordKill,refreshScores} from './scores.js'
+import {startAwards,awardKill,clearAward,updateAward,finishAward} from './kill-award.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
 import {owns,money,pending,streakBonus} from './progression.js'
@@ -55,6 +56,7 @@ import {character,viewModel} from './models.js'
 export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,timeOfDay:[...defaults]},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
+let lastKiller=null
 let crouched=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
 let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
@@ -464,6 +466,8 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  $('roundStatus').textContent=multi?status:''
  const mode=isStash(active)?'STASH RUN':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
  setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing)
+ lastKiller=null
+ startAwards(player.stats.kills)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
@@ -586,15 +590,17 @@ export function skipReplay(){
 function recordFrame(killer,victim){
  film.record(time,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim)
 }
-function damage(a,b,value,confirmed){
+function damage(a,b,value,confirmed,confirmedPoints){
  if(sync?.guest){
    if(confirmed===undefined||b.dead)return
    b.hp=confirmed
  }else{
    if(b.guard>0||b.hp<=0)return
    b.hp=Math.max(0,b.hp-value)
-   sync?.event(0,a.netId,b.netId,b.hp)
  }
+ const doubled=!series.kills&&(a===player?rush:a.remote?.rush)>0
+ const points=stash||b.hp?0:confirmedPoints??Math.min(series.target-scores[a.team],doubled?2:1)
+ if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points)
  b.recover=4;b.flinch=.19
  if(b===player){recordReplayHit(a,b,eyeHeight(b)-.29,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
@@ -626,17 +632,23 @@ function damage(a,b,value,confirmed){
  }
  if(b!==player)flights.get(b.netId)?.clear()
  b.dead=b===player||b.human?playerRespawn:baseRespawn;b.marker.visible=false
- if(!stash)scores[a.team]=Math.min(series.target,scores[a.team]+(!series.kills&&(a===player?rush:a.remote?.rush)>0?2:1))
+ scores[a.team]+=points
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
  feed.unshift({html:'<div>'+label(a)+' &nbsp;›&nbsp; '+label(b)+'</div>',t:time+4})
  feed.length=Math.min(3,feed.length)
  if(b===player){
    deaths++;streak=0;ribbonTime=0
+   lastKiller=a
+   clearAward()
    bolt.clear();cancelReload()
    reload=contactAt=0;keys.fireTap=keys.fire=keys.aim=0;delete keys.pad
  }
  if(a===player){
  streak++;tags++
+ if(b.team!==player.team){
+   awardKill(time,player.stats.kills,points,series.kills,stash?.carrier===b,lastKiller===b)
+   if(lastKiller===b)lastKiller=null
+ }
  if(!stash&&!series.kills&&tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
  const previous=streakBonus(bestStreak)
  bestStreak=Math.max(bestStreak,streak)
@@ -1266,6 +1278,7 @@ function updateHud(){
  number('rounds',melee?'∞':charging?left.toFixed(1)+'s':rounds)
  number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
+ updateAward(time)
  const fill=charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):reload&&gun.pose?1-reload/item.load:rounds/item.capacity
  $('ticks').firstElementChild.style.width=100*fill+'%'
  $('ticks').firstElementChild.style.background=item.colour||(melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white')
@@ -1369,6 +1382,7 @@ export function tick(dt){
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver()){
+   finishAward(time)
    effects.clear();blood.clear();gadgets.clear();bolt.clear();props.fx.reset()
    for(const flight of flights.values())flight.clear()
    parking?.reset()
@@ -1457,11 +1471,13 @@ export function onlineFrame(packet,final){
  else time+=.15*(packet.time-time)
  hall.restore(packet.hall)
  props.restore(packet.props,hit=>{breakSound(hit);parking?.trigger(hit.vehicle,time)})
+ let killIndex=0
  for(const [kind,id,...data] of events){
    const a=sync.world[id]
    if(kind===0){
      const [victim,hp]=data
-     damage(a,sync.world[victim],0,hp)
+     const points=hp===0?packet.killPoints?.[killIndex++]:undefined
+     damage(a,sync.world[victim],0,hp,points)
    }else if(a!==player){
      if(kind===1)remoteAction(a,...data)
      else{

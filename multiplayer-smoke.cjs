@@ -76,8 +76,15 @@ async function bundle(){
    const world=page=>page.evaluate(()=>world())
    const step=(page,dt=.065,action)=>page.evaluate(args=>step(...args),[dt,action])
    const press=(page,key)=>page.keyboard.press(key)
+   const awardHidden=page=>page.locator('#killAward').evaluate(el=>el.hidden)
    const shot=async(page,name)=>{
      if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/multiplayer-'+name+'.jpg',quality:93})
+   }
+   async function checkXP(page,expected){
+     await press(page,'Tab')
+     await step(page,.01)
+     assert.equal(await page.textContent('#scoreXP'),expected)
+     await press(page,'Tab')
    }
    async function choose(id){
      await guest.click('[data-seat="'+id+'"]')
@@ -152,6 +159,7 @@ async function bundle(){
    await guest.locator('#scene').dispatchEvent('mousedown',{button:0})
    for(let i=0;i<7;i++){
      await step(guest)
+     assert.ok(await awardHidden(guest),'No award before host confirmation')
      const {people}=await step(host)
      if(people[0].dead)break
    }
@@ -159,6 +167,13 @@ async function bundle(){
    assert.deepEqual((await world(host)).scores,[0,1])
    await guest.waitForFunction(()=>world().scores[0]===1)
    assert.deepEqual((await world(guest)).scores,[1,0])
+   await step(guest,.01)
+   assert.ok(await awardHidden(host),'The victim gets no award')
+   assert.equal(await awardHidden(guest),false)
+   assert.equal(await guest.textContent('#killXP'),'100')
+   assert.equal(await guest.locator('#killLog svg').count(),1)
+   assert.match(await guest.textContent('#killLog'),/KILL/)
+   await shot(guest,'award')
    for(const page of both){
      const {people}=await world(page)
      assert.equal(people[0].stats.deaths,1)
@@ -168,8 +183,15 @@ async function bundle(){
    await press(guest,'Tab')
    await step(guest)
    assert.match(await guest.textContent('#scoreTeams .self th'),/Big Gaz.*YOU/i)
+   assert.equal(await guest.textContent('#scoreXP'),'100 XP')
    await shot(guest,'scores')
    await press(guest,'Tab')
+   await checkXP(host,'0 XP')
+   // A later snapshot still contains the kill in the stats. It must not
+   // trigger a second award or credit the victim sharing this browser.
+   const next=await step(host)
+   await guest.waitForFunction(clock=>world().clock===clock,next.clock)
+   await checkXP(guest,'100 XP')
    await press(guest,'p')
    await wait(guest,'paused')
    await step(host,.01,'timeout')
@@ -179,6 +201,8 @@ async function bundle(){
    await host.click('#nextRound')
    await together('playing')
    assert.deepEqual((await world(guest)).scores,[0,0])
+   assert.ok(await awardHidden(guest))
+   await checkXP(guest,'100 XP')
    await step(host,.01,'limit')
    await together('finale')
    for(const page of both){
@@ -191,12 +215,16 @@ async function bundle(){
    assert.equal(await host.textContent('.receipt strong'),'+£300')
    assert.equal(await guest.textContent('.receipt strong'),'+£550')
    assert.deepEqual(await guest.locator('.matchStats b').allTextContents(),['6','0','5'])
+   assert.equal(await guest.textContent('#matchXP'),'600 XP')
+   assert.equal(await host.textContent('#matchXP'),'0 XP')
    await host.click('#again')
    await together('playing')
    for(const page of both){
      const reset=await world(page)
      assert.deepEqual(reset.wins,[0,0])
      assert.equal(reset.people[5].stats.kills,0)
+     assert.ok(await awardHidden(page))
+     await checkXP(page,'0 XP')
    }
    await press(guest,'p')
    await guest.click('#quit')

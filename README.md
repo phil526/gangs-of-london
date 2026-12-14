@@ -1,6 +1,16 @@
-# Gangs of London 1.46.0
+# Gangs of London 1.47.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Kill feedback and XP in 1.47
+
+[Watch two quick eliminations in Trafalgar Square](docs/kill-xp.mp4)
+
+Each confirmed opponent kill earns **100 XP**. A gold counter and a small skull appear just above and to the right of your crosshair. Score again within 2.2 seconds and the counter adds the new XP to the previous award. Up to three lines show recent kills, including double and triple kills.
+
+In Team Deathmatch, each line shows the amount added to your team's score. Rush Hour can award two points, up to the round target. In Kills mode each elimination counts once. In Stash Run you earn XP and see **Carrier Down** for stopping the carrier. Only the objective decides that round.
+
+Open the scoreboard with **Tab**, **Xbox View** or a tap on the score to check match and career XP. Match XP carries across rounds and appears in the results. Career XP stays in this browser, or lasts for the session if saving is unavailable. XP is separate from cash and streak payouts. Open World has no match scoring.
 
 ## Controls and slide recovery in 1.46
 
@@ -660,6 +670,8 @@ Run `node crew-talk-smoke.cjs` for all 30 ordered matchups, the five officer cou
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all eight maps, and dialogue spacing with frequent kills and a round change.
 
 Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 107 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+
+Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 
 Run `node bindings-smoke.cjs` with Chromium for direct remapping from the title and pause screens, mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, HUD prompts and transitions.
 

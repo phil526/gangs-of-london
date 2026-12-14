@@ -3,6 +3,7 @@
 import {kit,MELEE} from './kit.js'
 import {teamSize} from './factions.js'
 const round=n=>Math.round(n*1000)/1000
+const maxEvents=256
 const inRange=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
 const index=(n,count)=>Number.isInteger(n)&&n>=0&&n<count
 const validRow=(r,length)=>Array.isArray(r)&&r.length===length&&r.every(n=>inRange(n,-1e6,1e6))
@@ -12,21 +13,28 @@ const validMove=m=>validRow(m,10)&&inRange(m[0],0,.01001)&&Math.hypot(m[1],m[2])
 export function validSnapshot(s){
  if(!s||!inRange(s.time,0,241)||!inRange(s.clock,0,240)||!validRow(s.scores,2)||
    !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
-   !Array.isArray(s.events)||s.events.length>256)return false
+   !Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
       !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,5)||
       !index(p[12],1e5)||!index(p[13],1e6)||!p.slice(16).every(n=>index(n,1e5)))return false
  }
- return s.events.every(e=>{
+ let kills=0
+ const validEvents=s.events.every(e=>{
    if(!Array.isArray(e)||!index(e[1],10))return false
    switch(e[0]){
-     case 0:return validRow(e,4)&&index(e[2],10)&&inRange(e[3],0,100) // hit
+     case 0:
+       if(e[3]===0)kills++
+       return validRow(e,4)&&index(e[2],10)&&inRange(e[3],0,100) // hit
      case 1:return validRow(e,6)&&index(e[2],kit.length)&&Math.abs(e[4])<=1.28 // action
      case 2:return validRow(e,9) // tracer
      default:return false
    }
  })
+ if(!validEvents||s.killPoints===undefined)return validEvents
+ if(!Array.isArray(s.killPoints)||s.killPoints.length!==kills)return false
+ for(const points of s.killPoints)if(!index(points,3))return false
+ return true
 }
 
 export function matchSync(info,actors){
@@ -35,7 +43,7 @@ export function matchSync(info,actors){
  for(const a of actors)world[a.netId]=a
  const self=world[seat]
  const guest=!hosting
- let sequence=0,pending=[],moves=[],elapsed=0,events=[],buttons=0
+ let sequence=0,pending=[],moves=[],elapsed=0,events=[],killPoints=[],buttons=0
  function seats(ids){
    for(const a of actors){
      a.human=ids.includes(a.netId)
@@ -130,7 +138,16 @@ export function matchSync(info,actors){
    if(self.upper===old.upper&&self.fort===old.fort&&Math.hypot(self.x-old.x,self.z-old.z,self.y-old.y)<.045)
      Object.assign(self,old)
  }
- function event(...e){if(hosting&&events.length<256)events.push(e.map(round))}
+ function queue(e,points){
+   if(!hosting||events.length>=maxEvents)return
+   events.push(e.map(round))
+   if(e[0]===0&&e[3]===0)killPoints.push(points)
+ }
+ function event(...e){queue(e)}
+ function hit(killerId,victimId,hp,points){
+   // A sliver of health must not round into a lethal hit on the guest.
+   queue([0,killerId,victimId,hp>0?Math.max(.001,hp):hp],points)
+ }
  function send(dt,state,ended){
    elapsed+=dt
    if(guest){
@@ -150,10 +167,14 @@ export function matchSync(info,actors){
        +a.upper,a===self?pitch:a.look,a.hp,a.dead,a.guard,a.stunUntil,a.life,a.remote?.ack||0,+a.fort,a.chute,
        kills,deaths,streak,best].map(round)
    })
-   room.frame({time,clock,scores:[...scores],people,events,bag:stash?.snapshot(),hall:hall.snapshot(),props:props.snapshot()},ended)
-   events=[];elapsed=0
+   const packet={time,clock,scores:[...scores],people,events,bag:stash?.snapshot(),hall:hall.snapshot(),props:props.snapshot()}
+   // Keep hit rows compatible with older guests. Only attach a complete
+   // list of host-confirmed point gains in lethal event order.
+   if(killPoints.length&&!killPoints.includes(undefined))packet.killPoints=killPoints
+   room.frame(packet,ended)
+   events=[];killPoints=[];elapsed=0
  }
- return {world,guest,flip:seat>=teamSize,life,seats,move,button,receive,advance,correct,event,send}
+ return {world,guest,flip:seat>=teamSize,life,seats,move,button,receive,advance,correct,event,hit,send}
 }
 
 export function locate(a,p){

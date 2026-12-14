@@ -125,6 +125,41 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #msg{font:italic 1.5em D;top:29%;white-space:pre;letter-spacing:.045em}
 #ribbon{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);padding:.44em 1.2em;letter-spacing:.075em;background:linear-gradient(90deg,transparent,#07132adb 14% 86%,transparent);font-size:.9em;color:#ffdc6c}
 #ribbon:empty{display:none}
+/* Confirmed eliminations. Leave the reticle clear even at peak scale. */
+#killAward{pointer-events:none;position:absolute;top:44%;left:calc(50% + max(8.6vw,7em));font:clamp(13px,min(1.12vw,2.05vh),25px)/1 D;color:#fffbe2;letter-spacing:.055em;text-shadow:0 1px 2px #110d08,0 0 4px #130b00,0 0 10px #201403ad;white-space:nowrap}
+#hud:is([hidden],.replaying,.out)~#killAward:not(.ending){display:none}
+#awardTotal{position:absolute;right:calc(100% + .85em);top:-.13em;display:flex;gap:.3em;align-items:baseline;color:#ffe283;font-size:1.56em;letter-spacing:.012em;text-shadow:0 1px 2px #412300,0 0 .18em #623508,0 0 .36em #ffba3999}
+#awardTotal:before{content:"";position:absolute;z-index:-1;inset:-.35em -.85em;background:repeating-linear-gradient(90deg,#ffe48822 0 1px,transparent 1px 3px),radial-gradient(ellipse,#ffbf3a55,transparent 72%);mask:radial-gradient(ellipse,#000 28%,transparent 71%)}
+#awardTotal small{font:italic .83em/1 D;letter-spacing:-.03em}
+#awardTotal{isolation:isolate}
+#killXP span{display:block;animation:xpPop .29s ease-out;transform-origin:right center}
+#killLog{display:grid;gap:.22em}
+#killLog>div{display:grid;grid-template-columns:1.22em auto 1fr;gap:.2em .4em;align-items:center;animation:awardIn .23s ease-out}
+#killLog>div:not(:last-child){opacity:.7}
+#killLog>div:not(:last-child) small{display:none}
+#killLog svg{width:1.22em;height:1.32em;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 1px #160f04) drop-shadow(0 0 .17em #ffc25299);animation:skullPop .25s ease-out}
+#killLog b,#killLog strong{font-weight:normal}
+#killLog strong{color:#ffe183;margin-left:.12em}
+#killLog small{grid-column:2/-1;font-size:.87em;letter-spacing:.08em;animation:awardIn .22s .18s both}
+#killAward.ending{top:21%;left:52%;animation:lastAward 1.65s forwards}
+#killAward.ending:has(~ #shade:not([hidden])){top:6%;z-index:4}
+#killAward.ending #killLog>div:not(:last-child),#killAward.ending #killLog small{display:none}
+@keyframes xpPop{0%{transform:scale(.83)}24%{transform:scale(1.68);color:#fffde3;text-shadow:0 0 .3em #ffcc40,0 0 .62em #ffbb2090,0 1px 2px #422900}100%{transform:scale(1)}}
+@keyframes skullPop{20%{transform:scale(1.46) rotate(-8deg);color:#fff}}
+@keyframes awardIn{from{transform:translateY(.3em);opacity:0}}
+@keyframes lastAward{0%,74%{opacity:1}100%{opacity:0}}
+@media(max-width:840px){#killAward{font-size:12px;top:41%}}
+@media(max-height:540px){
+ #killAward{font-size:12px;top:41%}
+ /* Stack earlier eliminations upward so the newest one clears the streak ribbon. */
+ #killAward:not(.ending) #killLog:has(>div:nth-child(2)){transform:translateY(-1.54em)}
+ #killAward:not(.ending) #killLog:has(>div:nth-child(3)){transform:translateY(-3.08em)}
+}
+@media(max-width:680px),(orientation:portrait){#killAward{left:47%;top:30%}#killAward.ending{left:47%}}
+@media(prefers-reduced-motion:reduce){#killXP span,#killLog>div,#killLog svg,#killLog small{animation:none}}
+#scores .xpTally{display:flex;align-items:baseline;gap:1em;color:#a9bcca;font:clamp(10px,1.05vw,15px) B}
+#scoreXP{color:#ffdf76;font:1.4em D}
+@media(max-width:580px){#scores .xpTally{flex-direction:column;gap:0;align-items:center}}
 #hit{color:white}#hit:after{inset:-19px;mask:radial-gradient(circle,transparent 10px,black 11px)}
 @media(pointer:fine){#pause{width:2.5em;font-size:.84em;opacity:.7}}
 @media(max-aspect-ratio:1/1){#board{font-size:9px}#map{top:11%;width:22vw}#ammo,#health{font-size:9px}}
@@ -337,13 +372,15 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 .streakPanel #bestStreak{color:white}
 #ribbon{text-align:center;white-space:nowrap}
 #ribbon.milestone{font:italic clamp(16px,1.6vw,26px) D;color:#ffda5e;padding:.3em 1.35em;letter-spacing:.04em;background:linear-gradient(90deg,transparent,#071414ec 9% 91%,transparent)}
-.matchStats{display:grid;grid-template-columns:1fr 1fr 1.4fr;margin:18px 0;border-block:1px solid #ffffff29;padding:12px 0}
+.matchStats{display:grid;grid-template-columns:1fr 1fr 1.4fr 1.35fr;margin:18px 0;border-block:1px solid #ffffff29;padding:12px 0}
 .matchStats span{font:12px B;letter-spacing:.08em;color:#bed0da;text-align:center}
 .matchStats span+span{border-left:1px solid #ffffff25}
-.matchStats b{display:block;font:30px/1 D;color:white;margin-top:4px}
-#matchBest{color:var(--y)}
+.matchStats :is(b,strong){display:block;font:30px/1 D;color:white;margin-top:4px}
+#matchBest,#matchXP{color:var(--y)}
+#matchXP{white-space:nowrap;font-size:clamp(18px,4.8vw,26px)}
+@media(max-width:435px){.matchStats span{font-size:10px;letter-spacing:.02em}}
 @media(max-height:460px),(max-width:600px){.streakPanel{font-size:9px;letter-spacing:.035em}}
-@media(max-height:550px){#ribbon{top:58%}#shopPrompt{bottom:25%}.matchStats{margin:8px 0;padding:5px 0}.matchStats b{font-size:23px}}
+@media(max-height:550px){#ribbon{top:58%}#shopPrompt{bottom:25%}.matchStats{margin:8px 0;padding:5px 0}.matchStats :is(b,strong){font-size:23px}}
 #board{pointer-events:auto;cursor:pointer}
 #board:focus-visible{outline:2px solid var(--y)}
 #scores{background:#020a12a8;display:grid;place-items:center;z-index:3;pointer-events:auto}
@@ -982,7 +1019,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.46.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.47.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
@@ -1004,7 +1041,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <div id="touch" hidden><button id="slide" aria-label="Crouch" aria-pressed="false" style="left:max(23%,174px);bottom:45%">CROUCH</button><button id="jump" style="left:7%;bottom:61%">JUMP</button><div id="stick"><i></i></div><button style="right:6%;bottom:28%;width:76px;height:76px" id="fire">FIRE</button><button style="right:max(18%,104px);bottom:20%" id="aim">AIM</button><button style="right:5%;bottom:max(53%,190px)" id="reload">LOAD</button></div>
 </div>
 <div class="full" id="scores" hidden><section aria-label="Live scoreboard">
-<header>SCOREBOARD <span id="scoreClock"></span></header><div id="scoreVenue"></div>
+<header>SCOREBOARD <span class="xpTally"><span id="scoreXP"></span><span id="careerXP"></span></span><span id="scoreClock"></span></header><div id="scoreVenue"></div>
 <div id="scoreTeams"></div><aside>LIVE &nbsp; / &nbsp; <span id="scoreShortcut">VIEW · TAB</span> <button id="closeScores">CLOSE</button></aside>
 </section></div>
 <section class="full" id="finale" aria-label="Match highlights" hidden>
@@ -1021,6 +1058,16 @@ body:has(.bindings.listening) #padHelp{display:none}
  </div>
  <button id="advance"></button><i id="filmBar"></i>
 </section>
+<div id="killAward" role="status" aria-atomic="true" hidden>
+ <div id="awardTotal"><span id="killXP"></span><small>XP</small></div>
+ <div id="killLog"></div>
+</div>
+<template id="killLine"><div>
+ <svg viewBox="0 0 32 36" aria-hidden="true">
+  <path fill-rule="evenodd" d="M16 1C6 1 1 7 1 15l1.6 6.2L2 25l5.8 2.2L9 32l3 1v-4h1.6l.2 5H16v-5h1.6v5l2.4-.5V29h1.5v3.8l2.1-.9 1-5 5.5-2-.7-4L31 15C31 7 26 1 16 1ZM5 14l8.8 3.6c.4 4.7-2.5 6.5-6.2 5C4.4 21.4 4 17 5 14Zm22 0-8.8 3.6c-.4 4.7 2.5 6.5 6.2 5C27.6 21.4 28 17 27 14ZM16 21l-2.7 5.4 2.7-1 2.7 1Z"/>
+  <path d="M12 1.5 14 6l-2 1 4 5-1.7-4.5L16 6Z" fill="#725321"/>
+ </svg><b></b><strong></strong><small></small>
+</div></template>
 <section id="shade" class="full" hidden><div id="dialog"></div></section>
 <div hidden id="surfaces">@surfaces@stops</div>
 <script type="application/json" id="samples">@audioBank</script>
