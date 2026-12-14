@@ -51,7 +51,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
  }
  function burst(slot,at,now,actors){
    fx.burst(slot,at,now)
-   gadgetSound(slot,'burst',tone)
+   gadgetSound(slot,'burst',tone,at)
    if(slot===SMOKE_GRENADE){
      clouds.push({at,radius:0,start:now})
      return

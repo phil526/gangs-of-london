@@ -143,7 +143,7 @@ function options(){
  panel('settings','SETTINGS',`
    <div>${sliders}</div>
    <div>
-   <label class="row">Banter captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
+   <label class="row">Dialogue captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
    <label class="row">Light flicker<input type="checkbox" id="flicker" ${settings.flicker?'checked':''}></label>
    <div class="timeSettings">

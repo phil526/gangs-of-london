@@ -1228,7 +1228,7 @@ export function tick(dt){
  if(matchOver())break
  }
  parking?.update(time,settings.flicker)
- mixMatch(yaw,time,parking?.alarms)
+ if(!matchOver())mixMatch(yaw,time,parking?.alarms,sight)
  const environment=maps[active].stage.userData
  environment.flicker=settings.flicker
  environment.animate?.(time)

@@ -2,6 +2,7 @@
 // the mode, feed car controls or the player's gait to update each frame,
 // pause with the game, and dispose on exit. No match audio nodes are shared.
 import {riverBoat} from './river-traffic.js'
+import {streetKitBuffer} from './audio.js'
 
 const clamp=x=>Math.min(1,Math.max(0,x))
 const shiftSpeeds=[16,26,38,52,68,84,103] // m/s
@@ -65,10 +66,21 @@ export function motorSound(settings){
  function target(param,value,lag=.043){
    param.setTargetAtTime(value,ac.currentTime,lag)
  }
- let level=-1
+ let level=-1,loading
+ const recordings=new Set()
+ function fade(node){
+   if(!node)return
+   target(node.level,0,.006)
+   node.stop(ac.currentTime+.032)
+   recordings.delete(node)
+   if(node===loading)loading=null
+ }
  function volume(){
    const v=paused||document.hidden?0:clamp(settings.volume/100)*clamp(settings.effectsVolume/100)
-   if(v!==level){target(master.gain,v,.012);level=v}
+   if(v!==level){
+     target(master.gain,v,.012);level=v
+     if(!v)recordings.forEach(fade)
+   }
  }
  function visibility(){
    clearTimeout(suspendTimer)
@@ -110,6 +122,25 @@ export function motorSound(settings){
    }else out.connect(gain)
    gain.connect(mix)
    if(reflect)gain.connect(reflect)
+ }
+ function recording(load,pitch){
+   fade(loading)
+   const buffer=streetKitBuffer(load)
+   if(!buffer)return
+   const node=ac.createBufferSource(),gain=ac.createGain()
+   node.buffer=buffer
+   node.playbackRate.value=load?buffer.duration/1.35:pitch
+   gain.gain.value=load?.28:.34
+   node.level=gain.gain
+   route(node,gain,load?.19:0,load?null:street)
+   if(load)loading=node
+   recordings.add(node)
+   node.onended=()=>{
+     recordings.delete(node)
+     if(node===loading)loading=null
+     gain.disconnect()
+   }
+   node.start()
  }
  function layer(source,band,pan=0,reflect=null){
    const gain=ac.createGain()
@@ -257,6 +288,7 @@ export function motorSound(settings){
      hit('sawtooth',393,391,.11,.27)
      hit('sawtooth',468,466,.09,.254,.009)
    }else if(name==='doorOpen'){
+     fade(loading)
      // The simulation triggers each contact independently as the door swings.
      hit('grit',3600,740,.31,.089,0,.16)
      hit('triangle',552,354,.075,.083,.031,.16)
@@ -274,6 +306,7 @@ export function motorSound(settings){
      hit('triangle',481,292,.066,.089,.026,.18)
    }else if(name==='fire'){
      const pitch=.96+Math.random()*.08
+     recording(false,pitch)
      hit('grit',5600*pitch,680,.68,.155,0,0,street)
      hit('triangle',211*pitch,44,.44,.255,0,0,street)
      hit('grit',1320,260,.39,.46,.018,0,street)
@@ -281,6 +314,7 @@ export function motorSound(settings){
      hit('sine',1320,1175,.14,.112,.042)
      hit('sine',1976,1976,.092,.135,.076)
    }else if(name==='reload'){
+     recording(true)
      hit('grit',3520,890,.22,.159,0,.19)
      hit('triangle',680,433,.08,.113,.024,.19)
      hit('grit',1270,4650,.32,.133,.34,.19)
@@ -305,6 +339,7 @@ export function motorSound(settings){
    x=0,z=0,time=ac.currentTime}){
    if(closed||paused||document.hidden)return
    volume()
+   if(!foot)fade(loading)
    const speed=Math.abs(signed),roll=clamp(speed/42)
    const load=clamp(throttle),slip=clamp(slide),rain=wet?1:0
    const t=ac.currentTime

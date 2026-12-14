@@ -1,6 +1,18 @@
-# Gangs of London 1.42.0
+# Gangs of London 1.43.0
 
 [Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Team radio and sound effects in 1.43
+
+[Listen to the 36-second audio preview](docs/team-radio.mp3). The preview brings the clips closer together so you can hear all six crews.
+
+In a match, a teammate who spots a rival can start a short conversation. Police use the radio to report how many people one officer can see. Control acknowledges the report. The five other crews recognise each rival by name, and a second teammate can answer. For example, the Roadmen call out [the Police](audio/call10.mp3) or [the Spice Boys](audio/call15.mp3).
+
+* A sighting requires a living teammate with a clear view of a rival within 30 metres. Smoke, walls and separate floors affect what they can see. The radio count comes from a single officer.
+* Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
+* **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
+
+ElevenLabs supplied 42 new voice clips and 14 new effects. Each of the 13 equipment slots now has its own extra layer, and a shared reload recording follows the item's timing. The West End uses the new pistol and reload layers on foot. The original 51 recordings remain in the game. All 107 recordings play offline.
 
 ## Inside London in 1.42
 
@@ -266,7 +278,7 @@ Between rounds, check the score and choose **Next Round**. Streaks reset each ro
 
 [Night Service](audio/night-service.mp3) is the original UK drill title theme, generated with ElevenLabs and edited into a 48-second loop.
 
-Sustained sprinting brings up the player's breathing. It eases off during recovery. Hits alternate between two short reactions with a cooldown, and a fatal hit has a separate groan. Passing traffic is clearest in Brixton and muffled inside Crown Arcade. At Camden Vale the rail sound follows the train cycle. These six new effects also use ElevenLabs recordings. All 48 audio files are embedded and play offline.
+Sustained sprinting brings up the player's breathing. It eases off during recovery. Hits alternate between two short reactions with a cooldown, and a fatal hit has a separate groan. Passing traffic is clearest in Brixton and muffled inside Crown Arcade. At Camden Vale the rail sound follows the train cycle. These six new effects also use ElevenLabs recordings. Those 48 audio files are still embedded and play offline.
 
 The other crew waits about 1.2–1.8 seconds after a shout before answering. After the reply, both crews go quiet for 24–38 seconds. Kills can influence who speaks next without cutting the wait short. A round break preserves the remaining wait and the pool of unused lines.
 
@@ -448,9 +460,9 @@ The default Adaptive graphics mode adds soft contact shadows, glow and edge smoo
 
 ## Match audio in 1.8
 
-The original Police, Roadmen, Old Boys and Triads each have an English voice and five lines of banter. The teams trade shouts at the start and during the match. One character speaks at a time. The mixer lowers the effects while someone is speaking.
+The original Police, Roadmen, Old Boys and Triads each have an English voice and five lines of banter. The teams trade shouts during the match. One character speaks at a time. The mixer lowers the effects while someone is speaking.
 
-Open Settings to change Master volume, Effects, Team voices, Music or Banter captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound.
+Open Settings to change Master volume, Effects, Team voices, Music or Dialogue captions. You can leave the captions on with the voices muted. The speaker button on the title screen mutes all sound.
 
 The stereo mix uses position and distance for gunfire and breaking objects. The arcade adds short reflections, while Brixton has open street ambience. Alongside the station and Chinatown loops, the audio folder holds the original 29 edited ElevenLabs recordings, including the two background loops, footsteps, reload, glass and wood impacts, two shot sounds and twenty voice clips. The four synthetic voices are Daniel, Tobi, Eastend Steve and Oliver, respectively. These recordings are embedded at build time. No API key or ongoing ElevenLabs access is needed to play.
 
@@ -515,6 +527,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/controller.js polls standard gamepads, maps sticks and buttons to game actions, manages menu focus and pauses on disconnect.
 - src/factions.js defines faction names, player aliases, colours and finishes.
 - src/audio.js handles soundtrack transitions, sample playback, spatial effects, faction dialogue and captions.
+- src/crew-talk.js chooses a witness and a second speaker, counts visible rivals and supplies the captions for the team recordings.
 - src/game.js contains the simulation, bots, scoring and effects.
 - src/breakables.js tracks destructible objects, shot intersections, debris, collision changes and respawn timers.
 - src/ceramics.js builds the painted vases and jars. src/vehicles.js builds the double-deckers and patrol cars.
@@ -608,9 +621,11 @@ Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts
 
 Run `node series-smoke.cjs` to check configurable targets, scoring modes, controller input, round transitions, cumulative totals, MVP replay and single payouts in Team Deathmatch and Stash Run.
 
+Run `node crew-talk-smoke.cjs` for all 30 ordered matchups, the five officer counts, voice selection, sighting and reply timing, captions and round resets. Run `node kit-audio-smoke.cjs` for all 13 equipment layers, reload timing, original sounds, cancellation, spatial audio, muted playback and Open World.
+
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all eight maps, and dialogue spacing with frequent kills and a round change.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 51 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 107 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers and Spice Boys, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
 
 This is a single-player prototype with AI opponents. There is no networked matchmaking. See [surface credits](materials/README.md) for the Poly Haven assets.
 

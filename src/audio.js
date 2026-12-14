@@ -1,4 +1,5 @@
 import {factions,teamSize} from './factions.js'
+import {spot,answer,label} from './crew-talk.js'
 import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
 import {venueBed,birdsong,deckImpulse,deckSound} from './venue-audio.js'
@@ -238,6 +239,18 @@ function city(time){
 function bearing(a){
  return ((a.x-listener.x)*Math.cos(angle)-(a.z-listener.z)*Math.sin(angle))/Math.max(1,dist(a,listener))
 }
+// The street mixer owns a separate AudioContext. Only share the decoded
+// recording, so its pause and disposal never touch the match graph.
+export function streetKitBuffer(loading){
+ return buffers.get(loading?'kit-load':'kit1')
+}
+export function gadgetLayer(slot,at){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
+ const d=at?dist(at,listener):0
+ const gain=[.36,.41,.38,.31,.34][slot-5]
+ if(gain)sound('kit'+slot,gain/(1+d*.053),.976+.048*Math.random(),
+   at?bearing(at)*.9:0,deck?.input||fx,false,d?15000/(1+d*.07):0)
+}
 // Render each arcade cue once. A single buffer lets the mixer cut an entire
 // sequence on a pause or item switch without leaving timers running.
 function stockCue(slot,loading=false){
@@ -311,7 +324,8 @@ function stockCue(slot,loading=false){
 export function fireSound(a,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
- const pitch=([1,1.27,.71,.85][slot]??1)*([1.03,1.13,.92,.99,.96,1.06][a.faction]??1)*(.948+Math.random()*.105)
+ const variation=([1.03,1.13,.92,.99,.96,1.06][a.faction]??1)*(.948+Math.random()*.105)
+ const pitch=([1,1.27,.71,.85][slot]??1)*variation
  const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
@@ -319,8 +333,17 @@ export function fireSound(a,slot=0){
  const v=volume*(key==='crack'?.69:slot===SAWN_OFF?.84:1)
  if(slot===2)sound('snap',.26,.86)
  if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
- const s=sound(key,v,pitch,pan,deck?.input||fx,false,close?0:14000/(1+.09*d))
- if(!s)return false
+ const bus=deck?.input||fx,cutoff=close?0:14000/(1+.09*d)
+ const s=sound(key,v,pitch,pan,bus,false,cutoff)
+ // Leave the existing attack and room echo in place. Use a narrower pitch
+ // range on the recorded layer and shorten overlapping tails at high rates.
+ const rapid=slot===0||slot===SKORPION
+ const layer=sound('kit'+slot,volume*(rapid?.56:.72),1+.42*(variation-1),pan,bus,false,cutoff)
+ if(layer&&rapid&&layer.buffer.duration>.17){
+   layer.level.setTargetAtTime(0,ac.currentTime+.095,.046)
+   layer.stop(ac.currentTime+.36)
+ }
+ if(!s)return !!layer
  // The tiled station has a longer echo than the arcade.
  if(venue!==1&&venue!==5&&venue!==HYDE_PARK&&venue!==WESTFIELD&&d<18){
    const echo=ac.createDelay(.2)
@@ -364,19 +387,26 @@ export function footsteps(run){
    deck?.input||fx,false,venue===HYDE_PARK?3400:0)
 }
 export function cancelReload(){
- if(active.has(reload))release(reload,.03)
+ if(reload)for(const node of reload)if(active.has(node))release(node,.03)
  reload=null
 }
 export function reloadSound(speed=1,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  cancelReload()
  const key=stockCue(slot,true)
- reload=key?sound(key,.39,speed):sound('reload',.39,.89*speed)
- return !!reload
+ const base=key?sound(key,.39,speed):sound('reload',.39,.89*speed)
+ const buffer=buffers.get('kit-load')
+ // Finish just before the ready cue. The automatic reload on slot 12
+ // starts with the action itself, so fade in under the initial pluck.
+ const load=buffer&&sound('kit-load',slot===CROSSBOW?0:.29,speed*buffer.duration/1.28)
+ if(load&&slot===CROSSBOW)load.level.setTargetAtTime(.22,ac.currentTime,.104)
+ reload=[base,load]
+ return !!(base||load)
 }
 // A short band of moving air under each swing, routed via the effects slider.
 export function swish(team){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
+ sound('kit4',.35,[1,1.17,.91,1.27,.84,1.08][team]??1,0,deck?.input||fx)
  const t=ac.currentTime,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*.25),ac.sampleRate)
  const data=b.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
@@ -390,6 +420,8 @@ export function swish(team){
  active.add(n);n.start()
 }
 let quiet=0
+const reports=new Set()
+let tryReport=false,checkAt=0,replyIndex=0
 export function stopAudio(roundEnd=false){
  if(playing&&ac)quiet=speaking||exchange?25:Math.max(2,next-ac.currentTime)
  // Let a final death reaction trail off as the round screen comes up.
@@ -414,7 +446,14 @@ export function beginAudio(team,map,continuing=false){
  // Carry the cooldown and unused lines across rounds of the same match.
  const opening=4+Math.random()*1.8
  if(continuing)quiet=Math.max(quiet,opening)
- else{lead=0;quiet=opening;cycles=factions.map(()=>[])}
+ else{
+   lead=0;quiet=opening;cycles=factions.map(()=>[])
+   replyIndex=Math.floor(Math.random()*2)
+ }
+ reports.clear()
+ // The opening slot is the first chance to recognise the other team.
+ // A quiet approach gets the usual exchange if nobody makes contact.
+ tryReport=true
  resumeAudio()
 }
 export function resumeAudio(){
@@ -422,6 +461,7 @@ export function resumeAudio(){
  prepareAmbience()
  playing=true
  next=(ac?.currentTime||0)+quiet
+ checkAt=next
 }
 // A short back-and-forth, with a quiet interval before another event can
 // start one. Choose a living squad member on each side and avoid repeats.
@@ -451,11 +491,19 @@ function shout(team,reply){
  const gain=level[f]*(.66+.26/(1+dist(speaker,listener)*.08))
  const node=sound(key,gain,1,bearing(speaker)*.55,voices)
  if(!node)return false
+ speak(node,f,lines[f][index],null,()=>{
+   if(!reply){exchange={team:1-team};next=ac.currentTime+1.24+Math.random()*.6}
+   else endExchange(team)
+ })
+ return true
+}
+function speak(node,f,text,channel,done){
  speaking=node
  syncAudio()
- caption.querySelector('b').textContent=factions[f].name
+ caption.dataset.channel=channel?(f===0?'radio':'crew'):'banter'
+ caption.querySelector('b').textContent=channel||factions[f].name
  caption.querySelector('b').style.color=factions[f].color
- caption.querySelector('span').textContent=lines[f][index]
+ caption.querySelector('span').textContent=text
  caption.hidden=!settings.captions
  const cleanup=node.onended
  node.onended=()=>{
@@ -463,21 +511,53 @@ function shout(team,reply){
    if(node!==speaking)return
    speaking=null;caption.hidden=true
    syncAudio()
-   if(!reply){exchange={team:1-team};next=ac.currentTime+1.24+Math.random()*.6}
-   else endExchange(team)
+   done()
  }
+}
+function crewLine(cue,reply){
+ if(!cue)return false
+ const f=listener.faction,{speaker,key,line}=cue
+ // The radio stays centred. A local teammate's voice comes from their side.
+ const pan=f===0?0:bearing(speaker)*.48
+ const gain=f===0?.85:level[f]*(.65+.21/(1+dist(listener,speaker)*.06))
+ const node=sound(key,gain,1,pan,voices)
+ if(!node)return false
+ if(reply)replyIndex=1-replyIndex
+ else reports.add(key)
+ speak(node,f,line,label(f,speaker),()=>{
+   if(reply)endExchange(1,true)
+   else{
+     exchange={caller:speaker}
+     next=ac.currentTime+.76+Math.random()*.42
+   }
+ })
  return true
 }
-function endExchange(team){
+function endExchange(team,local=false){
  exchange=null;lead=team
- next=ac.currentTime+24+Math.random()*14
+ // Give a live sighting the next dialogue slot, never an extra one.
+ // No consecutive reports and no repeat count or rival name this round.
+ tryReport=!local&&reports.size<(listener.faction===0?2:1)
+ next=ac.currentTime+24+Math.random()*(tryReport?3:14)
+ checkAt=next
 }
-export function mixMatch(yaw,time,alarms){
+export function mixMatch(yaw,time,alarms,sight){
  angle=yaw
  if(!ac||!playing)return
  city(time)
  deck?.alarms(time,yaw,listener,settings.volume&&settings.effectsVolume?alarms:null)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
+ if(exchange?.caller){
+   if(ac.currentTime-next>2||!crewLine(answer(actors,time,exchange.caller,replyIndex),true))endExchange(1,true)
+   return
+ }
+ if(!exchange&&tryReport&&sight){
+   // Wait briefly for a genuine contact before falling back to banter.
+   // Query sight only inside this window, at most four times per second.
+   if(ac.currentTime<checkAt)return
+   checkAt=ac.currentTime+.25
+   if(crewLine(spot(actors,time,sight,reports),false)||ac.currentTime<next+10.5)return
+ }
  const side=exchange?.team??lead
  if(!buffers.has('v'+actors[side*teamSize].faction+'0'))return
  if(!shout(side,!!exchange)){

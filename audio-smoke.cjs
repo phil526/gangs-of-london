@@ -1,4 +1,41 @@
+const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
+
+// Check the release against disk and keep the original bank mandatory even
+// if a recording disappears from both the audio directory and the build.
+async function checkSamples(page){
+ const required=['arcade','chinatown','crack','defeat','down','glass','hurt-alt','hurt',
+   'lobby','night-service','pant','passby','rail','reload','snap','step0','step1',
+   'street','tube','victory','wood']
+ for(let crew=0;crew<6;crew++)for(let line=0;line<5;line++)required.push('v'+crew+line)
+ for(let crew=0;crew<6;crew++){
+   required.push('copy'+crew+'0','copy'+crew+'1')
+   if(crew===0)continue
+   for(let rival=0;rival<6;rival++)if(crew!==rival)required.push('call'+crew+rival)
+ }
+ for(let count=0;count<5;count++)required.push('radio'+count)
+ for(let slot=0;slot<13;slot++)required.push('kit'+slot)
+ required.push('kit-load')
+ const files=fs.readdirSync('audio').filter(f=>f.endsWith('.mp3')).map(f=>f.slice(0,-4)).sort()
+ const embedded=await page.evaluate(()=>Object.keys(JSON.parse(document.getElementById('samples').textContent)).sort())
+ assert.deepEqual(embedded,files,'Standalone audio bank differs from the audio folder')
+ for(const key of required)assert.ok(embedded.includes(key),'Missing recording '+key)
+ return embedded.length
+}
+
+// On a faster machine there can already be a witness in the opening
+// window. In that case the two voices must belong to distinct teammates
+// and the first must identify the correct rival.
+function checkOpening([call,reply],[home,away]){
+ if(call.startsWith(home+' · ')){
+   assert.ok(call.toUpperCase().includes(away))
+   assert.ok(reply.startsWith(home+' · '))
+   assert.notEqual(call.split('|')[0],reply.split('|')[0])
+ }else{
+   assert.ok(call.startsWith(home+'|')&&call.length>home.length+1)
+   assert.ok(reply.startsWith(away+'|')&&reply.length>away.length+1)
+ }
+}
 
 // Render the real mixer with no recordings loaded. The new cues should be
 // audible even before the first asynchronous MP3 decode has completed.
@@ -107,10 +144,11 @@ async function offlineAudio(p){
  }
  window.addEventListener('load',()=>{
  const el=document.getElementById('banter')
- new MutationObserver(()=>{if(!el.hidden)window.caps.push(el.innerText)}).observe(el,{attributes:true,childList:true,subtree:true})
+ new MutationObserver(()=>{if(!el.hidden)window.caps.push(el.querySelector('b').innerText+'|'+el.querySelector('span').innerText)}).observe(el,{attributes:true,childList:true,subtree:true})
  })
  })
  await p.goto('http://localhost:3000/Gangs-of-London.html')
+ const sampleCount=await checkSamples(p)
  await p.click('#settings')
  if(!await p.isChecked('#blood'))throw Error('Default blood preference')
  await p.uncheck('#blood')
@@ -134,7 +172,8 @@ async function offlineAudio(p){
  await p.waitForSelector('#continue')
  const state=await p.evaluate(()=>({captions:window.caps,hidden:document.querySelector('#banter').hidden,decoded:window.decoded,samples:Object.keys(JSON.parse(document.getElementById('samples').textContent)).length,ambient:window.sources.filter(a=>a.loop&&Math.abs(a.len-18)<.1).length,shots:window.sources.filter(a=>Math.abs(a.len-.58)<.004).length}))
  console.log(JSON.stringify(state))
- if(state.samples!==51||!state.hidden||state.decoded!==state.samples||!state.ambient||!state.shots||!state.captions.some(t=>t.includes('OLD BOYS'))||!state.captions.some(t=>t.includes('ROADMEN')))throw Error('Audio check failed')
+ if(state.samples!==sampleCount||!state.hidden||state.decoded!==state.samples||!state.ambient||!state.shots)throw Error('Audio check failed')
+ checkOpening(state.captions,['OLD BOYS','ROADMEN'])
  await p.click('#opts');await p.locator('#voices').fill('0');await p.uncheck('#captions')
  if(await p.isChecked('#blood'))throw Error('Pause menu lost blood preference')
  await p.check('#blood')
@@ -161,7 +200,7 @@ async function offlineAudio(p){
    if(venue===3||venue===0){
      await p.waitForFunction(()=>window.caps.length>=2)
      const exchange=await p.evaluate(()=>window.caps.slice(0,2))
-     if(!exchange.every((s,i)=>s.startsWith(names[i])&&s.length>names[i].length))throw Error('Missing new team dialogue')
+     checkOpening(exchange,names)
      console.log(exchange)
    }
    await p.keyboard.press(['Digit2','Digit3','Digit4','v'][venue])
