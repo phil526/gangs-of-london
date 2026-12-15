@@ -229,8 +229,15 @@ window.sim=()=>{
    if(reload||rounds!==12)throw Error('Reload')
    keys.aim=1;prepare(SNIPER);wait(30);updateHud()
    if($('scope').hidden||cam.fov>21)throw Error('Sniper zoom')
-   prepare(SNIPER);shoot()
-   if(target.hp||rounds!==4)throw Error('Sniper hit')
+   prepare(SNIPER);target.cd=5;shoot()
+   if(target.hp!==50||target.dead||scores[0]!==1||rounds!==4)throw Error('First sniper body hit')
+   wait(115)
+   // Re-centre the moving bot without resetting its health.
+   Object.assign(target,{x:player.x,z:player.z-1.5,duck:0})
+   pitch=-.16;shoot()
+   if(target.hp||!target.dead||scores[0]!==2||rounds!==3)throw Error('Second sniper body hit')
+   wait(85);prepare(SNIPER);pitch=0;shoot()
+   if(target.hp||!target.dead||scores[0]!==3||rounds!==2)throw Error('Sniper headshot')
    equip(PISTOL);equip(SNIPER)
    if(player.cd<1)throw Error('Slot switch bypassed recovery')
    prepare(MELEE);updateHud();press();shoot()
@@ -244,6 +251,27 @@ window.sim=()=>{
    player.dead=.01;simulate(.02)
    if(slot!==SNIPER||rounds!==5||ammo[SHOTGUN]!==6||reload)throw Error('Kit respawn')
    console.log('All crew slots, magazine retention, reload, zoom, contact, scoring and respawn verified')
+ }
+ {
+   start([6,7],4)
+   const far=actors[5],near=actors[6]
+   for(const a of actors.slice(1))a.dead=99
+   // The farther actor's upper zone is lined up behind a jumping opponent.
+   // The nearer body must win, even though it is visited later in the loop.
+   Object.assign(far,{x:player.x,z:player.z-3,dead:0,guard:0})
+   Object.assign(near,{x:player.x,z:player.z-1.5,dead:0,guard:0,air:.45})
+   resolveAttack(player,SNIPER,0,0,false)
+   if(near.hp!==50||far.hp!==100||tags)throw Error('Nearest body hit')
+   near.air=0;near.duck=1;near.hp=100;near.guard=1
+   const crouchAim=Math.atan2(1.1-eyeHeight(player),1.5)
+   resolveAttack(player,SNIPER,0,crouchAim,true)
+   if(near.hp!==100)throw Error('Sniper bypassed spawn protection')
+   near.guard=0
+   resolveAttack(player,SNIPER,0,crouchAim,true)
+   if(near.hp||tags!==1||scores[0])throw Error('Crouched headshot in Stash Run')
+   resolveAttack(player,PISTOL,0,0,true)
+   if(far.hp!==52)throw Error('Sniper damage leaked to pistol')
+   console.log('Sniper body hits, headshots, jumping, crouching, protection and Stash Run scoring verified')
  }
  // Exercise the same shot selection and timer path used by a live match.
  for(const venue of [0,1]){

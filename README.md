@@ -1,6 +1,10 @@
-# Gangs of London 1.48.0
+# Gangs of London 1.48.1
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.48.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.48.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Sniper damage in 1.48.1
+
+A full-health opponent takes **two body shots or one headshot** in solo and multiplayer matches. Each body hit deals 50 damage and a headshot deals 100. Health recovery still starts after four seconds without damage.
 
 ## E Block and The Turks in 1.48
 
@@ -449,7 +453,7 @@ Switch with **1–9**, **0**, **Z**, **X** or **B**, scroll the mouse wheel or t
 | 1 | SW9 | The original 30-round slot |
 | 2 | Pistol | 12 rounds with a short reload |
 | 3 | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one kill. |
-| 4 | Sniper | 5 rounds and a magnified view with a circular scope |
+| 4 | Sniper | 5 rounds, circular scope, 50 body damage or 100 head damage |
 | 5 | Crew melee | Unlimited uses. The bar shows when the next strike is ready. |
 | Z | Skorpion | 24 rounds and a live meter |
 | X | Sawn-off | 2 rounds and an amber spread indicator |

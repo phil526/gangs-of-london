@@ -704,19 +704,20 @@ function propHit(source,eye,dx,dy,dz,limit){
 function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=player){
  const surface=parking?{}:null
  const obstruction=wall(source,dx,dz,dy,height,true,surface)
- let closest=Math.min(limit,obstruction,dy<0?-height/dy:95),victim
+ let closest=Math.min(limit,obstruction,dy<0?-height/dy:95),victim,headshot=false
  for(const a of actors){
    if(a.team===owner.team||a.dead)continue
    const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z,y=height+dy*d-a.y-(a===player?altitude:a.air)
-   const width=melee?.63:(y>1.52-.535*a.duck?.25:.414)+(travel+d)*accuracy
-   if(d<=0||d>=closest||y<-.06||y>=a.char.height-.535*a.duck||Math.abs(x*dz-z*dx)>=width)continue
+   const crouch=.535*a.duck,head=y>1.52-crouch
+   const width=melee?.63:(head?.25:.414)+(travel+d)*accuracy
+   if(d<=0||d>=closest||y<-.06||y>=a.char.height-crouch||Math.abs(x*dz-z*dx)>=width)continue
    if(melee&&(dist(a,owner)>limit||!sight(owner,a)))continue
-   closest=d;victim=a
+   closest=d;victim=a;headshot=head
  }
  const prop=propHit(source,height,dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
  else if(!victim&&closest===obstruction)parking?.trigger(surface.vehicle,time)
- return {victim,prop,closest,contact:closest<limit}
+ return {victim,prop,closest,contact:closest<limit,headshot:!!victim&&headshot}
 }
 function trace(angle,elevation,primary,melee=false,owner=player,aiming=keys.aim||keys.pad?.aim){
  const dx=-Math.sin(angle),dz=-Math.cos(angle),dy=Math.tan(elevation)
@@ -792,7 +793,10 @@ function resolveAttack(owner,slot,yaw,pitch,aiming){
      if(victim)hits.set(victim,1+(hits.get(victim)||0))
    }
    for(const [a,count] of hits)damage(owner,a,count*kit[slot].points)
- }else if(centre.victim)damage(owner,centre.victim,kit[slot].points)
+ }else if(centre.victim){
+   const {points,headPoints=points}=kit[slot]
+   damage(owner,centre.victim,centre.headshot?headPoints:points)
+ }
 }
 // A guest sends a timed action, never a victim ID or a score. Resolve
 // the same arcade collision and effect logic used for the local player.

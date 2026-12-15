@@ -18,7 +18,7 @@ export function saveNote(){
 const effects={
  [PISTOL]:kit[PISTOL].points+' base damage',
  [SHOTGUN]:'Spread damage',
- [SNIPER]:'High zoom',
+ [SNIPER]:'2 body shots or 1 headshot',
  [SKORPION]:'Rapid fire',
  [SAWN_OFF]:'Wide spread',
  [CROSSBOW]:'One glowing bolt',

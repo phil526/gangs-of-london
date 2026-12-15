@@ -14,10 +14,20 @@ window.world=()=>({
  scores:[...scores],wins:[...series.wins],target:series.target,rounds:series.rounds,kills:series.kills,
  stash:stash&&{raid:stash.raid,base:stash.base,home:stash.home,carrier:stash.carrier?.netId,winner:stash.winner}
 })
+window.guestInputReady=()=>sync.world[5].remote.queue.length>0
 window.step=(dt,action)=>{
  if(action==='lineUp'){
    // The guest is walking up the unobstructed north approach in Trafalgar.
    Object.assign(player,{x:0,z:-41})
+ }else if(action==='body'||action==='head'){
+   pitch=action==='body'?-.06:0
+   keys.fireTap=.13
+ }else if(action==='isolate'){
+   for(const a of actors)if(!a.human)a.cd=10
+ }else if(action==='firstBot'||action==='secondBot'){
+   // Place one opponent in the clear lane without resetting their health.
+   const target=sync.world[action==='firstBot'?1:2]
+   Object.assign(target,{x:0,z:-41,duck:0})
  }else if(action==='timeout')clock=.005
  else if(action==='limit'){
    for(const a of actors.filter(a=>a.team===0))damage(actors[5],a,100)
@@ -64,6 +74,7 @@ async function bundle(){
    }
    const errors=[]
    const host=await context.newPage(),guest=await other.newPage(),both=[host,guest]
+   await guest.addInitScript(()=>localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({owned:['SNIPER']})))
    for(const page of both){
      page.on('pageerror',error=>{errors.push(error.message);console.error(error)})
      if(cloud)page.on('websocket',()=>sockets++)
@@ -231,6 +242,29 @@ async function bundle(){
      assert.ok(await awardHidden(page))
      await checkXP(page,'0 XP')
    }
+   // Use the guest's actual input stream and cooldown. The host keeps its
+   // starter slot, determines the hit zone and sends back health and score.
+   await press(guest,'4')
+   async function pairedStep(dt,guestAction,hostAction){
+     await step(guest,dt,guestAction)
+     await host.waitForFunction(()=>guestInputReady())
+     return step(host,dt,hostAction)
+   }
+   await pairedStep(.3,null,'isolate')
+   for(const [zone,id,before,after,kills] of [['body',1,100,50,0],['body',1,50,0,1],['head',2,100,0,2]]){
+     assert.equal((await world(host)).people[id].hp,before)
+     const snapshot=await pairedStep(.05,zone,id===1?'firstBot':'secondBot')
+     assert.equal(snapshot.people[id].hp,after)
+     assert.deepEqual(snapshot.scores,[0,kills])
+     await guest.waitForFunction(([id,hp])=>world().people[id].hp===hp,[id,after])
+     const confirmed=await world(guest)
+     assert.deepEqual(confirmed.scores,[kills,0])
+     assert.equal(confirmed.people[5].stats.kills,kills)
+     if(!kills)assert.ok(await awardHidden(guest))
+     if(kills<2)for(let i=0;i<4;i++)await pairedStep(.3)
+   }
+   await checkXP(guest,'200 XP')
+   console.log('Guest sniper body and head hits, host health confirmation, scoring and XP passed')
    await press(guest,'p')
    await guest.click('#quit')
    await wait(guest,'home')
