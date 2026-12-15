@@ -28,8 +28,8 @@ p{color:#bed0dc;letter-spacing:.1em;font:18px B;margin:.7em 0}
 label{display:flex;align-items:center;gap:14px;color:#c5d8df}
 input{accent-color:var(--accent);width:min(23vw,260px);cursor:pointer}
 #back{font:14px B}
-nav button{padding-inline:12px;white-space:nowrap}
-@media(max-width:1300px){
+nav button{padding-inline:10px;white-space:nowrap}
+@media(max-width:1480px){
  header{flex-wrap:wrap}nav{order:3;width:100%}nav button{flex:1;padding:8px 3px;white-space:nowrap}
 }
 @media(max-width:860px){
@@ -50,10 +50,11 @@ nav button{padding-inline:12px;white-space:nowrap}
  h1{font-size:29px;margin:2px 0}p{margin:.35em 0}
  #back{font-size:12px}
 }
-@media(max-width:760px){
- nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
- nav button{padding:6px 1px;font-size:clamp(11px,3.4vw,15px)}
+@media(max-width:920px){
+ nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+ nav button{padding:6px 1px;font-size:clamp(10px,2.94vw,16px);letter-spacing:0}
 }
+@media(max-height:460px) and (min-width:790px){nav{display:flex}nav button{font-size:13px}}
 @media(max-height:460px){header,footer{padding-block:5px}header strong{display:none}}
 @media(max-height:460px) and (orientation:landscape){aside{top:26%}}
 </style></head><body><main>

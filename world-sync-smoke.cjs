@@ -12,6 +12,7 @@ const script=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  import {square} from './src/square.js'
  import {hydePark} from './src/hyde-park.js'
  import {westfield} from './src/westfield.js'
+ import {granary,pembury} from './src/new-districts.js'
  import {stashRound} from './src/stash.js'
  import {interior} from './src/indoor.js'
  import {breakables,fragile,collectProps} from './src/breakables.js'
@@ -20,7 +21,7 @@ const script=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    blockers.length=0
    const stage=new T.Scene()
    stage.userData.timeOfDay={value:0}
-   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield][id](stage,{})
+   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield,granary,pembury][id](stage,{})
    const hall=interior(stage,id)
    hall.reset()
    const initial=hall.snapshot()
@@ -114,8 +115,8 @@ const script=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
        for(const venue of [4,6,7])for(const raid of [0,1])
          await p.evaluate(args=>syncStash(...args),[venue,raid])
      }
-     for(let i=0;i<8;i++){
-       const id=pass?7-i:i,entries=await p.evaluate(id=>layout(id),id)
+     for(let i=0;i<10;i++){
+       const id=pass?9-i:i,entries=await p.evaluate(id=>layout(id),id)
        assert.ok(entries.length>0)
        if(pass)assert.deepEqual(entries,layouts[id],'Destructible layout for venue '+id)
        else layouts[id]=entries

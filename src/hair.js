@@ -35,10 +35,62 @@ const cuts={
    {lift:.021,curls:true,fade:.17},
    {lift:.018,brushed:true,fade:.13},
    {lift:.028,wave:.021,grey:.74,part:-.63}
+ ],
+ 8:[
+   {lift:.023,part:-.58,fade:.21,wave:.017},
+   {lift:.015,curls:true,fade:.38},
+   {lift:.033,brushed:true,wave:.019},
+   {lift:.009,part:.41,fade:.14},
+   {lift:.024,grey:.38,part:-.67}
  ]
 }
+// Spikes grow outwards along an arc from forehead to nape. Group the locks
+// into one mesh. At distance keep the main fan and drop the finer side rows.
+const dyes=[
+ [0xd81868,0xff87bc],[0x0c739a,0x6deafc],[0xe53320,0xffe396],
+ [0x5c9a11,0xeef959],[0x6f2ec6,0xea90ff]
+]
+export function spikes(head,id,coarse=false){
+ const [base,tip]=dyes[id].map(c=>new T.Color(c))
+ const pos=[],rgb=[],uv=[],ix=[]
+ const rows=id===4?[-.34,.34]:coarse?[0]:[-.3,0,.3]
+ const sides=coarse?5:10,levels=coarse?2:5
+ for(const offset of rows){
+   const flank=offset!==0&&id!==4
+   const count=[8,6,10,7,8][id]-(flank?1:0)
+   for(let j=0;j<count;j++){
+     const along=j/(count-1),phase=j*3.6+offset*2+id
+     const angle=1.08-along*2.96+(flank?-.12:0)
+     const tilt=offset*(id===1||id===3?1.68:1)+.08*sin(phase)
+     const side=new T.Vector3(cos(tilt),-sin(tilt)*cos(angle),-sin(tilt)*sin(angle))
+     const front=new T.Vector3(0,-sin(angle),cos(angle))
+     const normal=new T.Vector3(sin(tilt),cos(tilt)*cos(angle),cos(tilt)*sin(angle))
+     const root=new T.Vector3(.092*normal.x,1.711+.079*normal.y,-.01+.112*normal.z)
+     const length=[.101,.1,.085,.093,.099][id]*(flank?.62:1)*(.94+.055*cos(phase))
+     const rake=[-.024,-.005,.03,-.018,-.035][id]+.013*sin(phase)
+     for(let k=0;k<=levels;k++){
+       const t=k/levels,spread=(1-t**1.26)**1.3
+       const axis=root.clone().addScaledVector(normal,length*t).addScaledVector(front,rake*t*t)
+       for(let i=0;i<sides;i++){
+         const a=i*2*PI/sides,n=pos.length/3,l=i+1<sides?n+1:n+1-sides
+         const width=.032*(flank?.7:1)*(1+.1*sin(a*3))
+         const p=axis.clone().addScaledVector(side,width*spread*cos(a)).addScaledVector(front,.047*spread*sin(a))
+         const shade=base.clone().lerp(tip,t*t).multiplyScalar((.55+.45*sin(PI*t)+.35*t)*(.88+.18*cos(a*3)))
+         p.toArray(pos,pos.length);shade.toArray(rgb,rgb.length);uv.push(i/sides*.095,t*.2)
+         if(k)ix.push(n-sides,n,l,l,l-sides,n-sides)
+       }
+     }
+   }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(ix);g.computeVertexNormals()
+ head.add(new T.Mesh(g,material))
+}
 export function hairstyle(head,t,id,hair,glint,skin){
- const cut=cuts[t]?.[id],buzz=cut?.buzz
+ const cut=t===9?{buzz:true,lift:0,fade:.75}:cuts[t]?.[id],buzz=cut?.buzz
  const moore=t===0&&id===2,webb=t===0&&id===0
  const tied=moore||t===3&&(id===2||id===4)
  const capped=t===0&&!moore||t===2||t===4&&(id===1||id===4)
@@ -103,7 +155,7 @@ export function hairstyle(head,t,id,hair,glint,skin){
    const shade=base.clone().lerp(shine,buzz?.08:.09+.14*(wave+1.6)*up).lerp(salt,grey)
    shade.multiplyScalar((j===0?.42:j===1?.71:1.02+.13*cos(13*flow))*(1-.78*part))
    if(scalp){
-     const fade=smoothstep(b,.77,1.35)*(1-smoothstep(y,1.619,1.731))
+     const fade=t===9?smoothstep(abs(side),.21,.77):smoothstep(b,.77,1.35)*(1-smoothstep(y,1.619,1.731))
      shade.lerp(scalp,cut.fade*fade)
    }
    if(tied){
@@ -167,4 +219,5 @@ export function hairstyle(head,t,id,hair,glint,skin){
  }
  const root=new T.Group()
  root.add(new T.Mesh(geometry,material));head.add(root)
+ if(t===9)spikes(root,id)
 }

@@ -25,21 +25,21 @@ settings.quality=50
 settings.cinema=false
 `
 
-// Cover the full draw without constructing all eight scenes on the GPU.
+// Cover the full draw without constructing every scene on the GPU.
+const crewCount=10,mapCount=10
 async function checkDraw(page){
- const crewCount=8
- const draws=await page.evaluate(count=>Array.from({length:8},(_,previous)=>
-   Array.from({length:7},(_,k)=>{
+ const draws=await page.evaluate(([count,venues])=>Array.from({length:venues},(_,previous)=>
+   Array.from({length:venues-1},(_,k)=>{
      const pairs=new Set(),roles=new Set(),maps=new Set()
      for(let a=0;a<count;a++)for(let b=0;b<count-1;b++)for(const role of [0,.99]){
-       const rolls=[(k+.5)/7,(a+.5)/count,(b+.5)/(count-1),role]
+       const rolls=[(k+.5)/(venues-1),(a+.5)/count,(b+.5)/(count-1),role]
        const {map,crews,defend}=pickMatch(previous,()=>rolls.shift())
        maps.add(map)
        roles.add(defend)
        pairs.add(crews.join('-'))
      }
      return {maps:[...maps],roles:[...roles],pairs:[...pairs]}
-   })),crewCount)
+   })),[crewCount,mapCount])
  const expected=new Set()
  for(let a=0;a<crewCount;a++)for(let b=0;b<crewCount;b++)if(a!==b)expected.add(a+'-'+b)
  for(const [previous,options] of draws.entries()){
@@ -47,12 +47,12 @@ async function checkDraw(page){
    for(const option of options){
      assert.equal(option.maps.length,1)
      const [map]=option.maps
-     assert.ok(map>=0&&map<8&&map!==previous)
+     assert.ok(map>=0&&map<mapCount&&map!==previous)
      maps.add(map)
      assert.deepEqual(new Set(option.pairs),expected)
      assert.deepEqual(new Set(option.roles),new Set([4,6,7].includes(map)?[true,false]:[false]))
    }
-   assert.equal(maps.size,7)
+   assert.equal(maps.size,mapCount-1)
  }
 }
 
@@ -140,7 +140,7 @@ async function checkDraw(page){
    await page.click('#openShop')
    await page.keyboard.press('Escape')
    await results('VICTORY',450)
-   await page.evaluate(()=>drawNext([0,.3,0,.75]))
+   await page.evaluate(()=>drawNext([0,.25,0,.75]))
    await page.keyboard.press('Tab')
    assert.equal(await focused(),'nextMatch')
    await page.keyboard.press('Enter')
@@ -167,7 +167,7 @@ async function checkDraw(page){
      return bounds.top>=panel.top&&bounds.bottom<=panel.bottom
    }))
    await shot('mobile')
-   await page.evaluate(()=>drawNext([0,.8,0,.1]))
+   await page.evaluate(()=>drawNext([0,.65,0,.1]))
    await page.tap('#nextMatch')
    await fresh(6,6,7,1)
    await finish(2)
@@ -181,6 +181,6 @@ async function checkDraw(page){
    assert.equal(await state(),'home')
    assert.equal(await cash(),1575)
    assert.deepEqual(errors,[])
-   console.log('Draw, mobile Next Match, Stash roles, Rematch, cash and all eight map draws passed')
+   console.log('Draw, mobile Next Match, Stash roles, Rematch, cash and all ten map draws passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

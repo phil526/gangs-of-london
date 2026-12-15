@@ -2,6 +2,7 @@
 // same standing pose. One draw per outfit, one for everyone in the distance.
 import * as T from 'three'
 import {complexion} from './complexion.js'
+import {handset} from './cycle-kit.js'
 const {PI,cos,sin,abs,max,min}=Math,{lerp,smoothstep:smooth}=T.MathUtils
 const sides=[-1,1],limit=224,hip=.95,knee=.518,ankle=.086,shoulder=1.456,elbow=1.134
 const chest=0,waist=1,head=2,canopy=13,bones=14
@@ -366,7 +367,7 @@ function rig(table){
    const speed=down>=0?p.fallSpeed??p.pace??0:p.speed||0
    let cycle=gaits.get(p)
    if(!cycle||stride<cycle.stride||time-cycle.time>.3){
-     cycle={phase:look.phase,stride,speed,time,yaw:p.yaw,bank:0,hold:+wet}
+     cycle={phase:look.phase,stride,speed,time,yaw:p.yaw,bank:0,hold:+wet,reading:p.phone?1:0}
      gaits.set(p,cycle)
    }
    const dt=max(0,time-cycle.time),ease=1-Math.exp(-16*dt)
@@ -375,6 +376,7 @@ function rig(table){
    cycle.yaw=p.yaw;cycle.time=time
    cycle.speed=lerp(cycle.speed,speed,ease)
    cycle.hold=lerp(cycle.hold,+wet,ease)
+   const read=cycle.reading=lerp(cycle.reading,p.phone?1:0,ease)
    const bank=cycle.bank,individual=look.phase-.5
    const walk=smooth(cycle.speed,.03,.79),run=smooth(cycle.speed,1.83,3.93)
    const length=1.4+individual*.18+1.14*run,stance=.553-.259*run
@@ -424,9 +426,9 @@ function rig(table){
    const pitch=-(.028+.226*run+.18*startle+.049*gesture+.008*breathe)*(1-drop)-.21*fold+.11*dir*recoil
    const twist=(.122*swing+.026*sin(beat*2)+.17*glance-.036*bank+.27*peek-.16*attention)*(1-fall)+.21*bias*fold
    pivot(chest,base,0,hip,0,pitch,twist,(.039*lean-.039*bank+.026*idle*breathe)*(1-drop)-.23*bias*fold)
-   const nod=.027*sin(2*a)*walk+.055*gesture-.21*startle+.013*breathe
+   const nod=.027*sin(2*a)*walk+.055*gesture-.21*startle+.013*breathe-.41*read
    pivot(head,m[chest],0,1.526,0,-pitch*.74+nod*(1-drop)-.26*recoil-.15*impact,
-     lerp(.12*sin(time*1.33+id)-.08*swing+.43*glance-.67*attention+.79*peek-.05*bank,
+     lerp(.12*sin(time*1.33+id)-.08*swing+.43*glance-.67*attention+.79*peek-.05*bank-.31*read,
        bias*(dir<0?.99:.53),fall),(-.028*lean-.079*glance+.023*bank)*(1-drop))
    for(let k=0;k<2;k++){
      const s=sides[k],arm=3+5*k,leg=arm+2,ax=s*(look.style%2?.181:.207),x=s*.087
@@ -434,8 +436,9 @@ function rig(table){
      const wave=s*swing,speak=s===side?gesture:0
      const pump=wave*(.313+individual*.086+.446*run)
      const reach=staff?.23+.22*greet+.15*gesture:0
-     const raise=lerp(-.137-.273*run+pump+.31*speak+.4*startle+reach,-.081,hold)
-     const bend=lerp(.317+.136*wave+1.01*run+1.09*speak+.62*startle+reach,1.55,hold)
+     const scroll=s===1?read:0
+     const raise=lerp(lerp(-.137-.273*run+pump+.31*speak+.4*startle+reach,-.081,hold),.45+.021*swing,scroll)
+     const bend=lerp(lerp(.317+.136*wave+1.01*run+1.09*speak+.62*startle+reach,1.55,hold),1.61+.046*breathe,scroll)
      const brace=s===bias?1:.53
      pivot(arm,m[chest],ax,shoulder,0,lerp(raise,dir*.093,drop)+(dir<0?.79:.36)*fold*brace+.32*recoil,
        -s*(.23*run+.18*startle)*(1-drop),
@@ -508,6 +511,7 @@ export function pedestrians(scene){
  }
  const near=Array.from({length:9},(_,i)=>batch(outfit(i))),far=batch(outfit(0,true))
  const umbrellas=batch(umbrella()),shade=shadows(scene)
+ const phones=[],phoneOffset=new T.Matrix4().makeRotationX(-2.52)
  const frustum=new T.Frustum(),bound=new T.Sphere(new T.Vector3(),1.54)
  const transform=new T.Matrix4(),shadow=new T.Matrix4(),point=new T.Vector3(),scale=new T.Vector3()
  function add(mesh,index){
@@ -521,7 +525,7 @@ export function pedestrians(scene){
      camera.updateMatrixWorld()
      frustum.setFromProjectionMatrix(transform.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    }
-   let i=0
+   let i=0,held=0
    for(let j=-staff.length;j<people.length;j++){
      const p=j<0?staff[j+staff.length]:people[j]
      const {id,x,y,z,yaw,down=-1}=p
@@ -531,12 +535,24 @@ export function pedestrians(scene){
      if(camera&&!frustum.intersectsSphere(bound))continue
      if(!looks.has(id))looks.set(id,wardrobe(id,p.staff))
      const look=looks.get(id),size=(p.height||1.79)/1.79,close=d2<27**2
-     const wet=rain&&!p.staff&&look.umbrella&&p.canopy!==false&&p.flee<=0&&down<0
+     const wet=rain&&!p.phone&&!p.staff&&look.umbrella&&p.canopy!==false&&p.flee<=0&&down<0
      scale.set(size*look.wide,size,size)
      transform.makeRotationY(-yaw).scale(scale).setPosition(x,y,z)
      add(close?near[look.style]:far,i)
      if(wet)add(umbrellas,i)
      const joints=animate(p,time,i,look,wet,playerX,playerZ)
+     if(close&&p.phone&&down<0){
+       if(!phones[held]){
+         const device=phones[0]?.clone()||handset()
+         device.name='street-phone';device.matrixAutoUpdate=false
+         scene.add(device);phones.push(device)
+       }
+       const device=phones[held++]
+       // Attach the handset to the same forearm matrix the GPU uses.
+       phoneOffset.setPosition((look.style%2?.181:.207)-.017,.745,-.052)
+       device.matrix.copy(transform).multiply(joints[9]).multiply(phoneOffset)
+       device.matrixWorldNeedsUpdate=true;device.visible=true
+     }
      const fall=smooth(down,.13,.71)
      scale.set(1.02+fall*.3,1,1.28+fall*1.57)
      point.set(0,hip,0).applyMatrix4(joints[waist]).applyMatrix4(transform)
@@ -550,6 +566,7 @@ export function pedestrians(scene){
      }
      if(++i===limit)break
    }
+   while(held<phones.length)phones[held++].visible=false
    for(const b of batches)if(b.count){
      b.instanceMatrix.needsUpdate=true
      b.geometry.attributes.actor.needsUpdate=true

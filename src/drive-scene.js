@@ -12,6 +12,7 @@ import {londonBridge} from './london-bridge.js'
 import {cityLife} from './city-life.js'
 import {roads,distance,clamp,newDriver,starts} from './drive-sim.js'
 import {streetPlayer} from './street-player.js'
+import {cycleTraffic} from './drive-cycles.js'
 import {streetFX} from './street-fx.js'
 import {clearance,shoulderView} from './on-foot.js'
 import {character} from './cast.js'
@@ -197,6 +198,7 @@ export function drivingScene(canvas,s,settings){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.075,500)
  scene.add(cam)
  const city=westEnd(scene,roads),lamps=boulevard(scene,roads),walk=pedestrians(scene),effects=streetFX(scene,settings)
+ const cycles=cycleTraffic(scene)
  const tunnel=underpass(scene,lamps),bridge=londonBridge(scene,lamps),life=cityLife(scene,roads)
  const light=cityLight(scene,renderer,lamps,software)
  const interiors=nightArt(scene,s)
@@ -233,7 +235,9 @@ export function drivingScene(canvas,s,settings){
    if(player)player.root.visible=false
    let near=false
    if(foot)player??=streetPlayer(scene)
-   if(foot&&(!transfer||transfer.phase>.5)){
+   const mounted=cycles(s,garage,player,cam,look,portrait,dt)
+   if(mounted)near=!player.root.visible
+   else if(foot&&(!transfer||transfer.phase>.5)){
      const view=shoulderView(s)
      cam.position.set(view.x,view.y,view.z)
      look.set(view.x+view.dx,view.y+view.dy,view.z+view.dz)
@@ -298,7 +302,7 @@ export function drivingScene(canvas,s,settings){
    tunnel(s.time,cam);bridge(s.time,cam);life(clock,cam,rain)
    interiors(cam)
    walk(s.time,focus.x,focus.z,cam,s.people,rain,staff)
-   effects(foot,player?.muzzle,s.time,near)
+   effects(mounted?null:foot,player?.muzzle,s.time,near)
    person(s,garage)
    spray(p,cam,clock,rain&&(abs(p.x-400)>14||abs(p.z-350)>39),garage)
    light.render(cam,p,clock,rain&&!hallAt(cam.position))

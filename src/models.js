@@ -54,7 +54,7 @@ export function viewModel(team){
  }
  round(hand,-.174,-.213,-.347,.014,.08,.09,0x303749,.005)
  const sleeve=group()
- const cloth=team===6?color:team>=2?trim:team?ink:navy
+ const cloth=team===8?0x9ebed6:team===6?color:team>=2?trim:team?ink:navy
  for(let i=0;i<12;i++){
  let w=.187+i*.005+Math.sin(i*5)*.012
  cyl(sleeve,0,-i*.029,0,w,.053,w,i<2?ink:cloth).rotation.z=.1*Math.sin(i*4)
@@ -63,6 +63,17 @@ export function viewModel(team){
  for(let j of [-1,1])cyl(sleeve,0,-.113+.018*j,0,.224,.018,.22,team===0?hi:edge)
  cyl(sleeve,0,-.06,0,.219,.041,.216,dark)
  if(team===6)for(const x of [-.021,.021])round(sleeve,x,-.275,.115,.024,.253,.007,edge,.002)
+ if(team===8){
+   cyl(sleeve,0,-.057,0,.228,.076,.228,0xe5f5ff)
+   for(const x of [-.024,.024])orb(sleeve,x,-.057,.113,.019,.019,.012,color)
+ }
+ if(team===9){
+   cyl(sleeve,0,-.055,0,.228,.079,.228,ink)
+   for(let i=0;i<14;i++){
+     const a=pi*i/7
+     box(sleeve,.114*Math.cos(a),-.053,.114*Math.sin(a),1,1,1,silver,new T.OctahedronGeometry(.019))
+   }
+ }
  if(team===7){
    cyl(sleeve,0,-.048,0,.225,.059,.224,0xffebca)
    for(const x of [-.027,.027])orb(sleeve,x,-.049,.108,.021,.021,.012,edge)

@@ -1,8 +1,8 @@
 import {factions,teamSize} from './factions.js'
 import {spot,answer,label} from './crew-talk.js'
 import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
-import {HYDE_PARK,WESTFIELD} from './venues.js'
-import {venueBed,birdsong,deckImpulse,deckSound} from './venue-audio.js'
+import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY} from './venues.js'
+import {venueBed,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
 import {alarmClip,alarmMixer} from './car-alarm.js'
 
 // The same index selects both the recording and its optional caption.
@@ -62,15 +62,31 @@ const lines=[
   "Mate, even your mates are laughing!",
   "Go on, send the rest of them!",
   "That's enough for today, yeah?"
+ ],
+ [
+  "Mate, you're still on mute!",
+  "Can we circle back when you're good?",
+  "Your free trial's up!",
+  "That could've been an email!",
+  "I'll log that as a bug!"
+ ],
+ [
+  "Soundcheck! One, two, you're rubbish!",
+  "Still waiting for the good bit!",
+  "Go on, get off the stage!",
+  "My drummer's got better timing!",
+  "You're all fans really!"
  ]
 ]
-const level=[1,.90,.97,1,.98,.97,.98,.97]
+const level=[1,.90,.97,1,.98,.97,.98,.97,.98,.97]
 // Loop, base level, passing traffic level and its low-pass cutoff.
 const ambience={
  0:['arcade',.054,.046,930],1:['street',.092,.17,7000],2:['tube',.18,.148,5400],
  3:['chinatown',.125,.08,3000],4:['street',.078,.068,1600],5:['street',.096,.126,4900],
- [HYDE_PARK]:['hyde-park',.16,.046,1050],[WESTFIELD]:['westfield',0,.116,2450]
+ [HYDE_PARK]:['hyde-park',.16,.046,1050],[WESTFIELD]:['westfield',0,.116,2450],
+ [GRANARY]:['granary',.17,.078,2050],[PEMBURY]:['pembury',.135,.086,1850]
 }
+const renderedBeds=new Set([HYDE_PARK,WESTFIELD,GRANARY,PEMBURY])
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
 const buffers=new Map(),active=new Set()
@@ -197,19 +213,19 @@ export function playerHurt(fatal,t){
  nextGrunt=t+.65
  const clip=fatal?'down':alternate?'hurt-alt':'hurt'
  if(!fatal)alternate=!alternate
- const pitch=[1,1.05,.93,1.01,.95,1.04,.96,1.03][listener.faction]
+ const pitch=[1,1.05,.93,1.01,.95,1.04,.96,1.03,1.06,.98][listener.faction]
  reaction=sound(clip,fatal?.75:.61,pitch*(.975+.05*Math.random()))
 }
 
 // A moving source passes across the stereo field over the existing bed.
-// The train follows Camden Vale's 36-second cycle. Traffic is more distant
-// inside the arcade and in the estate courtyards.
+// The train follows Camden Vale's 36-second cycle. Granary Square hears
+// a quieter, more distant pass from the tracks at King's Cross.
 let nextPass,panSide,nextCall,phrase,deck,impulse
 // Warm the filters during match loading, before the first gameplay frame.
 function prepareAmbience(){
- if(!ac||venue!==HYDE_PARK&&venue!==WESTFIELD)return
+ if(!ac||!renderedBeds.has(venue))return
  const [name]=ambience[venue]
- if(!buffers.has(name))buffers.set(name,venueBed(ac,venue===HYDE_PARK))
+ if(!buffers.has(name))buffers.set(name,venueBed(ac,venue))
  if(venue===WESTFIELD){
    deck=deckSound(ac,fx,impulse??=deckImpulse(ac))
    if(!buffers.has('car-alarm'))buffers.set('car-alarm',alarmClip(ac))
@@ -218,14 +234,25 @@ function prepareAmbience(){
 }
 function city(time){
  const [name,level,passing,cutoff]=ambience[venue]
- const park=venue===HYDE_PARK
+ const park=venue===HYDE_PARK,square=venue===GRANARY
  if(!bed){
-   if(park||deck){
-     bed=sound(name,0,1,0,fx,true,0,time%buffers.get(name).duration)
-     if(park)bed.level.setTargetAtTime(level,ac.currentTime,.11)
+   if(renderedBeds.has(venue)){
+     bed=sound(name,0,1,0,fx,true,square?2000:0,time%buffers.get(name).duration)
+     if(!deck&&!square)bed.level.setTargetAtTime(level,ac.currentTime,.11)
    }else bed=sound(name,level,1,0,fx,true,0,venue===2?time%36:0)
  }
  deck?.update(listener,bed)
+ if(square){
+   // Each quadrant has a fountain. Bring the top end back as the player
+   // walks into the spray and soften it across the rest of the square.
+   const range=Math.hypot(Math.abs(listener.x)-5.24,Math.abs(listener.z)-5.31)
+   const spray=Math.min(1,9/(5+range))
+   if(spray!==bed.spray){
+     bed.spray=spray
+     bed.level.setTargetAtTime(level*(.23+.77*spray),ac.currentTime,.13)
+     bed.cutoff.setTargetAtTime(800+6400*spray*spray,ac.currentTime,.13)
+   }
+ }
  if(park&&time>=nextCall){
    nextCall=time+9+Math.random()*10
    phrase=(phrase+1+Math.floor(Math.random()*2))%3
@@ -236,8 +263,17 @@ function city(time){
      sound(key,.048,.94+.12*Math.random(),.72*pan)
    }
  }
+ if(venue===PEMBURY&&time>=nextCall){
+   nextCall=time+17+Math.random()*10
+   if(settings.volume&&settings.effectsVolume&&!speaking){
+     if(!buffers.has('basketball'))buffers.set('basketball',courtBounce(ac))
+     const hoop={x:0,z:phrase?9.7:-9.7}
+     phrase=1-phrase
+     sound('basketball',.092/(1+.045*dist(hoop,listener)),.9+.19*Math.random(),.67*bearing(hoop))
+   }
+ }
  if(time<nextPass)return
- const train=venue===2
+ const train=venue===2||square
  nextPass=time+(train?36:20+Math.random()*13)
  if(!settings.volume||!settings.effectsVolume)return
  panSide*=-1
@@ -338,7 +374,7 @@ function stockCue(slot,loading=false){
 export function fireSound(a,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
- const variation=([1.03,1.13,.92,.99,.96,1.06,.94,1.09][a.faction]??1)*(.948+Math.random()*.105)
+ const variation=([1.03,1.13,.92,.99,.96,1.06,.94,1.09,1.02,1.12][a.faction]??1)*(.948+Math.random()*.105)
  const pitch=([1,1.27,.71,.85][slot]??1)*variation
  const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
@@ -420,13 +456,13 @@ export function reloadSound(speed=1,slot=0){
 // A short band of moving air under each swing, routed via the effects slider.
 export function swish(team){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
- sound('kit4',.35,[1,1.17,.91,1.27,.84,1.08,.95,1.13][team]??1,0,deck?.input||fx)
+ sound('kit4',.35,[1,1.17,.91,1.27,.84,1.08,.95,1.13,1.035,1.21][team]??1,0,deck?.input||fx)
  const t=ac.currentTime,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*.25),ac.sampleRate)
  const data=b.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
  const n=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter()
  n.buffer=b;f.type='bandpass';f.Q.value=.83
- f.frequency.setValueAtTime([1250,2450,940,2660,650,1670,1090,2170][team],t)
+ f.frequency.setValueAtTime([1250,2450,940,2660,650,1670,1090,2170,1410,2580][team],t)
  f.frequency.exponentialRampToValueAtTime(240,t+.24)
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.55,t+.113);g.gain.exponentialRampToValueAtTime(.001,t+.25)
  n.connect(f).connect(g).connect(fx)
@@ -445,7 +481,7 @@ export function stopAudio(roundEnd=false){
  breath=reaction=null;exertion=nextGrunt=0
  for(const node of active){
    if(node===tail)release(node,.95)
-   else if(node===bed&&(venue===HYDE_PARK||venue===WESTFIELD))release(node,.03)
+   else if(node===bed&&renderedBeds.has(venue))release(node,.03)
    else{node.stop();active.delete(node)}
  }
  deck?.stop();deck=null
@@ -457,6 +493,7 @@ export function beginAudio(team,map,continuing=false){
  actors=team;listener=team[0];venue=map;angle=0
  nextPass=map===2?8.5:6+Math.random()*5;panSide=1
  if(map===HYDE_PARK){nextCall=1.8+Math.random()*2;phrase=Math.floor(Math.random()*3)}
+ if(map===PEMBURY){nextCall=2+Math.random()*1.5;phrase=Math.floor(Math.random()*2)}
  // Carry the cooldown and unused lines across rounds of the same match.
  const opening=4+Math.random()*1.8
  if(continuing)quiet=Math.max(quiet,opening)

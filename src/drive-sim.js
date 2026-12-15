@@ -4,6 +4,7 @@ import {makePeople,updatePeople,scatter} from './foot-traffic.js'
 import {startBoarding,animateBoarding} from './boarding.js'
 import {focusHit,magazine,walk} from './on-foot.js'
 import {halls,inside,countVisits} from './night-spots.js'
+import {streetRides,mount,ride,updateRides,grabPhone,parkRide} from './street-rides.js'
 
 export {roads}
 const abs=Math.abs,cos=Math.cos,sin=Math.sin,hypot=Math.hypot,pi=Math.PI
@@ -36,7 +37,9 @@ const stops=[
  [[-107,250,'The Mall'],[-350,-107,'Grosvenor Square'],[-293,150,'Park Lane'],[-50,507,'Waterloo']],
  [[407,550,'Borough Market'],[-207,-350,'Bond Street'],[350,-307,'Neal Street'],[250,107,'Covent Garden']],
  [[507,-150,'Moorgate'],[50,507,'York Road'],[407,250,'Ludgate Hill'],[-150,-307,'Mortimer Street']],
- [[50,-307,'Charlotte Street'],[207,150,'King Street'],[-250,-93,'Mount Street'],[250,293,'Fleet Street']]
+ [[50,-307,'Charlotte Street'],[207,150,'King Street'],[-250,-93,'Mount Street'],[250,293,'Fleet Street']],
+ [[307,-250,'Silicon Roundabout'],[450,-107,'Old Street'],[350,7,'Barbican'],[550,107,'Liverpool Street']],
+ [[-50,-307,'Camden High Street'],[-207,150,'The Forum'],[-350,207,'Electric Ballroom'],[-150,7,'Wardour Street']]
 ]
 function jobs(lap){
  return stops.map((choices,i)=>{
@@ -257,20 +260,21 @@ function follow(car,p,dt,cars,foot){
 
 export function cityRun(event=()=>{}){
  const p=newDriver(),cars=traffic()
- const s={p,cars,foot:null,transfer:null,people:makePeople(roads),ammo:magazine,get focus(){return this.foot||p},
+ const s={p,cars,foot:null,transfer:null,people:makePeople(roads),...streetRides(),ammo:magazine,get focus(){return this.foot||p},
    visits:Array(halls.length*3).fill(0),changed:Array(halls.length*3).fill(-Infinity),exitHall:null,
    jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,incident:0,
    stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
- const vehicle=()=>startBoarding(s)
+ const vehicle=()=>mount(s)||startBoarding(s)
+ const snatch=()=>grabPhone(s,event)
  function reload(){
    const f=s.foot
-   if(s.transfer||!f||f.reload||s.ammo===magazine)return
+   if(s.transfer||s.ride||!f||f.reload||s.ammo===magazine)return
    f.reload=1.45;f.raised=0
    event('reload')
  }
  function fire(){
    const f=s.foot
-   if(s.transfer||!f||f.delay||f.reload)return
+   if(s.transfer||s.ride||!f||f.delay||f.reload)return
    if(!s.ammo){reload();return}
    const shot=focusHit(s)
    f.shot={...shot,time:s.time}
@@ -298,6 +302,7 @@ export function cityRun(event=()=>{}){
  }
  function pullOver(){
    const onFoot=!!s.foot
+   parkRide(s)
    s.exitHall=null
    s.transfer=null;s.foot=null;s.ammo=magazine
    release();s.busts++;s.streak=0;s.hold=0;s.immunity=8
@@ -306,6 +311,7 @@ export function cityRun(event=()=>{}){
  }
  function reset(){
    if(s.alert){pullOver();return}
+   parkRide(s)
    s.exitHall=null
    s.transfer=null;s.foot=null;s.ammo=magazine
    Object.assign(p,newDriver());s.hold=0
@@ -344,6 +350,7 @@ export function cityRun(event=()=>{}){
    s.time+=dt;s.immunity=Math.max(0,s.immunity-dt);s.impact=Math.max(0,s.impact-dt)
    s.incident=Math.max(0,s.incident-dt)
    if(s.transfer)animateBoarding(s,dt,event)
+   else if(s.ride)ride(s,input,dt)
    else if(s.foot){
      const room=inside(s.foot)
      walk(s,input,dt)
@@ -381,7 +388,7 @@ export function cityRun(event=()=>{}){
        }
      }
      if(!police)continue
-     if(!s.immunity&&d<45&&(abs(p.speed)>18||s.impact>.25||s.alert&&d<30)&&!car.pursuing){
+     if(!s.immunity&&d<45&&(abs(p.speed)>18||s.impact>.25||s.alert&&d<30||s.loot&&d<22)&&!car.pursuing){
        if(!s.alert)event('chase')
        s.alert=car.pursuing=true
      }
@@ -395,7 +402,8 @@ export function cityRun(event=()=>{}){
      if(s.stop>=2.4)pullOver()
      else if(s.escape>=4){release();s.immunity=5;event('escape')}
    }
+   updateRides(s,dt,event,route)
    if(!s.transfer)handoff(dt)
  }
- return {s,tick,select,reset,vehicle,reload,fire}
+ return {s,tick,select,reset,vehicle,reload,fire,snatch}
 }

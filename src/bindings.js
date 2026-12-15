@@ -25,9 +25,9 @@ const layouts={
      [10,'Horn'],[4,'Exit car'],[8,'Route map']]
  },
  foot:{
-   key:[...movement,['ShiftLeft','Sprint'],...fire,['KeyR','Reload'],['KeyE','Interact'],['KeyF','Enter car'],
+   key:[...movement,['ShiftLeft','Sprint'],...fire,['KeyR','Reload'],['KeyE','Interact / snatch'],['KeyF','Enter car / ride'],
      ...map,['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Space','Fire · alt'],['KeyQ','Aim · alt']],
-   pad:[...triggers,[0,'Sprint'],[2,'Reload'],[3,'Interact'],[4,'Enter car'],[8,'Route map']]
+   pad:[...triggers,[0,'Sprint'],[2,'Reload'],[3,'Interact / snatch'],[4,'Enter car / ride'],[8,'Route map']]
  }
 }
 const buttonNames=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →']

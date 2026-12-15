@@ -196,13 +196,82 @@ function bowling(p,live){
    })
  }
 }
+// Granary Works. The shuttle crosses between the coloured warp threads
+// and the winding drum as the loom runs.
+function loom(p,live,spec,power){
+ const wood=0x9a5836
+ for(const s of sides){
+   box(p,s*2.48,1.86,1.25,.19,3.24,.21,wood)
+   box(p,s*2.48,.335,1.25,.55,.19,2.31,wood)
+   for(const h of [.55,1.13,2.94,3.32])disc(p,s*2.48,h,1.37,.092,gold)
+   for(let j=0;j<5;j++){
+     const y=.71+.55*j
+     cyl(p,s*2.86,y,.87,.35,.39,.35,colours[j+(s>0?1:0)])
+     for(const k of sides)cyl(p,s*2.86,y+k*.2,.87,.411,.059,.411,wood)
+   }
+ }
+ for(const y of [.82,1.1,3.32])box(p,0,y,1.25,4.91,.15,.176,wood)
+ for(let i=0;i<45;i++){
+   const x=(i-22)*.104
+   box(p,x,2.19,1.25,.012,2.17,.012,paper)
+   const rise=Math.abs((i+6)%12-6)
+   for(let k=0;k<6;k++){
+     box(p,x,3.157-.074*rise-.155*k,1.31,.105,.16,.049,colours[k])
+   }
+ }
+ sign(p,0,3.49,1.39,4.22,.385,'G R A N A R Y   /   N 1 C','#104754','#ffde9d')
+ const drum=at(live,0,.76,1.64),shuttle=at(live,0,1.33,1.49)
+ cyl(drum,0,0,0,.736,5.24,.736,ink).rotation.z=pi/2
+ for(let j=0;j<24;j++){
+   const a=pi*j/12
+   box(drum,0,.369*Math.cos(a),.369*Math.sin(a),4.62,.024,.103,colours[Math.floor(j/4)]).rotation.x=a
+ }
+ orb(shuttle,0,0,0,.9,.20,.224,gold)
+ cyl(shuttle,0,0,.045,.178,.479,.178,power).rotation.z=pi/2
+ batch(drum);batch(shuttle)
+ return t=>{
+   drum.rotation.x=-t*.33;drum.updateMatrix()
+   shuttle.position.x=1.88*Math.sin(t*3.1);shuttle.updateMatrix()
+ }
+}
+
+function communityRadio(p,live,spec,power){
+ const levels=[]
+ sign(p,0,3.21,1.051,3.29,.596,'E8  •  RADIO','#391f48','#ffe9a5')
+ for(const s of sides){
+   const q=at(p,s*2.34,0,1.157,-s*.138)
+   box(q,0,1.84,0,1.404,3.21,1.392,ink)
+   for(const y of [.99,2.27]){
+     disc(q,0,y,.71,1.21,rubber);ring(q,0,y,.756,1.156,gold)
+     disc(q,0,y,.76,.941,ink);orb(q,0,y,.796,.382,.382,.195,0x635470)
+   }
+   for(let j=-1;j<=1;j++)disc(q,.389*j,3.12,.71,.283,paper)
+ }
+ box(p,0,1.993,.82,3.48,1.658,.429,ink)
+ for(let j=-7;j<=7;j++){
+   const x=j*.212
+   box(p,x,2,1.06,.168,1.37,.065,0x3a324d)
+   levels.push(box(live,x,1.4,1.115,.168,1,.065,j%3===0?power:j%2?0x3efbaa:0xeb5184))
+ }
+ box(p,0,.59,1.684,3.365,.702,1.38,spec.colour)
+ box(p,0,.962,1.69,3.408,.076,1.43,gold)
+ for(const s of sides){
+   cyl(p,s*1.04,1.034,1.685,1.13,.077,1.13,ink)
+   cyl(p,s*1.04,1.083,1.685,.388,.052,.388,s<0?red:paper)
+   for(let i=0;i<4;i++)box(p,s*(.05+i*.106),1.029,1.636,.06,.102,.724,rubber)
+ }
+ return (t,_,on)=>levels.forEach((bar,i)=>{
+   const h=.067+(on?1.268*Math.abs(Math.sin(i*17+t*4.5)*Math.cos(i*.65+t*2.8)):0)
+   bar.scale.y=h;bar.position.y=1.32+h/2;bar.updateMatrix()
+ })
+}
 export function exhibit(root,moving,spec,power){
  const {depth,index,wall}=spec
  const p=at(root,0,0,-depth+.19),live=at(moving,0,0,-depth+.19)
  box(p,0,.12,1.27,6.2,.234,2.61,ink)
  box(p,0,.194,2.58,6.18,.056,.04,power)
- wall(0,depth-1.45,6.18,2.66,[3.61,3.62,3.68,3.52,3.67,3.64,2.18,1.42][index])
- return [clock,record,carriage,lanterns,club,gallery,fountain,bowling][index](p,live,spec,power)
+ wall(0,depth-1.45,6.18,2.66,[3.61,3.62,3.68,3.52,3.67,3.64,2.18,1.42,3.68,3.45][index])
+ return [clock,record,carriage,lanterns,club,gallery,fountain,bowling,loom,communityRadio][index](p,live,spec,power)
 }
 
 // Short side displays leave a full sightline between the switch and
@@ -264,13 +333,14 @@ function shelves(p,{index},s){
 export function furnish(root,spec){
  const {index,half,depth,door,wall,colour,trim}=spec
  const labels=[['LONDON','GENEVA'],['WINDRUSH','ELECTRIC'],['CAMDEN VALE','THE CITY'],['GERRARD ST','WEST END'],
-   ['YOUTH CLUB','FINALS'],['SUNRISE','DUSK'],['PALMS','ORCHIDS'],['SINGLES','DOUBLES']][index]
+   ['YOUTH CLUB','FINALS'],['SUNRISE','DUSK'],['PALMS','ORCHIDS'],['SINGLES','DOUBLES'],
+   ['THE LOOM','CANAL SIDE'],['HACKNEY','SOUNDCLASH']][index]
  for(const s of sides){
    // Posters, cabinets and lockers set into the wall bays.
    for(let j=0;j<2;j++){
      const d=depth*(1+j)/3
      const q=at(root,s*(half-.22),0,-d,-s*pi/2)
-     if(index===2||index===5||index===6){
+     if(index===2||index===5||index===6||index>=8){
        for(const k of sides)artPrint(q,k*1.031,1.68,labels[j],index+j+(s>0?3:0)+(k>0?1:0))
      }else shelves(q,spec,s)
      box(q,0,3.286,.268,3.84,.082,.434,ink)
@@ -278,7 +348,7 @@ export function furnish(root,spec){
    }
    // Keep the display islands aligned with the navigation rectangles.
    const a=door*(index===5?.55:.54)
-   const d=depth*(.42+s*[0,.11,.05,.09,-.08,.135,.086,0][index])
+   const d=depth*(.42+s*[0,.11,.05,.09,-.08,.135,.086,0,.084,-.1][index])
    const p=at(root,a*s,0,-d)
    if(index===6){
      box(p,0,.296,0,1.54,.581,3.19,colour)
@@ -310,7 +380,14 @@ export function furnish(root,spec){
      box(p,0,.099,0,1.56,.196,length+.09,ink)
      box(p,0,1.106,0,1.59,.122,length+.12,trim)
      for(let j=-3;j<=3;j++)box(p,.741*s,.63,j*length/8,.022,.697,.044,gold)
-     if(index===1){
+     if(index===8){
+       for(const k of sides)for(let i=-2;i<=2;i++){
+         const x=.355*k,z=i*.554
+         cyl(p,x,1.454,z,.448,.492,.448,colours[i+2+(k>0?1:0)])
+         for(const y of [1.21,1.692])cyl(p,x,y,z,.492,.049,.492,paper)
+         cyl(p,x,1.47,z,.102,.616,.102,gold)
+       }
+     }else if(index===1||index===9){
        for(const k of sides)for(let i=-6;i<=6;i++){
          box(p,0,1.344,k*.69+i*.082,.919,.604,.081,colours[(i+6)%6]).rotation.x=i*.066
        }

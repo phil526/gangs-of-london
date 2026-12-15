@@ -46,8 +46,8 @@ function polishedFloor(p,{index,half,depth,door,colour,trim},feet){
    }
    c.fillStyle=hex(colour);c.beginPath();c.arc(0,0,112,0,pi*2);c.fill()
    c.textAlign='center';c.font='bold 104px D';c.fillStyle='#fff1ce'
-   c.fillText(['XII','45','01','88','RBC','SW1','K','08'][index],0,23,169)
-   c.font='23px D';c.fillText(['HOROLOGY','RPM','PLATFORM','LOTUS','LONDON','STRAND','PALMS','LANE'][index],0,65)
+   c.fillText(['XII','45','01','88','RBC','SW1','K','08','N1C','E8'][index],0,23,169)
+   c.font='23px D';c.fillText(['HOROLOGY','RPM','PLATFORM','LOTUS','LONDON','STRAND','PALMS','LANE','WORKS','SOCIAL'][index],0,65)
    c.restore()
    for(const s of sides){
      for(let j=0;j<4;j++){
@@ -174,7 +174,7 @@ function street(p,spec){
 function ceiling(p,spec,warm){
  const {index,half,depth,door,colour}=spec
  const width=half*2
- const neon=new T.MeshBasicMaterial({color:[0xfff7dd,0xff8c56,0xd9faff,0xff6432,0xffbe67,0xfff8df,0xcee9da,0xfa71d7][index]})
+ const neon=new T.MeshBasicMaterial({color:[0xfff7dd,0xff8c56,0xd9faff,0xff6432,0xffbe67,0xfff8df,0xcee9da,0xfa71d7,0xffe9a6,0xffbe87][index]})
  if(index===6){
    // Frosted roof lights with a spine, rafters and glazing bars.
    const gable=new T.Shape()
@@ -200,7 +200,7 @@ function ceiling(p,spec,warm){
    return
  }
  box(p,0,4.005,-depth/2,width,.211,depth,index===5?cream:0x34323c)
- if(index===5){
+ if(index===5||index===8){
    // Suspended light rings over the Strand's open central floor.
    const tube=new T.TorusGeometry(.5,.008,5,48)
    for(const size of [5.2,6.6,8]){

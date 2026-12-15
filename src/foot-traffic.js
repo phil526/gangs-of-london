@@ -205,6 +205,7 @@ export function updatePeople(people,focus,dt){
    }
    for(;i<loop.end;i++){
      const p=people[i]
+     if(p.snatched)p.snatched=max(0,p.snatched-dt)
      if(p.down>=0){
        p.down+=dt
        const dx=p.x-focus.x,dz=p.z-focus.z,d2=dx*dx+dz*dz

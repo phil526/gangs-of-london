@@ -78,12 +78,12 @@ test('host fallback, seating races, capacity and departure',()=>{
  assert.ok(b.closed)
 })
 
-test('load barrier, sender identity, guest departure, round isolation and all eight maps',()=>{
+test('load barrier, sender identity, guest departure, round isolation and all ten maps',()=>{
  const {join,flush}=network(),host=join()
  host.port.onOpen()
  const a=join(),b=join()
  assert.equal(a.room.start(),false)
- assert.equal(host.room.start({...config,venue:8}),false)
+ assert.equal(host.room.start({...config,venue:10}),false)
  assert.ok(host.room.start());flush()
  assert.equal(host.room.start(),false)
  assert.equal(a.loads[0][0].seat,5)
@@ -118,7 +118,7 @@ test('load barrier, sender identity, guest departure, round isolation and all ei
  for(let i=0;i<200;i++)a.room.input({id:i})
  flush()
  assert.ok(host.inputs.length>10&&host.inputs.length<=161)
- for(let venue=0;venue<8;venue++){
+ for(let venue=0;venue<10;venue++){
    const setup={...config,venue,match:[4,5],defend:true,time:'night'}
    host.room.frame({clock:0},true)
    assert.ok(host.room.start(setup));flush()
@@ -131,17 +131,17 @@ test('load barrier, sender identity, guest departure, round isolation and all ei
  host.room.frame({clock:0},true)
  assert.ok(host.room.start())
  host.room.ready()
- assert.equal(host.plays,11)
+ assert.equal(host.plays,13)
  host.room.close()
 })
 
-test('E Block and The Turks can swap sides between matches',()=>{
+test('E Block, The Turks, Tech Bros and Punks can swap sides between matches',()=>{
  const {join,flush}=network(),host=join()
  host.port.onOpen()
  const guest=join()
  assert.equal(host.room.start({...config,match:[6,6]}),false)
- assert.equal(host.room.start({...config,match:[7,8]}),false)
- for(const match of [[6,7],[7,6]]){
+ assert.equal(host.room.start({...config,match:[9,10]}),false)
+ for(const match of [[6,7],[7,6],[8,9],[9,8]]){
    assert.ok(host.room.start({...config,match}));flush()
    for(const player of [host,guest]){
      assert.deepEqual(player.loads.at(-1)[0].match,match)
@@ -150,8 +150,8 @@ test('E Block and The Turks can swap sides between matches',()=>{
    flush()
    host.room.frame({clock:0},true);flush()
  }
- assert.equal(guest.plays,2)
- assert.equal(host.plays,2)
+ assert.equal(guest.plays,4)
+ assert.equal(host.plays,4)
  host.room.close();flush()
 })
 
@@ -162,7 +162,7 @@ test('missing welcome, invalid settings and unresponsive guest loading',t=>{
  t.mock.timers.tick(15001);flush()
  assert.ok(stalled.closed)
  assert.match(stalled.errors[0][0],/reply/)
- for(const bad of [{rules:{}},{match:[0,0]},{match:[7,7]},{match:[6,8]},{venue:8},{defend:0},{time:'bad'}]){
+ for(const bad of [{rules:{}},{match:[0,0]},{match:[7,7]},{match:[9,9]},{match:[6,10]},{venue:10},{defend:0},{time:'bad'}]){
    const guest=connect()
    guest.port.onData(0,{type:'lobby',settings:{...config,...bad},seat:5,seats:[0,5]})
    flush()

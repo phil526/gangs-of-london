@@ -194,6 +194,6 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      check(!capture(both).length,'Street cues after disposal')
    })
    assert.deepEqual(errors,[])
-   console.log('All 13 kit layers, original cues, eight crew rates, reload timing, cancellation, spatial playback, fallback, mute, pause and Open World passed')
+   console.log('All 13 kit layers, original cues, ten crew rates, reload timing, cancellation, spatial playback, fallback, mute, pause and Open World passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

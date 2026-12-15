@@ -28,7 +28,7 @@ export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,se
    $('finalScore').lastElementChild.textContent=clip.scores.join(' – ')
    $('moment').textContent=clip.label
    $('filmVenue').textContent=venueLabel
-   sequence=team?podium(clip,venue,scene):highlightCamera(clip,actors,stage,scene,wall,stashView,[1,4,5,6,7].includes(venue),settings.blood?blood:null)
+   sequence=team?podium(clip,venue,scene):highlightCamera(clip,actors,stage,scene,wall,stashView,venue===1||venue>=4,settings.blood?blood:null)
    draw(0)
    if(!team)finaleCue('replay')
  }

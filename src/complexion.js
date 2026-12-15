@@ -97,6 +97,17 @@ export function complexion(c,f){
    c.fillStyle=j%2?'#ffdfbd16':'#61263313'
    c.fillRect(x,y,rand()*.85+.2,rand()*.94+.23)
  }
+ if(t===9){
+   for(const s of [-1,1]){
+     wash(span*s,eye-1,29,11,'#321729',.38,s*.09)
+     line('#211622',.79,2.7,s*(span-17),eye-2,s*(span+4),eye-16,s*(span+27),eye+5)
+   }
+   c.save();c.translate((id%2?1:-1)*72,-29);c.rotate(.15-.22*(id%3))
+   c.fillStyle='#112136';c.globalAlpha=.83
+   c.fill(new Path2D(id%2?'M0 9 L2 2 9 2 3 -2 5 -9 0 -4 -5 -9 -3 -2 -9 2 -2 2Z':
+     'M-2 8 L6 8 0 1 5 1 -6 -12 -2 -1 -7 -1Z'))
+   c.restore()
+ }
  if(beard||stubble){
    const trim=beard==='trim',full=beard==='full',shadow=t===6&&id===0
    // A narrow line under the cheeks separates the trimmed beard from a

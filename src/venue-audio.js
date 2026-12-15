@@ -1,4 +1,5 @@
 import {DECK} from './decks.js'
+import {HYDE_PARK,GRANARY,PEMBURY} from './venues.js'
 
 // Keep the noise independent of match randomness. Warming up the filters
 // for an extra half second lets us overlap the ends of each stereo loop.
@@ -9,25 +10,42 @@ function noise(seed){
  }
 }
 const tau=2*Math.PI
-export function venueBed(ac,park){
- const rate=16000,length=(park?19:17)*rate,fade=rate/2
- const buffer=ac.createBuffer(2,length,rate),random=noise(park?540:776)
+export function venueBed(ac,venue){
+ const park=venue===HYDE_PARK,square=venue===GRANARY,estate=venue===PEMBURY
+ const rate=16000,length=(park?19:square?21:estate?23:17)*rate,fade=rate/2
+ const buffer=ac.createBuffer(2,length,rate),random=noise(park?540:square?808:estate?938:776)
  for(let c=0;c<2;c++){
    const wave=buffer.getChannelData(c)
-   let low=0,mid=0,top=0,breeze=0,target=0
+   let low=0,mid=0,top=0,breeze=0,target=0,jet=0,splash=0
    for(let i=0;i<length+fade;i++){
      const t=i/rate,n=random()
      low+=.029*(n-low)
      mid+=.19*(n-mid)
      top+=.72*(n-top)
-     if(i%128===0)target=.52+.26*Math.sin(1.38*t+c*.44)+.22*Math.sin(.63*t)+.08*random()
+     if(i%128===0){
+       target=.52+.26*Math.sin(1.38*t+c*.44)+.22*Math.sin(.63*t)+.08*random()
+       if(square){
+         // Same rise rate as the travelling jets in the square. Scatter
+         // short splashes across the two channels as the water falls.
+         jet=.5+.5*Math.sin(t*2.25+c*.89+Math.sin(t+c))
+         if(random()>.74)splash=.22+.14*random()
+       }
+     }
      breeze+=.002*(target-breeze)
-     // The rustle arrives from one side before the other. Inside, slow
-     // beating between two fan motors sits below the wash of moving air.
-     const sample=park
-       ? .81*low+(.14+.23*breeze)*(mid-low)+(.062+.19*breeze*breeze)*(top-mid)
-       : .86*low+.27*(mid-low)+(.042+.021*breeze)*Math.sin(tau*98*t+c*.28)
+     let sample
+     if(square){
+       splash*=.995
+       sample=.68*low+(.38+.26*jet)*(mid-low)+(.17+.16*jet+splash)*(top-mid)
+     }else if(estate){
+       // Wind through the walkways and low road noise behind the flats.
+       sample=(.77+.47*breeze)*low+(.19+.15*breeze)*(mid-low)+.052*breeze*(top-mid)
+     }else if(park){
+       sample=.81*low+(.14+.23*breeze)*(mid-low)+(.062+.19*breeze*breeze)*(top-mid)
+     }else{
+       // Slow beating between two fan motors below the wash of moving air.
+       sample=.86*low+.27*(mid-low)+(.042+.021*breeze)*Math.sin(tau*98*t+c*.28)
          +.033*Math.sin(tau*99.25*t-c*.44)+.015*Math.sin(tau*196*t)
+     }
      if(i<length)wave[i]=sample
      else{
        const j=i-length,a=j*Math.PI/(2*fade)
@@ -36,6 +54,25 @@ export function venueBed(ac,park){
    }
  }
  return buffer
+}
+
+// A hollow rubber bounce and two softer returns off the walls of the
+// courtyard. Each successive bounce loses height and arrives sooner.
+export function courtBounce(ac){
+ const rate=16000,b=ac.createBuffer(1,rate*2,rate),wave=b.getChannelData(0),random=noise(480)
+ for(const [at,level] of [[0,1],[.62,.76],[1.06,.55],[1.38,.38]]){
+   let shell=0
+   for(let i=0;i<rate*.36;i++){
+     const t=i/rate,j=Math.round(rate*at)+i
+     shell+=.44*(random()-shell)
+     const ring=.47*Math.sin(tau*(146*t+.4*(1-Math.exp(-90*t))))+.135*Math.sin(tau*291*t)
+     const value=level*(Math.exp(-18*t)*ring+Math.exp(-87*t)*.54*shell)
+     wave[j]+=value
+     wave[j+960]+=.23*value
+     wave[j+1904]+=.1*value
+   }
+ }
+ return b
 }
 
 // Short phrases from different trees, with a sliding note and a trill.

@@ -19,6 +19,20 @@ const profiles={
    {jaw:-.058,span:45,height:8.6,tip:16,iris:0x604132,arch:13,tilt:4,mouth:35,smirk:true},
    {jaw:.042,tip:18,wide:15,lip:-86,iris:0x71533b,arch:10,beard:'full',mouth:40,smirk:false},
    {jaw:-.028,span:44,height:7.5,tip:18,wide:16,iris:0x6a7a57,arch:9,tilt:1.2,moustache:true,stubble:true,smirk:true}
+ ],
+ 8:[
+   {jaw:-.035,span:46,eye:1,tip:16,wide:14,iris:0x477892,arch:11,tilt:2.3,mouth:36,smirk:true},
+   {jaw:.054,span:42,tip:18,low:1,wide:19,iris:0x523226,arch:8,beard:'trim',mouth:41,smirk:false},
+   {jaw:.025,span:43,eye:2,tip:17,wide:15,iris:0x647759,arch:9,tilt:3.8,stubble:true,smirk:true},
+   {jaw:-.029,span:46,height:7.7,tip:14,wide:14,iris:0x563625,arch:9,tilt:4.2,lip:-82,smirk:false},
+   {jaw:.019,span:44,height:7.6,tip:20,wide:16,iris:0x5e412c,arch:12,beard:'full',lip:-84,smirk:true}
+ ],
+ 9:[
+   {jaw:.015,span:45,height:7.5,tip:18,wide:15,iris:0x71885d,arch:9,tilt:4.1,stubble:true,smirk:false},
+   {jaw:-.04,span:45,height:8.2,tip:14,wide:16,iris:0x523936,arch:13,tilt:3.6,mouth:39,smirk:true},
+   {jaw:.046,span:43,low:1,tip:15,wide:14,iris:0x638994,arch:12,tilt:1.8,moustache:true,smirk:true},
+   {jaw:.036,span:44,lip:-87,wide:19,iris:0x452b21,arch:8,tilt:2.5,beard:'trim',smirk:false},
+   {jaw:-.062,span:42,eye:2,tip:14,wide:13,iris:0x695338,arch:14,tilt:4.6,mouth:33,smirk:true}
  ]
 }
 export function wearsShades(t,id){
@@ -180,5 +194,6 @@ export function portrait(head,t,id,index,hair,style){
  if(!mask)ears(pivot,f)
  if(t===3)box(head,-.122,1.58,.002,1,1,1,0xe5b459,new T.TorusGeometry(.011,.0023,5,16)).rotation.y=1.12
  head.userData.expression=expression(pivot,f)
- return shades
+ // Clear frames leave the eyes and lids visible.
+ return shades||t===8&&(id===0||id===3)
 }

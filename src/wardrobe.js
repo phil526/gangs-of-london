@@ -123,9 +123,9 @@ function sunburst(c){
 // Wrap the hardware to the jacket hem. The belt follows the upper body;
 // the side pockets and turned cuffs belong to their respective legs.
 export function waist(p,t,id){
- const metal=t>=3&&t!==6?brass:chrome
- const under=[night,0x222a3a,0x44202d,0x082e27,0x593c30,0x321333,0x0d1d3a,0x241418][t]
- const edge=[0x4a5c73,0x526073,0xb47570,0x256255,0xb98152,0x623166,0x416baa,0x732b25][t]
+ const metal=t>=3&&t!==6&&t<8?brass:chrome
+ const under=[night,0x222a3a,0x44202d,0x082e27,0x593c30,0x321333,0x0d1d3a,0x241418,0x4c3028,0x120f15][t]
+ const edge=[0x4a5c73,0x526073,0xb47570,0x256255,0xb98152,0x623166,0x416baa,0x732b25,0x946d53,0xdd1663][t]
  function arc(y,w,c){
    for(const s of [-1,1]){
      const points=[]
@@ -138,6 +138,10 @@ export function waist(p,t,id){
  }
  arc(.881,.005,edge)
  arc(.943,t===1?.006:.008,under)
+ if(t===9)for(let i=0;i<34;i++){
+   const a=2*pi*i/34
+   box(p,.207*Math.sin(a),.913,.15*Math.cos(a),.017,.017,.013,chrome).rotation.y=a
+ }
  if(t===1||t===2||t===6){
    for(const s of [-1,1]){
      rope(p,[[s*.011,.928,.146],[s*.025,.889,.161],[s*.027,.861,.163],[s*.038,.813+.016*s,.145]],.0037,t===2?pearl:chrome)
@@ -159,9 +163,9 @@ export function waist(p,t,id){
 }
 
 export function trouserTrim(leg,knee,s,t,id){
- const denim=t===2||t===4
- const accent=[0xb9c7d1,0x7e8799,0xd49e65,0xcb9552,0xdbac67,brass,chrome,brass][t]
- const trim=[0x33455b,0x222937,0x334861,0x113d34,0x405065,0x34203c,0x1f4073,0x393338][t]
+ const denim=t===2||t===4||t===8
+ const accent=[0xb9c7d1,0x7e8799,0xd49e65,0xcb9552,0xdbac67,brass,chrome,brass,0xe0a65b,chrome][t]
+ const trim=[0x33455b,0x222937,0x334861,0x113d34,0x405065,0x34203c,0x1f4073,0x393338,0x466a86,0x65223c][t]
  if(t===0||t===4){
    const bag=group()
    leg.add(bag);bag.position.set(.098*s,-.199,.003);bag.rotation.z=-.11*s
@@ -190,15 +194,67 @@ export function trouserTrim(leg,knee,s,t,id){
    round(leg,0,-.13,-.112,.119,.014,.012,trim,.004)
    orb(leg,0,-.147,-.117,.011,.011,.006,accent)
  }
- if(t===0||t===2||t===4){
+ if(t===9){
+   for(const h of [-.129,-.17]){
+     rope(leg,[[s*.079,-.05,.088],[s*.11,h,.012],[s*.091,-.063,-.062]],.0045,chrome)
+   }
+   if(s===-1)stitch(leg,0,-.278,.1,.094,.115,'plaid',plaid).rotation.z=-.2
+ }
+ if(t===0||denim){
    cyl(knee,0,-.373,0,.119,.034,.13,trim)
    cyl(knee,0,-.383,0,.121,.004,.132,denim?0x707988:0x53657d)
  }
 }
+function codeMark(c){
+ c.lineWidth=39;c.strokeStyle='#edfffa'
+ c.stroke(new Path2D('M115 101 L31 192 115 283 M269 101 L353 192 269 283'))
+ c.strokeStyle='#79f4b5'
+ c.stroke(new Path2D('M230 54 L154 330'))
+}
+function punkBolt(c){
+ c.strokeStyle='#ff1579';c.lineWidth=25
+ c.beginPath();c.arc(192,192,133,-.72,5.29);c.stroke()
+ c.fillStyle='#ee176b'
+ c.fill(new Path2D('M180 49 L314 14 202 164 298 136 68 374 151 214 67 246Z'))
+ c.fillStyle='#fff2eb'
+ c.fill(new Path2D('M173 34 L292 5 184 151 280 123 55 365 161 190 67 214Z'))
+ for(let j=0;j<46;j++){
+   c.fillStyle=j%2?'#28202c':'#ee176b'
+   c.fillRect((j*29)%384,(j*47)%372,23-j%9,1+j%4)
+ }
+}
+function plaid(c){
+ c.fillStyle='#b4113e';c.fillRect(0,0,384,384)
+ c.fillStyle='#111329aa'
+ for(let k=0;k<4;k++)c.fillRect(96*k+19,0,44,384)
+ for(let k=0;k<12;k++)c.fillRect(0,32*k+4,384,13)
+ c.fillStyle='#ffdc98a0'
+ for(let k=0;k<4;k++)c.fillRect(96*k+41,0,4,384)
+ for(let k=0;k<12;k++)c.fillRect(0,32*k+10,384,1.4)
+}
 // Carry the jacket embroidery over to each crew's signature accessory.
 export function crest(p,team,x,y,z,size,angle=0){
+ if(team===8)return stitch(p,x,y,z,size,size,'brackets',codeMark,angle)
+ if(team===9)return stitch(p,x,y,z,size,size,'bolt',punkBolt,angle)
  return team===6?stitch(p,x,y,z,size,size,'block',blockCrest,angle)
                 :stitch(p,x,y,z,size,size,'sun',sunburst,angle)
+}
+function techTrim(trim,swing){
+ crest(trim,8,-.131,1.303,.148,.064,-.39)
+ crest(trim,8,0,1.347,-.163,.06,pi)
+ swing.position.set(0,1.248,.18)
+ round(swing,0,-.016,0,.014,.039,.008,chrome,.003)
+ box(swing,0,-.02,.005,.007,.019,.003,night)
+}
+function punkTrim(trim,swing){
+ crest(trim,9,0,1.211,-.157,.245,pi)
+ crest(trim,9,-.166,1.223,.115,.057,-.62)
+ stitch(trim,0,1.185,.16,.097,.346,'plaid',plaid)
+ rope(trim,[[-.098,1.433,.095],[-.062,1.392,.155],[0,1.372,.17],[.062,1.392,.155],[.098,1.433,.095]],.006,chrome)
+ swing.position.set(0,1.372,.17)
+ box(swing,0,-.011,0,1,1,1,chrome,new T.TorusGeometry(.011,.003,5,12))
+ round(swing,0,-.035,0,.032,.032,.014,chrome,.004)
+ orb(swing,0,-.034,.008,.008,.012,.004,night)
 }
 function chainTrim(trim,swing,t,id){
  const silver=t===6,metal=silver?chrome:brass
@@ -265,7 +321,9 @@ export function accessory(p,t,id){
  const trim=group()
  p.add(trim)
  const swing=group();p.add(swing)
- if(t===6||t===7)chainTrim(trim,swing,t,id)
+ if(t===8)techTrim(trim,swing)
+ else if(t===9)punkTrim(trim,swing)
+ else if(t===6||t===7)chainTrim(trim,swing,t,id)
  else if(t>=4)crewTrim(trim,swing,t)
  else if(!t){
    stitch(trim,0,1.095,-.152,.302,.028,'checker',checker,pi)

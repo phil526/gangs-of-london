@@ -5,6 +5,7 @@ import {cash,money,ownsCar,sessionOnly} from './progression.js'
 import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
 import {first,last,endsAtQuay} from './street-props.js'
 import {halls,inside,nearby,countVisits,starPosition,starRunning} from './night-spots.js'
+import {phoneTime,phoneValue} from './street-rides.js'
 
 const {PI,cos,sin,abs}=Math,rad=PI/180
 export const driveMarkup=`
@@ -14,7 +15,7 @@ export const driveMarkup=`
    <div id="garage-panel">
      <div id="garage-intro"><div class="kicker">Open world &nbsp; / &nbsp; London</div>
      <h2><i class="slash"></i>WEST END</h2>
-     <p>Make deliveries or pick a place on the map. Walk into the arcade, gallery and lantern market.</p></div>
+     <p>Deliver for the crews or explore on foot. Ride an e-bike or scooter and beat rival riders to the gold phones.</p></div>
      <div class="garage-wallet"><span>Garage <b id="garage-count"></b></span>
        <span>Cash <b id="garage-cash" aria-live="polite"></b></span></div>
      <div id="drive-cars"></div>
@@ -46,6 +47,7 @@ export const driveMarkup=`
    <div class="thin" id="drive-count"></div></div>
    <div id="drive-event" role="status" hidden><b></b><small></small></div>
    <div id="drive-status" hidden><span></span><i></i></div>
+   <div id="phone-run" hidden><span></span><i></i></div>
    <button id="mini" aria-label="Open route map"><canvas width="420" height="420"></canvas></button>
    <div id="dial"><canvas width="400" height="400"></canvas><span id="gear"></span><b id="drive-speed">0</b><span class="thin">MPH</span><span id="drive-model"></span></div>
    <div id="drive-help"></div>
@@ -156,6 +158,18 @@ function map(canvas,s,full){
    g.fillStyle=car.pursuing&&s.time%1<.5?'#ff4961':police?'#54d5ff':'#90a3b7'
    g.beginPath();g.arc(car.x,car.z,police?6:2.4,0,2*PI);g.fill()
  }
+ if(!full){
+   function marker(q,color,r){
+     const d=distance(p,q),k=Math.max(1,15/(d||1))
+     g.fillStyle=color;g.strokeStyle='#071326';g.lineWidth=2.2
+     g.beginPath();g.arc(p.x+k*(q.x-p.x),p.z+k*(q.z-p.z),r,0,2*PI);g.fill();g.stroke()
+   }
+   for(const r of s.cycles)if(r!==s.ride)marker(r,r.kind==='bike'?'#b8ff32':'#ff9529',6)
+   if(s.foot){
+     if(!s.loot)for(const q of s.phones)if(q.phone)marker(q,'#ffe154',4)
+     for(const r of s.riders)if(r.carry||r.chasing)marker(r,'#ff3752',7)
+   }
+ }
  for(const [i,q] of s.jobs.entries()){
    if(q.done)continue
    const scale=full?1:q===job?Math.min(1,133/Math.max(1,distance(p,q))):1
@@ -222,7 +236,7 @@ function controls(walking,pad,compact=false){
  const movement=pad?[]:['KeyW','KeyA','KeyS','KeyD'].map(key=>bind(key))
  const move=pad?'LS':movement.join(movement.every(key=>key.length===1)?'':' / ')
  const shared={move,vehicle:bind('KeyF',4),map:bind('KeyM',8)}
- return walking?{...shared,sprint:bind('ShiftLeft',0),aim:bind('Mouse2',6),fire:bind('Mouse0',7),reload:bind('KeyR',2)}
+ return walking?{...shared,sprint:bind('ShiftLeft',0),aim:bind('Mouse2',6),fire:bind('Mouse0',7),reload:bind('KeyR',2),snatch:bind('KeyE',3)}
    :{...shared,gas:bind('KeyW',7),brake:bind('KeyS',6),slide:bind('Space',0),camera:bind('KeyV',3)}
 }
 export function drivingHUD(root,s,touch){
@@ -232,7 +246,7 @@ export function drivingHUD(root,s,touch){
  $('drive-cars').innerHTML=carSpecs.map((spec,i)=>`<button data-car="${i}" style="--paint:#${spec.color.toString(16).padStart(6,'0')}">
    <i></i><span><b>${spec.name}</b><small>${spec.description}</small></span><em></em></button>`).join('')
  $('walk-pad').hidden=!touch
- let timeout=0,oldSpeed=-1,oldCar=-1,oldPad,oldFoot
+ let timeout=0,oldSpeed=-1,oldCar=-1,oldPad,oldFoot,oldRide
  function notice(title,subtitle='',duration=2.5){
    timeout=s.time+duration
    const el=$('drive-event');el.hidden=false
@@ -281,16 +295,21 @@ export function drivingHUD(root,s,touch){
      '<button style="--team:'+h.color+'" data-route="'+(-2-h.id)+'" aria-pressed="'+(s.selected===-2-h.id)+'"><span><small>'+
      'ABC'[h.id]+'   '+h.area+'</small>'+h.name+'</span>'+countVisits(s,h)+'/3</button>').join('')+'</div>'
    const k=controls(!!s.foot,pad)
-   if(s.foot){
+   const foot=controls(true,pad)
+   const rides=(touch?'Tap the vehicle button':foot.vehicle)+' to ride a green bike or orange scooter. '+
+     (touch?'Tap Snatch':foot.snatch)+' to snatch a gold phone or take one from a red rider. Keep it for '+phoneTime+'s to bank '+money(phoneValue)+'.'
+   if(s.ride){
+     set('drive-guide',(touch?'Use the pedals':k.move)+' to steer and ride. Stop to get off. '+rides)
+   }else if(s.foot){
      const walk=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':
        (pad?'Sticks to move and look. ':k.move+' to move. Use the mouse to look. ')+
        k.sprint+' to sprint, '+k.aim+' to aim, '+k.fire+' to fire and '+k.reload+' to reload. Press '+k.vehicle+' by the car to get in.'
-     set('drive-guide',walk+' The blue marker shows your car.')
+     set('drive-guide',walk+' The blue marker shows your car. '+rides)
    }else{
      const drive=touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop. Tap Get out':
        (pad?k.gas+' to drive, '+k.brake+' to brake or reverse. ':k.move+' or arrows to drive. ')+
        k.slide+' to slide, '+k.camera+' for camera, '+k.map+' for map. Press '+k.vehicle
-     set('drive-guide',drive+' when stopped to explore on foot. Stop in the ring to deliver. A police stop ends your streak.')
+     set('drive-guide',drive+' when stopped to explore on foot. Stop in the ring to deliver. A police stop ends your streak. '+rides)
    }
    $('garage-link').disabled=s.alert||!!s.foot
    set('drive-reset',s.alert?(s.foot?'Surrender':'Pull over'):'Reset car')
@@ -301,9 +320,19 @@ export function drivingHUD(root,s,touch){
    const room=inside(s.foot),station=nearby(s),leaving=room&&s.exitHall===room
    const place=room&&!leaving?room:halls[-s.selected-2]
    const target=leaving?room:room?room.stations.find(q=>!s.visits[q.index])||room:destination(s,place)
-   $('spot-use').hidden=!station
+   const riding=!!s.ride,ready=s.snatchReady,button=$('spot-use')
+   const mobileGrab=touch&&riding&&!s.loot
+   button.hidden=!station&&!ready&&!mobileGrab
+   button.classList.toggle('snatch',!!ready)
+   button.classList.toggle('anticipate',mobileGrab&&!ready)
    const running=station?.index===0&&starRunning(s)
-   if(station)set('spot-use',(touch?'':hint('foot',pad?3:'KeyE')+'   ·   ')+(running?'Catch star':station.label))
+   if(!button.hidden)set('spot-use',(touch?'':hint('foot',pad?3:'KeyE')+'   ·   ')+(ready||mobileGrab?'Snatch phone':running?'Catch star':station.label))
+   const prize=$('phone-run')
+   prize.hidden=!s.loot
+   if(s.loot){
+     prize.firstElementChild.textContent='Keep phone   ·   '+s.loot.remaining.toFixed(1)+'s   /   '+money(s.loot.amount)
+     prize.lastElementChild.style.width=(100*(1-s.loot.remaining/phoneTime))+'%'
+   }
    const game=$('star-run')
    game.hidden=station?.index!==0||!s.run
    if(!game.hidden){
@@ -315,15 +344,20 @@ export function drivingHUD(root,s,touch){
    $('drive-hud').classList.toggle('boarding',!!s.transfer)
    $('on-foot').hidden=!walking||!!s.transfer
    $('vehicle-toggle').disabled=!!s.transfer
-   const toggle=$('vehicle-toggle'),near=!walking||seatsNear(p,s.p)
-   if(oldPad!==pad||oldFoot!==walking){
-     oldPad=pad;oldFoot=walking
-     $('dial').hidden=$('view-car').hidden=walking
-     $('pedals').hidden=walking||!touch
+   const toggle=$('vehicle-toggle'),near=!walking||riding||!!s.rideReady||seatsNear(p,s.p)
+   if(oldPad!==pad||oldFoot!==walking||oldRide!==riding){
+     oldPad=pad;oldFoot=walking;oldRide=riding
+     $('view-car').hidden=walking
+     $('dial').hidden=walking&&!riding
+     $('pedals').hidden=walking&&!riding||!touch
+     $('walk-pad').hidden=!touch||riding
+     $('walk-cross').hidden=$('walk-kit').hidden=riding
      const k=controls(walking,pad,true)
      toggle.firstElementChild.textContent=touch?'':k.vehicle
-     $('drive-hud').classList.toggle('walking',walking)
-     const hints=walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,Aim:k.aim,Fire:k.fire,Reload:k.reload,...(pad?{}:{Map:k.map})}
+     $('drive-hud').classList.toggle('walking',walking&&!riding)
+     $('drive-hud').classList.toggle('riding',riding)
+     const hints=riding?{Ride:k.move,Snatch:k.snatch,'Get off':k.vehicle,Map:k.map}
+       :walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,Aim:k.aim,Fire:k.fire,Reload:k.reload,Snatch:k.snatch,Ride:k.vehicle}
        :{...(pad?{Drive:k.gas,Brake:k.brake}:{Drive:k.move}),Slide:k.slide,Camera:k.camera,Map:k.map,...(pad?{}:{Pause:'Esc'})}
      $('drive-help').replaceChildren(...Object.entries(hints).map(([name,key])=>{
        const line=document.createElement('span'),button=document.createElement('b')
@@ -332,10 +366,11 @@ export function drivingHUD(root,s,touch){
        return line
      }))
    }
-   set('vehicle-label',near?(walking?'Get in':'Get out'):'Car · '+Math.round(distance(p,s.p))+' m')
+   set('vehicle-label',riding?'Get off':s.rideReady?s.rideReady.name:near?(walking?'Get in':'Get out'):'Car · '+Math.round(distance(p,s.p))+' m')
+   toggle.classList.toggle('for-hire',!!s.rideReady)
    toggle.firstElementChild.hidden=touch||!near
    toggle.classList.toggle('distant',!near)
-   if(walking){
+   if(walking&&!riding){
      const sight=$('walk-cross'),kit=$('walk-kit')
      sight.classList.toggle('marked',!!p.shot?.hit&&s.time-p.shot.time<.23)
      sight.style.setProperty('--spread',.91+p.kick*.42-p.zoom*.21)
@@ -368,14 +403,14 @@ export function drivingHUD(root,s,touch){
      status.lastElementChild.style.width=(100*clamp(s.alert?(s.escape?s.escape/4:s.stop/2.4):s.hold/1.05,0,1))+'%'
    }
    map($('mini').firstElementChild,s,false)
-   if(walking)return
-   const speed=Math.round(abs(p.speed)*2.237),car=carSpecs[index]
+   if(walking&&!riding)return
+   const speed=Math.round(abs(p.speed)*2.237),car=s.ride||carSpecs[index]
    set('drive-speed',String(speed).padStart(3,'0'))
    $('drive-speed').style.color=abs(p.speed)>18?'#ffbe42':''
-   set('gear',p.speed<-.3?'R':speed<1?'N':car.electric?'D':String(Math.min(7,1+Math.floor(speed/28))))
+   set('gear',p.speed<-.3?'R':speed<1?'N':riding||car.electric?'D':String(Math.min(7,1+Math.floor(speed/28))))
    set('drive-model',car.name)
-   if(speed!==oldSpeed||oldCar!==index)gauge($('dial').firstElementChild,speed,car.mph)
-   oldSpeed=speed;oldCar=index
+   if(speed!==oldSpeed||oldCar!==car)gauge($('dial').firstElementChild,speed,riding?car.limit*2.237:car.mph)
+   oldSpeed=speed;oldCar=car
  }
  return {notice,showCar,confirmCar,plan,draw}
 }

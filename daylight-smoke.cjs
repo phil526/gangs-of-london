@@ -6,7 +6,8 @@ const modes=['day','evening','night']
 const views=[
  [0,2,24,1,4,0],[-3,2,22,1,4,0],[2,1.7,9,-3,1.8,-5],
  [-1,2,36,1,5,18],[2,2.1,41,0,6,21],[-5,2,38,0,8,8],
- [.6,1.64,15.8,-.62,3.1,0],[-9,6.11,15,18,7.3,-1]
+ [.6,1.64,15.8,-.62,3.1,0],[-9,6.11,15,18,7.3,-1],
+ [-2,2,14,0,4,-18],[-4,1.9,9,2.5,3.8,-11]
 ]
 const lowerDeck=[2,1.6,-24,-3,1.7,-8]
 const fixture=`
@@ -89,15 +90,17 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
      await p.click('#timeOfDay [data-mode="'+mode+'"]')
      assert.equal(await selected(),mode)
    }
-   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','day','night','day','day','day','day'])
+   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','day','night','day','day','day','day','day','day'])
    await p.evaluate(()=>localStorage.setItem('gangs-of-london.station-lighting','evening'))
    await p.reload()
-   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','evening','night','day','day','day','day'])
-   const previous=['night','evening','random','day','evening','night']
-   await p.evaluate(times=>localStorage.setItem('gangs-of-london.time-of-day',JSON.stringify(times)),previous)
-   await p.reload()
-   assert.deepEqual(await p.evaluate(()=>preferences()),[...previous,'day','day'])
-   const saved=[...previous,'night','evening']
+   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','evening','night','day','day','day','day','day','day'])
+   const saved=['night','evening','random','day','evening','night','night','evening','random','night']
+   for(const count of [6,8]){
+     const previous=saved.slice(0,count)
+     await p.evaluate(times=>localStorage.setItem('gangs-of-london.time-of-day',JSON.stringify(times)),previous)
+     await p.reload()
+     assert.deepEqual(await p.evaluate(()=>preferences()),previous.concat(Array(saved.length-count).fill('day')))
+   }
    await p.click('#settings')
    assert.equal(await p.inputValue('#timeMap'),'3')
    for(const [map,mode] of saved.entries()){
@@ -107,7 +110,7 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
    await p.click('#close')
    await p.reload()
    assert.deepEqual(await p.evaluate(()=>preferences()),saved)
-   console.log('Default times, Camden Vale and six-stop save upgrades, and eight independent choices passed')
+   console.log('Default times, Camden Vale, six- and eight-stop save upgrades, and ten independent choices passed')
    await p.evaluate(()=>Promise.all([document.fonts.load('48px Han'),document.fonts.load('40px D')]))
    for(const [map,view] of views.entries()){
      await p.click('#play')
@@ -164,6 +167,6 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
    }
    assert.deepEqual(await p.evaluate(()=>preferences()),Array(views.length).fill('random'))
    assert.deepEqual(errors,[])
-   console.log('All 24 looks, both decks, live pause changes, cached stages, clock, scores, broken glass and Random round continuity passed')
+   console.log('All 30 looks, both decks, live pause changes, cached stages, clock, scores, broken glass and Random round continuity passed')
  }finally{await browser.close()}
 })()

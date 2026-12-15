@@ -200,9 +200,9 @@ window.dialogue=async()=>{
    assert.deepEqual(await step(5),[100,0])
    await hear('down',false);await hear('pant',false)
    console.log('Damage cooldown, lethal reaction and respawn passed')
-   const beds=['arcade','street','tube','chinatown','street','street','hyde-park','westfield']
+   const beds=['arcade','street','tube','chinatown','street','street','hyde-park','westfield','granary','pembury']
    for(const [map,bed] of beds.entries()){
-     const name=map===2?'rail':'passby',before=await count(name)
+     const name=bed==='tube'||bed==='granary'?'rail':'passby',before=await count(name)
      const loops=await count(bed)
      const events=await page.evaluate(m=>ambient(m),map)
      assert.equal(await count(bed),loops+1,'Missing or duplicate loop for '+bed)
@@ -215,10 +215,16 @@ window.dialogue=async()=>{
        const calls=await page.evaluate(()=>[0,1,2].map(n=>count('robin'+n)))
        assert.ok(calls.filter(Boolean).length>1&&calls.reduce((a,b)=>a+b)>=3,'Missing or repeated park birdsong')
      }
+     if(bed==='pembury'){
+       const bounces=await count('basketball')
+       assert.ok(bounces>=3&&bounces<=4,'Missing or too frequent basketball echoes')
+     }
    }
    await hear('hyde-park',false)
    const {delays:[first,reply,next,reply2,round],sides,lines}=await page.evaluate(()=>dialogue())
    await hear('westfield',false)
+   await hear('granary',false)
+   await hear('pembury',false)
    assert.ok(first>=4&&first<=6.1)
    for(const delay of [reply,reply2])assert.ok(delay>=1.2&&delay<=2)
    for(const delay of [next,round])assert.ok(delay>=24&&delay<=38.1)
@@ -226,7 +232,7 @@ window.dialogue=async()=>{
    assert.notEqual(sides[2],sides[3])
    assert.equal(new Set(lines).size,5)
    await held.press('p');await click('quit');await score(theme)
-   console.log('All eight districts, dialogue timing and return to menu passed')
+   console.log('All ten districts, dialogue timing and return to menu passed')
 
    // A series plays one result track. The lobby returns between rounds,
    // even after a loss, and neither the effects slider nor skipping the

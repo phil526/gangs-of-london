@@ -8,7 +8,25 @@ const {chromium}=require('playwright')
      build.onLoad({filter:/[/]drive-scene\.js$/},()=>({contents:'export const drivingScene=()=>({draw(){},dispose(){}})'}))
      build.onLoad({filter:/[/]motorsound\.js$/},()=>({contents:'export const motorSound=()=>({update(){},event(){},pause(){},dispose(){}})'}))
      build.onLoad({filter:/[/]drive\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace('const hud=drivingHUD',`
+       window.atScooter=()=>{
+         // Keep the payout deterministic here. The simulation tests
+         // separately exercise the competing riders and patrols.
+         s.riders.length=0
+         s.immunity=30
+         Object.assign(s.foot,{x:8.1,z:51,yaw:0})
+       }
+       window.atPhone=()=>{
+         const actor=s.ride||s.foot
+         for(const p of s.phones){
+           if(!p.phone)continue
+           Object.assign(actor,{x:p.x-1.3*Math.sign(p.x),z:p.z,speed:0})
+           window.driveTicks(1)
+           if(s.snatchReady)return
+         }
+         throw Error('No accessible phone')
+       }
        window.car=()=>({mode,camera,foot:!!s.foot,transfer:!!s.transfer,gas:pad.gas,speed:s.p.speed,
+         riding:s.ride?.kind,rideSpeed:s.ride?.speed,loot:!!s.loot,balance:cash(),
          ammo:s.ammo,zoom:s.foot?.zoom,keys:[...keys]})
        const hud=drivingHUD`)}))
      build.onLoad({filter:/[/]main\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,`
@@ -119,10 +137,32 @@ const {chromium}=require('playwright')
    await key.press('r') // End the pursuit triggered by the earlier input tests.
    await key.press('j')
    assert.equal((await tick(38)).foot,true)
+   await buttons([['foot','KeyE','KeyO'],['foot',3,5],['foot','KeyW','KeyT']])
+   await page.evaluate(()=>atScooter())
+   await tick()
+   assert.equal(await page.textContent('#vehicle-label'),'Scooter')
+   await key.press('k')
+   assert.equal((await tick()).riding,'scooter')
+   await key.down('t')
+   assert.ok((await tick(6)).rideSpeed>0)
+   await key.up('t')
+   await page.evaluate(()=>atPhone())
+   assert.match(await page.textContent('#spot-use'),/O.*Snatch phone/)
+   await key.press('o')
+   assert.equal((await tick()).loot,true)
+   assert.equal((await tick(156)).balance,0)
+   assert.equal((await tick(4)).balance,75)
+   await key.press('k')
+   assert.equal((await tick()).riding,undefined)
+   await page.evaluate(()=>atPhone())
+   assert.equal((await tick(1,{5:1})).loot,true)
+   assert.equal((await tick(163,{})).balance,150)
    await key.press('Escape')
    await page.click('#drive-quit')
    assert.equal(await page.locator('#drive').count(),0)
+   await page.reload()
+   assert.equal(await page.innerText('#balance'),'£150')
    assert.deepEqual(errors,[])
-   console.log('Passed West End keyboard, gamepad, mouse chords, rebinding, hints and transition cleanup')
+   console.log('Passed West End keyboard, gamepad, mouse chords, rebinding, hints, scooter, phone grabs on foot and riding, saved payouts and transitions')
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1})

@@ -42,7 +42,9 @@ export const signatures=[
  {name:'BOXING GLOVES',gloves:true,icon:gloveIcon},
  {name:'GOLD CANE',icon:caneIcon},
  {name:'BLUE GLOVES',gloves:true,icon:gloveIcon},
- {name:'AMBER CANE',icon:caneIcon}
+ {name:'AMBER CANE',icon:caneIcon},
+ {name:'LAPTOP BAG',icon:'M21 8H37V1H63V8H79V29H21ZM42 8H58V5H42ZM26 12V15H74V12ZM45 16V21H55V16Z'},
+ {name:'STAGE MIC',icon:'M16 23L58 9L62 19L19 29ZM63 13Q61 1 73 1Q84 1 84 12Q84 23 73 23Q64 23 63 13Z'}
 ]
 export function kitBar(element,onPick,owns,pending){
  const slots=kit.map(({icon},i)=>{

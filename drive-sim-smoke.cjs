@@ -26,7 +26,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  }
  function session(spec=carSpecs[0]){
    const events=[]
-   const {s,tick,select,reset,vehicle,reload,fire}=cityRun((name,data)=>events.push({name,data}))
+   const {s,tick,select,reset,vehicle,reload,fire,snatch}=cityRun((name,data)=>events.push({name,data}))
    const count=name=>events.filter(e=>e.name===name).length
    function run(seconds,controls={}){
      for(let i=0;i<Math.round(seconds/dt);i++){
@@ -34,7 +34,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
        street(s.p)
      }
    }
-   return {s,events,run,select,reset,count,vehicle,reload,fire}
+   return {s,events,run,select,reset,count,vehicle,reload,fire,snatch}
  }
 
  // Count connected 100 m links in the actual road mask, without counting
@@ -159,8 +159,8 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  s.cars.length=0
  for(let lap=0;lap<4;lap++){
    const jobs=s.jobs
-   assert.deepEqual(jobs.map(j=>j.crew),['ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS'])
-   assert.deepEqual(jobs.map(j=>j.fee),[100,125,150,175,200,225,250])
+   assert.deepEqual(jobs.map(j=>j.crew),['ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS','TECH BROS','PUNKS'])
+   assert.deepEqual(jobs.map(j=>j.fee),[100,125,150,175,200,225,250,275,300])
    for(const [i,j] of jobs.entries()){
      bays.push(j);street(j)
      assert.equal(roadDistance(j.x,j.z),7,'Invalid loading bay at '+j.name)
@@ -188,14 +188,14 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    assert.equal(s.jobs.filter(j=>j.done).length,0)
    assert.equal(s.done,(lap+1)*jobs.length)
  }
- assert.equal(count('drop'),28)
+ assert.equal(count('drop'),36)
  assert.equal(events.filter(e=>e.name==='drop'&&e.data.complete).length,4)
  assert.equal(s.earned,events.filter(e=>e.name==='drop').reduce((sum,e)=>sum+e.data.amount,0))
- assert.equal(new Set(bays.map(j=>j.name)).size,28)
- assert.equal(new Set(bays.map(j=>j.x+','+j.z)).size,28)
- assert.equal(new Set(bays.map(j=>j.contact)).size,28)
+ assert.equal(new Set(bays.map(j=>j.name)).size,36)
+ assert.equal(new Set(bays.map(j=>j.x+','+j.z)).size,36)
+ assert.equal(new Set(bays.map(j=>j.contact)).size,36)
  for(const a of [newDriver(),...bays])for(const b of bays)checkRoute(a,b)
- console.log('28 destinations, street routes, parking, payment and new circuits passed')
+ console.log('36 destinations, street routes, parking, payment and new circuits passed')
 
  const blocked=session()
  blocked.run(3,{throttle:1})
@@ -385,4 +385,75 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  empty.run(1.5)
  assert.equal(empty.s.ammo,12)
  console.log('Vehicle occlusion, hit, crowd flight, reload, pursuit on re-entry and arrest on foot passed')
+
+ // Both parked rides use the same controls. Leave the car where it was,
+ // lock the sidearm and respect solid walls, including open hall thresholds.
+ for(const kind of ['bike','scooter']){
+   const {s,run,vehicle,fire,snatch,reset,count}=session()
+   for(const r of s.cycles)assert.ok(footClear(s,r.x,r.z),'Obstructed rack')
+   assert.ok(!snatch())
+   vehicle();run(1.85)
+   s.cars.length=s.riders.length=0
+   const parked=s.cycles.find(q=>q.kind===kind),{x,z}=parked
+   Object.assign(s.foot,{x,z});run(.03)
+   assert.equal(s.rideReady,parked)
+   assert.equal(vehicle(),'mount')
+   assert.equal(s.ride,parked)
+   fire();run(1.3,{throttle:1,fire:true})
+   assert.equal(count('fire'),0)
+   assert.ok(s.foot.z<z-4&&s.foot.z===parked.z&&parked.spin>0&&parked.phase>0)
+   assert.equal(vehicle(),'moving')
+   run(.18,{steer:1})
+   assert.ok(parked.yaw>0&&parked.lean>0)
+   run(1,{handbrake:true})
+   Object.assign(parked,{x:-10,z:50,yaw:-Math.PI/2})
+   run(1.3,{throttle:1})
+   assert.ok(parked.x>=-13.62&&parked.x< -11,'Rode into the arcade')
+   run(1,{handbrake:true})
+   assert.equal(vehicle(),'dismount')
+   assert.ok(!s.ride&&distance(s.foot,parked)>.4)
+   assert.deepEqual(s.p,newDriver())
+   assert.equal(vehicle(),'mount')
+   reset()
+   assert.ok(!s.foot&&!s.ride&&!s.loot&&!parked.speed)
+ }
+ for(const mounted of [false,true]){
+   const {s,run,vehicle,snatch,count}=session()
+   s.cars.length=s.riders.length=0
+   vehicle();run(1.85)
+   const r=s.cycles[0]
+   Object.assign(s.foot,{x:r.x,z:r.z})
+   if(mounted)vehicle()
+   const p=s.phones.find(p=>p.x>12&&p.z>44&&p.z<54)
+   Object.assign(s.ride||s.foot,{x:11,z:p.z})
+   run(.025)
+   const victim=s.snatchReady
+   assert.ok(victim?.phone)
+   assert.ok(snatch()&&!snatch())
+   assert.ok(!victim.phone&&victim.snatched&&victim.flee>0&&(s.ride||s.foot).grab>0)
+   run(7.9)
+   assert.ok(s.loot&&!s.earned&&!victim.snatched)
+   run(2)
+   assert.equal(s.earned,75)
+   assert.equal(count('bankPhone'),1)
+   assert.ok(!s.loot&&!s.done&&!s.streak)
+ }
+ // Live rivals compete for phones on the opening street. The player can
+ // intercept one, then lose the phone to a different rider before banking.
+ const race=session()
+ race.vehicle();race.run(4.2)
+ const [bike,scooter]=race.s.riders
+ assert.ok(bike.carry&&scooter.carry)
+ assert.deepEqual([bike.team,scooter.team],[8,9])
+ Object.assign(race.s.foot,{x:bike.x,z:bike.z})
+ race.run(.05)
+ assert.equal(race.s.snatchReady,bike)
+ assert.ok(race.snatch()&&!bike.carry)
+ Object.assign(scooter,{x:bike.x,z:bike.z+5,yaw:0,carry:false})
+ race.run(2)
+ assert.equal(race.count('lostPhone'),1)
+ assert.ok(scooter.carry&&!race.s.loot)
+ race.run(8)
+ assert.equal(race.s.earned,0)
+ console.log('Both rides, pedestrian and rival snatches, cash, cooldowns, dismount and reset passed')
 })().catch(e=>{console.error(e);process.exitCode=1})

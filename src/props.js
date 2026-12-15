@@ -130,6 +130,34 @@ function signature(p,team,c,edge){
      lacquer(q)
    }
    orb(p,0,.019,.01,.084,.084,.038,gold)
+ }else if(team===8){
+   // The folio has a stitched pocket, straps and a pair of zip pulls.
+   for(const s of sides){
+     round(p,s*.067,.054,0,.041,.146,.045,ink,.012)
+     round(p,s*.067,.118,.056,.048,.064,.016,edge,.006)
+   }
+   round(p,0,.32,0,.349,.474,.117,ink,.043)
+   round(p,0,.32,0,.357,.482,.034,c,.016)
+   round(p,0,.327,.049,.32,.419,.047,c,.021)
+   round(p,0,.388,.073,.315,.297,.028,0x14383b,.013)
+   for(const s of sides){
+     box(p,s*.126,.31,.09,.024,.394,.007,ink)
+     round(p,s*.126,.261,.098,.036,.048,.019,steel,.005)
+     round(p,s*.027,.213,.087,.018,.056,.008,edge,.004).rotation.z=s*.22
+   }
+   box(p,0,.231,.09,.238,.008,.008,steel)
+   crest(p,team,0,.407,.092,.117)
+ }else if(team===9){
+   cyl(p,0,.142,0,.079,.339,.079,rubber)
+   for(const h of [.016,.051,.241,.267])cyl(p,0,h,0,.086,.012,.086,c)
+   orb(p,0,.386,0,.186,.197,.186,steel)
+   for(let i=-5;i<=5;i++){
+     const r=.094*Math.cos(i*.238),y=.386+.099*Math.sin(i*.238)
+     box(p,0,y,0,1,1,1,i?ink:edge,new T.TorusGeometry(r,i?.002:.008,5,24)).rotation.x=pi/2
+   }
+   for(let i=0;i<10;i++)box(p,0,.386,0,1,1,1,0xbcc3cd,new T.TorusGeometry(.094,.0019,4,24)).rotation.y=i*pi/10
+   for(const s of sides)box(p,s*.067,.124,0,.043,.151,.014,s>0?c:edge).rotation.z=s*.55
+   crest(p,team,0,.168,.042,.067)
  }else{
    const amber=team===7
    cyl(p,0,.192,0,.042,.41,.042,amber?0x521d19:0x261837)

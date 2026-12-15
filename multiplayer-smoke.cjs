@@ -43,10 +43,11 @@ async function bundle(){
    name:'multiplayer-test',setup(build){
      build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
      build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
-       // Draw Police vs Roadmen at Trafalgar after the Grahame Rise match.
-       .replace('random=Math.random','random=()=>0')
+       // After Grahame Rise, draw Trafalgar, Granary and then Pembury.
+       .replace('random=Math.random','random=()=>window.draws.shift()')
        .replace(/^requestAnimationFrame\(frame\)$/m,`
          window.screenName=()=>state
+         window.draws=[0,0,0, .25,.85,0, 0,.95,.95]
          settings.quality=50
          settings.cinema=false
        `)}))
@@ -106,7 +107,7 @@ async function bundle(){
      await host.click('#multiplayer')
      await host.click('#hostRoom')
      for(const team of crews)await host.locator('.team').nth(team).click()
-     assert.equal(await host.locator('.stop').count(),8)
+     assert.equal(await host.locator('.stop').count(),10)
      await host.click('[data-stop="'+map+'"]')
      if(map===5){
        await host.click('#moreRounds')
@@ -302,6 +303,24 @@ async function bundle(){
      assert.equal(next.stash,null)
      assert.equal(next.seat,page===host?0:2)
    }
+   // Retain the same connection while switching to the new districts.
+   for(const [venue,side,rival] of [[8,8,9],[9,9,8]]){
+     await step(host,.01,'timeout')
+     await together('over')
+     await host.click('#nextMatch')
+     await together('playing')
+     const [a,b]=await Promise.all(both.map(world))
+     for(const w of [a,b]){
+       assert.equal(w.venue,venue)
+       assert.equal(w.light,'day')
+       assert.equal(w.stash,null)
+       assert.deepEqual(w.people.map(p=>p.faction),[...Array(5).fill(side),...Array(5).fill(rival)])
+     }
+     assert.deepEqual(b.people,a.people)
+     const snapshot=await step(host)
+     await guest.waitForFunction(clock=>world().clock===clock,snapshot.clock)
+   }
+   console.log('Shared Granary Square and Pembury Estate matches with Tech Bros and Punks passed')
    await press(host,'p')
    await host.click('#quit')
    await wait(guest,'online')

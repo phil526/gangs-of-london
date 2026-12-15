@@ -2,7 +2,7 @@ import {streetLights} from './streetlights.js'
 import {addRelief,reflectiveFloor} from './materials.js'
 import {shadowDrift} from './sky.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
-import {HYDE_PARK,WESTFIELD} from './venues.js'
+import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY} from './venues.js'
 import {DECK,isRamp} from './decks.js'
 import {bindTraffic,deckWear,westfieldRelief} from './westfield-surfaces.js'
 import * as T from 'three'
@@ -325,6 +325,7 @@ const deckLighting=`
 // Camden Vale shades its curved tiles directly in stationLighting.
 export function districtLighting(stage,lights,venue,walls){
  const carPark=venue===WESTFIELD,park=venue===HYDE_PARK
+ const plaza=venue===GRANARY||venue===PEMBURY
  const lamps=stage.userData.fixtures??[]
  const tubes=carPark&&streetLights(stage,lamps.filter(l=>l.y<DECK))
  const pools=streetLights(stage,carPark?lamps.filter(l=>l.y>=DECK):lamps)
@@ -333,7 +334,7 @@ export function districtLighting(stage,lights,venue,walls){
  const upperContact=carPark&&contacts(walls.filter(w=>w.deck!==0))
  // contacts() draws positive Z down the canvas. Match the orientation
  // of the light pools, which have positive Z at high V.
- if(park||carPark)contact.flipY=false
+ if(park||carPark||plaza)contact.flipY=false
  if(carPark)upperContact.flipY=false
  const materials=new Set(),floors=new Set()
  stage.traverse(o=>{
@@ -378,7 +379,7 @@ export function districtLighting(stage,lights,venue,walls){
          vec2 grassWear=texture2D(wear,districtPos.xz*.17).rg;
          outgoingLight*=groundAO*(.82+.26*grassWear.r+.12*grassWear.g);
        `:'outgoingLight=finishMaterial(outgoingLight,districtPos,surface,sight,relativeHeight,groundAO);'}
-       ${venue===1||venue===4||venue===5?`
+       ${venue===1||venue===4||venue===5||plaza?`
          // Break up painted road stripes and catch light on the raised aggregate.
          if(relativeHeight>=0.&&relativeHeight<.037&&surface.y>.9){
            vec3 grit=texture2D(wear,districtPos.xz*.63).rgb;
@@ -387,7 +388,7 @@ export function districtLighting(stage,lights,venue,walls){
          }`:''}
        ${carPark?deckLighting:!pools?'':park?parkLighting:`
        // Warm pools of shop light break up the cool ambient shadows.
-       float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':venue===5?'23.8':'7.5'});
+       float front=abs(abs(districtPos.x)-${venue===0?'9.5':venue===4?'19.8':venue===5||plaza?'23.8':'7.5'});
        float lamp=exp(-.54*front-.61*abs(districtPos.y-2.65));
        float band=.5+.5*cos(districtPos.z*.7854);
        vec3 shop=mix(vec3(.12,.56,.82),vec3(1.28,.48,.16),smoothstep(.08,.93,band));
@@ -422,7 +423,7 @@ export function districtLighting(stage,lights,venue,walls){
          float streak=.5+.5*cos(reflected.y*.7854+grain*.8);
          vec3 neon=mix(vec3(.01,.18,.29),vec3(.43,.16,.055),streak);
          float fresnel=pow(1.-abs(view.y),4.);
-         ${venue===1||venue===4||venue===5?`
+         ${venue===1||venue===4||venue===5||plaza?`
          // Puddles catch the light through gaps in the terraces.
          float sunlight=pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),keyDirection)),16.);
          outgoingLight*=1.-.24*wet;

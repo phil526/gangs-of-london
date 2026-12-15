@@ -1,3 +1,4 @@
+import {venueKeys} from './venues.js'
 import {openPeers} from './peers.js'
 import {factions,teamSize} from './factions.js'
 
@@ -11,7 +12,7 @@ const guestSeat=n=>index(n,capacity)&&n!==0
 function configuration(value){
  if(!object(value))return
  const {match,venue,rules,time,defend}=value
- if(!index(venue,8)||!Array.isArray(match)||match.length!==2||
+ if(!index(venue,venueKeys.length)||!Array.isArray(match)||match.length!==2||
     !match.every(n=>index(n,factions.length))||match[0]===match[1]||
     typeof defend!=='boolean'||!['day','evening','night'].includes(time)||!object(rules))return
  const {rounds,target,kills}=rules

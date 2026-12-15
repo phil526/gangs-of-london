@@ -317,3 +317,21 @@
 #star-run b{font:21px/1 sans-serif;color:white;text-shadow:0 1px 4px #140f20;position:absolute;top:50%;transform:translate(-50%,-50%)}
 @media(max-aspect-ratio:86/100){#star-run{bottom:calc(32% + 52px);width:60vw}}
 @media(max-height:480px) and (orientation:landscape){#star-run{bottom:calc(6% + 52px)}}
+
+/* Street rides share the car pedals, with room to reach Snatch by thumb. */
+#drive .riding #pedals .minor{display:none}
+#drive #vehicle-toggle.for-hire,#drive #spot-use.snatch{background:#ffd331;color:#061427;border-color:#ffe98e}
+#drive #vehicle-toggle.for-hire b{background:#061427;color:#ffd331}
+#drive #spot-use:is(.snatch,.anticipate),#phone-run{bottom:9%}
+#phone-run{position:absolute;left:50%;transform:translateX(-50%);text-transform:uppercase;background:#071326ef;font:italic clamp(16px,1.5vw,22px)/1 D;color:#ffd331;white-space:nowrap;padding:10px 16px 13px}
+#phone-run i{position:absolute;height:4px;left:0;bottom:0;background:#ffd331}
+#drive-status:not([hidden])~#on-foot #spot-use:is(.snatch,.anticipate){bottom:7%}
+@media(pointer:coarse){
+ #drive #spot-use:is(.snatch,.anticipate),#phone-run{bottom:max(13px,env(safe-area-inset-bottom))}
+ #drive .walking #spot-use:is(.snatch,.anticipate),#drive .walking #phone-run{bottom:max(19px,env(safe-area-inset-bottom));left:47%;max-width:30vw;font-size:15px;padding:6px 9px}
+ #drive .walking #phone-run{white-space:normal;text-align:center}
+}
+@media(max-aspect-ratio:86/100){
+ #drive #spot-use:is(.snatch,.anticipate),#drive .walking #spot-use:is(.snatch,.anticipate),#drive #phone-run,#drive .walking #phone-run{bottom:19%;left:50%;white-space:normal;text-align:center;max-width:37vw;min-height:44px;padding:7px 10px}
+ #drive .walking #spot-use:is(.snatch,.anticipate),#drive .walking #phone-run{bottom:32%}
+}

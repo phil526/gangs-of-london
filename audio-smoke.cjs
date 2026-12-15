@@ -50,7 +50,7 @@ async function offlineAudio(p){
  await p.setContent('<div id="banter"></div><script type="application/json" id="samples">{}</script>')
  await p.addScriptTag({content:bundle.outputFiles[0].text})
  await p.evaluate(async()=>{
-   const rate=44100,ac=new OfflineAudioContext(2,rate*17,rate)
+   const rate=44100,ac=new OfflineAudioContext(2,rate*21,rate)
    const settings={volume:100,effectsVolume:100,voices:0,music:0}
    await audio.loadAudio(ac,settings)
    const player={faction:0,x:0,z:0},buffers=new Set(),events=[],checks=[]
@@ -105,11 +105,15 @@ async function offlineAudio(p){
    at(15,()=>{player.y=4.5;audio.mixMatch(0,1)})
    at(16,()=>{audio.fireSound(player,SKORPION)})
    at(16.04,()=>audio.stopAudio())
+   at(17,()=>{player.z=45;audio.beginAudio([player],audio.GRANARY);audio.mixMatch(0,0)})
+   at(18,()=>{player.x=5;player.z=5;audio.mixMatch(0,1)})
+   at(19,()=>{audio.beginAudio([player],audio.PEMBURY);audio.mixMatch(0,0)})
+   at(20,()=>audio.stopAudio())
    const [render]=await Promise.all([ac.startRendering(),...events])
    const samples=(from,to,channel=0)=>render.getChannelData(channel).subarray(from*rate,to*rate)
    const peak=(from,to)=>samples(from,to).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
    const power=(from,to,channel)=>samples(from,to,channel).reduce((m,x)=>m+x*x,0)/((to-from)*rate)
-   if(!(peak(0,17)<1))throw Error('Clipped or invalid audio samples')
+   if(!(peak(0,21)<1))throw Error('Clipped or invalid audio samples')
    for(const [from,to,name] of checks)if(peak(from,to)<.015)throw Error('Silent cue '+name)
    if(peak(8.05,8.9)>.0001||peak(9.4,10)>.0001)throw Error('Interrupted reload continued playing')
    if(peak(10.5,11)<.015||peak(13.5,14)<.015)throw Error('Park ambience missing before or after pause')
@@ -118,8 +122,11 @@ async function offlineAudio(p){
    if(peak(11.45,11.59)>.0001||peak(12.8,13.1)>.0001||peak(16.2,17)>.0001)throw Error('Ambience or echo leaked during mute or pause')
    const lower=power(14.5,15),roof=power(15.5,16)
    if(!(lower>roof*1.5&&roof>.00001))throw Error('Car park ambience did not follow elevation')
+   const distant=power(17.5,18),jets=power(18.5,19)
+   if(!(jets>4*distant&&distant>.000001))throw Error('Fountains did not follow player distance')
+   if(!(power(19.5,20)>.00001&&peak(20.2,21)<.0001))throw Error('Courtyard ambience or pause failed')
  })
- console.log('Six arcade cues, park and deck ambience, playback rates, mute, reload cancellation and pause verified')
+ console.log('Six arcade cues, park, deck, fountains and courtyard ambience, playback rates, mute, reload cancellation and pause verified')
 }
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
@@ -187,7 +194,7 @@ async function offlineAudio(p){
  if(!await p.isChecked('#blood'))throw Error('Pause menu did not enable blood')
  await p.click('#close')
  console.log('Blood preference saved and restored across reload, pause and home')
- // Check the latest two crew pairs on both sides of the match.
+ // Check the crew pairs on both sides of the match.
  const {factions}=await import('./src/factions.js')
  await p.click('#settings');await p.locator('#voices').fill('90');await p.check('#captions');await p.click('#close')
  for(const venue of [3,0,1,2]){
@@ -249,19 +256,29 @@ async function offlineAudio(p){
    await p.click('#quit');await p.waitForSelector('#home')
    console.log(map+' defence, ambience and pause verified')
  }
- await p.click('#play')
- await p.locator('.team').nth(0).click();await p.locator('.team').nth(1).click()
- await p.getByRole('button',{name:'TRAFALGAR SQUARE',exact:true}).click()
- await p.evaluate(()=>window.sources.length=0)
- await p.click('#depart')
- await p.waitForSelector('#scene[data-venue="trafalgar"]')
- await p.waitForFunction(()=>window.sources.some(a=>a.loop))
- await p.keyboard.press('Tab')
- await p.waitForSelector('#scoreVenue:has-text("TRAFALGAR SQUARE")')
- await p.keyboard.press('p')
- await p.waitForSelector('#scores',{state:'hidden'})
- await p.click('#quit');await p.waitForSelector('#home')
- console.log('Trafalgar ambience, live scoreboard and pause verified')
+ for(const [map,slug,home,away,seconds] of [
+   ['TRAFALGAR SQUARE','trafalgar',0,1,9.75],
+   ['GRANARY SQUARE','granary',8,9,21],
+   ['PEMBURY ESTATE','pembury',9,8,23]
+ ]){
+   await p.click('#play')
+   await p.locator('.team').nth(home).click();await p.locator('.team').nth(away).click()
+   await p.getByRole('button',{name:map,exact:true}).click()
+   await p.evaluate(()=>{window.sources.length=window.caps.length=0})
+   await p.click('#depart')
+   await p.waitForSelector('#scene[data-venue="'+slug+'"]')
+   await p.waitForFunction(len=>window.sources.some(a=>a.loop&&Math.abs(a.len-len)<.1),seconds)
+   if(home){
+     await p.waitForFunction(()=>window.caps.length>=2)
+     checkOpening(await p.evaluate(()=>window.caps.slice(0,2)),[factions[home].name,factions[away].name])
+   }
+   await p.keyboard.press('Tab')
+   await p.waitForSelector('#scoreVenue:has-text("'+map+'")')
+   await p.keyboard.press('p')
+   await p.waitForSelector('#scores',{state:'hidden'})
+   await p.click('#quit');await p.waitForSelector('#home')
+   console.log(map+' ambience, live scoreboard and pause verified')
+ }
  if(errs.length)throw Error(errs)
  console.log('Pause, resume, controls and return verified')
  }finally{await browser.close()}

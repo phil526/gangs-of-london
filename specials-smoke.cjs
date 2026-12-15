@@ -66,7 +66,7 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
    await p.goto('http://localhost:3000/index.html')
    await p.click('#play')
    const crewCount=await p.locator('.team').count()
-   assert.equal(crewCount,8)
+   assert.equal(crewCount,10)
    await p.locator('.team').nth(3).click()
    await p.locator('.team').nth(1).click()
    await p.locator('.stop').nth(3).click()
@@ -215,6 +215,6 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
      await shot(names[i]+'-portrait')
    }
    assert.deepEqual(errors,[])
-   console.log('All eight crew finishes, animated arms, refills and portrait rendering passed')
+   console.log('All ten crew finishes, animated arms, refills and portrait rendering passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

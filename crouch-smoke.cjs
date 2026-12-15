@@ -115,6 +115,8 @@ window.testCrouch=()=>{
  scenario(HYDE_PARK,'Hyde Park loose bench',7.65,43,0,43)
  scenario(WESTFIELD,'Westfield lower car',-8.55,-1.667,0,-1.667)
  scenario(WESTFIELD,'Westfield upper car',-8.55,-5,0,-5,true)
+ scenario(GRANARY,'Granary Square planter',5.43,18,5.43,9)
+ scenario(PEMBURY,'Pembury court wall',1.6,11.8,1.6,3)
 }
 `
 ;(async()=>{

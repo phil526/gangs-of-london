@@ -8,8 +8,11 @@ p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()==='log')console.log(m.text())})
 const src=fs.readFileSync('src/game.js','utf8')+`
 import {payMatch,order,collect,cash} from './progression.js'
-window.sim=()=>{
+window.sim=quick=>{
  init(()=>{})
+ const deathmatches=[0,1,2,3,5,GRANARY,PEMBURY]
+ if(factions.length!==10||venueKeys.length!==10||
+   venueKeys.some((key,id)=>isStash(id)===deathmatches.includes(id)))throw Error('Map or crew registration')
  function checkTeams(){
    if(actors.length!==10||new Set(actors.map(a=>factions[a.faction].names[a.n])).size!==10)throw Error('Missing or duplicate player name')
    if(actors.some((a,i)=>a.team!==Math.floor(i/5)||a.n!==i%5||!free(a.x,a.z)||actors.some(b=>b!==a&&dist(a,b)<2)))throw Error('Crowded start on map '+active)
@@ -37,9 +40,14 @@ window.sim=()=>{
      material.onBeforeCompile(shader)
      for(const {value} of Object.values(shader.uniforms))if(value?.isTexture)images.add(value.image?.id)
    }
-   const expected=[['marble_01'],['red_brick_03','asphalt_02','concrete_pavement_02'],['terrazzo_tiles'],['brick_pavement_02','red_brick_03'],['concrete_floor_worn_02','concrete_pavement_02','red_brick_03'],['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02']][id]
+   const street=['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02']
+   const expected={
+     0:['marble_01'],1:street.slice(0,3),2:['terrazzo_tiles'],3:['brick_pavement_02','red_brick_03'],
+     4:['concrete_floor_worn_02','concrete_pavement_02','red_brick_03'],5:street,
+     [GRANARY]:street,[PEMBURY]:street
+   }[id]
    for(const stem of expected)for(const suffix of ['','_n'])if(!images.has('tex-'+stem+suffix))throw Error('Unbound material on '+id+' '+stem+suffix)
-   if([0,1,4,5].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
+   if([0,1,4,5,GRANARY,PEMBURY].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
    console.log('Surface materials verified on map '+id)
  }
  // Grahame Rise uses an asymmetric objective and a wider navigation grid.
@@ -101,8 +109,9 @@ window.sim=()=>{
  if(renderer.getContext().getError()||!stashView.root.visible)throw Error('Estate rendering')
  start([0,1],3)
  if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 20'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
- for(let venue of [0,1,2,3,5]){
+ for(const venue of deathmatches){
    start([1,2],venue);checkStage(venue)
+   if(stash||$('rule').textContent!=='FIRST TO 20'||$('scene').dataset.venue!==venueKeys[venue])throw Error('Wrong match on '+venue)
    const other=actors[5]
    const rim=$('bloodRim')
    if(!settings.blood||blood.visible||!rim.hidden)throw Error('Blood not reset on map '+venue)
@@ -125,7 +134,7 @@ window.sim=()=>{
    console.log('Blood switch and fade verified on map '+venue)
    if(renderer.getContext().getError())throw Error('WebGL error')
  }
- for(const pair of [[4,5],[5,4],[6,7],[7,6]]){
+ for(const pair of [[4,5],[5,4],[6,7],[7,6],[8,9],[9,8]]){
    start(pair,3)
    checkTeams()
    tick(.016)
@@ -153,7 +162,7 @@ window.sim=()=>{
    console.log('Crossing '+sx+' '+sz+' peak '+maxY+' final '+player.y+' '+player.z+' bots '+botHeight)
    if(maxY<4.8||player.y>0||player.z*sz> -12||botHeight<4.8)throw Error('Crossing failed')
  }
- for(let venue of [0,1,2,3,5]){
+ for(const venue of deathmatches){
   start([1,0],venue)
   keys.Space=true;keys.KeyW=true;keys.ShiftLeft=true
   for(let k=0;k<30;k++)simulate(.01)
@@ -167,14 +176,17 @@ window.sim=()=>{
   if(visited.size!==grid.filter(x=>x.open).length)throw Error('Isolated ground zone')
   const baseline=[1718,1818,1596,1572][venue] // Connected metre grid in v1.12
   if(venue===5&&(visited.size<4000||free(0,8)||free(-9,-6)||free(9,-6)))throw Error('Square geometry')
-  if(venue!==5&&visited.size<baseline*1.2)throw Error('Arena expansion below 20%')
+  if(baseline&&visited.size<baseline*1.2)throw Error('Arena expansion below 20%')
+  if(venue>=GRANARY&&(visited.size<4000||!props.pieces.some(p=>p.kind==='glass')))throw Error('Missing floor or glazing on '+venue)
   for(const side of [-1,1]){
     if(!q.some(i=>grid[i].z*side>=54))throw Error('Outer end of arena missing')
     for(let z=38;z<=openingZ;z+=.25)if(!free(0,z*side))throw Error('Opening lane obstructed')
   }
-  console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+(baseline?' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)':' (Trafalgar Square)'))
+  console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+(baseline?' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)':' ('+venueKeys[venue]+')'))
  }
- if(signatures[6]?.name!=='BLUE GLOVES'||signatures[7]?.name!=='AMBER CANE')throw Error('New crew signatures')
+ for(const [i,name] of ['BLUE GLOVES','AMBER CANE','LAPTOP BAG','STAGE MIC'].entries()){
+   if(signatures[6+i]?.name!==name)throw Error('Missing crew signature '+name)
+ }
  for(let i=0;i<factions.length;i++){
    start([i,(i+1)%factions.length],i%4)
    cycleSlot(-1);updateHud()
@@ -405,7 +417,7 @@ window.sim=()=>{
  }
  console.log('Killstreak tiers, deaths, respawn, rematch and both modes verified')
  // A player death opens a finite replay. The simulation continues underneath.
- for(const venue of [0,1,2,3,4,5]){
+ for(const venue of venueKeys.keys()){
    start([0,1],venue)
    checkTeams()
    const killer=actors[9]
@@ -512,7 +524,7 @@ window.sim=()=>{
    if(rounds!==25||Math.abs(gun.root.position.z-rest)>.0001||Math.abs(gun.hand.rotation.z)>.006)throw Error('Recovery after burst on '+venue)
    return {peak,roll,shake}
  }
- for(const venue of [0,1,2,3,5]){
+ for(const venue of deathmatches){
    const hipMotion=measureShake(venue,false,.01),fineMotion=measureShake(venue,false,.005),aimMotion=measureShake(venue,true,.01)
    if(!(hipMotion.peak>.07&&hipMotion.peak<.13&&hipMotion.roll>.025&&hipMotion.shake>.0004&&
      aimMotion.peak<hipMotion.peak*.5&&aimMotion.shake<hipMotion.shake*.5&&
@@ -571,9 +583,15 @@ window.sim=()=>{
  if(free(9.3,3)||props.pieces.some(p=>p.cool))throw Error('Chinatown prop cleanup')
  console.log('Chinatown lights, lanes, restaurant doors, glazing, table and cups verified')
  const actions=[new Set(),new Set()]
- let panels=0
- for(let venue of [0,1,2,3,5])for(let i=0;i<factions.length;i++)for(let j=0;j<factions.length;j++){
+ // QUICK_SMOKE=1 plays one pairing in both directions per Team Deathmatch
+ // map. Every crew takes each side at least once, including both new teams.
+ let panels=0,fixtures=0
+ for(const [index,venue] of deathmatches.entries())for(let i=0;i<factions.length;i++)for(let j=0;j<factions.length;j++){
  if(i===j)continue
+ if(quick){
+   const first=venue>=GRANARY?8:index*2
+   if(Math.min(i,j)!==first||Math.max(i,j)!==first+1)continue
+ }
  start([i,j],venue)
  if(player.faction!==i||actors[5].faction!==j||actors.length!==10)throw Error('wrong side')
  if(actors.some((a,n)=>a.faction!==(n<5?i:j)||a.n!==n%5))throw Error('Roster mismatch')
@@ -610,8 +628,11 @@ window.sim=()=>{
  }
  updateHud()
  if(Math.max(...scores)<20&&clock>0.1)throw Error("Score limit")
+ fixtures++
  console.log(venue+" "+i+" "+j+" "+scores.join(" - "))
  }
+ if(fixtures!==(quick?14:630))throw Error('Incomplete fixture coverage '+fixtures)
+ console.log(fixtures+' Team Deathmatch simulations passed')
  if(!panels)throw Error('Clothing test did not run')
  console.log(panels+' clothing surfaces checked')
  actions.forEach((seen,i)=>console.log('Team '+i+' actions '+[...seen].join(' ')))
@@ -627,7 +648,7 @@ let js=esbuild.buildSync({stdin:{contents:src,resolveDir:require('node:path').re
 await p.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'}))
 await p.goto('http://localhost:3000/index.html')
 await p.evaluate(()=>document.fonts.load('48px Han'))
-await p.evaluate(()=>sim())
+await p.evaluate(quick=>sim(quick),process.env.QUICK_SMOKE==='1')
 if(errors.length)throw Error(errors.join("\n"))
 }finally{await browser.close()}
 })()

@@ -94,8 +94,9 @@ window.photo=angle=>{
      let t=0
      window.useX=()=>{pad.buttons[2]={pressed:true};padFrame(t+=17);pad.buttons=[];padFrame(t+=17)}
    })
-   for(const id of [0,1,2,3,4,5,6,7]){
+   for(const id of [0,1,2,3,4,5,6,7,8,9]){
      const [label,cells]=await p.evaluate(i=>visit(i),id)
+     if(id>=8)assert.equal(label,id===8?'GRANARY WORKS':'PEMBURY SOCIAL')
      if(id%3===0)await p.keyboard.press('f')
      if(id%3===1)await p.tap('#shopPrompt')
      if(id%3===2)await p.evaluate(()=>useX())

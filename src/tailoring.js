@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {box,round,pi} from './world.js'
+import {box,round,paint,pi} from './world.js'
 import {weave} from './textiles.js'
 
 // One indexed surface from the shoulder to the wrist or the hip to the
@@ -21,6 +21,66 @@ const start=new T.Vector3(),mid=new T.Vector3(),end=new T.Vector3()
 const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),center=new T.Vector3()
 const dirA=new T.Vector3(),dirB=new T.Vector3(),radial=new T.Vector3()
 const clamp=T.MathUtils.clamp
+// Traditional rose, leaves and a coiled thorn stem. Reuse the same drawing on
+// the throat and shoulder, at the resolution of each skin texture.
+function rose(c){
+ c.save()
+ c.lineCap=c.lineJoin='round';c.lineWidth=7
+ c.strokeStyle='#172332';c.fillStyle='#385b53'
+ for(const side of [-1,1]){
+   c.save();c.scale(side,1)
+   const leaf=new Path2D('M0 25 Q42 0 91 21 L73 31 88 33 Q58 68 12 45 L28 58 17 60 Q58 68 57 101 Q7 85 0 25Z')
+   c.fill(leaf);c.stroke(leaf);c.lineWidth=4
+   c.stroke(new Path2D('M25 39 L68 29 M17 45 L42 81'));c.restore()
+ }
+ c.fillStyle='#ac2440'
+ for(const petal of [
+   'M-52 33 Q-84 -2 -56 -37 Q-61 -71 -20 -67 Q16 -91 44 -53 Q92 -45 62 -2 Q63 37 30 40 Q-15 78 -52 33Z',
+   'M-31 6 Q-55 -26 -25 -45 Q24 -66 35 -22 Q48 21 11 33 Q-30 35 -59 -27 Q-12 -2 31 -22',
+   'M-8 -20 Q-28 -35 -7 -40 Q23 -44 27 -22 Q4 -6 -8 -20Z']){
+   const p=new Path2D(petal);c.fill(p);c.stroke(p)
+ }
+ c.strokeStyle='#f77579';c.lineWidth=4
+ c.stroke(new Path2D('M-30 9 Q-16 24 0 22 M-44 -50 Q-40 -58 -23 -57 M24 -55 L37 -46'))
+ c.restore()
+}
+const inkMaps=new Map()
+export function tattooedNeck(skin){
+ if(!inkMaps.has('neck'))inkMaps.set('neck',paint(256,256,c=>{
+   c.fillStyle='white';c.fillRect(0,0,256,256)
+   c.translate(114,140);c.rotate(-.3);c.scale(.78,.7)
+   c.globalAlpha=.9;rose(c)
+ }))
+ return new T.MeshPhongMaterial({map:inkMaps.get('neck'),color:skin})
+}
+function inkMap(s){
+ if(!inkMaps.has(s))inkMaps.set(s,paint(256,768,c=>{
+   c.fillStyle='white';c.fillRect(0,0,256,768)
+   c.fillStyle=c.strokeStyle='#202335';c.globalAlpha=.88
+   c.lineJoin=c.lineCap='round';c.lineWidth=7
+   c.save();c.translate(128,198)
+   if(s<0){
+     c.stroke(new Path2D('M-17 35 C-95 96 92 105 6 179 M-6 103 L-29 112 M25 134 L45 132'))
+     rose(c)
+   }else{
+     c.beginPath();c.arc(0,0,82,0,2*pi);c.stroke()
+     const bolt=new Path2D('M1 -92 L63 -92 -2 -12 53 -12 -57 109 -22 15 -71 15Z')
+     c.fillStyle='#c03240';c.fill(bolt);c.stroke(bolt)
+     c.stroke(new Path2D('M-68 92 L0 153 68 92 M-28 141 L0 166 28 141'))
+   }
+   c.restore()
+   c.fillRect(0,381,256,8);c.fillRect(0,396,256,15)
+   c.save();c.translate(128,531);c.rotate(.26*s)
+   if(s>0)rose(c)
+   else for(let i=0;i<8;i++){
+     c.fill(new Path2D('M0 -96 L13 -32 0 -12 -13 -32Z'))
+     c.rotate(pi/4)
+   }
+   c.restore()
+   c.fillRect(0,637,256,14);c.fillRect(0,658,256,6)
+ }))
+ return inkMaps.get(s)
+}
 export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const profile=isLeg?leg:arm,steps=24
  const count=steps*profile.length
@@ -30,8 +90,9 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const cut=new T.BufferAttribute(new Float32Array(count*2),2)
  const geo=new T.BufferGeometry(),ix=[],samples=[]
  const base=new T.Color(colour),trim=new T.Color(detail)
- const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458,0xe9f3ff,0xb3764a][faction])
- const volume=isLeg?[1.035,1.066,1.025,.97,1.06,1.028,1.044,.981][faction]:[1,1.14,1.015,.964,1.066,1.01,1.054,.996][faction]
+ const tattoo=faction===9&&!isLeg
+ const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458,0xe9f3ff,0xb3764a,0xa5bfd3,0x441c32][faction])
+ const volume=isLeg?[1.035,1.066,1.025,.97,1.06,1.028,1.044,.981,.996,.961][faction]:[1,1.14,1.015,.964,1.066,1.01,1.054,.996,1,.918][faction]
  for(let i=0;i<profile.length;i++){
    const [h,r]=profile[i]
    for(let j=0;j<steps;j++){
@@ -40,13 +101,13 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      if(i)ix.push(k-steps,l-steps,k,l-steps,l,k)
      const joint=Math.exp(-(((h-1)/.23)**2))
      const wave=Math.sin(26*h+2*x+1.8*z+s)*Math.sin(13*h+3*z)
-     const pleat=(.52+joint*.5)*wave
+     const pleat=tattoo?0:(.52+joint*.5)*wave
      const fold=Math.exp(-(((h-1)/.34)**2))+.78*Math.exp(-(((h-1.72)/.21)**2))
-     const seam=fold*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
+     const seam=tattoo?0:fold*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
      const tape=x*s>.994?1:0
      const pressed=isLeg&&(faction===3||faction===7)&&Math.abs(z)>.99
      const padding=!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
-     const welt=(pressed?.048:.022*tape)+padding
+     const welt=tattoo?0:(pressed?.048:.022*tape)+padding
      const taper=isLeg?.81+.19*T.MathUtils.smoothstep(h,-.04,.21):1
      const radius=r*volume*taper*(1+.071*pleat-.114*seam+.037*Math.cos(3*a+3*h)+.03*Math.cos(2*a+5*h)+welt)
      const shade=1+.18*pleat-.42*seam-.13*joint-.27*Math.pow((1-x*s)*.5,3)+welt*2
@@ -67,7 +128,8 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      rgb.setXYZ(k,col.r*shade,col.g*shade,col.b*shade)
      // Rest-space yarns and a signed measure along the outseam. Both stay
      // attached to the bend instead of crawling as a joint rotates.
-     uv.setXY(k,(z+.44*x)*.36,h*(isLeg?1.49:1.06))
+     if(tattoo)uv.setXY(k,.5+.48*z,1-(h+.28)*.43)
+     else uv.setXY(k,(z+.44*x)*.36,h*(isLeg?1.49:1.06))
      cut.setXY(k,x*s>0?z:Math.sign(z||1)*(2-Math.abs(z)),h)
      samples.push([x*radius,z*radius*(isLeg?1.116:1.035),r*.119*Math.sin(a*2+s+h*9)*Math.sin(h*6)])
    }
@@ -75,10 +137,11 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  geo.setIndex(ix);geo.setAttribute('position',pos);geo.setAttribute('color',rgb)
  geo.setAttribute('uv',uv);geo.setAttribute('cut',cut)
  const leather=faction===7&&!isLeg,track=faction===6&&!isLeg
- const mat=new T.MeshPhongMaterial({map:weave(leather),vertexColors:true,shininess:faction===5?36:leather?34:14,specular:faction===5?0x51364e:leather?0x674139:0x191c21})
- mat.color.setScalar(1.23)
- mat.customProgramCacheKey=()=>track?'double-stripe':'tailored'
+ const mat=new T.MeshPhongMaterial({map:tattoo?inkMap(s):weave(leather),vertexColors:true,shininess:faction===5?36:leather?34:14,specular:faction===5?0x51364e:leather?0x674139:0x191c21})
+ mat.color.setScalar(tattoo?1:1.23)
+ mat.customProgramCacheKey=()=>tattoo?'ink':track?'double-stripe':'tailored'
  mat.onBeforeCompile=shader=>{
+   if(tattoo)return
    shader.vertexShader='attribute vec2 cut; varying vec2 tailoring;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntailoring=cut;')
    // Keep both sleeve stripes crisp through the elbow bend and light them
    // with the same fabric grain, folds and shadows as the jacket.
@@ -150,9 +213,9 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
 
 // Rounded toe box with a shaped instep, a heel counter and a raised sole.
 export function trainer(parent,s,t){
- const pale=t===1||t===2||t===5||t===6
+ const pale=t===1||t===2||t===5||t===6||t===8
  const upper=t===4?0x674329:t===7?0x291a1c:pale?0xefece3:0x212230,sole=pale?0xe8e3d6:0x10131e
- const accent=[0x505769,0x8f99ac,0x8a2040,0x715123,0xb18153,0x802595,0x214b86,0x73332e][t]
+ const accent=[0x505769,0x8f99ac,0x8a2040,0x715123,0xb18153,0x802595,0x214b86,0x73332e,0x1f5e4a,0xe61b70][t]
  const rows=[[-.095,0,-.04],[-.09,.037,.038],[-.075,.057,.058],[-.046,.064,.062],[0,.064,.069],[.047,.061,.074],[.086,.065,.045],[.125,.07,.02],[.152,.069,.012],[.18,.053,.006],[.193,.031,-.001],[.198,0,-.036]]
  function panel(bottom,color){
    const arr=[],ix=[],N=24

@@ -2,7 +2,7 @@
 // players can drag the view from the scene or from the fire button itself.
 export function footInput(root,s,settings,touch,fire,reload,pause,key){
  const $=id=>root.querySelector('#'+id),canvas=$('driveScene'),stick=$('walk-stick')
- const canCapture=()=>s.foot&&!s.transfer?.enter&&root.dataset.mode==='drive'
+ const canCapture=()=>s.foot&&!s.ride&&!s.transfer?.enter&&root.dataset.mode==='drive'
  const enabled=()=>canCapture()&&!s.transfer
  let lookId=null,lastX,lastY,x=0,y=0,held=false,aim=false,locked=false
  const release=()=>{

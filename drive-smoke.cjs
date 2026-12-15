@@ -21,6 +21,15 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        throw Error('No pedestrian visible for test')
      }
      window.walkView=(x,z,yaw,pitch)=>Object.assign(s.foot,{x,z,yaw,facing:yaw,pitch})
+     window.bikeView=()=>{
+       for(const p of s.phones){
+         if(!p.phone)continue
+         Object.assign(s.ride,{x:p.x-1.4*Math.sign(p.x),z:p.z,speed:0})
+         cruise(.025)
+         if(s.snatchReady){window.step();return}
+       }
+       throw Error('No live phone available on the kerb')
+     }
      // Re-stage the opening junction after the variable time spent on foot.
      // Keep the live simulation in charge of the actual pursuit.
      window.openingPatrol=()=>Object.assign(s.cars[7],cityRun().s.cars[7])
@@ -266,7 +275,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      assert.equal((await status()).selected,-1)
      assert.equal((await status()).model,driven)
      await click('#drive-pause')
-     for(const [index,crew,contact,fee] of [[5,'E BLOCK','Milan',225],[6,'THE TURKS','Kerem',250]]){
+     for(const [index,crew,contact,fee] of [[5,'E BLOCK','Milan',225],[6,'THE TURKS','Kerem',250],[7,'TECH BROS','Josh',275],[8,'PUNKS','Kit',300]]){
        const selector='[data-route="'+index+'"]'
        assert.ok((await page.textContent(selector)).includes(crew))
        await click(selector)
@@ -274,7 +283,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        assert.equal((await status()).selected,index)
        assert.equal(await page.textContent('#mission-crew'),crew+'   /   '+contact)
        assert.ok((await page.textContent('#mission-fee')).includes(money(fee)))
-       assert.match(await page.textContent('#drive-count'),/0 \/ 7 DROPS/)
+       assert.match(await page.textContent('#drive-count'),/0 \/ 9 DROPS/)
        await click('#drive-pause')
      }
      await click('[data-route="2"]')
@@ -283,7 +292,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await page.evaluate(()=>{cruise(1.5);step()})
      const after=await status()
      assert.ok(after.done===1&&after.earned===150)
-     assert.match(await page.textContent('#drive-count'),/1 \/ 7 DROPS/)
+     assert.match(await page.textContent('#drive-count'),/1 \/ 9 DROPS/)
      assert.equal(await page.innerText('#drive-cash'),'£150')
      if(!mobile){
        await page.keyboard.press('r')
@@ -363,12 +372,43 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      assert.equal((await street()).foot,false)
      assert.equal((await status()).alert,false)
      console.log('Door opening and closing, pause, on-foot inputs, parked car, re-entry, aim, hit, crowd flight, police response, reload and reset passed')
+     // Use the actual keyboard, pad and touch handlers. Interrupt the
+     // countdown with reset so the previous wallet balance must survive.
+     if(mobile)await click('#vehicle-toggle')
+     else await page.keyboard.press('f')
+     await page.evaluate(()=>{cruise(1.85);walkView(10,56,0,0);step()})
+     assert.equal(await page.textContent('#vehicle-label'),'E-bike')
+     if(mobile)await click('#vehicle-toggle')
+     else await page.keyboard.press('f')
+     await tick()
+     assert.equal(await page.textContent('#drive-model'),'E-bike')
+     assert.ok(await page.locator('#walk-kit').isHidden())
+     assert.equal(await page.locator('#pedals').isVisible(),mobile)
+     await shot('bike')
+     await page.evaluate(()=>{cruise(1,1);step()})
+     assert.ok((await street()).z<54)
+     await page.evaluate(()=>bikeView())
+     assert.match(await page.textContent('#spot-use'),/Snatch phone/)
+     if(mobile)await click('#spot-use')
+     else await press(3)
+     await tick()
+     assert.ok(await page.locator('#phone-run').isVisible())
+     await shot('snatch')
+     if(mobile)await click('#vehicle-toggle')
+     else await press(4)
+     await tick()
+     assert.ok(await page.locator('#walk-kit').isVisible())
+     if(mobile)await click('#drive-pause')
+     else await press(8)
+     await click('#drive-reset');await tick()
+     assert.ok(await page.locator('#phone-run').isHidden())
+     console.log('Riding, snatch input, dismount and interrupted reward passed')
      await click('#drive-pause');await click('#drive-quit')
      assert.equal(await page.locator('#drive').count(),0)
      await click('#armoury')
      assert.equal(await page.innerText('#funds'),'£150')
      await click('#close');await click('#play')
-     assert.equal(await page.locator('.team').count(),8)
+     assert.equal(await page.locator('.team').count(),10)
      await page.reload()
      assert.equal(await page.innerText('#balance'),'£150')
      await click('#openWorld');await page.waitForSelector('#garage');await tick()

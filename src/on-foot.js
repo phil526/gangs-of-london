@@ -30,11 +30,11 @@ function street(f){
    else f.z+=sign(dz)*edge-dz
  }
 }
-function constrain(f,s,ox,oz){
+export function constrain(f,s,ox,oz,outdoors=false){
  body(f,s.p)
  for(const car of s.cars)body(f,car)
  pushProps(f)
- if(roadDistance(f.x,f.z)>13.62){
+ if(!outdoors&&roadDistance(f.x,f.z)>13.62){
    if(roomSpace(f.x,f.z))return
    // Slide along the walls and fixtures. Enter only via the open threshold.
    if(ox!=null&&roomSpace(ox,oz)){

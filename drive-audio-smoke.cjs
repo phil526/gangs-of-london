@@ -14,7 +14,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
    // or train position under test. The last view omits location entirely.
    const views=[[0,450,0],[448,410,0],[448,410,8],[400,450,8],[600,450,8],[500,490,8],
      [400,314,0],[400,314,8],[400,386,8],[400,386,0],[0,350,4],[400,350,4],[]]
-   const seconds=24+views.length,sampleRate=44100
+   const seconds=24+views.length+5,sampleRate=44100
    const ac=new OfflineAudioContext(2,sampleRate*seconds,sampleRate)
    const Old=window.AudioContext
    window.AudioContext=function(){return ac}
@@ -23,6 +23,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
    const cues=new Map([[18.7,'fire'],[19.2,'hit'],[19.7,'reload'],[20.7,'fire'],[21.2,'fire'],
      [21.7,'doorOpen'],[22.15,'seat'],[22.65,'doorClose']])
    function step(t){
+     if(t>=37){
+       if(t===40)s.event('snatch')
+       if(t===41)s.event('bankPhone')
+       const ride=t<38?{kind:'bike',speed:14,limit:14}:t<39?{kind:'scooter',speed:11,limit:11}:null
+       s.update(.05,{foot:{speed:ride?.speed||0,steps:3},ride,throttle:1})
+       return
+     }
      if(t>=24){
        const [x,z,time]=views[Math.floor(t)-24]
        // Hold the electric car's 1 kHz whine steady across the tunnel entrance.
@@ -92,7 +99,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
    window.AudioContext=Old
    return {segments,dry:contact(17.2),wet:contact(18.2),street:contact(16.7),rain:contact(17.7),
      open:contact(21.7),swing:contact(21.95),seat:contact(22.15),slam:contact(22.65),
-     whistle:tone(25.5,137),wake:tone(26.5,137),outdoor:tone(34.5,1000),underpass:tone(35.5,1000)}
+     whistle:tone(25.5,137),wake:tone(26.5,137),outdoor:tone(34.5,1000),underpass:tone(35.5,1000),
+     bike:tone(37.5,540),scooter:tone(38.5,800),parkedBike:tone(39.5,540),parkedScooter:tone(39.5,800)}
  })
  const {segments,dry,wet,street,rain}=data
  for(const [start,mean,peak] of segments){
@@ -117,6 +125,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
  assert.ok(mean(30.5)>mean(31.5)+4&&mean(32.5)>mean(33.5)+4,'Rail sounds out of sync')
  assert.ok(data.underpass>data.outdoor*1.5,'Engine reflections missing in the tunnel')
  assert.ok(Math.abs(mean(36.5)-mean(24.5))<2,'Location ambience lingered with no coordinates')
+ assert.ok(data.bike>data.parkedBike*4&&data.scooter>data.parkedScooter*4,'Missing motor note or it persisted after dismounting')
+ for(const t of [40,41])assert.ok(peak(t)>peak(39.5)+5,'Missing phone cue '+t)
  await p.evaluate(()=>{
   document.querySelector('button').onclick=()=>{
     const settings={volume:60,effectsVolume:90}
@@ -135,6 +145,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
  await p.evaluate(()=>{ live.dispose();live.dispose() })
 
  assert.deepEqual(errors,[])
- console.log("Four engines, door and seat timing, Thames and tunnel audio, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
+ console.log("Four engines, both ride motors, phone cues, door and seat timing, Thames and tunnel audio, street ambience, footsteps, effects, mute, pause, resume and disposal passed")
  } finally{await b.close()}
 })()

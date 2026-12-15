@@ -11,12 +11,12 @@ window.visit=id=>{
  for(const a of actors){a.char.a.visible=false;if(a!==player)a.dead=99}
  const stage=maps[id].stage,env=stage.userData
  check(!marks(),'Stale impact marks on map '+id)
- const y=ground(36)
- const from=new T.Vector3(.3,y+1.6,36),to=new T.Vector3(.3,y,36)
+ const y=ground(36),x=id===PEMBURY?3.5:.3
+ const from=new T.Vector3(x,y+1.6,36),to=new T.Vector3(x,y,36)
  check(env.damage.hit(from,to,0)&&marks()===1,'Ground strike on map '+id)
  env.damage.reset()
  check(!marks(),'Map reset '+id)
- if(id===6||id===7){
+ if(id>=HYDE_PARK){
    check(env.sunMap&&env.lampHalos,'Missing outdoor lighting on map '+id)
    check(!env.lampHalos.visible,'Outdoor lights active by day on map '+id)
    env.relight(2)
@@ -27,6 +27,13 @@ window.visit=id=>{
      check(at(.3,4.5,36)&&at(14,2.25,29)&&marks()===2,'Missing roof or ramp surface')
      env.damage.reset()
    }
+ }
+ if(id===GRANARY||id===PEMBURY){
+   const [x,z]=id===GRANARY?[4.22,29.51]:[7.58,30.92]
+   check(props.strike({x,z:z+2},1.68,0,0,-1,3)?.kind==='glass','Noticeboard glazing on map '+id)
+   check(props.pieces.filter(p=>p.cool).length===1,'Adjacent panes on map '+id)
+   props.tick(14,[])
+   check(!props.pieces.some(p=>p.cool),'Noticeboard reset on map '+id)
  }
  if(id===2){
    let shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <map_fragment>'}
@@ -114,7 +121,7 @@ window.view=(from,to,damage=false)=>{
      await p.evaluate(args=>view(...args),args)
      if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:94})
    }
-   for(const id of [2,1,3,5,0,4,6,7,2]){
+   for(const id of [2,1,3,5,0,4,6,7,8,9,2]){
      assert.equal(await p.evaluate(id=>visit(id),id),id)
      console.log('District checks passed on map '+id)
      if(id===2){
@@ -140,6 +147,14 @@ window.view=(from,to,damage=false)=>{
        await shot('westfield-entrance',[-1,1.6,-49],[12,1.6,-41])
        await shot('westfield-roof',[-9,6.1,15],[18,6,-1])
        await shot('westfield-lower',[2,1.6,-24],[-3,1.7,-8])
+     }
+     if(id===8){
+       await shot('granary-fountains',[-2,2,14],[0,4,-18])
+       await shot('granary-canal',[-22,1.68,10],[-30,3,-3])
+     }
+     if(id===9){
+       await shot('pembury-court',[-4,1.9,9],[2.5,3.8,-11])
+       await shot('pembury-garages',[10,1.63,24],[16.5,3.2,29])
      }
    }
    assert.deepEqual(errors,[])

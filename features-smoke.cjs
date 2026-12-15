@@ -46,7 +46,9 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.click('#play')
    assert.equal(await p.locator('.stop').count(),0)
    const teams=p.locator('.team')
-   assert.deepEqual(await teams.allTextContents(),['POLICE','ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS'])
+   const crewNames=['POLICE','ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS','TECH BROS','PUNKS']
+   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE']
+   assert.deepEqual(await teams.allTextContents(),crewNames)
    // The two leads share one poster. Their shoulders meet between 65.7%
    // and 67.5% of its width. Keep that whole strip outside both portraits.
    async function checkPortraits(){
@@ -73,16 +75,17 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        return {row:box.top,centre:card.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2))}
      }))
      assert.ok(layout.every(b=>b.centre),'All crew cards reachable at '+width+'×'+height)
-     if(height>520)assert.equal(new Set(layout.map(b=>b.row)).size,width<height?4:2)
+     if(height>520)assert.equal(new Set(layout.map(b=>b.row)).size,width<height?5:2)
      await shot('crews-'+width)
-     if(width===390){
-       await teams.nth(7).tap()
-       assert.equal(await p.locator('.chosen').textContent(),'THE TURKS')
-       await teams.nth(6).tap()
-       assert.equal(await p.locator('.stop').count(),8)
+     if(width===390)for(const [home,away] of [[7,6],[9,8],[8,9]]){
+       await teams.nth(home).tap()
+       assert.equal(await p.locator('.chosen').textContent(),crewNames[home])
+       await teams.nth(away).tap()
+       assert.equal(await p.locator('.stop').count(),names.length)
+       assert.deepEqual(await p.locator('.pair strong').allTextContents(),[crewNames[home],crewNames[away]])
        await p.keyboard.press('Escape')
-       assert.equal(await p.locator('.chosen').textContent(),'THE TURKS')
-       await teams.nth(7).tap()
+       assert.equal(await p.locator('.chosen').textContent(),crewNames[home])
+       await teams.nth(home).tap()
        assert.equal(await p.locator('.chosen').count(),0)
      }
    }
@@ -90,11 +93,14 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await checkPortraits()
    assert.equal(await p.locator('.stop').count(),0)
    await p.locator('.team').nth(1).click()
-   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK']
    assert.equal(await p.locator('.stop').count(),names.length)
    assert.equal(await p.textContent('#district'),'CHINATOWN')
    await p.keyboard.press('ArrowUp')
    assert.equal(await p.textContent('#district'),'CAMDEN VALE TUBE')
+   for(const [key,id] of [['ArrowRight',8],['ArrowRight',9],['ArrowDown',0],['ArrowUp',9],['ArrowLeft',8],['ArrowLeft',2]]){
+     await p.keyboard.press(key)
+     assert.equal(await p.textContent('#district'),names[id])
+   }
    await p.keyboard.press('Escape')
    assert.equal(await p.locator('.chosen').textContent(),'POLICE')
    await checkPortraits()
@@ -140,7 +146,11 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        const id='stop'+i+(mode==='day'?'':'-'+mode)
        assert.equal(await time(),mode)
        assert.ok(await p.evaluate(id=>document.querySelector('#view img').src===document.getElementById(id).src,id))
-       await p.locator('#view img').evaluate(img=>img.decode())
+       const dimensions=await p.locator('#view img').evaluate(async img=>{
+         await img.decode()
+         return [img.naturalWidth,img.naturalHeight]
+       })
+       if(i>=8)assert.deepEqual(dimensions,[760,435],names[i]+' '+mode)
      }
      await p.focus('#timeOfDay [data-mode=night]')
      await p.keyboard.press('ArrowRight')
@@ -157,6 +167,12 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      }
    }
    await p.tap('#timeOfDay [data-mode=evening]')
+   await p.locator('.stop').nth(8).tap()
+   assert.equal(await time(),'random')
+   await p.locator('.stop').nth(9).tap()
+   assert.equal(await time(),'evening')
+   await p.locator('.stop').nth(7).tap()
+   await p.tap('#timeOfDay [data-mode=evening]')
    await p.locator('.stop').nth(6).tap()
    assert.equal(await time(),'random')
    await p.locator('.stop').nth(7).tap()
@@ -165,7 +181,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    assert.equal(await time(),'random')
    await p.tap('#timeOfDay [data-mode=evening]')
    assert.match(await p.textContent('#mode'),/5V5.*TEAM DEATHMATCH/)
-   console.log('Eight Tube stops, phone touch targets, time previews and three Stash Run role selectors passed')
+   console.log('Ten crews and Tube stops, phone touch targets, time previews and three Stash Run role selectors passed')
    await p.tap('#depart')
    await p.waitForSelector('#hud:not([hidden])')
    assert.equal(await p.getAttribute('#scene','data-time-of-day'),'evening')

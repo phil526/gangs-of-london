@@ -21,16 +21,21 @@ glass.onBeforeCompile=shader=>{
    #include <opaque_fragment>`)
 }
 
+const clear=glass.clone()
+clear.transparent=true;clear.opacity=.135;clear.depthWrite=false
+clear.side=T.FrontSide;clear.onBeforeCompile=glass.onBeforeCompile
 const frames={
  // Viktor wears a narrow silver frame, Deniz a rounded double bridge.
  6:{metal:0xb1bdce,tint:0x2b5686,edge:.31,height:.021,radius:.0019},
- 7:{metal:0xc88840,tint:0x90522d,edge:.81,height:.028,radius:.0021,bridge:true}
+ 7:{metal:0xc88840,tint:0x90522d,edge:.81,height:.028,radius:.0021,bridge:true},
+ 8:{metal:0x40251f,tint:0xd9f0fc,edge:.6,height:.026,radius:.0038}
 }
 
 // The metalwork joins the static head batch. The two curved, tinted lenses
 // share one draw so highlights move with the wearer's head under streetlights.
 export function eyewear(head,team,id){
- const police=team===0,luxe=team===5,style=frames[team]
+ const police=team===0,luxe=team===5,optical=team===8
+ const style=optical&&id===3?{metal:0x88989e,tint:0xe6f1ff,edge:.93,height:.031,radius:.0019}:frames[team]
  const frame=style?.metal??(police?0x5f626a:team===2?0xa57445:luxe?0xe0ae48:0xc59650)
  const shade=style?.tint??(police?0x805145:team===2?0x414e60:team===3?0x235047:id===2?0x704299:0x995323)
  const tint=new T.Color(shade),smoke=new T.Color(luxe?0x2c162d:police?0x222230:0x151625)
@@ -64,6 +69,10 @@ export function eyewear(head,team,id){
      else faces.push(i-steps,i,n,n,n-steps,i-steps)
    }
    wire(rim,radius,frame,true)
+   // Amber veins in the acetate follow the same arc as the dark frame.
+   if(optical&&id===0)for(const i of [2,6,11,18,21,25,29]){
+     wire(rim.slice(i,i+(i%2?2:3)),radius+.0002,i%2?0x764129:0x9c6137)
+   }
    brow.push(rim[s>0?11:steps-11])
    bridge.push(rim[steps/2])
    const hinge=rim[s>0?2:steps-2]
@@ -82,5 +91,5 @@ export function eyewear(head,team,id){
  g.setAttribute('color',new T.Float32BufferAttribute(color,3))
  g.setIndex(faces);g.computeVertexNormals()
  const lenses=new T.Group()
- lenses.add(new T.Mesh(g,glass));head.add(lenses)
+ lenses.add(new T.Mesh(g,optical?clear:glass));head.add(lenses)
 }

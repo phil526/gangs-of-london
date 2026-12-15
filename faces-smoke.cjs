@@ -57,14 +57,17 @@ async function checkExpressions(page){
  await page.goto('about:blank')
  await page.addScriptTag({content:js})
  const counts=await page.evaluate(()=>window.checkExpressions())
- assert.deepEqual(counts,{eyes:30,smiles:35})
+ assert.deepEqual(counts,{eyes:40,smiles:45})
  console.log('Gaze, eyelids, smiles, return to neutral and costume detail levels passed')
 }
 
 ;(async()=>{
  const {factions,teamSize}=await import('./src/factions.js')
  assert.equal(teamSize,5)
- assert.deepEqual(factions.slice(6).map(f=>[f.name,f.names[0]]),[['E BLOCK','Milan'],['THE TURKS','Emre']])
+ assert.deepEqual(factions.slice(6,8).map(f=>[f.name,f.names[0]]),[['E BLOCK','Milan'],['THE TURKS','Emre']])
+ assert.deepEqual(factions.slice(8).map(f=>[f.name,...f.names]),[
+   ['TECH BROS','Hugo','Toby','Josh','Arun','Felix'],['PUNKS','Spike','Sid','Dex','Kit','Riff']
+ ])
  if(SNAPSHOTS)fs.mkdirSync(SNAPSHOTS,{recursive:true})
  const browser=await chromium.launch({executablePath:CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
  try{
@@ -135,7 +138,7 @@ async function checkExpressions(page){
    await frame()
    const crews=page.locator('nav button')
    assert.deepEqual(await crews.allTextContents(),factions.map(f=>f.name))
-   for(const i of [6,7]){
+   for(const i of [6,7,8,9]){
      await crews.nth(i).click()
      assert.equal(await page.textContent('h1'),factions[i].names[0])
      assert.equal(await crews.nth(i).getAttribute('aria-pressed'),'true')

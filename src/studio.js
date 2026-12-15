@@ -21,8 +21,9 @@ function draw(){
  model.project(model,0,0,false)
  const z=+slider.value/100,tall=w/h<.8,close=T.MathUtils.smoothstep(z,.45,1)
  portrait.setAttribute('aria-pressed',z===1)
- // Track the head as the torso turns. Leave room for the name above on phones.
- const head=model.p.localToWorld(new T.Vector3(0,.725,.059))
+ // Track the head as the torso turns, allowing for the Punks' taller spikes.
+ const focusY=Math.floor(num/teamSize)===9?.75:.725
+ const head=model.p.localToWorld(new T.Vector3(0,focusY,.059))
  const top=matchMedia('(orientation: portrait)').matches?Math.min(110,h*.29):0
  const distance=model.a.scale.y*Math.max(1.11*h/(h-top),.98*h/w)
  const target=new T.Vector3(0,.866+.622*z+(tall?.158:0),0).lerp(head,close)

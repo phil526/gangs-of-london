@@ -272,7 +272,8 @@ export function motorSound(settings){
      hit('grit',2840*pitch,4850,.10,.114,.076,pan)
    }
  }
- const cues={start:[330,494],drop:[659,831,988,1319],bust:[220,196,147],chase:[494,370],escape:[392,587,784],select:[784],unlock:[523,784,1047]}
+ const cues={start:[330,494],drop:[659,831,988,1319],bust:[220,196,147],chase:[494,370],escape:[392,587,784],select:[784],unlock:[523,784,1047],
+   mount:[1319,1760],snatch:[987,1480],lostPhone:[587,440,294],bankPhone:[740,988,1480,1976]}
  let lastImpact=-1,lastHorn=-1
  function event(name){
    if(closed||paused||document.hidden)return
@@ -334,9 +335,9 @@ export function motorSound(settings){
    }
  }
 
- let model=-1,gear=0,shift=0,rpm=900,previousLoad=0,lastStep=null
+ let model=-1,gear=0,shift=0,rpm=900,previousLoad=0,lastStep=null,riding=false
  function update(dt,{speed:signed=0,throttle=0,slip:slide=0,model:index=0,rain:wet=false,siren=0,foot=null,
-   x=0,z=0,time=ac.currentTime}){
+   ride=null,x=0,z=0,time=ac.currentTime}){
    if(closed||paused||document.hidden)return
    volume()
    if(!foot)fade(loading)
@@ -355,6 +356,18 @@ export function motorSound(settings){
        bankA();bankB();hum();whine();spray();skid()
        model=-1
      }
+     if(ride){
+       const pace=clamp(Math.abs(ride.speed)/ride.limit)
+       // The smaller scooter wheels give it a brighter motor and tyre note.
+       const bike=ride.kind==='bike'
+       whine((bike?240:350)+pace*(bike?300:450),pace*(.01+.015*load))
+       spray(2100+1650*pace,pace*(.013+.064*rain))
+       road((bike?365:495)+205*pace,.068+.107*pace)
+       wind(295+228*pace,.092+.134*pace)
+       riding=true;lastStep=Math.floor(foot.steps)
+       return
+     }
+     if(riding){whine();spray();riding=false}
      road(370,.068)
      wind(295,.092+.043*clamp(foot.speed/6.4))
      // The avatar and sound share the same distance-based contact phase.
@@ -363,7 +376,7 @@ export function motorSound(settings){
      lastStep=step
      return
    }
-   lastStep=null
+   lastStep=null;riding=false
    if(model!==index){
      model=index
      if(waves[model]){

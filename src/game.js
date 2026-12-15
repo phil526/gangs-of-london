@@ -10,6 +10,7 @@ import {finale} from './finale.js'
 import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {setupScores,recordKill,refreshScores} from './scores.js'
 import {startAwards,awardKill,clearAward,updateAward,finishAward} from './kill-award.js'
+import {granary,pembury} from './new-districts.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
 import {owns,money,pending,streakBonus} from './progression.js'
@@ -24,7 +25,7 @@ import {gadgetModel,gadgetPose} from './gadget-models.js'
 import {gadgetSound} from './gadget-audio.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
-import {isStash,HYDE_PARK,WESTFIELD} from './venues.js'
+import {isStash,HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,venueKeys} from './venues.js'
 import {fortMove,fortDrop,fortHint,fortClearance,fortLimit,ladderPose,deckY as fortHeight} from './park-fort.js'
 import {hydePark} from './hyde-park.js'
 import {westfield} from './westfield.js'
@@ -282,8 +283,8 @@ function actorBadge(a){
  a.marker.material.map.colorSpace=T.SRGBColorSpace;a.marker.material.map.needsUpdate=true
 }
 // The outer pair starts in clear lanes on both ends of each street or hall.
-const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9]
-const wingRoute=[11,9,9,12.5,16.5,14,16,14]
+const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9,9.5,9.5]
+const wingRoute=[11,9,9,12.5,16.5,14,16,14,14,16]
 function spawn(a){
  sync?.life(a)
  a.lastAck=0
@@ -370,7 +371,7 @@ function setMap(index){
  if(!maps[index]){
    const stage=new T.Scene()
    stage.userData.timeOfDay={value:0}
-   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield][index](stage,effects.lights)
+   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield,granary,pembury][index](stage,effects.lights)
    if(index===WESTFIELD){
      deckBarriers(blockers)
      stage.userData.debrisHeight=debrisHeight
@@ -395,7 +396,7 @@ function setMap(index){
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
  active=index
- $('scene').dataset.venue=['arcade','brixton','tube','chinatown','estate','trafalgar','hyde-park','westfield'][index]
+ $('scene').dataset.venue=venueKeys[index]
  applyTimeOfDay()
  props=maps[index].destructibles;hall=maps[index].building
 }
@@ -1343,7 +1344,9 @@ function drawRadar(){
  const endLabel=player.z>0?['WINTER GARDEN','ELECTRIC ROW','BOOKING HALL','LANTERN COURT']:['BOOK MARKET','STATION YARD','NORTH EXIT','MOON COURT']
  const park=player.x>8&&player.z>=-14&&player.z<=10?'PLAYGROUND':player.x<-12?'SERPENTINE':Math.abs(player.z)<12?'BANDSTAND':player.z>0?'SOUTH GATE':'NORTH GATE'
  const floorLabel=isRamp(player.x,player.z)?'RAMP':player.upper?'P2   /   ROOF':'P1   /   LOWER'
- map.font='bold 17px B';map.fillText(hall.inside(player)?hall.name:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ const localArea=active===GRANARY?(Math.abs(player.z)>30?'KING’S CROSS':player.x<-12?'CANAL SIDE':'FOUNTAIN SQUARE'):
+   active===PEMBURY?(Math.abs(player.z)>30?'HACKNEY':Math.abs(player.x)<10?'BALL COURT':'ESTATE WALK'):null
+ map.font='bold 17px B';map.fillText(hall.inside(player)?hall.name:localArea?localArea:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.

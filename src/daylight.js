@@ -3,7 +3,7 @@ import {shadowDrift} from './sky.js'
 
 export const times=['day','evening','night']
 // Keep each venue's original lighting for a player's first visit.
-export const defaults=['day','day','day','night','day','day','day','day']
+export const defaults=['day','day','day','night','day','day','day','day','day','day']
 
 // The main light, bounced light, background and atmospheric haze describe
 // a single scene. Dynamic actors and static architecture use the same rig.
@@ -41,7 +41,15 @@ const presets=[
  // Westfield. Cool concrete and open sky above the fluorescent lower deck.
  [null,
   rig(0xc6c1db,0xbd9e91,1.73,2.16,0xffa961,0xf5a170,0xad7c78,.011,.62),
-  rig(0xacc8ee,0x7d8ba9,1.34,1.24,0x9ebeff,0x0d1d36,0x243754,.014,.53)]
+  rig(0xacc8ee,0x7d8ba9,1.34,1.24,0x9ebeff,0x0d1d36,0x243754,.014,.53)],
+ // King's Cross brick, cool reflections and a warm canal-side sunset.
+ [null,
+  rig(0xf3c5ca,0xc58b6e,1.62,2.37,0xffbc75,0xf7ae79,0xc99074,.0105,.63,[-6,4,-9]),
+  rig(0xa4c8ec,0x8c86a2,1.22,1.21,0x9ac3ff,0x10243e,0x334962,.014,.47)],
+ // Soft courtyard bounce between the Hackney blocks.
+ [null,
+  rig(0xc9c4ea,0xc99389,1.67,2.26,0xffa25c,0xe89678,0xa47d88,.011,.59,[7,5,6]),
+  rig(0x94bee7,0x8b8ea5,1.28,1.15,0x98b8ff,0x101e39,0x293f58,.015,.46)]
 ]
 
 export function prepareLight(stage,venue){
@@ -49,7 +57,7 @@ export function prepareLight(stage,venue){
  const sun=stage.children.find(o=>o.isDirectionalLight)
  const hemi=stage.children.find(o=>o.isHemisphereLight)
  const original=rig(hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity,sun.color.getHex(),
-   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76][venue],sun.position.toArray())
+   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76,.81,.78][venue],sun.position.toArray())
  // Uniform objects stay bound to the cached meshes across rematches.
  const lights=data.architecture={
    skyBounce:{value:new T.Color()},groundBounce:{value:new T.Color()},

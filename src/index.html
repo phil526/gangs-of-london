@@ -31,19 +31,19 @@ footer span{display:flex;align-items:center;gap:.7em}
 footer svg{color:var(--y)}footer small{opacity:.7;font-size:.92em}
 #shade{background:#030b18be;backdrop-filter:blur(9px);display:grid;place-items:center}
 #dialog{background:linear-gradient(125deg,#19263b,#0b1220 70%);padding:clamp(22px,3vw,46px);width:min(500px,94vw);max-height:94dvh;overflow:auto;border:1px solid #ffffff36;box-shadow:0 25px 80px #0008;position:relative}
-#dialog.wide{width:min(1220px,96vw,174dvh);padding:min(3.4dvh,40px) min(2.6vw,36px)}#close{position:absolute;z-index:2;right:11px;top:11px;width:40px;height:40px;font-size:22px}
+#dialog.wide{width:min(1380px,96vw,185dvh);padding:min(3.4dvh,40px) min(2.6vw,36px)}#close{position:absolute;z-index:2;right:11px;top:11px;width:40px;height:40px;font-size:22px}
 h2,h3,p{margin:0}h2,h3,.stat{font:clamp(36px,4vw,62px)/1 D;transform:skew(-8deg)}h2{margin-bottom:22px}
 h3{font-size:28px}p{color:#c2cede;line-height:1.55;margin:12px 0 20px;font-size:15px}.gold{color:var(--y)}
 .label{font-size:12px;letter-spacing:.15em;margin-bottom:10px}
 .row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid #fff2;font-size:14px}
 input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px solid #fff4;border-radius:4px}
-.teams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.team{display:block;position:relative;width:100%;aspect-ratio:1.28;overflow:hidden;border:2px solid #ffffff4d}
+.teams{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.team{display:block;position:relative;width:100%;aspect-ratio:1.11;overflow:hidden;border:2px solid #ffffff4d}
 .team img{width:100%;height:100%;object-fit:cover;object-position:50% 5%}
 /* Lock each crop to the poster width. Card height only changes how much
    of the outfit shows below the face, never which crew appears beside it. */
 .team:nth-child(-n+2) img{position:absolute;left:50%;top:0;width:390%;height:auto;transform:translate(-52.65%,-5.9%)}
 .team:nth-child(2) img{width:356%;transform:translate(-82%,-4.5%)}
-.team div{position:absolute;inset:auto 0 0;padding:55px 4px 16px;background:linear-gradient(transparent,#030914 83%);font:clamp(23px,min(2.4vw,4.3dvh),38px) D}
+.team div{position:absolute;inset:auto 0 0;padding:55px 4px 16px;background:linear-gradient(transparent,#030914 83%);font:clamp(17px,min(2.32vw,4.3dvh),38px) D}
 .back{width:100%;margin-top:20px;font-size:14px}
 #hud{pointer-events:none;text-shadow:0 2px 5px #0008;box-shadow:inset 0 0 16vmin #01091850;font-size:clamp(12px,1.15vw,22px)}
 #map{position:absolute;top:3%;left:2%;width:min(17vw,23vh);aspect-ratio:1;background:#081123d9;border:2px solid #fff8;border-radius:6px}
@@ -67,6 +67,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 .team:nth-child(4) img{content:url(data:image/png;base64,@triads)}
 .teams .team:nth-child(n+5) img{content:url(data:image/png;base64,@crews);position:absolute;left:50%;top:0;width:auto;min-width:201%;transform:translateX(-25%)}
 .teams .team:nth-child(n+7) img{content:url(data:image/png;base64,@boroughs);object-position:50% 0}
+.teams .team:nth-child(n+9) img{content:url(data:image/png;base64,@newCrews)}
 .teams .team:nth-child(2n+6) img{transform:translateX(-75%)}
 .team{border-radius:5px;isolation:isolate}
 .team div{padding-bottom:9px;line-height:1.08}
@@ -80,16 +81,18 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #dialog.wide h2{font-size:clamp(27px,min(4vw,6.5dvh),52px);margin-bottom:min(22px,2dvh);padding-right:22px}
 #dialog.wide .back{margin-top:18px}
 #dialog.wide p{font-size:14px}
-@media(max-width:800px) and (orientation:portrait){
+@media(orientation:portrait){
  .teams{grid-template-columns:repeat(2,minmax(0,1fr))}
- .team{aspect-ratio:auto;height:min(calc((94dvh - 168px)/4),36vw)}
- .team div{padding-bottom:7px;letter-spacing:.025em;font-size:clamp(19px,5.8vw,24px)}
+ .team{aspect-ratio:auto;height:min(calc((94dvh - 173px)/5),33vw)}
+ .team div{padding:33px 1px 6px;letter-spacing:.02em;font-size:clamp(15px,min(5.3vw,3.2dvh),26px)}
  .team.chosen:after{content:"YOU";font-size:11px;padding:3px 7px}
- #dialog.wide{width:min(94vw,52dvh);padding:16px 12px}
- #dialog.wide h2{margin-bottom:12px}
+ #dialog.wide{width:min(94vw,44dvh);padding:14px 12px}
+ #dialog.wide h2{margin-bottom:10px;font-size:clamp(20px,4dvh,37px)}
+ #dialog.wide .back{margin-top:11px}
+ #dialog.wide .label{font-size:clamp(9px,1.6dvh,12px);letter-spacing:.11em}
 }
 @media(max-height:560px) and (orientation:landscape){
- #dialog.wide{width:min(97vw,180dvh);padding:12px}
+ #dialog.wide{width:min(97vw,202dvh);padding:12px}
  #dialog.wide h2{margin-bottom:6px;font-size:29px}
  #dialog.wide .label{display:none}
  #dialog.wide .back{margin-top:9px}
@@ -459,7 +462,9 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 .stop i,.mapKey span:before{content:"";width:1.3em;height:1.3em;border:.21em solid #101727;box-shadow:0 0 0 .1em #fff;background:white;border-radius:50%}
 .stop.stash i,.mapKey span:last-child:before{border-radius:.15em;transform:rotate(45deg);background:#ffd031}
 .stop.stash{--label-gap:1.24em}
-.stop[data-stop="2"] span{left:calc(50% + .6em)}
+.stop[data-stop="2"] span{right:calc(50% - .45em)}
+.stop[data-stop="8"] span{margin-left:.15em}
+.stop[data-stop="9"] span{margin-right:1.5em}
 .stop[data-stop="0"] span{left:calc(50% - 2em);bottom:calc(50% + 1.1em)}
 .stop[data-stop="3"] span{margin-right:1.4em}
 .stop[data-stop="7"] span{left:calc(50% - 3.55em)}
@@ -474,6 +479,11 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  .network .river{display:none}
  .stop[data-stop="0"] span{left:auto}
  .stop[data-stop="7"] span{left:auto;width:5.4em;white-space:normal}
+}
+@container (max-width:395px){
+ .stop[data-stop="0"] span{top:calc(50% + 1em);bottom:auto}
+ .stop[data-stop="4"] span{margin-right:1.4em}
+ .stop[data-stop="9"] span{margin-right:2.25em}
 }
 @media(max-width:360px){
  .transit header .roundel{display:none}
@@ -1020,7 +1030,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.48.1</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.49.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>

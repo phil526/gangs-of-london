@@ -1,6 +1,40 @@
-# Gangs of London 1.48.1
+# Gangs of London 1.49.0
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.48.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.49.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## King’s Cross and Hackney in 1.49
+
+Choose your crew and rivals, then look for two new stops on the purple line. Both are **5v5 Team Deathmatch** maps in solo and multiplayer. The layouts are fictional takes on the two London locations.
+
+| Granary Square · King’s Cross | Pembury Estate · Hackney |
+| --- | --- |
+| ![Fountains lighting up at sunset beneath the Granary clock](stops/8-evening.jpg) | ![The fenced ball court and mural between the estate blocks](stops/9.jpg) |
+| Run through four banks of pulsing fountains or follow the canal past the narrowboats. Power up the loom in Granary Works to open the central shutter. | Cross the ball court, pass the swings or take the side streets beneath the balconies. Turn on the E8 Radio display inside Pembury Social to open a shortcut. |
+
+### Tech Bros and Punks
+
+![Tech Bros and Punks in the Character Studio](docs/tech-punks.jpg)
+
+* **Tech Bros** wear quilted gilets over collared shirts with jeans. Their five players are [Hugo](https://phil526.github.io/gangs-of-london/Cast.html?portrait=Hugo), Toby, Josh, Arun and Felix.
+* **Punks** wear studded leather, spikes, piercings and tattoos. Their five players are [Spike](https://phil526.github.io/gangs-of-london/Cast.html?portrait=Spike), Sid, Dex, Kit and Riff.
+
+Both crews are available on either side of every match. The 46 new ElevenLabs recordings include [Tech Bros spotting Punks](audio/call89.mp3) and [Punks spotting Tech Bros](audio/call98.mp3). In Open World, Josh and Kit take the first circuit’s new deliveries at Silicon Roundabout and Camden High Street.
+
+### Open World phone snatching
+
+| Rival riders | The eight-second countdown |
+| --- | --- |
+| ![Tech Bro and Punk rivals crossing Piccadilly with red phone markers](docs/rival-riders.jpg) | ![A rider takes a phone near Piccadilly Circus as the countdown starts](docs/phone-run.jpg) |
+
+Start at Piccadilly and leave your car. Look for a **green e-bike** or an **orange scooter** on the pavement. You can switch rides at any time by stopping and getting off. Your parked car stays marked in blue.
+
+| Action | Keyboard | Xbox | Touch |
+| --- | --- | --- | --- |
+| Leave the car, mount or dismount | F | LB | Vehicle button |
+| Ride | WASD or arrows | Left stick | Pedals and steering |
+| Snatch a phone on foot or riding | E | Y | Snatch |
+
+Look for a **gold phone** over a pedestrian. Get close and tap Snatch. Keep the phone for **8 seconds** to bank **£75** in your Bossman’s wallet. Tech Bros on e-bikes and Punks on scooters compete for the phones. If a rival takes one, catch the red rider and snatch it back. Nearby police can join the chase. Getting stopped before the timer finishes costs you the phone.
 
 ## Sniper damage in 1.48.1
 
@@ -8,7 +42,7 @@ A full-health opponent takes **two body shots or one headshot** in solo and mult
 
 ## E Block and The Turks in 1.48
 
-Choose either crew as your side or your rivals in **Team Deathmatch** and **Stash Run**, solo or in multiplayer. Open **Play Now** or **Multiplayer → Host Match** and look for the two new portraits at the end of the [crew selector](docs/crew-select.jpg). The full cast now has eight crews and 40 characters.
+Choose either crew as your side or your rivals in **Team Deathmatch** and **Stash Run**, solo or in multiplayer. Open **Play Now** or **Multiplayer → Host Match** to see all ten crews in the [crew selector](docs/crew-select.jpg).
 
 ![The five members of E Block and the five members of The Turks in Character Studio](docs/eblock-turks.jpg)
 
@@ -17,7 +51,7 @@ Choose either crew as your side or your rivals in **Team Deathmatch** and **Stas
 
 The game includes 38 new ElevenLabs recordings for the two crews and their rivals. Hear [E Block spotting The Turks](audio/call67.mp3) and [The Turks spotting E Block](audio/call76.mp3). Micky voices E Block and Ali voices The Turks. The existing **Team voices** and **Dialogue captions** settings apply.
 
-In **Open World**, open the route map to meet Milan in Moorgate or Kerem on Charlotte Street in the first circuit. The new jobs pay £225 and £250 before bonuses. Each circuit now visits seven crews, with 28 destinations across four circuits.
+In **Open World**, open the route map to meet Milan in Moorgate or Kerem on Charlotte Street in the first circuit. The new jobs pay £225 and £250 before bonuses. Each circuit visits nine crews, with 36 destinations across four circuits.
 
 ## Kill feedback and XP in 1.47
 
@@ -54,7 +88,7 @@ Select **Multiplayer** on the title screen, or press **View** on Xbox. Invite 1�
 
 | Mode | Multiplayer maps |
 | --- | --- |
-| Team Deathmatch | Crown Arcade, Brixton High Street, Camden Vale Tube, Chinatown, Trafalgar Square |
+| Team Deathmatch | Crown Arcade, Brixton High Street, Camden Vale Tube, Chinatown, Trafalgar Square, Granary Square, Pembury Estate |
 | Stash Run | Grahame Rise, Hyde Park, Westfield Car Park |
 
 Keep the host's tab active. Opening the menu leaves a network match running. If a guest leaves, a bot takes that seat. If the host leaves, the room closes. Set up the roster before starting as rooms lock when the first round loads. These are invite-only matches for friends, with no public matchmaking or host migration.
@@ -65,13 +99,13 @@ Keep the host's tab active. Opening the menu leaves a network match running. If 
 
 [Listen to the 36-second audio preview](docs/team-radio.mp3). The preview brings the clips closer together so you can hear the original six crews.
 
-In a match, a teammate who spots a rival can start a short conversation. Police use the radio to report how many people one officer can see. Control acknowledges the report. The seven other crews recognise each rival by name, and a second teammate can answer. For example, the Roadmen call out [the Police](audio/call10.mp3) or [the Spice Boys](audio/call15.mp3).
+In a match, a teammate who spots a rival can start a short conversation. Police use the radio to report how many people one officer can see. Control acknowledges the report. The nine other crews recognise each rival by name, and a second teammate can answer. For example, the Roadmen call out [the Police](audio/call10.mp3) or [the Spice Boys](audio/call15.mp3).
 
 * A sighting requires a living teammate with a clear view of a rival within 30 metres. Smoke, walls and separate floors affect what they can see. The radio count comes from a single officer.
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-ElevenLabs supplied 42 new voice clips and 14 new effects. Each of the 13 equipment slots now has its own extra layer, and a shared reload recording follows the item's timing. The West End uses the new pistol and reload layers on foot. The original 51 recordings remain in the game. All 145 recordings, including the additions in 1.48, play offline.
+ElevenLabs supplied 42 new voice clips and 14 new effects. Each of the 13 equipment slots now has its own extra layer, and a shared reload recording follows the item's timing. The West End uses the new pistol and reload layers on foot. The original 51 recordings remain in the game. All 191 recordings, including the additions in 1.49, play offline.
 
 ## Inside London in 1.42
 
@@ -107,12 +141,14 @@ Near the middle of each map, look east for the **mint arrows** on the radar. Eit
 | Trafalgar Square | Strand Gallery | Moving sculpture | Outdoor prints and flocks of pigeons |
 | Hyde Park | The Palm House | Fountain | Bandstand instruments and butterflies |
 | Westfield Car Park | Lane Eight on P1 | Bowling lane | Deck counts and a passing train |
+| Granary Square | Granary Works | Weaving loom | Fountains, narrowboats and a gasholder |
+| Pembury Estate | Pembury Social | E8 Radio equaliser | A mural, ball court and swings |
 
 ### Character movement
 
-[Watch one member of every crew run, stumble and fall in the character studio](docs/cast-movement.mp4)
+[Watch members of the original crews run, stumble and fall in the character studio](docs/cast-movement.mp4)
 
-All 40 crew members have facial detail, clothing textures and accessories. Running now follows the direction and speed of travel, with planted feet, a shift of weight through the hips and an opposing shoulder swing. Five fall sequences carry the character’s momentum through the stagger, landing and final pose. Kill Cam and MVP replays use the same motion.
+All 50 crew members have facial detail, clothing textures and accessories. Running now follows the direction and speed of travel, with planted feet, a shift of weight through the hips and an opposing shoulder swing. Five fall sequences carry the character’s momentum through the stagger, landing and final pose. Kill Cam and MVP replays use the same motion.
 
 On the street, pedestrians vary their stride, turn to flee and have eight fall variations. Staff greet visitors and delivery contacts wave you over and reach for the parcel.
 
@@ -181,7 +217,7 @@ Bossman’s and the garage share your balance. Delivery fees still go into the s
 | ![Roadmen gold Skorpion in Chinatown](docs/skorpion.jpg) | ![Old Boys claret sawn-off in Chinatown](docs/sawn-off.jpg) | ![Spice Boys amethyst crossbow in Chinatown](docs/crossbow.jpg) |
 | Rapid fire with 24 rounds. The light below the scorpion emblem shows how much is left. | Two shots with a wider spread. Two lights track the ammo and the gold crest spins during the reload. | A single glowing bolt travels through the scene. The wings fold and the gloved hand sweeps across as the next bolt appears. |
 
-Earn cash in **Team Deathmatch** or **Stash Run**. Order through **Bossman’s** and collect at the **£** counter behind your starting point, or buy there directly. Each purchase unlocks all eight crew finishes. Your saved cash, orders and existing shortcuts carry over.
+Earn cash in **Team Deathmatch** or **Stash Run**. Order through **Bossman’s** and collect at the **£** counter behind your starting point, or buy there directly. Each purchase unlocks all ten crew finishes. Your saved cash, orders and existing shortcuts carry over.
 
 Use **Z**, **X** or **B** on the keyboard, scroll the mouse wheel, tap the item or use **LB** and **RB** on Xbox. On the shop screen the right stick scrolls through stock, including items you can’t afford yet. Open World keeps its separate on-foot equipment.
 
@@ -191,7 +227,7 @@ Use **Z**, **X** or **B** on the keyboard, scroll the mouse wheel, tap the item 
 
 Choose **Open World** and tap the blue **Start** row below the cars to cycle between **Piccadilly**, **London Bridge** and **Underpass**. You can also press **L** on the keyboard or **X** on an Xbox controller. Choose **Underpass → Drive** and head straight through the tunnel, across London Bridge and into Borough Market.
 
-Piccadilly still starts with the Dean Street delivery. The two new starts open in Free Drive. Pick a paid job at any time on the route map. The first circuit now includes Borough Market. There are 28 drop-off locations over four circuits.
+Piccadilly still starts with the Dean Street delivery. The two new starts open in Free Drive. Pick a paid job at any time on the route map. The first circuit now includes Borough Market. There are 36 drop-off locations over four circuits.
 
 | [Monument approach](docs/monument.jpg) | [Inside the underpass](docs/underpass.jpg) |
 | --- | --- |
@@ -250,9 +286,9 @@ You get three of each unlocked grenade per life. Each press throws one. After th
 
 Choose **Open World** on the title screen for a night drive around a fictional, condensed West End. **Play Now** still opens the 5v5 matches. The [garage](docs/garage.jpg) has three supercars and a dual-motor electric saloon. Preview a car, drag to look around it, switch the rain on or off and press **Drive** with an owned car.
 
-Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop in the ring for just over a second to hand over the parcel. The route map lets you choose any outstanding drop or select **Free Drive** to explore. Each circuit has one meeting with each of the Roadmen, Old Boys, Triads, Travellers, Spice Boys, E Block and The Turks. Finish all seven for a new set of contacts and destinations. There are now 28 meeting points in rotation.
+Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop in the ring for just over a second to hand over the parcel. The route map lets you choose any outstanding drop or select **Free Drive** to explore. Each circuit has one meeting with each of the Roadmen, Old Boys, Triads, Travellers, Spice Boys, E Block, The Turks, Tech Bros and Punks. Finish all nine for a new set of contacts and destinations. There are now 36 meeting points in rotation.
 
-Each drop pays £100–£250 into your Bossman’s wallet. Each consecutive delivery adds £25 to the next fee, up to £100 extra per drop. The last drop of the circuit pays another £250. The map shows the full fee. Earnings are saved after each delivery. Leaving the mode ends the current run.
+Each drop pays £100–£300 into your Bossman’s wallet. Each consecutive delivery adds £25 to the next fee, up to £100 extra per drop. The last drop of the circuit pays another £250. The map shows the full fee. Earnings are saved after each delivery. Leaving the mode ends the current run.
 
 Crashes or driving over 40 mph near a patrol can start a pursuit. The speed readout turns amber above 40 mph. You cannot make a delivery or change cars until the pursuit is over. If the police pull you over, you return to Piccadilly with your cash and completed drops intact. Your streak resets.
 
@@ -280,7 +316,7 @@ On touchscreens, hold the arrows to drive, use **Slide** for the handbrake and t
 
 Open [PC Webb](https://phil526.github.io/gangs-of-london/Cast.html?portrait=PC+Webb) or [PC Moore](https://phil526.github.io/gangs-of-london/Cast.html?portrait=PC+Moore) in Character Studio. Drag to turn the model, use the arrows to browse all 30 characters and press **Portrait** to switch between a close-up and a full figure. The same viewer works offline in Cast.html.
 
-All eight crews use the new faces in matches and replays. Each character has a sculpted nose, cheekbones and jaw. Look for the greying temples and tinted aviators on PC Webb, the swept-back hair and freckles on PC Moore and the eyes moving behind the Roadmen's masks. Eyelids close during a blink or fall, and the winners smile on the podium. Distant players keep simplified models.
+All ten crews use the new faces in matches and replays. Each character has a sculpted nose, cheekbones and jaw. Look for the greying temples and tinted aviators on PC Webb, the swept-back hair and freckles on PC Moore and the eyes moving behind the Roadmen's masks. Eyelids close during a blink or fall, and the winners smile on the podium. Distant players keep simplified models.
 
 ## Menu, lobby and match music
 
@@ -315,11 +351,13 @@ Chinatown opens at night and the other maps open in daylight. Camden Vale keeps 
 | Trafalgar Square | ![Trafalgar Square by day](stops/5.jpg) | ![Trafalgar Square at sunset](stops/5-evening.jpg) | ![Trafalgar Square at night](stops/5-night.jpg) |
 | Hyde Park | ![Hyde Park by day](stops/6.jpg) | ![Hyde Park at sunset](stops/6-evening.jpg) | ![Hyde Park at night](stops/6-night.jpg) |
 | Westfield Car Park | ![Westfield by day](stops/7.jpg) | ![Westfield at sunset](stops/7-evening.jpg) | ![Westfield at night](stops/7-night.jpg) |
+| Granary Square | ![Granary by day](stops/8.jpg) | ![Granary at sunset](stops/8-evening.jpg) | ![Granary at night](stops/8-night.jpg) |
+| Pembury Estate | ![Pembury by day](stops/9.jpg) | ![Pembury at sunset](stops/9-evening.jpg) | ![Pembury at night](stops/9-night.jpg) |
 
 ## Camden Vale, scenery damage and Kill Cam in 1.27
 
 - Camden Vale has brighter ticket halls, clearer stair treads and more reflected light along the platform. A few fluorescent strips flicker briefly, with matching pools of light and reflections. **Settings → Light flicker** steadies the station lights and the Brixton patrol beacons. The browser remembers your choice. On devices that request reduced motion, flicker starts off.
-- Impacts leave bullet holes and chipped edges on solid scenery on all eight maps. The marks follow the actual surfaces, including the curved tiles above the stairs. Each finish keeps its 56 most recent marks until the next round.
+- Impacts leave bullet holes and chipped edges on solid scenery on all ten maps. The marks follow the actual surfaces, including the curved tiles above the stairs. Each finish keeps its 56 most recent marks until the next round.
 - Chinatown has 36 breakable painted vases and jars. Fragments scatter across the market stall or pavement. Pots return after 18 seconds once the space is clear.
 - Routes 159 in Brixton and 24 at Trafalgar Square have new interiors, destination displays and independently breakable windows. Brixton's police cars have detailed cabins, chevrons, light bars and breakable glass.
 - Kill Cam shows blood impacts at the times the opponent who eliminated you landed hits. **Settings → Blood effects** controls both gameplay and replays.
@@ -430,7 +468,7 @@ The pistol now sits low near the centre of the screen. Both gloved hands rise in
 
 The new 48 × 112 metre estate draws inspiration from Grahame Park in north-west London. Two courts sit below a shopping concourse with striped market stalls and clocks. Each court has two covered stairwells and a central flight. Look for the red North Court signs and teal South Court signs. The shelters have breakable glass and the wooden benches can break and return during play.
 
-Choose both teams and the **Grahame Rise** stop, then select **Raid** or **Defend**. Try Police versus Roadmen, or play either role with any of the eight crews.
+Choose both teams and the **Grahame Rise** stop, then select **Raid** or **Defend**. Try Police versus Roadmen, or play either role with any of the ten crews.
 
 - **Raid** starts you in South Court. Follow the gold arrow to the bag in North Court. Touch it to pick it up, then follow the green arrow back to the extraction ring in South Court. One successful return wins. If a teammate carries the bag, the arrow points to them.
 - **Defend** starts you near the stash in South Court. Keep the other crew from reaching their extraction ring in North Court for four minutes. You win when the clock runs out, even if the raiders are carrying the bag.
@@ -465,7 +503,7 @@ Switching keeps the current ammo count in each slot and interrupts a reload or u
 
 ## Two new crews in 1.14
 
-All eight factions are playable on every map. Each has five members. The game loads your chosen side and rivals on demand, then keeps those characters ready for rematches.
+All ten factions are playable on every map. Each has five members. The game loads your chosen side and rivals on demand, then keeps those characters ready for rematches.
 
 - **Travellers** are Finn, Dec, Shay, Niall and Rory, five Irish Traveller friends from a London boxing club. Their petrol-blue jackets have shearling collars and an embroidered boxing-glove crest. Look for Finn’s copper beard, Dec’s watch cap, Shay’s blond hair and the swinging silver pendants.
 - **Spice Boys** are Zayan, Ravi, Aman, Dev and Imran, a British South Asian crew with expensive taste. Their purple satin bombers feature gold embroidery and a custom SB monogram. They mix amber and violet lenses, gold chains, diamond studs and white trainers.
@@ -543,7 +581,7 @@ These timers count match time. Objects wait until the space is clear and a table
 
 ### Character viewer
 
-Open Cast.html to inspect all 40 character models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
+Open Cast.html to inspect all 50 character models. Pick a faction, use the arrows to cycle through the lineup, drag to rotate and use the slider or mouse wheel to zoom in. The Play Game link opens index.html in the same folder. The viewer and game use the same geometry and materials. The viewer has studio lighting and a fixed pose.
 
 Nearby sleeves and trousers now deform across the elbows and knees. The character pass also reshapes faces, hair, necks, headwear, hands and trainers. The game uses simplified models at long range to control rendering cost.
 
@@ -568,19 +606,21 @@ Look for a swinging scarf and football crest on the Old Boys, a checker band and
 Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and serve with `npm start` (requires Python 3). Visit http://localhost:3000. The production HTML file works without the development server.
 
 - src/index.html contains the UI and responsive styles.
-- src/indoor.js connects the eight match interiors to the radar, walking grid and replays. src/hall-art.js and src/hall-exhibits.js build the rooms, shutters and displays.
-- src/district-life.js, src/festival-dragon.js and src/borough-life.js add animated landmarks to the eight maps.
+- src/indoor.js connects the ten match interiors to the radar, walking grid and replays. src/hall-art.js and src/hall-exhibits.js build the rooms, shutters and displays.
+- src/district-life.js, src/festival-dragon.js and src/borough-life.js add animated landmarks to the original eight maps.
 - src/night-spots.js defines the West End interiors, activities and parking destinations. src/night-art.js builds the street lighting, buildings and exhibits.
 - src/textiles.js supplies shared clothing materials. src/motion.js handles match movement, impacts and falls. src/street-player.js and src/street-crowd.js animate the driver and pedestrians.
 - src/main.js handles menus and input. src/bindings.js stores six independent input profiles, validates saved values and swaps duplicate assignments. src/bindings-ui.js builds the settings editor.
 - src/room-ui.js draws the multiplayer lobby and manages invitations. src/rooms.js owns seat assignments, readiness and round transitions. src/peers.js opens the connections on demand.
 - src/match-sync.js sends client movement and actions to the host, reconciles local prediction and broadcasts shared state. The host runs AI, collision, damage, the clock, objective and scoring. Each browser renders its own first-person camera, local effects, Kill Cam and results. Private rooms rely on a trusted host and local unlocks.
 - src/series.js tracks the match rules, round scores and wins, and builds the between-round summary.
-- src/network.js draws the eight-stop diagram and handles selection. The build embeds all 24 district previews from stops/.
+- src/network.js draws the ten-stop diagram and handles selection. The build embeds all 30 district previews from stops/.
 - src/time-menu.js shares the time selector and saved map preferences between Settings and the map.
 - src/daylight.js sets the sky, ground and directional light, foreground brightness and fog for each time of day. src/sky.js controls clouds, sunset, moonlight and the direction of projected shadows.
 - src/streetlights.js draws a light map from the lamp positions and batches their halos into a single draw.
 - src/square.js builds Trafalgar Square and animates the fountains.
+- src/new-districts.js builds Granary Square and Pembury Estate, including the animated fountains, boats and playground.
+- src/street-rides.js manages ride selection, phone ownership, rival riders and rewards. src/drive-cycles.js, src/cycle-kit.js and src/ride-pose.js handle bike and scooter models, rider poses, the camera and street markers.
 - src/replay.js stores a short history in memory and renders Kill Cam.
 - src/highlights.js selects the winning play and animates the replay camera. src/finale.js handles transitions between the celebration, replay and results.
 - src/podium.js stages the crew against the district backdrop. src/emotes.js animates their victory poses.
@@ -642,7 +682,9 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 280 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+For a shorter run, `QUICK_SMOKE=1 node smoke.cjs` plays 14 Team Deathmatch fixtures covering all ten crews on both sides and all seven Team Deathmatch maps. Run `node cycle-motion-smoke.cjs` to check steering, grip, pedalling, mounting, the chase camera and phone markers.
+
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 630 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Run `node interiors-smoke.cjs` to walk through the entrances, operate the shutters with keyboard, touch and controller and check navigation on each map. Run `node night-spots-smoke.cjs` to check the three West End routes, doorways, windows, indoor cameras, activities and Star Run. Set `SNAPSHOTS` to an existing directory for rendered views.
 
@@ -656,43 +698,43 @@ Run `node stash-maps-smoke.cjs` with the same browser setup to check the two new
 
 Run `node garage-save-smoke.cjs` to check old saves, all car prices, duplicate purchases, shared spending, stale tabs and session-only saves. The browser checks in `drive-smoke.cjs` include previewing locked cars, confirming and cancelling purchases, switching cars from the map and restoring ownership after reload. `series-smoke.cjs` spends match payouts on the Ion S, then uses the remaining cash at Bossman’s.
 
-Run `node drive-sim-smoke.cjs` to check all four cars, road length, both crossings on foot, quays, tunnel, pedestrian bounds, traffic loops and spacing, 28 destinations, circuit and streak pay, police pursuits, resets, street boundaries, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering all three starting locations, the full drive through the tunnel onto London Bridge, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, river and tunnel ambience, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
+Run `node drive-sim-smoke.cjs` to check all four cars, road length, both crossings on foot, quays, tunnel, pedestrian bounds, traffic loops and spacing, 36 destinations, circuit and streak pay, police pursuits, resets, street boundaries, ride switching, phone ownership, rival pursuits, payouts, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering all three starting locations, the full drive through the tunnel onto London Bridge, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, e-bike controls, phone snatching, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, e-bike and scooter motors, phone cues, river and tunnel ambience, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
 
 Run `node door-smoke.cjs` with the same browser setup to render both directions on all four cars and check the return to each driving camera. Set `SNAPSHOTS` to an existing folder to save frames. With `MOTION=1` and `SNAPSHOTS` set, it records the Vesper sequence at 24 fps as numbered JPEGs with a sound cue log.
 
-Run `node faces-smoke.cjs` to check all 40 portraits, blinking, gaze, celebration smiles, face reset, zoom, rotation, crew selection, mobile framing and direct portrait links in Cast.html. Set `SNAPSHOTS` to a folder to save one close-up per character.
+Run `node faces-smoke.cjs` to check all 50 portraits, blinking, gaze, celebration smiles, face reset, zoom, rotation, crew selection, mobile framing and direct portrait links in Cast.html. Set `SNAPSHOTS` to a folder to save one close-up per character.
 
-Run `node daylight-smoke.cjs` to compare rendered frames for all 24 combinations, check existing and new saved preferences, test all Random outcomes across rounds and verify that changes from pause preserve the clock, scores and broken glass. Set `SNAPSHOTS` to an existing directory to save the views used on the stop cards.
+Run `node daylight-smoke.cjs` to compare rendered frames for all 30 combinations, check existing and new saved preferences, test all Random outcomes across rounds and verify that changes from pause preserve the clock, scores and broken glass. Set `SNAPSHOTS` to an existing directory to save the views used on the stop cards.
 
-Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all eight maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
+Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all ten maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 
-Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing and crouched across all eight maps, including both Westfield decks. It also checks sprinting out of a slide with keyboard and touch controls, moving out of cover, jumping and respawning.
+Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing and crouched across all ten maps, including both Westfield decks. It also checks sprinting out of a slide with keyboard and touch controls, moving out of cover, jumping and respawning.
 
 Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, crouching, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 
 Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 
-Run `node features-smoke.cjs` to check Police and Roadmen portrait framing, crew selection, all eight stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
+Run `node features-smoke.cjs` to check Police and Roadmen portrait framing, crew selection, all ten stops and their images, keyboard map navigation, going back, Stash Run roles, starting at Trafalgar Square, simulated gamepad Select, touch controls, scoreboard updates and reset, phone layouts, replay rendering, skipping and respawn. Set SNAPSHOTS to an existing directory to capture screenshots.
 
-Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all eight crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
+Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all ten crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
 
 Run `node gadget-smoke.cjs` to check the extra equipment slots, three-throw inventory, overlapping throws, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
 
-Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all eight maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
+Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all ten maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 
 Run `node series-smoke.cjs` to check configurable targets, scoring modes, controller input, round transitions, cumulative totals, MVP replay and single payouts in Team Deathmatch and Stash Run.
 
-Run `node crew-talk-smoke.cjs` for all 56 ordered matchups, the five officer counts, voice selection, sighting and reply timing, captions and round resets. Run `node kit-audio-smoke.cjs` for all 13 equipment layers, reload timing, original sounds, cancellation, spatial audio, muted playback and Open World.
+Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer counts, voice selection, sighting and reply timing, captions and round resets. Run `node kit-audio-smoke.cjs` for all 13 equipment layers, reload timing, original sounds, cancellation, spatial audio, muted playback and Open World.
 
-Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all eight maps, and dialogue spacing with frequent kills and a round change.
+Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 145 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys and E Block against The Turks, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square ambience and scoreboard, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 191 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 
-Run `node bindings-smoke.cjs` with Chromium for direct remapping from the title and pause screens, mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, HUD prompts and transitions.
+Run `node bindings-smoke.cjs` with Chromium for direct remapping from the title and pause screens, mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, remapped riding and phone controls, saved payouts, HUD prompts and transitions.
 
-Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all eight maps, shared scenery and the three Stash Run objectives.
+Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all ten maps, shared scenery and the three Stash Run objectives.
 
 Run `node peers-smoke.cjs` to exercise ordered WebRTC delivery in two browser contexts, plus same-browser fallback. Run `node multiplayer-smoke.cjs` to play both modes in two local windows, test rewards, multiple rounds and bot takeover, and check that Open World stays offline. Set `PEERJS_CLOUD=1` on either command to use live PeerJS signalling. In the latter test this also switches the game from two local tabs to two isolated browser contexts. WebRTC tests use a loopback-only TURN fixture in `peers-relay.cjs` so they run where direct UDP is blocked. This fixture is excluded from the game build.
 

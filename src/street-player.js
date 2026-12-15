@@ -5,17 +5,22 @@ import {hairstyle} from './hair.js'
 import {trainer} from './tailoring.js'
 import {seatPose} from './seat-pose.js'
 import {stepSpan,floor} from './on-foot.js'
-import {weave} from './textiles.js'
+import {weave,stitchMeshes} from './textiles.js'
+import {headgear} from './cast.js'
+import {handset} from './cycle-kit.js'
+import {ridePose,phoneGrab} from './ride-pose.js'
 
 const {sin,cos,abs,PI,sqrt}=Math
 const {clamp,lerp,smoothstep}=T.MathUtils
-const skin=0xd89774,teal=0x125c5d,knit=0x0b353c,ivory=0xfff6de,black=0x191c28
+const skinTone=team=>team===8?0xe5af8e:team===9?0xefb193:0xd89774
+const teal=0x125c5d,ivory=0xfff6de,black=0x191c28
 const down=new T.Vector3(0,-1,0)
 const hips=.98,shoulders=1.45,ankles=.084
 
 // Cut the suit on a straight bind pose. All four limbs, the neck, the collar
 // and both halves of the torso share a single indexed skin.
-function tracksuit(root){
+function tracksuit(root,team){
+ const skin=skinTone(team),knit=team===8?0x092d2b:team===9?0x0e0c19:0x0b353c
  const xyz=[],rgb=[],uv=[],indices=[],weights=[],joints=[],bones=[]
  function joint(x,y){
    const bone=new T.Bone()
@@ -70,6 +75,11 @@ function tracksuit(root){
    const dark=1-.39*abs(x)**6-.45*smoothstep(y,1.459,1.56)-.23*(1-smoothstep(y,.932,.974))
    const roll=.018*(1.3*x*x-.5)*full
    const front=z<-.999
+   if(team===8){
+     const puff=.5+.5*cos(y*86)
+     w+=.011*puff;d+=.014*puff
+     c=y<.97?knit:puff<.19?0x134134:0x184f43
+   }else if(team===9)c=y>1.38?0x302938:0x171622
    if(z<-.99&&!front)x*=.16
    const shape=v=>Math.sign(v)*abs(v)**.83*(1+wrinkle)
    point(w*shape(x),y-roll+.009*crease*gather*full,d*shape(z),front?knit:c,dark+wrinkle*3.33,
@@ -120,6 +130,11 @@ function tracksuit(root){
      const dy=y0-h+.009*gather*cos(angle*3+h*65)-.006*x*side*(leg?0:1)
      const shade=.99+3.2*wrinkle-.33*Math.max(0,-x*side)**2
      if(leg&&x*side>.999)c=0x373e48
+     if(team===8)c=leg?(x*side>.99?0x6d87a1:0x253e58):h>.545?0xf0f7ff:0xc9e4f7
+     if(team===9&&!leg){
+       const ink=sin(42*h+5*angle+sin(angle*2)*2)>-.12||h>.49&&h<.515
+       c=h<.23?0x211d2c:h<.56&&ink?0x483441:skin
+     }
      if(leg&&h>.85)c=0x10141e
      const seam=leg?.115:.055
      if(h<seam)point(dx,dy,dz,c,shade,parent,top,smoothstep(h,leg?-.009:-.057,seam))
@@ -143,19 +158,27 @@ function tracksuit(root){
  return {pelvis,chest,legs,arms}
 }
 
-function accessories(rig,root){
+function accessories(rig,root,team){
+ const skin=skinTone(team)
  const {chest,legs,arms}=rig
  const neck=group(),head=group()
  chest.add(neck);neck.position.set(0,.524,-.042);neck.add(head)
  head.rotation.y=PI;head.scale.set(.765,.79,.839);head.position.y=-1.49*.79
  const hair=0x20191e
- portrait(head,4,3,1,hair,{skin,shadow:0x893833})
- hairstyle(head,4,3,hair,0x493636)
+ if(team){headgear(head,team,0);stitchMeshes(head)}
+ else{
+   portrait(head,4,3,1,hair,{skin,shadow:0x893833})
+   hairstyle(head,4,3,hair,0x493636)
+ }
  const trim=group();chest.add(trim)
  round(trim,0,.405,-.129,.012,.033,.008,0xd2ac68,.003).rotation.x=.33
  for(let i=0;i<2;i++){
    round(trim,-.091+.013*i,.365,-.13-i*.002,.008,.022,.007,ivory,.002).rotation.z=-.62
    round(trim,-.007+.014*i,.419,.126,.007,.018,.004,0xb7d5c9,.002).rotation.set(-.38,0,.62)
+ }
+ if(team===9)for(const s of [-1,1]){
+   round(trim,0,.205,.132,.023,.228,.007,0xe5517a,.003).rotation.z=s*.59
+   for(let i=0;i<5;i++)orb(trim,s*(.095+i*.022),.418,.125-i*.01,.014,.014,.014,0xe4d8cc)
  }
  batch(trim)
 
@@ -301,10 +324,12 @@ function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload){
 }
 const axis=new T.Vector3(1,0,0),turn=new T.Euler()
 
-export function streetPlayer(scene){
+export function streetPlayer(scene,team=0){
  const root=group()
- const rig=tracksuit(root)
- const {neck,head,muzzle,prop,shade}=accessories(rig,root)
+ const rig=tracksuit(root,team)
+ const {neck,head,muzzle,prop,shade}=accessories(rig,root,team)
+ const phone=handset()
+ phone.name='grabbed-phone';phone.visible=false;root.add(phone)
  const {chest,pelvis,legs}=rig
  scene.add(root)
  let dx=0,dz=1,move=0,run=0,runner,bank=0,brake=0,pace=0
@@ -326,7 +351,7 @@ export function streetPlayer(scene){
    const breath=sin(time*2.8),wave=cos(PI*steps+.24)*move,weight=sin(PI*steps-.64)*move
    const delta=Math.atan2(sin(f.yaw-f.facing),cos(f.yaw-f.facing))
    root.position.set(f.x,lerp(root.position.y,f.y,k),f.z)
-   root.rotation.y=-f.facing
+   root.rotation.set(0,-f.facing,0,'YXZ')
    if(speed>.16){
      // Use actual displacement when a wall deflects the requested motion.
      const travel=distance>.0001&&!reset
@@ -357,13 +382,19 @@ export function streetPlayer(scene){
      -twist*.88-sin(delta)*.56+.075*sin(time*1.16)*idle-.046*bank,-.03*weight+.034*idle+.018*bank,'YXZ')
    head.userData.expression(time,sin(delta),pitch,0,0)
    poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload)
+   phoneGrab(driver,f)
  }
- const driver={root,rig,shade,neck,head,reach,poseArms}
+ const driver={root,rig,shade,neck,head,reach,poseArms,prop,phone}
+ function ride(v,time,amount=1,side=1){
+   runner=null
+   ridePose(driver,v,time,amount,side)
+ }
  function seat(car,side,phase,model,time,open){
    runner=null
-   prop.visible=false
+   prop.visible=phone.visible=false
+   root.rotation.set(0,0,0)
    for(const leg of legs)leg.shade.position.y=.026
    seatPose(driver,car,side,phase,model,time,open)
  }
- return {root,update,seat,muzzle}
+ return {root,update,seat,muzzle,ride}
 }

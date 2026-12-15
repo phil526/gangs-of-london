@@ -141,8 +141,8 @@ const {chromium}=require('playwright')
      await ac.close()
      return [pairs,keys.size]
    })
-   assert.deepEqual(result,[56,110])
+   assert.deepEqual(result,[90,156])
    assert.deepEqual(errors,[])
-   console.log('All 56 matchups and 110 clips, officer counts, replies, silence, sight, captions, pause and round continuity passed')
+   console.log('All 90 matchups and 156 clips, officer counts, replies, silence, sight, captions, pause and round continuity passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

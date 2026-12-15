@@ -12,7 +12,9 @@ const stops=[
  [144,85,'Grahame Rise','Take the stash south past Rise Boxing Club on the concourse.','Guard South Court. Watch the doors of Rise Boxing Club.'],
  [415,312,'Trafalgar Square','Cross between the fountains to reach the sculpture at Strand Gallery.'],
  [216,312,'Hyde Park','Take the stash past the Palm House to your park gate.','Guard the gate. Watch the Palm House and the jogging path.'],
- [90,274,'Westfield Car Park','Bring the stash down from P2. Lane Eight is on P1.','Guard the P2 stash. Watch the ramps up from Lane Eight.']
+ [90,274,'Westfield Car Park','Bring the stash down from P2. Lane Eight is on P1.','Guard the P2 stash. Watch the ramps up from Lane Eight.'],
+ [504,163,'Granary Square','King’s Cross · Cross the fountains and visit the loom inside Granary Works.'],
+ [666,95,'Pembury Estate','Hackney · Cut across the ball court or open the shutter at Pembury Social.']
 ]
 const lines=[
  // Each path is followed by the short platform marks on the same line.
@@ -39,16 +41,16 @@ const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="n
  <text class="river" x="432" y="394" fill="#24567c" font-size="14" letter-spacing="1">River Thames</text>
  ${lines.map(([color,line,ticks])=>`<path stroke="${color}" stroke-width="9" d="${line}"/><path stroke="${color}" stroke-width="5" d="${ticks}"/>`).join('')}
  <g fill="#fff" stroke="#132338" stroke-width="3">
- ${[[223,225],[310,312],[415,225],[552,225],[552,312],[415,163],[223,120],[613,312],[223,257],[144,220],[391,435],[627,95],[450,137],[666,95]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}
+ ${[[223,225],[310,312],[415,225],[552,225],[552,312],[415,163],[223,120],[613,312],[223,257],[144,220],[391,435],[627,95],[450,137]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}
  </g>
  <g fill="#263d64" transform="translate(749 42)"><text y="-7" font-size="16" text-anchor="middle">N</text><path d="M0 0L-9 25L0 20L9 25Z"/></g>
 </svg>`
 // Adjacent destinations in the diagram, ordered by venue ID.
 export const neighbour={
- ArrowUp:   [2,5,2,2,4,3,3,4],
- ArrowDown: [1,1,3,5,3,1,1,6],
- ArrowLeft: [3,5,4,7,7,6,7,7],
- ArrowRight:[0,1,0,0,2,1,5,6]
+ ArrowUp:   [9,5,2,2,4,3,3,4,2,9],
+ ArrowDown: [1,1,3,5,3,1,1,6,5,0],
+ ArrowLeft: [3,5,4,7,7,6,7,7,2,8],
+ ArrowRight:[0,1,8,0,2,1,5,6,9,9]
 }
 const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
 
@@ -65,7 +67,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    <button id="changeCrews" aria-label="Back to crews">${arrow} CREWS</button></header>
    <div class="journey"><section class="venues" aria-label="London map">
    ${diagram}
-   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,5,6].includes(i)?' below':''}${isStash(i)?' stash':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
+   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,5,6,8].includes(i)?' below':''}${isStash(i)?' stash':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
    <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span></div>
    </section>
    <section class="destination">
