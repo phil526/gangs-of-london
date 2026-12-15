@@ -1,6 +1,25 @@
-# Gangs of London 1.49.1
+# Gangs of London 1.50.0
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.49.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.50.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Going prone and choosing grenades in 1.50
+
+**Hold crouch for 0.45 seconds** to lie flat. Release and use the movement controls to crawl. Tap once to rise into a crouch and again to stand. In matches, jump to get straight up. A quick tap during a sprint still starts a slide. Keep holding crouch through the slide to finish prone.
+
+| Where | Keyboard | Xbox | Touch |
+| --- | --- | --- | --- |
+| Team Deathmatch and Stash Run | Hold C | Hold B | Hold Crouch |
+| Open World on foot | Hold C | Hold the right stick button | Hold Crouch |
+
+Your custom crouch binding works for both tapping and holding. The lower view, body animation and cover checks follow the same stance. Other players can see the crawl in multiplayer, Kill Cam and MVP highlights.
+
+| Chinatown · Team Deathmatch | Piccadilly Circus · Open World |
+| --- | --- |
+| ![Two players prone in Chinatown, with the stance and grenade counts visible](docs/prone-chinatown.jpg) | ![A player lying flat in the West End](docs/prone-west-end.jpg) |
+
+**Each player starts every life with two frags and one stun or smoke grenade** in Team Deathmatch and Stash Run. Choose the extra grenade on the [Tube map](docs/grenade-choice.jpg) or in the multiplayer room. Stun is selected on a fresh save. Your browser remembers your choice. On the Xbox map screen, press the left stick to switch.
+
+Bossman’s upgrades still give three of the purchased type per life. They apply even when you pick the other grenade. You can keep using the free kit while an order awaits collection.
 
 ## Open World car chases in 1.49.1
 
@@ -77,7 +96,7 @@ You can also open **Remap Controls** from either **Controls** or **Settings**. C
 * Use Escape or Xbox Menu to cancel a change. Reset restores just the current mode and device. Changes save automatically in this browser, with a session-only fallback when storage is unavailable.
 * Pause and menu navigation stay fixed so you can always get back to Settings. Stick axes and the touch layout stay fixed too. The Controls screen and gameplay prompts show your current bindings.
 
-To slide, crouch during a sprint. Keep moving with sprint active to run as soon as the slide ends. Release sprint or stop moving to stay in cover. Moving and sprinting again takes you straight out of cover. On Xbox, keep the stick tilted to continue a sprint or centre it to stop.
+To slide, tap crouch during a sprint. Keep moving with sprint active to run as soon as the slide ends. Release sprint or stop moving to stay in cover. Moving and sprinting again takes you straight out of cover. On Xbox, keep the stick tilted to continue a sprint or centre it to stop.
 
 You can hold Aim and tap or hold Fire, then release either button independently. Short presses between rendered frames register once. On touchscreens, tap Aim to toggle it, then tap or hold Fire.
 
@@ -260,6 +279,7 @@ Choose **Open World → Drive**, stop and get out. Explore the pavements, comple
 | Get out or get back in nearby | F | LB | Get out / Get in |
 | Walk and look around | WASD and mouse | Left and right sticks | Left stick and drag the screen |
 | Sprint | Hold Shift | Hold A | Push the stick to its edge |
+| Crouch / go prone | Tap / hold C | Tap / hold right stick button | Tap / hold Crouch |
 | Aim and fire | Right and left mouse buttons | LT and RT | Tap Aim, hold Fire |
 | Reload | R | X | Load |
 | Route map and pause | M or Esc | View or Menu | Tap the map |
@@ -272,17 +292,17 @@ Pedestrians walk in both directions, step around each other and bring out umbrel
 
 ![All eight items on the shelves at Bossman’s Off Licence](docs/bossmans.jpg)
 
-Order five new items from **Bossman’s Off Licence**. Collect prepaid orders at either **£** counter in a match, or buy directly at the till. A purchase unlocks the item permanently across all crews. Existing orders, cash and unlocks carry over.
+Order grenade upgrades and two electric items from **Bossman’s Off Licence**. Collect prepaid orders at either **£** counter in a match, or buy directly at the till. A purchase unlocks the item permanently across all crews. Existing orders, cash and unlocks carry over.
 
 | Key | Item | Price | Match effect |
 | --- | --- | ---: | --- |
 | 6 | Stun grenade | £400 | Temporarily freezes nearby rivals. Stars mark affected characters. |
-| 7 | Grenade | £600 | Deals area damage to rivals. Walls block the effect. |
+| 7 | Frag grenade | £600 | Deals area damage to rivals. Walls block the effect. |
 | 8 | Smoke grenade | £350 | Creates a seven-second cloud that blocks bot sight and hides enemy markers. |
 | 9 | Stun gun | £850 | A short-range electric stun with a 2.6-second recharge. |
 | 0 | Taser | £1,000 | A longer-range stun with a five-second recharge. |
 
-You get three of each unlocked grenade per life. Each press throws one. After the third you switch back to your previous regular slot. Both electric items recharge while you carry other equipment. A crossed-out icon means the item is spent or recharging. The mouse wheel and Xbox bumpers skip locked and spent grenades.
+You get two free frags and one free stun or smoke grenade per life. Collected upgrades raise that type to three. Each press throws one. When a type runs out you switch back to your previous regular slot. Both electric items recharge while you carry other equipment. A crossed-out icon means the item is spent or recharging. The mouse wheel and Xbox bumpers skip locked and spent grenades.
 
 ## Open World · West End in 1.32
 
@@ -408,7 +428,7 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | Left stick | Move. Click to toggle sprint while moving. Centring the stick stops sprinting. |
 | Right stick | Look. Click to select the crew melee slot. |
 | LT / RT | Aim / attack |
-| A / B | Jump or skip Kill Cam / toggle crouch |
+| A / B | Jump or skip Kill Cam / tap to crouch, hold to go prone |
 | X | Reload, or open Bossman’s when at the counter |
 | Y or RB / LB | Next / previous unlocked slot |
 | D-pad left / right | Previous / next unlocked slot |
@@ -486,7 +506,7 @@ Both roles use the same controls and equipment. Pickup, return and extraction ha
 
 By default a Team Deathmatch round ends at 20 points or after four minutes. The team with the higher score wins.
 
-Move with WASD, sprint with Shift, jump with Space, toggle crouch with C, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, tap JUMP or SLIDE, drag to look, and tap the action buttons. Landscape is recommended.
+Move with WASD, sprint with Shift, jump with Space, tap C to crouch or hold it to go prone, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, use JUMP or hold CROUCH to go prone, drag to look, and tap the action buttons. Landscape is recommended.
 
 ## Equipment
 
@@ -595,7 +615,7 @@ Crown Arcade has new brass arches, hanging lights, balcony planting, display for
 
 ## Movement and cover
 
-In 5v5 matches, press **C**, tap **Crouch** or press **B** on Xbox once to stay low. Press again or jump to stand. Crouching during a sprint starts a slide. Keep sprinting to run out of it, or let go to finish low and sprint again when ready. You can move slowly and aim while crouched. Solid cover blocks shots when it breaks the line of sight. You can still be hit in the open or from an exposed side.
+In 5v5 matches, press **C**, tap **Crouch** or press **B** on Xbox once to stay low. Hold the same control to go prone from standing or crouching. Tap to rise one stance at a time or jump to stand. A tap during a sprint starts a slide. Keep sprinting to run out of it, or let go to finish low and sprint again when ready. You can move slowly and aim while crouched. Solid cover blocks shots when it breaks the line of sight. You can still be hit in the open or from an exposed side.
 
 | Standing in Hyde Park | Crouched in the same spot |
 | --- | --- |
@@ -714,9 +734,9 @@ Run `node daylight-smoke.cjs` to compare rendered frames for all 30 combinations
 
 Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all ten maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 
-Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing and crouched across all ten maps, including both Westfield decks. It also checks sprinting out of a slide with keyboard and touch controls, moving out of cover, jumping and respawning.
+Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing, crouched and prone across all ten maps, including both Westfield decks. It also checks low cover at Trafalgar Square, crawling, the prone hit area, sprinting out of a slide, holding through a slide, jumping and respawning.
 
-Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, crouching, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
+Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, held buttons, crouching, going prone, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 
 Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 
@@ -724,7 +744,7 @@ Run `node features-smoke.cjs` to check Police and Roadmen portrait framing, crew
 
 Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all ten crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
 
-Run `node gadget-smoke.cjs` to check the extra equipment slots, three-throw inventory, overlapping throws, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
+Run `node gadget-smoke.cjs` to check the extra equipment slots, both free loadouts, three-grenade upgrades, overlapping throws, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
 
 Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all ten maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 
@@ -734,13 +754,13 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 191 built-in recordings, the six synthesised action and reload cues, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Copy index.html to Gangs-of-London.html and run `npm start` in another terminal. Run `node audio-smoke.cjs` with the same Playwright setup to check all 191 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, equipment hotkeys and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 
 Run `node bindings-smoke.cjs` with Chromium for direct remapping from the title and pause screens, mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, remapped riding and phone controls, saved payouts, HUD prompts and transitions.
 
-Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all ten maps, shared scenery and the three Stash Run objectives.
+Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, prone animation, grenade limits, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all ten maps, shared scenery and the three Stash Run objectives.
 
 Run `node peers-smoke.cjs` to exercise ordered WebRTC delivery in two browser contexts, plus same-browser fallback. Run `node multiplayer-smoke.cjs` to play both modes in two local windows, test rewards, multiple rounds and bot takeover, and check that Open World stays offline. Set `PEERJS_CLOUD=1` on either command to use live PeerJS signalling. In the latter test this also switches the game from two local tabs to two isolated browser contexts. WebRTC tests use a loopback-only TURN fixture in `peers-relay.cjs` so they run where direct UDP is blocked. This fixture is excluded from the game build.
 

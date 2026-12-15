@@ -73,10 +73,33 @@ assert.ok(saved.owns(1)&&saved.owns(2)&&saved.pending(5)&&!saved.pending(2))
 assert.ok(saved.ownsCar(0)&&saved.ownsCar(1)&&saved.ownsCar(2)&&!saved.ownsCar(3))
 console.log('Legacy saves, stale tabs, Bossman’s orders, match rewards and deliveries passed')
 
+// Choosing a tactical never edits the shared wallet or unlocks upgrades.
+const grenades=[5,6,7]
+const allocation=player=>grenades.map(i=>player.matchCapacity(i))
+const account={cash:600,owned:['SMOKE GRENADE'],orders:['STUN GRENADE']}
+const store=storage(account)
+store.setItem('gangs-of-london.tactical',9)
+const player=tab(store)
+assert.equal(player.tactical,5)
+assert.deepEqual(allocation(player),[1,2,3])
+player.chooseTactical(7)
+player.chooseTactical(6)
+assert.deepEqual(allocation(player),[0,2,3])
+assert.deepEqual(store.read(),account)
+const loaded=tab(store)
+assert.equal(loaded.tactical,7)
+assert.ok(!loaded.available(5)&&loaded.pending(5)&&loaded.available(6)&&!loaded.owns(6))
+assert.ok(loaded.collect(5)&&loaded.collect(6))
+assert.deepEqual(allocation(loaded),[3,3,3])
+assert.equal(loaded.cash(),0)
+console.log('Tactical preferences, invalid choices, outstanding orders and paid upgrades passed')
+
 for(const blocked of ['getItem','setItem']){
  const store=storage({cash:900})
  store[blocked]=()=>{throw Error('Storage unavailable')}
  const session=tab(store)
+ session.chooseTactical(7)
+ assert.deepEqual(allocation(session),[0,2,1])
  if(blocked==='getItem')session.payDelivery(900)
  assert.equal(session.buyCar(3),true)
  assert.equal(session.sessionOnly,true)

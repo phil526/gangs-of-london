@@ -10,7 +10,8 @@ const fixture=`
 window.world=()=>({
  venue:active,light:$('scene').dataset.timeOfDay,clock,seat:player.netId,
  people:actors.map(a=>({id:a.netId,team:a.team,faction:a.faction,n:a.n,x:a.x,z:a.z,
-   hp:a.hp,dead:!!a.dead,stats:{...a.stats}})).sort((a,b)=>a.id-b.id),
+   prone:a.prone,hp:a.hp,dead:!!a.dead,stats:{...a.stats}})).sort((a,b)=>a.id-b.id),
+ kit:ammo.slice(5,8),guestSpent:sync.world[5].remote?.spent.slice(5,8),
  scores:[...scores],wins:[...series.wins],target:series.target,rounds:series.rounds,kills:series.kills,
  stash:stash&&{raid:stash.raid,base:stash.base,home:stash.home,carrier:stash.carrier?.netId,winner:stash.winner}
 })
@@ -19,6 +20,11 @@ window.step=(dt,action)=>{
  if(action==='lineUp'){
    // The guest is walking up the unobstructed north approach in Trafalgar.
    Object.assign(player,{x:0,z:-41})
+ }else if(action==='observe'){
+   // The guest is still at their own spawn. View the pose from the side.
+   const other=sync.world[5]
+   Object.assign(player,{x:other.x+2.15,z:other.z+1.2})
+   yaw=Math.atan2(2.15,1.2);pitch=-.32
  }else if(action==='body'||action==='head'){
    pitch=action==='body'?-.06:0
    keys.fireTap=.13
@@ -131,7 +137,12 @@ async function bundle(){
      }
      if(cloud)for(const page of both)assert.ok(await page.evaluate(()=>rtcLinks.some(pc=>pc.connectionState==='connected')))
      await choose(2)
-     if(map===5)await choose(5)
+     if(map===5){
+       await choose(5)
+       await guest.click('#chooseSmoke')
+       assert.equal(await guest.getAttribute('#chooseSmoke','aria-pressed'),'true')
+       assert.equal(await host.getAttribute('#chooseStun','aria-pressed'),'true')
+     }
      await shot(guest,'lobby-'+map)
      await host.click('#startRoom')
      await together('playing')
@@ -155,6 +166,8 @@ async function bundle(){
    }
 
    const [a,b]=await room(5,[0,1])
+   assert.deepEqual(a.kit,[1,2,0])
+   assert.deepEqual(b.kit,[0,2,1])
    for(const p of [a,b])assert.deepEqual([p.rounds,p.target,p.kills],[3,5,true])
    await guest.keyboard.down('w')
    await host.keyboard.down('w')
@@ -266,11 +279,32 @@ async function bundle(){
    }
    await checkXP(guest,'200 XP')
    console.log('Guest sniper body and head hits, host health confirmation, scoring and XP passed')
+   // Both directions must carry a held crouch and preserve the guest's
+   // own loadout after a rematch, even in a shared browser context.
+   for(const page of both)await page.keyboard.down('c')
+   for(let i=0;i<4;i++)await pairedStep(.25,null,'isolate')
+   for(const page of both)await page.keyboard.up('c')
+   await pairedStep(.1,null,'observe')
+   for(const page of both){
+     const {people}=await world(page)
+     for(const id of [0,5])assert.ok(people[id].prone>.98)
+   }
+   await shot(host,'prone')
+   assert.deepEqual((await world(guest)).kit,[0,2,1])
+   await press(guest,'8')
+   await pairedStep(.3)
+   await guest.locator('#scene').dispatchEvent('mousedown',{button:0})
+   const thrown=await pairedStep(.05)
+   await guest.mouse.up()
+   assert.deepEqual((await world(guest)).kit,[0,2,0])
+   assert.deepEqual(thrown.guestSpent,[0,0,1])
+   console.log('Host and guest prone poses, separate tactical choices and confirmed smoke throw passed')
    await press(guest,'p')
    await guest.click('#quit')
    await wait(guest,'home')
    const before=(await world(host)).people[5]
    for(let i=0;i<4;i++)await step(host,.1)
+   assert.equal((await world(host)).people[5].prone,0)
    assert.notEqual((await world(host)).people[5].z,before.z,'A bot took over the vacated seat')
    await press(host,'p')
    await host.click('#quit')

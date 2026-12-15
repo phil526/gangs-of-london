@@ -597,8 +597,8 @@ function upperRig(t,id,near,base){
    batch(glove);rig.add(glove)
    return glove
  }
- const loose=new T.Vector3()
- function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry){
+ const loose=new T.Vector3(),braceTurn=new T.Euler(),braceGrip=new T.Quaternion()
+ function animate(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry,prone){
    const pass=-Math.sin(phase-.18),sway=motion*(1-attack),breath=.009*Math.sin(phase*2+id)
    grip.position.set(.028+.068*pass*sway,1.317-.115*sway+.075*attack+breath+.018*kick-.19*fall,.357-.088*sway-.055*kick)
    grip.rotation.order='YXZ'
@@ -612,10 +612,19 @@ function upperRig(t,id,near,base){
    grip.rotation.x+=run*.27-.11*duck+idle
    // A carrier uses the free hand to pin the sling at the chest.
    // The second hand stays on the prop as the loaded shoulder rolls.
-   const brace=carry*(1-attack*.87)*(1-fall)
+   const brace=carry*(1-attack*.87)*(1-fall)*(1-prone)
    grip.position.x+=brace*(.092-.029*pass*motion)
    grip.position.y-=brace*(.052+.038*pass*motion)
    grip.rotation.z+=brace*(.16+.085*pass*motion)
+   // Extend along the spine, bringing the grip around the right cheek.
+   // The elbows take turns carrying the weight as the opposite knee draws up.
+   const pull=pass*T.MathUtils.smoothstep(motion,0,.23)
+   if(prone){
+     const reach=T.MathUtils.smoothstep(prone,0,.84)
+     grip.position.lerp(loose.set(.124+.021*pull,1.615-.042*kick+.032*pull,.065-.014*kick+idle*.22),reach)
+     braceTurn.set(-1.375-.31*attack*look-.116*kick,-.034+.03*pull,.071+.085*pull,'YXZ')
+     grip.quaternion.slerp(braceGrip.setFromEuler(braceTurn),reach)
+   }
    grip.visible=!pose?.released&&!pose?.hands
    const release=Math.max(fall,run)
    for(const chain of chains){
@@ -658,6 +667,7 @@ function upperRig(t,id,near,base){
        palm.rotation.z+=(.82-palm.rotation.z)*brace
      }
      pole.set(s*(.53+.19*Math.cos(phase)*motion+.89*fall),-1+.53*fall,-.45-.48*run)
+     if(prone)pole.lerp(loose.set(s*(1.07+s*.25*pull),-.38,.48-s*.15*pull),prone*(1-fall))
      if(pose?.x===s&&fall>.7)pole.x=-s*.24
      elbow(upper,lower)
    }
@@ -815,7 +825,7 @@ export function character(t,n){
  p.position.y=.91;a.add(p)
  const belt=box(a,0,.896,0,.382,.196,.257,trousers,distantSphere)
  a.scale.set([.97,1.022,.934,1.066,.948][id],[1,.977,1.026,1.015,.965][id],[.971,1,.97,1.038,.958][id])
- function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null,carry=0){
+ function lod(distance,turn=0,motion=0,phase=0,attack=0,look=0,kick=0,fall=0,duck=0,run=0,time=0,pose=null,carry=0,prone=0){
    const near=distance<22,portrait=distance<11
    for(const part of fine)part.visible=distance<16
    for(const part of coarse)part.visible=distance>=16
@@ -826,7 +836,7 @@ export function character(t,n){
    const active=near?hi:lo
    if(portrait)active.expression(time,turn,look,fall,pose?.smile||0)
    active.fabric?.(motion,phase,turn,duck,run,time,fall)
-   active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry)
+   active.pose(motion,phase,turn,attack,look,kick,fall,duck,run,time,pose,carry,prone)
    if(!pose||pose.hands)loose.visible=smudge.visible=false
    else if(!pose.released){
      // Store the hand transform in character space before letting go.
@@ -844,6 +854,12 @@ export function character(t,n){
      active.neck.rotation.x-=.046*carry
      active.neck.rotation.z+=.055*carry
    }
+   if(prone){
+     const neck=active.neck.rotation
+     neck.x=T.MathUtils.lerp(neck.x,-1.226-.47*look*attack+.94*fall,prone)
+     neck.y=T.MathUtils.lerp(neck.y,-p.rotation.y+turn+.87*fall*(pose?.side||1),prone)
+     neck.z=T.MathUtils.lerp(neck.z,-p.rotation.z-.115,prone)
+   }
    if(pose?.hands){
      active.neck.rotation.x+=pose.nod
      active.neck.rotation.z+=pose.tilt
@@ -857,5 +873,7 @@ export function character(t,n){
    if(hi.p.visible)for(const panel of hi.skin)panel.update()
    shadowPose(...args)
  }
- return {a,p,legs,knees,feet,lod,shade,contact,loose,smudge,project,height:(t===2?1.855:1.876)*a.scale.y}
+ // The Roadmen's cross-body pouch props the torso slightly higher.
+ const belly=t===1?.253:.196
+ return {a,p,legs,knees,feet,lod,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
 }

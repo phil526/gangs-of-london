@@ -60,7 +60,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    let caught=0
    for(const a of actors){
      if(a.team===player.team||a.dead||a.guard>0||ended())continue
-     const x=a.x-at.x,z=a.z-at.z,y=eyeHeight(a)-.55-at.y
+     const x=a.x-at.x,z=a.z-at.z,y=eyeHeight(a)-.55+.42*(a.prone||0)-at.y
      const d=Math.hypot(x,z)||.001,range=Math.hypot(d,y)
      if(range>(slot===GRENADE?4.8:5.6)||wall(at,x/d,z/d,y/d,at.y)<d)continue
      if(slot===GRENADE)damage(player,a,Math.round(112-27*Math.max(0,range-1.65)))
@@ -102,7 +102,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      const x=a.x-player.x,z=a.z-player.z,d=dx*x+dz*z
      if(d<=0||d>range||Math.abs(x*dz-z*dx)>(nearby?.8:.52))continue
      const h=eye+d*dy-a.y
-     if(h<0||h>a.char.height-.535*a.duck)continue
+     if(h<0||h>T.MathUtils.lerp(a.char.height-.535*a.duck,.59,a.prone||0))continue
      target=a;range=d
    }
    const start=new T.Vector3(player.x+dx*.5-dz*.17,eye-.16+dy*.5,player.z+dz*.5+dx*.17)

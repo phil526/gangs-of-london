@@ -1,6 +1,6 @@
 // One timeline for both directions. The seated end is phase 0 and the
 // standing end is phase 1, so the latch, pose and camera share the same clock.
-import {nextToCar,seatsNear,footClear,floor} from './on-foot.js'
+import {nextToCar,seatsNear,footClear,floor,lowerBody} from './on-foot.js'
 
 const {cos,sin,abs,sign,hypot,max,min}=Math
 const doorTime=1.78
@@ -53,8 +53,9 @@ export function startBoarding(s){
    if(!path)continue
    const enter=!!f
    // Allow enough time to turn back to the handle even at arm's length.
-   const approach=enter?min(1.75,path.length/3.18+min(.21,path.length*.52)+abs(turn(f.facing,door.yaw))*.055):0
-   s.transfer={side,enter,door,path,approach,elapsed:0,phase:+enter,open:0,walking:approach>0,
+   const lower=f?.lower||0,rise=lower*.19
+   const approach=enter?rise+min(1.75,path.length/3.18+min(.21,path.length*.52)+abs(turn(f.facing,door.yaw))*.055):0
+   s.transfer={side,enter,door,path,approach,lower,rise,elapsed:0,phase:+enter,open:0,walking:approach>0,
      startYaw:f?.yaw,startPitch:f?.pitch,startZoom:f?.zoom}
    if(enter)Object.assign(f,{stowed:true,shot:null,reload:0,kick:0,raised:0})
    else s.foot=door
@@ -66,7 +67,12 @@ export function startBoarding(s){
 }
 
 function approachDoor(f,t,dt){
- const {elapsed,approach,door,path}=t
+ const {door,path}=t
+ const elapsed=t.elapsed-t.rise,approach=t.approach-t.rise
+ if(t.rise){
+   lowerBody(f,max(0,-elapsed*t.lower/t.rise))
+   if(elapsed<0){f.speed=0;return}
+ }
  const k=elapsed/approach,u=ease(0,1,k)
  const d=path.length*(k-.073*sin(2*Math.PI*k))
  const leg=path.steps.findLast(q=>q.at<=d)

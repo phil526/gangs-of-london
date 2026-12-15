@@ -12,11 +12,12 @@ const bundle=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:
  export * as T from 'three'
  export {streetPlayer} from './src/street-player.js'
  export {pedestrians} from './src/street-crowd.js'
- export {stepSpan} from './src/on-foot.js'
+ export {stepSpan,walk as walkPlayer,nextToCar,shoulderView} from './src/on-foot.js'
+ export {startBoarding,animateBoarding} from './src/boarding.js'
 `},format:'esm',bundle:true,write:false})
 
 ;(async()=>{
- const {T,streetPlayer,pedestrians,stepSpan}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+ const {T,streetPlayer,pedestrians,stepSpan,walkPlayer,nextToCar,shoulderView,startBoarding,animateBoarding}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
  const {root,update}=streetPlayer(new T.Scene())
  const shoes=root.children.filter(o=>o.isGroup).slice(0,2)
  const pelvis=root.children.find(o=>o.isBone)
@@ -45,6 +46,43 @@ const bundle=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:
    }
    assert.ok(checks.every(n=>n>2))
  }
+ const chest=root.children.filter(o=>o.isBone)[1]
+ const hands=root.children.filter(o=>o.isGroup).slice(2,4)
+ for(const hz of [30,60,120]){
+   const dt=1/hz,s={p:{x:-3,z:60,yaw:0,speed:0},cars:[]}
+   const f=s.foot=nextToCar(s,1)
+   f.pitch=f.yaw=f.facing=0
+   const standing=shoulderView(s).y
+   f.crouchPress=true
+   let previous=standing
+   for(let i=0;i<hz;i++){
+     walkPlayer(s,{crouch:true},dt)
+     update(f,dt,i*dt)
+     const y=shoulderView(s).y
+     assert.ok(y<=previous+.001&&previous-y<dt*4,'camera jumps while lowering')
+     if((i+1)*dt<.449)assert.equal(f.stance,1)
+     previous=y
+   }
+   assert.ok(standing-previous>1&&f.prone===1,'camera did not follow the body')
+   const start=f.z
+   let left=Infinity,right=Infinity
+   for(let i=0;i<hz;i++){
+     walkPlayer(s,{forward:1,run:true},dt)
+     update(f,dt,i*dt+1)
+     assert.ok(pelvis.position.y<.18&&chest.rotation.x<-1.15,'not lying flat')
+     assert.ok(shoes.every(o=>o.position.z>.65&&o.position.y>.1),'feet not extended')
+     assert.ok(hands.every(o=>o.position.z<-.46&&o.position.y>.085),'hands not braced')
+     const diff=hands[0].position.z-hands[1].position.z
+     left=Math.min(left,diff);right=Math.min(right,-diff)
+   }
+   assert.ok(start-f.z>.85&&start-f.z<=1.001&&left<-.17&&right<-.17,'alternating crawl')
+   assert.equal(startBoarding(s),'enter')
+   animateBoarding(s,.19,()=>{})
+   assert.ok(f.low>.99&&f.prone<.01,'kneels before standing')
+   for(let k=0;k<hz*3;k++)if(s.transfer)animateBoarding(s,dt,()=>{})
+   assert.equal(s.foot,null)
+ }
+ console.log('On-foot prone transitions, crawl, camera and car re-entry passed at 30, 60 and 120 Hz')
  const street=new T.Scene(),walk=pedestrians(street)
  const shader={vertexShader:'',fragmentShader:'',uniforms:{}}
  street.children[0].material.onBeforeCompile(shader)

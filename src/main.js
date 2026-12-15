@@ -137,14 +137,14 @@ function controls(){
  showControls(padActive)
 }
 function showControls(xbox){
- const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / stand','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
+ const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / hold prone','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
  panel('controls','CONTROLS',
    '<div class="guideActions"><button id="editControls" class="cta">REMAP CONTROLS</button><button id="inputType"></button></div>'+
    '<div id="guideBody" tabindex="0" aria-label="Controls and gameplay tips"><div id="mappings"></div>'+
    '<p>MULTIPLAYER · Choose Host Match, two crews and a Tube stop, then share the room code. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
    '<p>OPEN WORLD · Stop and use the vehicle button to get out. Approach a green e-bike or orange scooter and use the same button to ride. On foot or riding, use Snatch near a gold phone or a red rider carrying one. Keep the phone for 8 seconds to bank £75. Rival riders can take it back.</p>'+
-   '<p>Tap crouch once to stay low. Tap again or jump to stand. Crouch while sprinting to slide. Keep sprinting to run straight out of the slide, or release sprint to stay low. Sprint again to get moving.</p>'+
-   '<p>Each grenade purchase equips three when collected. They refill on respawn. The two electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
+   '<p>Tap crouch to duck. Hold for half a second to lie flat, then release and move to crawl. Tap once to come up to a crouch and again to stand. In matches, jump to get straight up. Tap crouch while sprinting to slide. Keep sprinting to run out of the slide, or release sprint to stay low.</p>'+
+   '<p>Each life starts with two frags and one stun or smoke grenade. Choose on the map screen or in the match room. Press LS on the Xbox map to switch. Bossman’s upgrades give you three of that type every life, even when you select the other option. The two electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
  dialog.className='controls'
  const guide=$('guideBody')
  function edit(mode,action){
@@ -263,7 +263,7 @@ function teams(side=null){
 }
 // A room is opt-in. Solo Play and the West End never open a connection.
 let room,creating=false,onlineLive=false,roomInfo,warning=''
-const online=roomUI({panel,host:()=>{creating=true;teams()},join:code=>connect(code),
+const online=roomUI({panel,beep,host:()=>{creating=true;teams()},join:code=>connect(code),
  leave:menu,seat:i=>room?.seat(i),start:()=>room?.start()})
 $('multiplayer').onclick=()=>{if(state==='home'){beep();online.open()}}
 const invite=location.hash.match(/^#room=([a-zA-Z0-9-]+)$/)?.[1]
@@ -584,7 +584,16 @@ scene.onpointerup=scene.onpointercancel=()=>drag=null
 $('fire').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);trigger(true)}
 $('fire').onlostpointercapture=()=>trigger(false)
 $('aim').onclick=()=>keys.aim=!keys.aim
-$('slide').onpointerdown=()=>{if(state==='playing')keys.slide=true}
+const crouchButton=$('slide')
+crouchButton.onpointerdown=e=>{
+ if(state!=='playing'||keys.touchCrouch!=null)return
+ crouchButton.setPointerCapture(e.pointerId)
+ keys.touchCrouch=e.pointerId
+ keys.slide=true
+}
+crouchButton.onpointerup=crouchButton.onpointercancel=crouchButton.onlostpointercapture=e=>{
+ if(keys.touchCrouch===e.pointerId)delete keys.touchCrouch
+}
 $('jump').onpointerdown=()=>keys.Space=true;$('reload').onclick=press
 let stick=$('stick')
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}

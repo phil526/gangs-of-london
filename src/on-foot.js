@@ -2,6 +2,7 @@
 // shortening of the camera boom next to a shop or a passing bus.
 import {pushProps,propDistance,first,last,roadDistance,streetX,street as centre} from './street-props.js'
 import {roomSpace} from './night-spots.js'
+import {StanceHold} from './stance.js'
 
 const {sin,cos,abs,hypot,min,max,sign}=Math
 const clamp=(v,low,high)=>min(high,max(low,v))
@@ -59,16 +60,33 @@ export function nextToCar(s,side){
  }
  const x=p.x+a*side*1.76-b*.55,z=p.z+b*side*1.76+a*.55,yaw=p.yaw+side*.48
  return {x,z,y:floor(x,z),yaw,pitch:-.052,facing:yaw,strafe:0,forward:0,speed:0,
+   stanceHold:new StanceHold(),stance:0,lower:0,low:0,prone:0,
    stride:0,steps:0,aim:0,zoom:0,kick:0,reload:0,delay:0,raised:0,shot:null}
+}
+// Lower the hips before extending the legs. Keep the view and skeleton on
+// the same timeline even if the next tap reverses an unfinished movement.
+export function lowerBody(f,amount){
+ const smooth=t=>t*t*(3-2*t)
+ f.lower=amount
+ f.low=smooth(min(1,amount))
+ f.prone=smooth(max(0,amount-1))
 }
 // Measured in metres per footfall. Short, sideways steps keep the trailing
 // leg from crossing the leading one when the shoulders stay facing forward.
-export function stepSpan(speed,aim,strafe){
+export function stepSpan(speed,aim,strafe,low=0,prone=0){
  const t=clamp((speed-3.3)/3.1,0,1)
- return .66+.39*clamp(speed/3.3,0,1)+.65*t*t*(3-2*t)-.19*aim*abs(strafe)
+ const span=.66+.39*clamp(speed/3.3,0,1)+.65*t*t*(3-2*t)-.19*aim*abs(strafe)
+ return span*(1-low)+.54*low+.28*prone
 }
 export function walk(s,input,dt){
  const f=s.foot
+ const action=f.stanceHold.update(dt,f.crouchPress,!!input.crouch,!!f.stance)
+ f.crouchPress=false
+ if(action==='tap')f.stance--
+ if(action==='crouch')f.stance=1
+ if(action==='prone')f.stance=2
+ const stepDown=dt*(f.lower>1||f.stance===2?3:4.5)
+ lowerBody(f,f.lower+clamp(f.stance-f.lower,-stepDown,stepDown))
  f.yaw+=(input.turn||0)*dt
  f.pitch=clamp(f.pitch+(input.tilt||0)*dt,-1.03,.71)
  f.kick=max(0,f.kick-dt*6.3)
@@ -87,7 +105,7 @@ export function walk(s,input,dt){
  f.forward+=(z/norm-f.forward)*accel
  const a=cos(f.yaw),b=sin(f.yaw)
  const dx=f.strafe*a+f.forward*b,dz=f.strafe*b-f.forward*a
- const speed=aiming?2.16:input.run?6.4:3.3
+ const speed=f.stance===2?(aiming?.62:1):f.stance?(aiming?1.3:2.18):aiming?2.16:input.run?6.4:3.3
  const x0=f.x,z0=f.z
  f.x+=dx*speed*dt;f.z+=dz*speed*dt
  constrain(f,s,x0,z0)
@@ -95,8 +113,8 @@ export function walk(s,input,dt){
  const step=min(hypot(dx,dz)*speed*dt,hypot(f.x-x0,f.z-z0))
  f.speed=step/dt
  f.stride+=step
- f.steps+=step/stepSpan(f.speed,f.aim,f.strafe)
- const yaw=aiming?f.yaw:f.speed>.16?Math.atan2(f.x-x0,z0-f.z):f.facing
+ f.steps+=step/stepSpan(f.speed,f.aim,f.strafe,f.low,f.prone)
+ const yaw=aiming||f.stance===2?f.yaw:f.speed>.16?Math.atan2(f.x-x0,z0-f.z):f.facing
  f.facing+=Math.atan2(sin(yaw-f.facing),cos(yaw-f.facing))*accel
 }
 
@@ -130,12 +148,13 @@ export function clearance(s,x,y,z,dx,dy,dz,limit,ignoreParked=false){
 export function shoulderOffset(s){
  return .57-.11*s.foot.zoom-(s.portrait?.17:0)
 }
+const drop=f=>.55*(f.low||0)+.49*(f.prone||0)
 export function shoulderView(s){
  const f=s.foot,a=cos(f.yaw),b=sin(f.yaw),pitch=f.pitch+.013*f.kick
  const dx=b*cos(pitch),dy=sin(pitch),dz=-a*cos(pitch)
  const distance=3.46-1.91*f.zoom+(s.portrait?.68:0),side=shoulderOffset(s)
  const u=side*a-distance*dx,v=-distance*dy,w=side*b-distance*dz
- const len=hypot(u,v,w),y=f.y+1.44
+ const len=hypot(u,v,w),y=f.y+1.44-drop(f)
  const space=clearance(s,f.x,y,f.z,u/len,v/len,w/len,len+.24)
  const k=clamp((space-.22)/len,0,1)
  return {x:f.x+u*k,y:y+v*k,z:f.z+w*k,dx,dy,dz,near:distance*k<.82,fov:55-14*f.zoom+(s.portrait?7:0)}
@@ -157,7 +176,7 @@ export function focusHit(s){
  const point={x:x+dx*d,y:y+dy*d,z:z+dz*d}
  // Check the short, offset part too. A clear camera alone shouldn't let
  // interactions go through the corner between the actor and the cursor.
- const f=s.foot,ox=f.x,oy=f.y+1.41,oz=f.z
+ const f=s.foot,ox=f.x,oy=f.y+1.41-drop(f),oz=f.z
  const a=point.x-ox,b=point.y-oy,c=point.z-oz,len=hypot(a,b,c)
  if(len>.15){
    const wall=clearance(s,ox,oy,oz,a/len,b/len,c/len,len)

@@ -55,10 +55,11 @@ export const driveMarkup=`
      <button id="spot-use" hidden></button>
      <div id="star-run" hidden><div id="star-score"></div><div><b>★</b></div></div>
      <div id="walk-cross" aria-hidden="true"><i></i><svg viewBox="-20 -20 40 40"><path d="M0 -14V-8M0 8V14M-14 0H-8M8 0H14"/></svg></div>
-     <div id="walk-kit"><span class="thin">Sidearm</span><div><b id="walk-ammo"></b><span id="walk-mag"></span></div><i></i></div>
+     <div id="walk-kit"><span id="walk-stance" class="thin">Sidearm</span><div><b id="walk-ammo"></b><span id="walk-mag"></span></div><i></i></div>
      <div id="walk-pad" hidden>
        <button id="walk-stick" aria-label="Move on foot"><i></i></button>
        <button id="walk-aim" aria-pressed="false">Aim</button>
+       <button id="walk-crouch" aria-pressed="false" aria-label="Crouch or stand, hold to go prone">Crouch</button>
        <button id="walk-fire">Fire</button>
        <button id="walk-load">Load</button>
      </div>
@@ -236,7 +237,7 @@ function controls(walking,pad,compact=false){
  const movement=pad?[]:['KeyW','KeyA','KeyS','KeyD'].map(key=>bind(key))
  const move=pad?'LS':movement.join(movement.every(key=>key.length===1)?'':' / ')
  const shared={move,vehicle:bind('KeyF',4),map:bind('KeyM',8)}
- return walking?{...shared,sprint:bind('ShiftLeft',0),aim:bind('Mouse2',6),fire:bind('Mouse0',7),reload:bind('KeyR',2),snatch:bind('KeyE',3)}
+ return walking?{...shared,sprint:bind('ShiftLeft',0),crouch:bind('KeyC',11),aim:bind('Mouse2',6),fire:bind('Mouse0',7),reload:bind('KeyR',2),snatch:bind('KeyE',3)}
    :{...shared,gas:bind('KeyW',7),brake:bind('KeyS',6),slide:bind('Space',0),camera:bind('KeyV',3)}
 }
 export function drivingHUD(root,s,touch){
@@ -304,7 +305,8 @@ export function drivingHUD(root,s,touch){
      const walk=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':
        (pad?'Sticks to move and look. ':k.move+' to move. Use the mouse to look. ')+
        k.sprint+' to sprint, '+k.aim+' to aim, '+k.fire+' to fire and '+k.reload+' to reload. Press '+k.vehicle+' by the car to get in.'
-     set('drive-guide',walk+' The blue marker shows your car. '+rides)
+     const crouch=' Tap '+(touch?'Crouch':k.crouch)+' to crouch or hold to go prone. Tap to rise one stance at a time.'
+     set('drive-guide',walk+crouch+' The blue marker shows your car. '+rides)
    }else{
      const drive=touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop. Tap Get out':
        (pad?k.gas+' to drive, '+k.brake+' to brake or reverse. ':k.move+' or arrows to drive. ')+
@@ -357,7 +359,7 @@ export function drivingHUD(root,s,touch){
      $('drive-hud').classList.toggle('walking',walking&&!riding)
      $('drive-hud').classList.toggle('riding',riding)
      const hints=riding?{Ride:k.move,Snatch:k.snatch,'Get off':k.vehicle,Map:k.map}
-       :walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,Aim:k.aim,Fire:k.fire,Reload:k.reload,Snatch:k.snatch,Ride:k.vehicle}
+       :walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,'Crouch / hold prone':k.crouch,Aim:k.aim,Fire:k.fire,Reload:k.reload,Snatch:k.snatch,Ride:k.vehicle}
        :{...(pad?{Drive:k.gas,Brake:k.brake}:{Drive:k.move}),Slide:k.slide,Camera:k.camera,Map:k.map,...(pad?{}:{Pause:'Esc'})}
      $('drive-help').replaceChildren(...Object.entries(hints).map(([name,key])=>{
        const line=document.createElement('span'),button=document.createElement('b')
@@ -374,6 +376,10 @@ export function drivingHUD(root,s,touch){
      const sight=$('walk-cross'),kit=$('walk-kit')
      sight.classList.toggle('marked',!!p.shot?.hit&&s.time-p.shot.time<.23)
      sight.style.setProperty('--spread',.91+p.kick*.42-p.zoom*.21)
+     set('walk-crouch',p.stance===1?'Stand':'Crouch')
+     $('walk-crouch').setAttribute('aria-pressed',!!p.stance)
+     set('walk-stance',p.stance===2?'Prone':p.stance?'Crouched':'Sidearm')
+     kit.classList.toggle('low',!!p.stance)
      set('walk-ammo',String(s.ammo).padStart(2,'0'))
      set('walk-mag',p.reload?'Loading':'/ '+magazine)
      kit.lastElementChild.style.width=(100*(p.reload?1-p.reload/1.45:s.ammo/magazine))+'%'

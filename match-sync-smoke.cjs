@@ -89,6 +89,70 @@ test('reject malformed, duplicate, over-budget and previous-life moves',()=>{
  assert.ok(!validSnapshot(packet))
  assert.equal(frame().events.length,0)
 })
+test('prone follows each movement step and resets on standing, respawn and bot takeover',()=>{
+ const {host,actors,step,frame}=simulation()
+ const team=roster(),inputs=[]
+ const guest=matchSync({room:{input:p=>inputs.push(p)},seats,seat:5,hosting:false},team)
+ team.forEach(guest.life)
+ for(const flat of [.15,.5,.875,1])guest.move(.01,.01,0,1,0,0,0,false,-1,-1,flat)
+ guest.send(.04)
+ const packet=inputs[0]
+ assert.deepEqual(packet.prone,[.15,.5,.875,1])
+ assert.deepEqual(packet.stock,[1,2,0])
+ for(const bad of [1,[],[.1],[-1,0,0,0],[1.1,0,0,0],[0,0,,0],[0,0,null,0]])
+   host.receive(5,{...packet,prone:bad})
+ assert.equal(actors[5].remote.queue.length,0)
+ host.receive(5,packet)
+ const poses=[]
+ host.advance(actors[5],.04,a=>poses.push(a.prone),()=>{},()=>{})
+ assert.deepEqual(poses,[0,.15,.5,.875])
+ assert.equal(actors[5].prone,1)
+ actors[0].prone=.58342
+ const snapshot=frame()
+ assert.ok(validSnapshot(snapshot))
+ assert.deepEqual(snapshot.prone,[.583,0,0,0,0,1,0,0,0,0])
+ for(const bad of [null,{},[1],seats,seats.map(()=>NaN),Array(10)])
+   assert.ok(!validSnapshot({...snapshot,prone:bad}))
+ host.life(actors[0])
+ assert.equal(actors[0].prone,0)
+ guest.move(...row())
+ guest.send(.04)
+ assert.ok(!('prone' in inputs[1]))
+ host.receive(5,inputs[1]);step()
+ assert.equal(actors[5].prone,0)
+ assert.ok(!('prone' in frame()))
+ actors[5].prone=1
+ host.seats([0])
+ assert.equal(actors[5].prone,0)
+})
+test('guest throwable choices, limits, collected upgrades and respawn stock',()=>{
+ const {host,actors,step,actions}=simulation()
+ const a=actors[4]
+ let id=0
+ function move(shot,stock,refill=-1){
+   host.receive(4,{id:++id,life:a.life,moves:[row(shot,refill)],buttons:0,stock})
+   step()
+ }
+ function attempt(shot,stock,refill){
+   move(shot,stock,refill)
+   for(let i=0;i<56;i++)move(-1,stock)
+ }
+ for(const bad of [null,{},[],[1,2,1],[0,2,0],[0,1,1],[1,4,0],[1,2,2],[1,2,'0']])move(6,bad)
+ assert.equal(a.x,0)
+ const smoke=[0,2,1],stun=[1,2,0],paid=[0,3,1]
+ for(const slot of [5,6,6,6,7,7])attempt(slot,smoke)
+ attempt(5,stun) // No free swap partway through a life.
+ attempt(6,smoke,6)
+ assert.deepEqual(actions.map(([,slot])=>slot),[6,6,7])
+ // A paid frag pack refills only that slot and cannot be replayed.
+ for(const slot of [6,6,7,6,6])attempt(slot,paid)
+ attempt(6,smoke)
+ attempt(6,paid)
+ assert.deepEqual(actions.map(([,slot])=>slot),[6,6,7,6,6,6])
+ host.life(a)
+ for(const slot of [5,5,7,6,6,6])attempt(slot,stun)
+ assert.deepEqual(actions.slice(6).map(([,slot])=>slot),[5,6,6])
+})
 test('only confirmed lethal hits carry the host point gain, in order, with legacy hit rows',()=>{
  const {host,frame}=simulation()
  host.hit(0,7,0,2)

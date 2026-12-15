@@ -4,14 +4,15 @@ export function footInput(root,s,settings,touch,fire,reload,pause,key){
  const $=id=>root.querySelector('#'+id),canvas=$('driveScene'),stick=$('walk-stick')
  const canCapture=()=>s.foot&&!s.ride&&!s.transfer?.enter&&root.dataset.mode==='drive'
  const enabled=()=>canCapture()&&!s.transfer
- let lookId=null,lastX,lastY,x=0,y=0,held=false,aim=false,locked=false
+ let lookId=null,crouchId=null,lastX,lastY,x=0,y=0,held=false,aim=false,locked=false
  const release=()=>{
    locked=false
    if(document.pointerLockElement===canvas)document.exitPointerLock()
  }
  function clear(){
    release()
-   lookId=null;x=y=0;held=aim=false
+   lookId=crouchId=null;x=y=0;held=aim=false
+   if(s.foot){s.foot.stanceHold.clear();s.foot.crouchPress=false}
    stick.firstElementChild.style.transform=''
    $('walk-aim').setAttribute('aria-pressed','false')
  }
@@ -69,6 +70,14 @@ export function footInput(root,s,settings,touch,fire,reload,pause,key){
  $('walk-aim').onclick=()=>{
    aim=!aim;$('walk-aim').setAttribute('aria-pressed',aim)
  }
+ const crouch=$('walk-crouch')
+ crouch.onpointerdown=e=>{
+   if(!enabled()||crouchId!==null)return
+   crouch.setPointerCapture(e.pointerId)
+   crouchId=e.pointerId
+   s.foot.crouchPress=true
+ }
+ crouch.onlostpointercapture=e=>{if(e.pointerId===crouchId)crouchId=null}
  const move=e=>{
    if(!stick.hasPointerCapture(e.pointerId))return
    const box=stick.getBoundingClientRect(),r=box.width/2
@@ -85,6 +94,7 @@ export function footInput(root,s,settings,touch,fire,reload,pause,key){
    return {strafe:+has('KeyD')-has('KeyA')+x+(pad.steer||0),
      forward:+has('KeyW','ArrowUp')-has('KeyS','ArrowDown')-y-(pad.y||0),
      run:has('ShiftLeft','ShiftRight')||pad.slide||Math.hypot(x,y)>.86,
+     crouch:crouchId!==null||has('KeyC')||pad.crouch,
      turn:(+has('ArrowRight')-has('ArrowLeft')+(pad.rx||0))*3.16*rate,
      tilt:-(pad.ry||0)*2.14*rate,
      fire:held||has('Space','Mouse0')||pad.gas>.16,aim:aim||has('KeyQ','Mouse2')||pad.brake>.16}

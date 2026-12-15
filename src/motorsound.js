@@ -372,7 +372,11 @@ export function motorSound(settings){
      wind(295,.092+.043*clamp(foot.speed/6.4))
      // The avatar and sound share the same distance-based contact phase.
      const step=Math.floor(foot.steps)
-     if(level&&lastStep!==null&&step>lastStep&&foot.speed>0)footfall(step,foot.speed,wet)
+     if(level&&lastStep!==null&&step>lastStep&&foot.speed>0){
+       // A sliding sleeve replaces the hard heel strike during a crawl.
+       if(foot.prone>.5)hit('grit',wet?1540:970,380,.085,.29,0,step%2?.14:-.14,tunnel)
+       else footfall(step,foot.speed,wet)
+     }
      lastStep=step
      return
    }

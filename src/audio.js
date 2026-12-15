@@ -404,8 +404,9 @@ export function fireSound(a,slot=0){
  }
  return true
 }
-// Two brushes through the leaves, broken up by a few dry twig snaps.
-function hedgeRustle(){
+// Sleeves brushing the ground and hedges share a noise envelope. Only
+// foliage has the quick, sharper transients of snapping twigs.
+function rustle(foliage){
  const rate=24000,b=ac.createBuffer(1,rate*.36,rate),wave=b.getChannelData(0)
  function brush(at,length,level,hz=0){
    const start=Math.round(at*rate),count=Math.round(length*rate)
@@ -420,7 +421,9 @@ function hedgeRustle(){
    }
  }
  brush(0,.149,.68);brush(.072,.288,.39)
- brush(.007,.044,.86,745);brush(.049,.032,.52,1220);brush(.159,.061,.48,517)
+ if(foliage){
+   brush(.007,.044,.86,745);brush(.049,.032,.52,1220);brush(.159,.061,.48,517)
+ }
  return b
 }
 export function breakSound(hit){
@@ -428,11 +431,16 @@ export function breakSound(hit){
  const glass=hit.kind==='glass',cup=hit.kind==='cup',pot=hit.kind==='pot'
  const d=dist(hit.hit,listener)
  const key=hit.kind==='hedge'?'hedge':glass||cup||pot?'glass':'wood'
- if(key==='hedge'&&!buffers.has(key))buffers.set(key,hedgeRustle())
+ if(key==='hedge'&&!buffers.has(key))buffers.set(key,rustle(true))
  return !!sound(key,(pot?.65:cup?.42:.72)/(1+d*.08),
    (pot?.76:cup?1.64:hit.kind==='chair'?1.21:1)*(.93+Math.random()*.14),bearing(hit.hit)*.85,deck?.input||fx)
 }
-export function footsteps(run){
+export function footsteps(run,crawling=false){
+ if(crawling){
+   if(!playing||!ac||!settings.effectsVolume||!settings.volume)return false
+   if(!buffers.has('crawl'))buffers.set('crawl',rustle(false))
+   return !!sound('crawl',.12,.87+Math.random()*.12,++step%2?.16:-.16,deck?.input||fx,false,1800)
+ }
  return !!sound('step'+(++step%2),.12+run*.055,.97+run*.13+Math.random()*.1,step%2 ? .16 : -.16,
    deck?.input||fx,false,venue===HYDE_PARK?3400:0)
 }

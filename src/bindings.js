@@ -9,11 +9,11 @@ const jump=[['Space','Jump / skip replay']]
 const triggers=[[7,'Fire'],[6,'Aim']]
 const layouts={
  match:{
-   key:[...movement,['ShiftLeft','Sprint'],...jump,['KeyC','Crouch / slide'],...fire,
+   key:[...movement,['ShiftLeft','Sprint'],...jump,['KeyC','Crouch / slide / hold prone'],...fire,
      ['KeyR','Reload'],['KeyF','Interact / shop'],['KeyE','Answer phone'],['Tab','Scoreboard'],
      ['KeyV','Quick melee'],['WheelUp','Previous slot'],['WheelDown','Next slot'],
      ...kit.map((item,i)=>[(i<10?'Digit':'Key')+slotKeys[i],i===4?'Melee slot':item.name])],
-   pad:[...triggers,[0,'Jump / skip replay'],[1,'Crouch / slide'],[10,'Sprint toggle'],
+   pad:[...triggers,[0,'Jump / skip replay'],[1,'Crouch / slide / hold prone'],[10,'Sprint toggle'],
      [2,'Reload / interact'],[11,'Melee'],[8,'Scoreboard'],[12,'Answer phone'],
      [4,'Previous slot'],[5,'Next slot'],[3,'Next slot · alt'],[14,'Previous slot · alt'],[15,'Next slot · D-pad']]
  },
@@ -25,9 +25,9 @@ const layouts={
      [10,'Horn'],[4,'Exit car'],[8,'Route map']]
  },
  foot:{
-   key:[...movement,['ShiftLeft','Sprint'],...fire,['KeyR','Reload'],['KeyE','Interact / snatch'],['KeyF','Enter car / ride'],
+   key:[...movement,['ShiftLeft','Sprint'],['KeyC','Crouch / hold prone'],...fire,['KeyR','Reload'],['KeyE','Interact / snatch'],['KeyF','Enter car / ride'],
      ...map,['ArrowLeft','Turn left'],['ArrowRight','Turn right'],['Space','Fire · alt'],['KeyQ','Aim · alt']],
-   pad:[...triggers,[0,'Sprint'],[2,'Reload'],[3,'Interact / snatch'],[4,'Enter car / ride'],[8,'Route map']]
+   pad:[...triggers,[0,'Sprint'],[11,'Crouch / hold prone'],[2,'Reload'],[3,'Interact / snatch'],[4,'Enter car / ride'],[8,'Route map']]
  }
 }
 const buttonNames=['A','B','X','Y','LB','RB','LT','RT','View','Menu','LS','RS','D-pad ↑','D-pad ↓','D-pad ←','D-pad →']
@@ -61,7 +61,16 @@ for(const [mode,devices] of Object.entries(layouts)){
  profiles[mode]={}
  for(const [device,rows] of Object.entries(devices)){
    const ids=rows.map(([id])=>id)
-   const values=ids.map(id=>stored?.[mode]?.[device]?.[id]??id)
+   const saved=stored?.[mode]?.[device]
+   const values=ids.map(id=>saved?.[id]??id)
+   // Old on-foot layouts could use C or RS for another action. Give
+   // crouch the vacated control without resetting the player's other binds.
+   if(mode==='foot'&&saved){
+     const id=device==='pad'?11:'KeyC'
+     if(saved[id]==null&&values.indexOf(id)!==values.lastIndexOf(id)){
+       values[ids.indexOf(id)]=ids.find(value=>!values.includes(value))
+     }
+   }
    const ok=values.every((value,i)=>allowed(mode,device,ids[i],value))&&new Set(values).size===ids.length
    profiles[mode][device]=Object.fromEntries(ids.map((id,i)=>[id,ok?values[i]:id]))
  }

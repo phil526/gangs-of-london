@@ -96,5 +96,38 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  char.a.updateMatrixWorld(true)
  assert.ok(char.feet.every(o=>Math.abs(bottom(o))<.003)&&char.p.position.y<.37,'deep crouch')
  assert.equal(playerFall(a,body,{x:0,z:1}).name,'fold')
- console.log('Foot planting, running, crouch, replay, five falls at 20/60 Hz and respawn passed')
+
+ // Check the full descent and both halves of a crawl in the replay rig.
+ // A low camera alone would leave the knees, heels or shoulders upright.
+ const spread=[]
+ body.strideZ=1
+ frame.walk=.237
+ for(let i=0;i<=60;i++){
+   body.prone=Math.min(1,i/20)
+   frame.pace=i*tau/40
+   posePlayer(a,body,frame,frame,0,0,i/60,false,0)
+   char.a.updateMatrixWorld(true)
+   const joints=sampleJoints(char)
+   assert.ok(joints.every(Number.isFinite))
+   assert.ok(Math.min(...char.feet.map(bottom))>-.017,'trainer under floor in transition')
+   if(i<20)continue
+   const knee=char.knees.map(o=>o.matrixWorld.elements)
+   assert.ok(char.p.position.y<.23&&char.p.rotation.x>1.34,'body did not lie flat')
+   assert.ok(knee.every(m=>m[13]<.16&&m[13]>.077),'raised knee while prone')
+   assert.ok(ankle(0)[2]<-.64&&ankle(1)[2]<-.64,'feet beneath hips')
+   spread.push(knee[0][12]+knee[1][12])
+   resetPose(a);poseJoints(char,joints)
+   assert.deepEqual(sampleJoints(char),joints,'prone replay drift')
+ }
+ assert.ok(Math.min(...spread)<-.08&&Math.max(...spread)>.08,'missing alternate crawl strokes')
+ a.fallPose=playerFall(a,{...body,motion:frame.walk,phase:frame.pace,focus:1},{x:0,z:1})
+ for(let i=0;i<50;i++){
+   a.dead=2.6-i/60
+   animateFall(a,4,i/60)
+   assert.ok(char.p.position.y<.24&&char.p.rotation.x>1.2,'rose during a prone fall')
+ }
+ assert.ok(char.loose.visible&&char.contact.every(o=>o.visible),'prone fall did not settle')
+ resetPose(a)
+ assert.ok(char.p.position.y>.86&&!char.loose.visible&&!char.contact.some(o=>o.visible),'prone reset')
+ console.log('Foot planting, running, crouch, prone crawl, replay, six falls and respawn passed')
 })().catch(e=>{console.error(e.message,e.actual,e.expected);process.exitCode=1})

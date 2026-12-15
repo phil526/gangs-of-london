@@ -1,5 +1,5 @@
 // Match payouts, deliveries, the garage and Bossman's share a single wallet.
-import {kit} from './kit.js'
+import {kit,GRENADE,STUN_GRENADE,SMOKE_GRENADE} from './kit.js'
 import {carSpecs} from './car-specs.js'
 
 const key='gangs-of-london.armoury.v1'
@@ -51,6 +51,25 @@ export function buyCar(index){
 export function owns(slot){
  const item=kit[slot]
  return !!item&&(!item.price||purchases.has(item.name))
+}
+// The free kit belongs to this player. A paid order stays in the wallet
+// until collection and only upgrades the corresponding slot afterwards.
+const tacticalKey='gangs-of-london.tactical'
+export let tactical=STUN_GRENADE
+try{if(localStorage.getItem(tacticalKey)===String(SMOKE_GRENADE))tactical=SMOKE_GRENADE}catch{}
+export function chooseTactical(slot){
+ if(slot!==STUN_GRENADE&&slot!==SMOKE_GRENADE)return
+ tactical=slot
+ try{localStorage.setItem(tacticalKey,String(slot))}catch{}
+}
+export function available(slot){
+ return slot===GRENADE||slot===tactical||owns(slot)
+}
+export function matchCapacity(slot){
+ const item=kit[slot]
+ if(!item)return 0
+ if(!item.throwable||owns(slot))return item.capacity
+ return slot===GRENADE?2:slot===tactical?1:0
 }
 export function pending(slot){return orders.has(kit[slot]?.name)}
 export function orderCount(){return orders.size}

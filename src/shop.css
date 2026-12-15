@@ -79,7 +79,7 @@
  box-shadow:inset 0 0 0 2px #0c1b18;
 }
 .shop .stock .featured{--sky:#77486e;--base:#362246}
-.shop .featured:not(.paid,.owned) .illustration:before{
+.shop :is(.featured,.throwable):not(.paid,.owned) .illustration:before{
  content:"NEW";
  position:absolute;
  left:0;
@@ -91,6 +91,7 @@
  font:11px/1.12 B;
  letter-spacing:.06em;
 }
+.shop .throwable:not(.paid,.owned) .illustration:before{content:"UPGRADE"}
 .shop .stock .throwable{--sky:#85402f;--base:#411f21}
 .shop .stock .electric{--sky:#355678;--base:#172c41}
 .shop .stock .owned{border-color:#70d7b5aa}
@@ -243,7 +244,7 @@
  .shop .illustration{height:100%;border-bottom:0;border-right:1px solid #e2bb73}
  .shop .illustration svg{width:100%}
  .shop .illustration b{font-size:9px;letter-spacing:0;padding:4px;clip-path:none;text-align:center;left:0}
- .shop .featured:not(.paid,.owned) .illustration:before{top:auto;bottom:0;font-size:9px}
+ .shop :is(.featured,.throwable):not(.paid,.owned) .illustration:before{top:auto;bottom:0;font-size:9px}
  .shop .offer h3{font-size:17px}
  .shop .offer button{font-size:16px;scroll-margin-top:90px}
 }

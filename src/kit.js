@@ -46,7 +46,7 @@ export const signatures=[
  {name:'LAPTOP BAG',icon:'M21 8H37V1H63V8H79V29H21ZM42 8H58V5H42ZM26 12V15H74V12ZM45 16V21H55V16Z'},
  {name:'STAGE MIC',icon:'M16 23L58 9L62 19L19 29ZM63 13Q61 1 73 1Q84 1 84 12Q84 23 73 23Q64 23 63 13Z'}
 ]
-export function kitBar(element,onPick,owns,pending){
+export function kitBar(element,onPick,available,pending,matchCapacity){
  const slots=kit.map(({icon},i)=>{
    const button=document.createElement('button')
    button.innerHTML='<b>'+slotKeys[i]+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
@@ -62,10 +62,10 @@ export function kitBar(element,onPick,owns,pending){
    slots[MELEE].querySelector('path').setAttribute('d',special.icon)
    slots.forEach((el,i)=>{
      const label=i===MELEE?special.name:kit[i].name
-     const locked=!owns(i)
+     const locked=!available(i)
      el.setAttribute('aria-pressed',i===slot)
      el.setAttribute('aria-disabled',locked)
-     el.title=locked?label+(pending(i)?' · Collect at Bossman’s':' · Locked · £'+kit[i].price):label
+     el.title=locked?label+(pending(i)?' · Collect at Bossman’s':kit[i].throwable?' · Choose before a match':' · Locked · £'+kit[i].price):label
      if(kit[i].throwable){
        const count=el.lastElementChild
        count.hidden=locked
@@ -75,8 +75,9 @@ export function kitBar(element,onPick,owns,pending){
      el.setAttribute('aria-label',el.title)
    })
    document.querySelector('#stock path').setAttribute('d',item.icon)
-   document.getElementById('capacity').textContent=slot===MELEE||item.gadget&&!item.throwable?'':'/ '+item.capacity
-   document.getElementById('ticks').style.setProperty('--unit',100/(item.capacity||1)+'%')
+   const capacity=matchCapacity(slot)
+   document.getElementById('capacity').textContent=slot===MELEE||item.gadget&&!item.throwable?'':'/ '+capacity
+   document.getElementById('ticks').style.setProperty('--unit',100/(capacity||1)+'%')
    document.getElementById('hud').dataset.slot=slot
    document.getElementById('fire').textContent=item.throwable?'THROW':item.gadget?'ZAP':slot===MELEE?'STRIKE':'FIRE'
    document.getElementById('reload').hidden=document.getElementById('aim').hidden=slot===MELEE||!!item.gadget

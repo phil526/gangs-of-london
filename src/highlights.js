@@ -14,7 +14,7 @@ function sample(a){
  const root=a.char.a
  return {x:a.x,y:a.y,z:a.z,heading:root.rotation.y,upper:a.upper,
    phase:a.phase,motion:a.motion,duck:a.duck,run:a.running,focus:a.focus,look:a.look,kick:a.pulse,
-   strideX:a.strideX,strideZ:a.strideZ,slope:a.slope||0,
+   strideX:a.strideX,strideZ:a.strideZ,slope:a.slope||0,prone:a.prone||0,
    joints:sampleJoints(a.char)}
 }
 export function highlights(actors,hall){
@@ -72,7 +72,7 @@ export function nameOf(a){return factions[a.faction].names[a.n].toUpperCase()}
 
 function poseBot(char,left,right,f,body,t){
  poseJoints(char,left.joints,right.joints,f)
- char.lod(4,0,body.motion,body.phase,body.focus,body.look,body.kick,0,body.duck,body.run,t,null,body.carry)
+ char.lod(4,0,body.motion,body.phase,body.focus,body.look,body.kick,0,body.duck,body.run,t,null,body.carry,body.prone)
 }
 
 // Begin on the MVP, then cut to the reverse angle for the decisive moment.
@@ -82,8 +82,8 @@ function track(subject,other,aspect,t,wall,reverse){
  const shot=reverse?t-3:t
  const yaw=other?Math.atan2(other.x-subject.x,other.z-subject.z):subject.heading
  const theta=yaw+(reverse?.24-.16*shot:other?2.36+.174*shot:2.31-.24*shot)
- const height=subject.y+1.22-.42*subject.duck
- const dy=(reverse?.17:other?.1:.27)+.11*Math.cos(t*.85)
+ const height=subject.y+1.22-.42*subject.duck-.46*subject.prone
+ const dy=(reverse?.17:other?.1:.27)+.11*Math.cos(t*.85)+.19*subject.prone
  const range=reverse?2.85+.18*shot:other?2.51-shot*.17:3.84-.054*shot
  const clearance=a=>Math.min(range,wall(subject,Math.sin(a),Math.cos(a),dy,height)-.17)
  // Switch shoulders if a wall would put the lens inside the subject.
@@ -104,7 +104,7 @@ function track(subject,other,aspect,t,wall,reverse){
  camera.fov=48+Math.max(0,2-arm)*16+Math.max(0,1-aspect)*25
  camera.updateProjectionMatrix()
  camera.position.set(subject.x+x*arm,height+dy*arm,subject.z+z*arm)
- camera.lookAt(subject.x+Math.sin(yaw)*offset,height-.07-.74*drop,subject.z+Math.cos(yaw)*offset)
+ camera.lookAt(subject.x+Math.sin(yaw)*offset,height-.07-(.74-.67*subject.prone)*drop,subject.z+Math.cos(yaw)*offset)
  camera.rotateZ(.025*Math.sin(shot*1.32))
 }
 
@@ -143,7 +143,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
        if(!root.visible)return null
        const delta=r.heading-l.heading
        const body={heading:l.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f}
-       for(const key of ['x','y','z','motion','phase','duck','run','focus','look','kick','strideX','strideZ','slope'])body[key]=mix(l[key],r[key],f)
+       for(const key of ['x','y','z','motion','phase','duck','prone','run','focus','look','kick','strideX','strideZ','slope'])body[key]=mix(l[key],r[key],f)
        body.kick*=Math.exp(-after*12)
        body.carry=i===left.carrier?ease(left.age+t-left.t,0,.42):0
        root.position.set(body.x,body.y,body.z);root.rotation.set(0,body.heading,0)
@@ -163,7 +163,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
      const star=bodies[mvp],target=bodies[victim]
      if(blood&&reaction){
        if(!reaction.hit){
-         blood.burst(star,target,target.y+1.3-target.duck*.565,end)
+         blood.burst(star,target,target.y+1.3-target.duck*.565-target.prone*.455,end)
          reaction.hit=true
        }
        blood.update(end+after)

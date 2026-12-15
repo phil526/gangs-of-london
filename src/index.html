@@ -542,6 +542,35 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 #roles{gap:6px}
 #roles button{flex:1;font:clamp(15px,5cqw,21px) D;padding:.26em;border:1px solid #ffffff6b}
 #roles [aria-pressed=true]{background:#fff;color:#11253e}
+#grenades{display:grid;grid-template-columns:auto auto 1fr 1.1fr;gap:4px;align-items:center;font:17px/1 D;white-space:nowrap}
+#grenades span,#grenades button{display:flex;align-items:center;gap:.24em;letter-spacing:.02em}
+#grenades span{--item:#ff915a}
+#grenades b{color:#a9bddc;font:1em B;text-align:center;padding:0 .15em}
+#grenades svg{height:1.05em;width:1.6em;stroke:none;fill:var(--item)}
+#grenades i{color:var(--item);font:bold .9em Arial}
+#grenades [aria-pressed=true] i{color:inherit}
+#grenades button{background:#203553;border:1px solid #ffffff42;min-height:2.45em}
+#grenades button:focus-visible{outline-offset:1px}
+#grenades button[aria-pressed=true]{background:var(--item);color:#08172c;border-color:transparent}
+#grenades button[aria-pressed=true] svg{fill:currentColor}
+.lobby #grenades{margin-top:10px;gap:9px}
+.ticket #grenades{font-size:clamp(12px,4.3cqw,17px)}
+.ticket #grenades button{min-height:clamp(34px,10cqw,42px)}
+.gamepad .ticket #grenades b{font-size:0}
+.gamepad .ticket #grenades b:after{content:"LS";font:12px D;background:#c1d4ec;color:#071426;border-radius:50%;width:1.5em;height:1.5em;display:grid;place-items:center}
+@container (max-width:290px){.ticket #grenades svg{display:none}}
+@media (max-width:720px) and (orientation:portrait), (max-aspect-ratio:4/5){
+ .ticket #grenades{font-size:clamp(12px,3.4cqw,17px)}
+ .ticket #grenades svg{display:none}
+}
+@media (max-width:660px),(max-height:360px){
+ .ticket #grenades button{position:relative}
+ .ticket #grenades i{position:absolute;right:2px;top:0;font-size:9px}
+}
+@media (max-width:500px),(max-height:600px){
+ .lobby #grenades{font-size:14px;gap:4px}
+ .lobby #grenades svg{display:none}
+}
 .terms{border-top:1px dashed #ffffff52;padding-top:4%;justify-content:space-between;font-size:clamp(10px,3.5cqw,16px);letter-spacing:.09em}
 .matchRules{display:grid;grid-template-columns:repeat(2,1fr);gap:4%;border-top:1px dashed #ffffff52;padding-top:3%;font:clamp(10px,3.3cqw,15px)/1 B;letter-spacing:.12em;color:#c4d4eb}
 .matchRules>div{display:grid;gap:.5em;align-content:center;text-align:center}
@@ -576,19 +605,20 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 }
 @media(max-height:560px) and (orientation:landscape){
  #dialog.transit{width:min(98vw,204dvh);max-height:98dvh}
- .transit header{padding:.65em 1.4em}
+ .transit header{padding:.4em 1.4em}
  .transit h2{font-size:2.4em}
  .venues{min-height:80dvh}
  .journey{grid-template-columns:2fr 1fr}
- #view{min-height:23dvh}
+ #view{min-height:16dvh}
  #district{font-size:9.5cqw}
- .ticket{gap:2.6cqw;padding:4% 6% 5%}
+ .ticket{gap:1.65cqw;padding:2% 6% 3%}
  #mode{font-size:clamp(9px,4.1cqw,13px)}
  #depart{height:1.75em;font-size:clamp(16px,8.6cqw,26px)}
 }
 @media(max-height:360px) and (orientation:landscape){
- .ticket{gap:1.8cqw;padding:2% 6% 3%}
- .gamepad .transit #view{min-height:20dvh}
+ .transit header .roundel{display:none}
+ #view{min-height:15dvh}
+ .ticket{gap:1.35cqw}
 }
 @media(max-width:720px) and (orientation:portrait), (max-aspect-ratio: 4/5){
  .transit header{padding:1.2em 1.5em;gap:1em;flex-wrap:wrap}
@@ -614,6 +644,10 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  #roles button{font-size:clamp(15px,4.5cqw,21px)}
 }
 @media(max-height:750px) and (orientation:portrait){#detail{display:none}}
+@media(max-height:650px) and (orientation:portrait){
+ .transit header{padding-block:.65em;gap:.6em}
+ .venues{height:39dvh}
+}
 /* Xbox controller focus and prompts */
 #audioUnlock{position:fixed;top:1%;right:1%;z-index:21;padding:6px 11px;border-radius:4px;pointer-events:none;background:#06142aeb;color:#ffda4e;font:13px B}
 #padHelp{position:fixed;bottom:1.2dvh;left:50%;transform:translateX(-50%);display:flex;align-items:center;z-index:20;border:1px solid #ffffff46;box-shadow:0 4px 22px #0007;background:#081222f5;pointer-events:none;padding:6px 14px;border-radius:5px;font:13px B;gap:6px;color:white;white-space:nowrap}
@@ -637,16 +671,17 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  .gamepad .transit .venues{min-height:69dvh}
 }
 @media(orientation:portrait){.gamepad .transit .venues{min-height:200px;height:min(82vw,40dvh)}}
-@media(max-height:570px) and (orientation:portrait){.gamepad .transit .venues{height:39dvh}}
+@media(max-height:600px) and (orientation:portrait){.gamepad .transit .venues{height:36dvh}}
 @media(max-height:500px) and (orientation:landscape){
- .gamepad .transit #view{min-height:18dvh}
- .gamepad .transit .ticket{gap:1.7cqw;padding:2% 6% 3%}
- .gamepad .transit header{padding-block:.4em}
+ .gamepad .transit #view{min-height:14dvh}
+ .gamepad .transit .ticket{gap:1.3cqw}
+ .gamepad .transit #grenades button{min-height:27px}
 }
 @media(max-height:360px) and (orientation:landscape){
  .transit .ticket #timeOfDay button{min-height:35px}
- .gamepad .transit .ticket{gap:1.3cqw}
- .gamepad .transit #view{min-height:15dvh}
+ .gamepad .transit #view{min-height:12dvh}
+ .gamepad .transit .stepper button{height:27px}
+ .gamepad .transit #scoring{min-height:25px}
 }
 /* Broadcast overlay. Name plates follow the projected feet of the cast. */
 #finale{--unit:min(1vh, .68vw);letter-spacing:.1em;font:clamp(11px,calc(1.68 * var(--unit)),23px) B;overflow:hidden;background:radial-gradient(ellipse 82% 85% at 50% 44%,transparent 44%,#0106148a),linear-gradient(0deg,#040b18 0%,transparent 21%);text-shadow:0 .16em .6em #070c17}
@@ -853,6 +888,14 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 .roomTeams [aria-pressed=true]{color:#071426;background:var(--side)}
 .roomTeams [aria-pressed=true] small{color:inherit}
 .lobby p{text-align:center}
+@media(max-height:815px) and (orientation:landscape){
+ #dialog.online.lobby{padding:14px 20px}
+ .lobby h2{margin-bottom:9px}
+ .lobby .roomInvite,.lobby p{margin:8px 0}
+ .lobby .roomArt{min-height:11dvh}
+ .lobby .back{margin:0}
+ .lobby .cta{height:44px}
+}
 @media(max-width:500px){
  #padHelp:has(.padView){font-size:10px;gap:3px;padding-inline:4px}
  #padHelp:has(.padView) b{margin-left:2px}
@@ -1030,7 +1073,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.49.1</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.50.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
@@ -1049,7 +1092,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small id="capacity"></small></div><div id="ticks"><i></i></div><span id="model"></span></div>
 <button id="phone" hidden><small>SW9 &nbsp; / &nbsp; INCOMING CALL</small><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><path d="M16 31l7 6 8-16 3 19 8-12 6 4"/></svg><b>RUSH HOUR</b><span>DOUBLE POINTS<br>12 SECONDS</span><em>ANSWER &nbsp; [E]</em></button>
 <div id="direction" hidden></div><div id="ribbon"></div><div id="reticle"></div><div id="hit" hidden></div><div id="msg"></div><button id="pause" aria-label="Pause" class="square"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5V19M16 5V19"/></svg></button>
-<div id="touch" hidden><button id="slide" aria-label="Crouch" aria-pressed="false" style="left:max(23%,174px);bottom:45%">CROUCH</button><button id="jump" style="left:7%;bottom:61%">JUMP</button><div id="stick"><i></i></div><button style="right:6%;bottom:28%;width:76px;height:76px" id="fire">FIRE</button><button style="right:max(18%,104px);bottom:20%" id="aim">AIM</button><button style="right:5%;bottom:max(53%,190px)" id="reload">LOAD</button></div>
+<div id="touch" hidden><button id="slide" aria-label="Crouch or hold to go prone" aria-pressed="false" style="left:max(23%,174px);bottom:45%">CROUCH</button><button id="jump" style="left:7%;bottom:61%">JUMP</button><div id="stick"><i></i></div><button style="right:6%;bottom:28%;width:76px;height:76px" id="fire">FIRE</button><button style="right:max(18%,104px);bottom:20%" id="aim">AIM</button><button style="right:5%;bottom:max(53%,190px)" id="reload">LOAD</button></div>
 </div>
 <div class="full" id="scores" hidden><section aria-label="Live scoreboard">
 <header>SCOREBOARD <span class="xpTally"><span id="scoreXP"></span><span id="careerXP"></span></span><span id="scoreClock"></span></header><div id="scoreVenue"></div>

@@ -1,6 +1,7 @@
 // Host and peers use world seat IDs even though every renderer puts its own
 // character first. Only the host advances bots, objectives and the match clock.
-import {kit,MELEE} from './kit.js'
+import {kit,MELEE,STUN_GRENADE,GRENADE,SMOKE_GRENADE} from './kit.js'
+import {matchCapacity} from './progression.js'
 import {teamSize} from './factions.js'
 const round=n=>Math.round(n*1000)/1000
 const maxEvents=256
@@ -9,11 +10,25 @@ const index=(n,count)=>Number.isInteger(n)&&n>=0&&n<count
 const validRow=(r,length)=>Array.isArray(r)&&r.length===length&&r.every(n=>inRange(n,-1e6,1e6))
 const validMove=m=>validRow(m,10)&&inRange(m[0],0,.01001)&&Math.hypot(m[1],m[2])<=11*m[0]+.00001&&
   inRange(m[3],0,1)&&inRange(m[4],0,.8)&&Math.abs(m[6])<=1.28&&index(m[7],2)&&index(m[8]+1,kit.length+1)&&index(m[9]+1,kit.length+1)
+// Parallel arrays preserve the movement and actor rows for older peers.
+function validProne(values,count){
+ if(values===undefined)return true
+ if(!Array.isArray(values)||values.length!==count)return false
+ for(const value of values)if(!inRange(value,0,1))return false
+ return true
+}
+const throwables=[STUN_GRENADE,GRENADE,SMOKE_GRENADE]
+function validStock(stock){
+ if(!Array.isArray(stock)||stock.length!==3)return false
+ const [stun,frag,smoke]=stock
+ return (frag===2||frag===3)&&[0,1,3].includes(stun)&&[0,1,3].includes(smoke)&&
+   (stun===3||smoke===3||stun+smoke===1)
+}
 
 export function validSnapshot(s){
  if(!s||!inRange(s.time,0,241)||!inRange(s.clock,0,240)||!validRow(s.scores,2)||
    !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
-   !Array.isArray(s.events)||s.events.length>maxEvents)return false
+   !validProne(s.prone,s.people.length)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
       !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,5)||
@@ -43,13 +58,14 @@ export function matchSync(info,actors){
  for(const a of actors)world[a.netId]=a
  const self=world[seat]
  const guest=!hosting
- let sequence=0,pending=[],moves=[],elapsed=0,events=[],killPoints=[],buttons=0
+ let sequence=0,pending=[],moves=[],prone=[],elapsed=0,events=[],killPoints=[],buttons=0
  function seats(ids){
    for(const a of actors){
      a.human=ids.includes(a.netId)
      if(!a.human&&a.remote){
        a.remote=null
        a.air=0
+       a.prone=a.targetProne=0
        a.route=null
        a.roaming=false
      }
@@ -59,9 +75,10 @@ export function matchSync(info,actors){
  function life(a){
    a.life++
    a.air=0
+   a.prone=a.targetProne=0
    a.targetPose=null
    if(a===self){
-     pending=[];moves=[];buttons=0
+     pending=[];moves=[];prone=[];buttons=0
    }
    if(hosting&&a.human&&a!==self){
      const {kills=0,rush=0,call=0}=a.remote||{}
@@ -72,14 +89,16 @@ export function matchSync(info,actors){
  }
  // The guest predicts its own movement immediately. Retain only unacknowledged
  // steps for reconciliation against host collision and respawn decisions.
- function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill){
+ function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill,flat=0){
    moves.push([dt,dx,dz,low,height,yaw,pitch,+!!aim,shot,refill])
+   prone.push(round(flat))
  }
  function button(bit){buttons|=bit}
  function receive(seat,packet){
    const a=world[seat],r=a?.remote
    if(!r||!packet||packet.life!==a.life||!index(packet.id,1e6)||packet.id<=r.queued||
      !index(packet.buttons,8)||!Array.isArray(packet.moves)||packet.moves.length>32||
+     !validProne(packet.prone,packet.moves.length)||packet.stock!==undefined&&!validStock(packet.stock)||
      !packet.moves.every(validMove)||r.queue.length>=24)return
    r.queued=packet.id
    r.queue.push(packet)
@@ -98,7 +117,18 @@ export function matchSync(info,actors){
        if((p.buttons&1)&&!r.skipped){r.skipped=true;a.dead=Math.max(.001,a.dead-2)}
        continue
      }
-     for(const [step,x,z,duck,air,yaw,pitch,aim,shot,refill] of p.moves){
+     // The guest owns its save. The host counts every throw. A collected
+     // three-pack refills its slot once, even when announced repeatedly.
+     if(p.stock){
+       if(!r.stock)r.stock=[...p.stock]
+       else throwables.forEach((slot,i)=>{
+         if(p.stock[i]===3&&r.stock[i]!==3){
+           r.stock[i]=3
+           r.spent[slot]=0
+         }
+       })
+     }
+     for(const [i,[step,x,z,duck,air,yaw,pitch,aim,shot,refill]] of p.moves.entries()){
        r.elapsed+=step
        // Only accept a completed reload after enough input time has elapsed.
        if(refill>=0&&!kit[refill].gadget&&r.elapsed-r.last[refill]>=kit[refill].load-.0001)
@@ -106,11 +136,12 @@ export function matchSync(info,actors){
        r.heading=yaw+Math.PI;r.pitch=pitch;r.aim=aim
        if(a.stunned)continue
        shift(a,x,z,step)
-       a.duck=duck;a.air=air
+       a.duck=duck;a.air=air;a.prone=p.prone?.[i]??0
        if(shot<0||r.ready[shot]>r.elapsed+.0001||r.swap>r.elapsed+.0001)continue
        const item=kit[shot]
        if(shot!==MELEE&&(!item.gadget||item.throwable)){
-         if(r.spent[shot]>=item.capacity)continue
+         const capacity=item.throwable&&r.stock?r.stock[shot-STUN_GRENADE]:item.capacity
+         if(r.spent[shot]>=capacity)continue
          r.spent[shot]++
        }
        r.last[shot]=r.elapsed
@@ -152,11 +183,12 @@ export function matchSync(info,actors){
    elapsed+=dt
    if(guest){
      if(!buttons&&elapsed<.04&&moves.length<8&&!moves.some(m=>m[8]>=0))return
-     const rec={id:++sequence,life:self.life,moves,buttons}
+     const rec={id:++sequence,life:self.life,moves,buttons,stock:throwables.map(matchCapacity)}
+     if(prone.some(Boolean))rec.prone=prone
      room.input(rec)
      pending.push(rec)
      if(pending.length>60)pending.shift()
-     moves=[];buttons=elapsed=0
+     moves=[];prone=[];buttons=elapsed=0
      return
    }
    if(elapsed<.05&&!ended&&!events.length)return
@@ -168,6 +200,7 @@ export function matchSync(info,actors){
        kills,deaths,streak,best].map(round)
    })
    const packet={time,clock,scores:[...scores],people,events,bag:stash?.snapshot(),hall:hall.snapshot(),props:props.snapshot()}
+   if(world.some(a=>a.prone))packet.prone=world.map(a=>round(a.prone))
    // Keep hit rows compatible with older guests. Only attach a complete
    // list of host-confirmed point gains in lethal event order.
    if(killPoints.length&&!killPoints.includes(undefined))packet.killPoints=killPoints

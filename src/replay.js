@@ -37,7 +37,7 @@ export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,s
  for(let i=0;i<actors.length;i++){
    const a=actors[i],o=snap.people[i]
    o.x=a.x;o.y=a.y+(i?0:altitude);o.z=a.z;o.eye=eye(a)
-   o.motion=i?a.motion:walk;o.phase=i?a.phase:pace
+   o.motion=i?a.motion:walk;o.phase=i?a.phase:pace;o.prone=a.prone||0
    o.strideX=a.strideX;o.strideZ=a.strideZ;o.slope=a.slope||0
    if(i){
      o.joints=sampleJoints(a.char,o.joints)
@@ -79,7 +79,8 @@ function interpolate(a,b,f){
  const delta=b.heading-a.heading
  return {x:mix(a.x,b.x,f),y:mix(a.y,b.y,f),z:mix(a.z,b.z,f),eye:mix(a.eye,b.eye,f),
    strideX:mix(a.strideX,b.strideX,f),strideZ:mix(a.strideZ,b.strideZ,f),slope:mix(a.slope,b.slope,f),
-   heading:a.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f,kick:mix(a.kick,b.kick,f)}
+   heading:a.heading+Math.atan2(Math.sin(delta),Math.cos(delta))*f,kick:mix(a.kick,b.kick,f),
+   prone:mix(a.prone,b.prone,f)}
 }
 export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime,source=body){
  const {char}=a,{p}=char
@@ -97,13 +98,13 @@ export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime,sourc
    p.rotation.y+=weight*(.08+.106*Math.sin(pace)*walk)
    p.rotation.z+=load*(.068+.074*Math.sin(pace-.6)*walk)
  }
- gait(char,pace,walk,stride,duck,body.strideX??0,body.strideZ??1,2*(1.42+.4*run-.48*duck),body.slope)
+ gait(char,pace,walk,stride,duck,body.strideX??0,body.strideZ??1,2*(1.42+.4*run-.48*duck),body.slope,body.prone)
  // The folded torso already supplies some of the downward reach.
  const pitch=prop('pitch'),look=mix(pitch,Math.max(-.95,pitch),duck)
  if(fall){
    reaction??=playerFall(a,{...body,motion:walk,phase:pace,run:stride,duck,focus:1,look},source)
    animateFall({char,phase:pace,fallPose:reaction,dead:baseRespawn-.91*fall},4,now)
- }else char.lod(4,0,walk,pace,1,look,body.kick,0,duck,stride,now,null,weight)
+ }else char.lod(4,0,walk,pace,1,look,body.kick,0,duck,stride,now,null,weight,body.prone)
  char.project(char,outside,!!fall,a.upper,shadowTime)
 }
 
@@ -120,7 +121,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
  const from=pose(killer),target=pose(0),fall=T.MathUtils.smoothstep(elapsed,impact,duration)
  camera.aspect=aspect;camera.updateProjectionMatrix()
  camera.position.set(from.x,from.eye,from.z)
- camera.lookAt(target.x,target.eye-.17-.63*fall,target.z)
+ camera.lookAt(target.x,target.eye-mix(.17,.08,target.prone)-mix(.63,.08,target.prone)*fall,target.z)
  const hidden=[],saved=[]
  for(const o of scene.children)if(o.visible&&o!==stage){hidden.push(o);o.visible=false}
  const victim=actors[0]
@@ -145,7 +146,7 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
        poseJoints(a.char,l.joints,r.joints,f)
        const range=Math.hypot(from.x-body.x,from.z-body.z)
        a.char.lod(range,0,body.motion,body.phase,mix(l.focus,r.focus,f),mix(l.look,r.look,f),body.kick,
-         0,mix(l.duck,r.duck,f),mix(l.run,r.run,f),now,null,body.carry)
+         0,mix(l.duck,r.duck,f),mix(l.run,r.run,f),now,null,body.carry,body.prone)
        a.char.project(a.char,outside,false,a.upper,stage.userData.shadowTime)
      }
      if(carrier){

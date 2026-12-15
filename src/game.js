@@ -1,4 +1,5 @@
 import {hint as controlHint} from './bindings.js'
+import {StanceHold} from './stance.js'
 import {matchSync,validSnapshot,locate} from './match-sync.js'
 import {interior,maxHallCells} from './indoor.js'
 import {districtLife} from './district-life.js'
@@ -13,7 +14,7 @@ import {startAwards,awardKill,clearAward,updateAward,finishAward} from './kill-a
 import {granary,pembury} from './new-districts.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
-import {owns,money,pending,streakBonus} from './progression.js'
+import {owns,available,matchCapacity,money,pending,streakBonus} from './progression.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
 import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,STUN_GUN,TASER,SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
 import {skorpion} from './skorpion.js'
@@ -58,11 +59,15 @@ export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:t
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let lastKiller=null
-let crouched=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
+const stanceHold=new StanceHold()
+let crouched=false,prone=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
 let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
-export function resetKeys(){Object.keys(keys).forEach(k=>delete keys[k])}
+export function resetKeys(){
+ stanceHold.clear()
+ Object.keys(keys).forEach(k=>delete keys[k])
+}
 function tone(hz,end,dur,vol,type='sine'){
  if(!ac||!settings.volume||!settings.effectsVolume)return
  let t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain()
@@ -147,7 +152,7 @@ function shift(a,dx,dz,dt=0){
 }
 function eyeHeight(a){
  // Bot visibility, impact checks and the player's view share this height.
- return 1.59+(a.y??0)+(a===player?altitude-low*.77:a.human?a.air-.77*a.duck:-.565*(a.duck||0))
+ return 1.59+(a.y??0)+(a===player?altitude-low*.77:a.human?a.air-.77*a.duck:-.565*(a.duck||0))-.46*(a.prone||0)
 }
 function sight(a,b,eye=eyeHeight(a)){
  const r=Math.max(.01,dist(a,b))
@@ -289,7 +294,7 @@ function spawn(a){
  sync?.life(a)
  a.lastAck=0
  resetCover(a);resetPose(a)
- a.stunUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=0
+ a.stunUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=a.prone=a.targetProne=0
  const sign=(a.team?-1:1)*(sync?.flip?-1:1)
  const lateral=a.n%2?-1:1,wing=a.n>=3
  const startX=!a.n?0:lateral*(wing?wingStart[active]:isStash(active)?4.5:2.55)
@@ -339,7 +344,8 @@ function spawn(a){
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
- crouched=slideCrouch=keys.slide=false
+ stanceHold.clear()
+ prone=crouched=slideCrouch=keys.slide=false
  slide=slideLock=slidePose=low=drop=damp=0;yaw=sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
@@ -498,7 +504,7 @@ const cached=new Map(),ammo=[],readyAt=[]
 const featured={[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow}
 let previousSlot=SW9,actionStart=-Infinity,releaseRequired=false
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
-const showSlot=kitBar($('kit'),equip,owns,pending)
+const showSlot=kitBar($('kit'),equip,available,pending,matchCapacity)
 export function useHall(){
  if(sync?.guest){
    if(!hall?.near(player)||hall.powerAt!==null)return false
@@ -512,6 +518,13 @@ export function useHall(){
 export function nearCounter(){return player&&!player.dead&&atShop(player)}
 export function pickup(i){
  if(!nearCounter()||!owns(i))return
+ if(kit[i].throwable){
+   ammo[i]=matchCapacity(i)
+   if(slot===i){
+     rounds=ammo[i]
+     refreshKit()
+   }
+ }
  equip(i)
  message(kit[i].name+(kit[i].throwable?' ×'+kit[i].capacity:'')+' COLLECTED',1.3)
 }
@@ -540,15 +553,18 @@ function selectModel(){
 }
 function resetKit(){
  previousSlot=SW9;actionStart=-Infinity;releaseRequired=false
- for(let i=0;i<kit.length;i++){ammo[i]=kit[i].capacity;readyAt[i]=0}
- item=kit[slot];rounds=item.capacity
+ for(let i=0;i<kit.length;i++){ammo[i]=matchCapacity(i);readyAt[i]=0}
+ if(!available(slot))slot=SW9
+ item=kit[slot];rounds=ammo[slot]
  draw=contactAt=0;swingStart=-Infinity;handSide=1
  selectModel()
 }
 export function equip(i){
  if(!player||player.dead||!Number.isInteger(i)||!kit[i]||i===slot)return
- if(!owns(i)){
-   message(pending(i)?'COLLECT '+kit[i].name+' AT BOSSMAN’S':kit[i].name+' LOCKED · '+money(kit[i].price)+'\nPAUSE FOR BOSSMAN’S',1.35)
+ if(!available(i)){
+   message(pending(i)?'COLLECT '+kit[i].name+' AT BOSSMAN’S':
+     kit[i].throwable?'CHOOSE '+kit[i].name+' BEFORE A MATCH\nOR UPGRADE AT BOSSMAN’S':
+     kit[i].name+' LOCKED · '+money(kit[i].price)+'\nPAUSE FOR BOSSMAN’S',1.35)
    return
  }
  if(kit[i].throwable&&!ammo[i]){
@@ -571,7 +587,7 @@ export function equip(i){
 export function cycleSlot(step){
  for(let n=1;n<kit.length;n++){
    const next=(slot+Math.sign(step)*n+kit.length)%kit.length
-   if(owns(next)&&(!kit[next].throwable||ammo[next])){equip(next);return}
+   if(available(next)&&(!kit[next].throwable||ammo[next])){equip(next);return}
  }
 }
 export function press(){
@@ -603,10 +619,11 @@ function damage(a,b,value,confirmed,confirmedPoints){
  const points=stash||b.hp?0:confirmedPoints??Math.min(series.target-scores[a.team],doubled?2:1)
  if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points)
  b.recover=4;b.flinch=.19
- if(b===player){recordReplayHit(a,b,eyeHeight(b)-.29,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
+ const impactY=eyeHeight(b)-.29+.2*b.prone
+ if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
    if(b===player)blood.splash(arc,time)
-   else blood.burst(a,b,eyeHeight(b)-.29,time)
+   else blood.burst(a,b,impactY,time)
  }
  if(a===player){hit=.15;tone(b.hp?550:880,b.hp?320:1490,.16,.16)}
  if(b!==player){
@@ -700,6 +717,10 @@ function propHit(source,eye,dx,dy,dz,limit){
  }
  return hit
 }
+// The prone model extends along its heading. Sample overlapping sections
+// from trainers to head, following the ground under a sloping walkway.
+// Each row is the forward offset, half-width, bottom and top in metres.
+const crawlShape=[[-.71,.29,0,.26],[-.31,.29,0,.34],[.14,.31,0,.43],[.55,.19,.2,.59]]
 // Resolve one sample of an arcade attack. The first obstacle wins, including
 // destructible panels. A single swing can tag just one opponent.
 function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=player){
@@ -708,7 +729,28 @@ function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=pl
  let closest=Math.min(limit,obstruction,dy<0?-height/dy:95),victim,headshot=false
  for(const a of actors){
    if(a.team===owner.team||a.dead)continue
-   const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z,y=height+dy*d-a.y-(a===player?altitude:a.air)
+   const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z
+   const base=height-a.y-(a===player?altitude:a.air)
+   if(a.prone){
+     if(d< -1||d>closest+1||melee&&(dist(a,owner)>limit||!sight(owner,a)))continue
+     const t=a.prone,heading=a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y
+     const sin=Math.sin(heading),cos=Math.cos(heading)
+     for(const [offset,radius,bottom,top] of crawlShape){
+       const head=offset>.4
+       const along=offset*t,rx=x+sin*along,rz=z+cos*along
+       const depth=dx*rx+dz*rz
+       if(depth<=0||depth>=closest)continue
+       const h=base+dy*depth-a.slope*cos*along
+       const shoulder=1.52-.535*a.duck
+       if(h<T.MathUtils.lerp(head?shoulder:-.06,bottom,t)||
+          h>T.MathUtils.lerp(head?a.char.height-.535*a.duck:shoulder,top,t))continue
+       const width=melee?.63:T.MathUtils.lerp(head?.25:.414,radius,t)+(travel+depth)*accuracy
+       if(Math.abs(rx*dz-rz*dx)>=width)continue
+       closest=depth;victim=a;headshot=head
+     }
+     continue
+   }
+   const y=base+dy*d
    const crouch=.535*a.duck,head=y>1.52-crouch
    const width=melee?.63:(head?.25:.414)+(travel+d)*accuracy
    if(d<=0||d>=closest||y<-.06||y>=a.char.height-crouch||Math.abs(x*dz-z*dx)>=width)continue
@@ -929,7 +971,7 @@ function animateActor(a,dt,heading,watching,vertical){
  if(!stunned)obj.rotation.y+=delta*(1-Math.exp(-10*dt))
  const range=dist(a,player)
  a.marker.scale.setScalar(clamp(range*.12,.86,3.25));a.marker.scale.y*=.245
- a.marker.position.y=2.104-.558*a.duck
+ a.marker.position.y=2.104-.558*a.duck-.78*a.prone
  a.marker.visible=a.team===player.team||sight(player,a)
  const distance=Math.hypot(stepX,stepZ)
  const ease=1-Math.exp(-15*dt)
@@ -947,7 +989,7 @@ function animateActor(a,dt,heading,watching,vertical){
  const weight=carrying?T.MathUtils.smoothstep(stash.age,0,.42):0
  a.carry=weight
  const hoist=carrying?Math.sin(pi*clamp(stash.age/.5,0,1)):0
- const stride=(1.66+.58*a.motion+.46*a.running-.22*weight)*(1-.23*a.duck-.18*Math.abs(a.strideX))
+ const stride=T.MathUtils.lerp((1.66+.58*a.motion+.46*a.running-.22*weight)*(1-.23*a.duck-.18*Math.abs(a.strideX)),1.65,a.prone)
  a.phase+=distance*2*pi/stride
  a.pulse*=Math.exp(-dt*14)
  a.focus+=((watching?1:0)-a.focus)*(1-Math.exp(-dt*10))
@@ -980,8 +1022,8 @@ function animateActor(a,dt,heading,watching,vertical){
    p.position.z+=a.reactionZ*(.092*jolt-.033*dip)
  }
  a.slope=footSlope(a)
- gait(a.char,a.phase,power,sprint,crouch,a.strideX,a.strideZ,stride,a.slope)
- a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,null,weight)
+ gait(a.char,a.phase,power,sprint,crouch,a.strideX,a.strideZ,stride,a.slope,a.prone)
+ a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,null,weight,a.prone)
 }
 // Gradient at the actor, including the parking ramps and raised walkway.
 function footSlope(a){
@@ -1030,27 +1072,41 @@ function human(dt){
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
  const r=Math.hypot(x,z)
  slideLock=Math.max(0,slideLock-dt)
- if(keys.Space)crouched=slideCrouch=false
- else if(keys.slide&&grounded){
-   crouched=!crouched
+ const canDuck=grounded&&!keys.Space&&!player.chute&&!ladderPose(player)
+ if(!canDuck){
+   stanceHold.clear()
+   prone=crouched=slideCrouch=false
+ }
+ const gesture=canDuck?stanceHold.update(dt,keys.slide,keys.KeyC||keys.touchCrouch!=null||pad?.crouch,crouched):''
+ if(gesture==='crouch'){
+   crouched=true
    const momentum=Math.hypot(vx,vz)
-   slideCrouch=!!(crouched&&wantsSprint&&r>.1&&!slideLock&&momentum>4.4)
+   slideCrouch=!!(wantsSprint&&r>.1&&!slideLock&&momentum>4.4)
    if(slideCrouch){
      slide=.76;slideLock=1.35
      sx=vx/momentum;sz=vz/momentum
      tone(105,32,.28,.09,'triangle')
    }
+ }else if(gesture==='prone'){
+   crouched=prone=true
+   slideCrouch=false
+   slide=0
+ }else if(gesture==='tap'){
+   crouched=prone
+   prone=slideCrouch=false
  }
  keys.slide=false
  slide=crouched?Math.max(0,slide-dt):0
  // Sprint straight out of a slide, or stop low and sprint away later.
  // A deliberate crouch stays low even at full touch-stick deflection.
- if(slideCrouch&&!slide&&wantsSprint&&r>.1)crouched=slideCrouch=false
+ if(slideCrouch&&!slide&&!stanceHold.active&&wantsSprint&&r>.1)crouched=slideCrouch=false
  low+=(+crouched-low)*(1-Math.exp(-dt*(crouched?21:15)))
  player.duck=low
+ player.prone+=(+prone-player.prone)*(1-Math.exp(-dt*13))
+ if(player.prone<.001)player.prone=0
  slidePose+=((slide>0?1:0)-slidePose)*(1-Math.exp(-dt*(slide?21:11)))
  const sprint=wantsSprint&&!crouched
- const speed=(crouched?2.18:sprint?7.85:5.02)*(1-aim*.45)
+ const speed=(prone?1.02:crouched?2.18:sprint?7.85:5.02)*(1-aim*.45)
  const accel=1-Math.exp(-dt*(grounded?(r>0?19:26):7))
  const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))*speed/Math.max(1,r)
  const dz=(z*Math.cos(yaw)-x*Math.sin(yaw))*speed/Math.max(1,r)
@@ -1086,7 +1142,7 @@ function human(dt){
    keys.fireTap=0
    shoot()
  }
- if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,yaw,pitch,aiming,shot,refill)
+ if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,yaw,pitch,aiming,shot,refill,player.prone)
  const ease=1-Math.exp(-12*dt)
  // Record local direction for the third-person camera, including strafes.
  const facing=yaw+pi,sin=Math.sin(facing),cos=Math.cos(facing)
@@ -1103,9 +1159,12 @@ function human(dt){
  drift*=1-ease;nod*=1-ease
  if(grounded&&!slide&&!player.chute&&!sliding){
    const climbing=player.fort&&Math.abs(player.y-oy)>Math.abs(player.x-ox)
-   const stride=travel/(climbing?.8:1.42+.4*run-.48*low)
+   const stride=travel/(climbing?.8:prone?.825:1.42+.4*run-.48*low)
    pace+=stride*pi;steps-=stride
-   if(steps<0&&travel>.001){steps+=1;if(!footsteps(run))tone(87+run*21,36,.104,.08+run*.037,'triangle')}
+   if(steps<0&&travel>.001){
+     steps+=1
+     if(!footsteps(run,prone)&&!prone)tone(87+run*21,36,.104,.08+run*.037,'triangle')
+   }
  }
  bob=pace*2
  const bobY=Math.sin(bob)*walk*(.012+.008*run),side=Math.cos(pace)*walk*.014
@@ -1153,6 +1212,16 @@ function human(dt){
  if(slot===PISTOL)pistolPose(gun,aim,cycle,entry,run,pendulum,hipX,fit,kick)
  if(slot===SW9)riflePose(gun,aim,cycle,entry,run,heel,pendulum)
  gun.pose?.({aim,cycle,entry,run,heel,pendulum,hipX,fit,kick,rounds,elapsed:time-actionStart})
+ // Alternate the supporting elbow on a crawl. Settle completely at rest
+ // and leave the alignment of the sights unchanged.
+ if(player.prone){
+   const reach=player.prone*hip*(1-loading)
+   const crawl=reach*T.MathUtils.smoothstep(walk,0,.24)
+   gun.root.position.x-=.028*reach+.023*crawl*Math.sin(pace)
+   gun.root.position.y-=.014*reach+.015*crawl*Math.cos(bob-.5)
+   gun.root.position.z+=.021*crawl*Math.sin(bob)
+   gun.root.rotation.z+=.072*crawl*Math.sin(pace-.48)
+ }
  velocitySwing+=(-swing*82-velocitySwing*7+drift*170+side*420+kick*20+loading*48)*dt
  swing+=velocitySwing*dt
  gun.charm.rotation.set(.11*Math.sin(bob*.85)+kick*.23,.33*Math.cos(time*2.3)+swing,-.22+Math.min(.11,swing)-loading*.76)
@@ -1259,11 +1328,14 @@ function number(id,text){
 function updateHud(){
  const usingPad=document.body.classList.contains('gamepad')
  const down=crouched&&!player.dead
- $('stance').hidden=!down||(!usingPad&&!$('touch').hidden)
+ $('stance').hidden=!down||(!prone&&!usingPad&&!$('touch').hidden)
+ number('stance',prone?'PRONE':'CROUCHED')
  const toggle=$('slide')
- if(toggle.ariaPressed!==String(down)){
-   toggle.ariaPressed=String(down)
-   toggle.textContent=down?'STAND':'CROUCH'
+ if(toggle.ariaPressed!==String(down))toggle.ariaPressed=String(down)
+ const action=down&&!prone?'STAND':'CROUCH'
+ if(toggle.textContent!==action){
+   toggle.textContent=action
+   toggle.setAttribute('aria-label',action==='STAND'?'Stand or hold to go prone':'Crouch or hold to go prone')
  }
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){
@@ -1284,12 +1356,13 @@ function updateHud(){
  number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
  updateAward(time)
- const fill=charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):reload&&gun.pose?1-reload/item.load:rounds/item.capacity
+ const capacity=matchCapacity(slot)
+ const fill=charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):reload&&gun.pose?1-reload/item.load:rounds/capacity
  $('ticks').firstElementChild.style.width=100*fill+'%'
- $('ticks').firstElementChild.style.background=item.colour||(melee?'var(--accent)':rounds<=item.capacity*.2?'#ff715b':'white')
+ $('ticks').firstElementChild.style.background=item.colour||(melee?'var(--accent)':rounds<=capacity*.2?'#ff715b':'white')
  for(let i=STUN_GRENADE;i<=TASER;i++){
    const button=$('kit').children[i]
-   button.classList.toggle('spent',ammo[i]===0)
+   button.classList.toggle('spent',available(i)&&ammo[i]===0)
  }
  number('streak',streak);number('bestStreak',bestStreak)
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
@@ -1452,6 +1525,8 @@ function simulate(dt){
      const blend=1-Math.exp(-dt*28)
      a.x+=(p[0]-a.x)*blend;a.y+=(p[1]-a.y)*blend;a.z+=(p[2]-a.z)*blend
      a.duck+=(p[4]-a.duck)*blend;a.air=p[5];a.upper=!!p[6]
+     a.prone+=(a.targetProne-a.prone)*blend
+     if(a.prone<.001)a.prone=0
      animateActor(a,dt,p[3],true,p[7])
    }
  }else if(a.remote){
@@ -1513,6 +1588,7 @@ export function onlineFrame(packet,final){
    }else{
      if(p[9]||Math.hypot(p[0]-a.x,p[2]-a.z)>3)locate(a,p)
      a.targetPose=p
+     a.targetProne=packet.prone?.[a.netId]??0
    }
    a.hp=p[8];a.dead=p[9];a.guard=p[10];a.stunUntil=p[11]
    a.stats.kills=p[16];a.stats.deaths=p[17];a.stats.streak=p[18];a.stats.best=p[19]

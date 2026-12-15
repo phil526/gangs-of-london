@@ -9,7 +9,7 @@ window.stepInput=(n=0)=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let i=0;i<n;i++)simulate(.01)
  updateHud()
- return {x:player.x,z:player.z,aim,slot,rounds,altitude,low,slide,run,scoped:!$('scope').hidden}
+ return {x:player.x,z:player.z,aim,slot,rounds,altitude,low,prone:player.prone,slide,run,scoped:!$('scope').hidden}
 }
 `
 const main=`
@@ -99,6 +99,25 @@ async function controls(p){
 }
 
 async function defaults(p){
+ await p.keyboard.down('c')
+ assert.ok((await step(p,28)).low>.99)
+ await p.keyboard.down('c') // auto-repeat must not restart the hold
+ assert.equal((await step(p,16)).prone,0)
+ assert.ok((await step(p,1)).prone>0,'Crouch hold should trigger at 450 ms')
+ await step(p,50)
+ await p.keyboard.up('c')
+ const flat=await step(p,40)
+ assert.ok(flat.prone>.99&&flat.low>.99)
+ assert.equal(await p.innerText('#stance'),'PRONE')
+ await p.keyboard.press('c')
+ const kneel=await step(p,50)
+ assert.ok(kneel.prone<.01&&kneel.low>.99)
+ assert.equal(await p.innerText('#stance'),'CROUCHED')
+ await p.keyboard.press('c')
+ assert.ok((await step(p,50)).low<.01)
+ assert.ok(await p.isHidden('#stance'))
+ console.log('Keyboard hold, repeated keydown, release and taps through crouch to standing passed')
+
  const down=button=>p.mouse.down({button}),up=button=>p.mouse.up({button})
  await p.mouse.move(576,346)
  await down('right')
@@ -224,10 +243,14 @@ async function rebind(p){
  await p.keyboard.press('Space')
  const low=await step(p,25)
  assert.ok(low.low>.98&&low.altitude===0)
+ await p.keyboard.down('Space')
+ const prone=await step(p,110)
+ await p.keyboard.up('Space')
+ assert.ok(prone.prone>.99&&prone.altitude===0)
  await p.keyboard.down('c')
  assert.ok((await step(p,15)).altitude>.2)
  await p.keyboard.up('c')
- await step(p,70)
+ assert.ok((await step(p,70)).prone<.01)
  await p.mouse.move(576,346)
  await p.mouse.down({button:'right'})
  await p.mouse.down({button:'left'})
@@ -243,15 +266,16 @@ async function rebind(p){
  await step(p,25)
  const crouch=await send(p,[0],25)
  assert.ok(crouch.low>.98&&crouch.altitude===0)
- await send(p)
+ assert.ok((await send(p,[0],80)).prone>.99)
+ assert.ok((await send(p,[],35)).prone>.99)
  assert.ok((await send(p,[1],12)).altitude>.2)
- await send(p,[],75)
+ assert.ok((await send(p,[],75)).prone<.01)
  const remapped=await send(p,[6,5],25)
  assert.ok(remapped.rounds<armed.rounds-1&&remapped.aim>.98)
  await send(p,[],20)
  assert.equal((await send(p,[7],20)).slot,3,'The previous trigger now cycles equipment')
  await send(p)
- console.log('Keyboard movement, crouch/jump swap, keyboard fire with mouse aim, Xbox action swaps and persistence passed')
+ console.log('Keyboard movement, crouch/prone and jump swaps, keyboard fire with mouse aim, Xbox action swaps and persistence passed')
 
  // K is the horn while driving. In a match the same key is now sprint.
  await p.keyboard.down('i')
@@ -329,8 +353,26 @@ async function phone(p){
  assert.ok(idle.aim>.98&&idle.rounds===both.rounds)
  await p.tap('#aim')
  assert.ok((await step(p,30)).aim<.02)
+ const crouch=await point('#slide',3)
+ await touch('touchStart',[crouch])
+ assert.ok((await step(p,30)).low>.99)
+ await step(p,70)
+ await touch('touchEnd',[])
+ assert.ok((await step(p,35)).prone>.99)
+ assert.equal(await p.textContent('#slide'),'CROUCH')
+ await p.tap('#slide')
+ const kneel=await step(p,60)
+ assert.ok(kneel.low>.99&&kneel.prone<.01)
+ assert.equal(await p.textContent('#slide'),'STAND')
+ await p.tap('#slide')
+ assert.ok((await step(p,60)).low<.01)
+ assert.equal(await p.getAttribute('#slide','aria-pressed'),'false')
+ await touch('touchStart',[crouch])
+ await step(p,20)
+ await touch('touchCancel',[])
+ assert.ok((await step(p,75)).prone<.01,'Cancelled touch must not keep counting as a hold')
  await session.detach()
- console.log('Touch aim toggle, short fire tap and simultaneous movement with sustained fire passed')
+ console.log('Touch aim toggle, simultaneous movement with fire, prone hold, taps and cancellation passed')
 }
 
 ;(async()=>{

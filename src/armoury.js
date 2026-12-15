@@ -23,7 +23,7 @@ const effects={
  [SAWN_OFF]:'Wide spread',
  [CROSSBOW]:'One glowing bolt',
  [STUN_GRENADE]:'Briefly freezes rivals',
- [GRENADE]:'Area damage',
+ [GRENADE]:'Frag · area damage',
  [SMOKE_GRENADE]:'Hides you from bots',
  [STUN_GUN]:'Contact stun · cooldown',
  [TASER]:'Ranged stun · recharges'

@@ -25,8 +25,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.click('#depart')
  await p.waitForSelector('#pulse')
  console.log('Playing in Chinatown')
- assert.equal(await p.locator('#kit small:visible').count(),0)
- for(const [,name] of prepaid){
+ // Pending upgrades must leave the free supplies usable. Other orders
+ // stay locked until collection, including the unselected extra grenade.
+ assert.deepEqual(await p.locator('#kit small:visible').allTextContents(),['1','2'])
+ for(const [i,name] of prepaid){
+   if(i===5||i===6){
+     const button=p.locator('#kit button').nth(i)
+     assert.equal(await button.getAttribute('aria-disabled'),'false')
+     assert.equal(await button.getAttribute('aria-label'),name+' · '+(i===5?1:2)+' left')
+     continue
+   }
    assert.equal(await p.locator('#kit [aria-disabled=true][aria-label="'+name+' · Collect at Bossman’s"]').count(),1,name+' must stay locked until pickup')
  }
  await p.keyboard.press('Digit2')
@@ -40,6 +48,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.waitForSelector('#shopPrompt:enabled')
  await p.keyboard.up('w')
  for(const [i,name,capacity] of prepaid){
+   if(i===6){
+     // Collection must refresh the active slot even without switching.
+     await p.keyboard.press('Digit7')
+     await p.waitForSelector('#hud[data-slot="6"]')
+     await p.waitForFunction(()=>document.querySelector('#rounds').textContent==='2')
+   }
    await p.keyboard.press('f')
    await p.waitForSelector('#funds')
    assert.equal(await p.textContent('#funds'),'£750')

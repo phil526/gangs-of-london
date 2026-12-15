@@ -63,43 +63,95 @@ window.cycleItem=n=>{cycleSlot(n);return slot}
    p.setDefaultTimeout(90000)
    p.on('pageerror',e=>{errors.push(e.message);console.error(e)})
    p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
-   await p.addInitScript(()=>{
-     HTMLElement.prototype.requestPointerLock=()=>{}
-     localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:15,owned:['STUN GRENADE','GRENADE','SMOKE GRENADE','STUN GUN','TASER']}))
-   })
+   await p.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>{}})
    await p.route('**/index.html',r=>r.fulfill({body:html,contentType:'text/html'}))
    await p.goto('http://localhost:3000/index.html')
-   await p.click('#play')
-   await p.locator('.team').nth(0).click()
-   await p.locator('.team').nth(1).click()
-   await p.click('#depart')
-   await p.waitForFunction(()=>window.inGame?.())
-   await p.evaluate(()=>setupItems())
+   const map=async()=>{
+     await p.click('#play')
+     await p.locator('.team').nth(0).click()
+     await p.locator('.team').nth(1).click()
+   }
+   const start=async()=>{
+     await p.click('#depart')
+     await p.waitForFunction(()=>window.inGame?.())
+     await p.evaluate(()=>setupItems())
+   }
    const step=(frames=0,fire=false,draw=false)=>p.evaluate(args=>stepItem(...args),[frames,fire,draw])
    const shot=async name=>{
      if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/gadget-'+name+'.jpg',quality:94})
    }
    const rendered=new Set()
-   const pick=async i=>{
+   const pick=async (i,render=true)=>{
      await p.keyboard.press('Digit'+(i+1)%10)
-     const active=await step(31,false,!rendered.has(i))
+     const active=await step(31,false,render&&!rendered.has(i))
      assert.equal(active.slot,i)
      assert.equal(await p.innerText('#fire'),i<8?'THROW':'ZAP')
      assert.ok(await p.isHidden('#aim')&&await p.isHidden('#reload'))
-     if(!rendered.has(i)){await shot(i);rendered.add(i)}
+     if(render&&!rendered.has(i)){await shot(i);rendered.add(i)}
      return active
    }
-   const stack=async (i,n,s)=>{
+   const stack=async (i,n,s,capacity=3)=>{
      assert.equal(s.slot,i)
      assert.equal(s.rounds,n)
      assert.equal(s.charges[i-5],n)
      assert.equal(await p.textContent('#rounds'),String(n))
-     assert.equal(await p.textContent('#capacity'),'/ 3')
+     assert.equal(await p.textContent('#capacity'),'/ '+capacity)
+     assert.ok(Math.abs(await p.locator('#ticks i').evaluate(el=>parseFloat(el.style.width))-100*n/capacity)<.01)
      const button=p.locator('#kit button').nth(i)
      assert.equal(await button.getAttribute('aria-label'),s.state+' · '+n+' left')
      assert.equal(await button.locator('small').innerText(),String(n))
      assert.equal(await button.evaluate(b=>b.classList.contains('spent')),n===0)
    }
+   // A fresh wallet gets two frags and just the chosen tactical each life.
+   // Exercise the selector, keyboard, kit bar, saved choice and refill.
+   const choice=async (smoke,frags=2)=>{
+     assert.equal(await p.textContent('#grenades span'),frags+'× FRAG')
+     assert.equal(await p.getAttribute('#chooseStun','aria-pressed'),String(!smoke))
+     assert.equal(await p.getAttribute('#chooseSmoke','aria-pressed'),String(smoke))
+   }
+   for(const smoke of [false,true]){
+     await map()
+     await choice(false)
+     if(smoke){
+       await p.click('#chooseSmoke')
+       await choice(true)
+     }
+     await start()
+     const tactical=smoke?7:5,other=smoke?5:7
+     const supply=smoke?['2','1']:['1','2']
+     const counts=()=>p.locator('#kit small:visible').allTextContents()
+     assert.deepEqual(await counts(),supply)
+     assert.equal(await p.locator('#kit button').nth(other).getAttribute('aria-disabled'),'true')
+     await p.keyboard.press('Digit'+(other+1))
+     assert.equal((await step()).slot,0)
+     assert.equal(await p.locator('#kit button[aria-disabled=true].spent').count(),0,'Locked and depleted slots need distinct indicators')
+     await stack(tactical,1,await pick(tactical,false),1)
+     await stack(tactical,0,await step(1,true),1)
+     assert.equal((await step(80)).slot,0)
+     await stack(6,2,await pick(6,false),2)
+     await stack(6,1,await step(1,true),2)
+     await step(64)
+     await stack(6,0,await step(1,true),2)
+     assert.equal((await step(80)).slot,0)
+     assert.deepEqual(await counts(),['0','0'])
+     assert.equal(await p.evaluate(()=>cycleItem(-1)),4)
+     if(smoke)await step(700) // Restore clear sight for the respawn fixture.
+     await p.evaluate(()=>resetItems())
+     assert.deepEqual(await counts(),supply)
+     await pick(tactical,false)
+     await step(1,true)
+     await p.evaluate(()=>rematch())
+     assert.deepEqual(await counts(),supply)
+     await p.keyboard.press('p')
+     await p.click('#quit')
+   }
+   // Returning players keep their preference and all paid supplies.
+   await p.evaluate(()=>localStorage.setItem('gangs-of-london.armoury.v1',JSON.stringify({cash:15,owned:['STUN GRENADE','GRENADE','SMOKE GRENADE','STUN GUN','TASER']})))
+   await p.reload()
+   await map()
+   await choice(true,3)
+   console.log('Free frags, exclusive stun or smoke, saved preference, HUD, depletion and refills passed')
+   await start()
    const full=[3,3,3,1,1]
    assert.equal(await p.locator('#kit button').count(),13)
    assert.deepEqual((await step()).charges,full)

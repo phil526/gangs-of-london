@@ -186,12 +186,14 @@ export function openDrive(settings,touch,usingPad,leave){
      if(s.foot){
        if(active(2,hit))reload()
        if(active(3,hit))interact()
+       if(!s.ride&&active(11,hit))s.foot.crouchPress=true
      }else{
        if(active(3,hit))switchView()
        if(active(10,hit))audio.event('horn')
      }
      const value=pressure||(i=>i===7?gas:i===6?brake:+down(i))
-     pad={steer:stick,gas:active(7,value),brake:active(6,value),y,rx,ry,slide:active(0,down),rear:!s.foot&&active(2,down)}
+     pad={steer:stick,gas:active(7,value),brake:active(6,value),y,rx,ry,slide:active(0,down),
+       rear:!s.foot&&active(2,down),crouch:s.foot&&!s.ride&&active(11,down)}
      return
    }
    if(hit(1)){toggle();return}
@@ -234,6 +236,7 @@ export function openDrive(settings,touch,usingPad,leave){
    if(s.foot){
      if(k==='KeyR')reload()
      if(k==='KeyE')interact()
+     if(k==='KeyC'&&!s.ride)s.foot.crouchPress=true
      if(k==='Space'||k==='Mouse0')fire()
      keys.add(k);return
    }
@@ -305,7 +308,7 @@ export function openDrive(settings,touch,usingPad,leave){
        foot:s.transfer?.phase<.5?null:s.foot,ride:s.ride,siren:s.siren,model,rain:wet&&!inside(s.foot)})
      hud.draw(model,padMode)
    }
-   view.draw(dt,mode,model,keys.has('KeyC')||pad.rear?4:camera,wet,clock,orbit,origin)
+   view.draw(dt,mode,model,!s.foot&&(keys.has('KeyC')||pad.rear)?4:camera,wet,clock,orbit,origin)
  }
  root.dataset.mode=mode
  setTimeout(async()=>{

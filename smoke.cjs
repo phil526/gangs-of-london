@@ -8,6 +8,7 @@ p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()==='log')console.log(m.text())})
 const src=fs.readFileSync('src/game.js','utf8')+`
 import {payMatch,order,collect,cash} from './progression.js'
+import {GRENADE as frag} from './kit.js'
 window.sim=quick=>{
  init(()=>{})
  const deathmatches=[0,1,2,3,5,GRANARY,PEMBURY]
@@ -17,6 +18,7 @@ window.sim=quick=>{
    if(actors.length!==10||new Set(actors.map(a=>factions[a.faction].names[a.n])).size!==10)throw Error('Missing or duplicate player name')
    if(actors.some((a,i)=>a.team!==Math.floor(i/5)||a.n!==i%5||!free(a.x,a.z)||actors.some(b=>b!==a&&dist(a,b)<2)))throw Error('Crowded start on map '+active)
    if($('scoreTeams').querySelectorAll('tbody tr').length!==10)throw Error('Incomplete scoreboard')
+   if(ammo[frag]!==2||ammo[STUN_GRENADE]!==1)throw Error('Missing starter grenades on map '+active)
  }
  const scans=['red_brick_03','asphalt_02','concrete_pavement_02','concrete_floor_worn_02','brick_pavement_02','marble_01','terrazzo_tiles']
  for(const stem of scans)for(const suffix of ['','_n']){
@@ -189,17 +191,28 @@ window.sim=quick=>{
  }
  for(let i=0;i<factions.length;i++){
    start([i,(i+1)%factions.length],i%4)
+   cycleSlot(-1)
+   if(slot!==frag||rounds!==2)throw Error('Frag slot '+i)
+   cycleSlot(-1)
+   if(slot!==STUN_GRENADE||rounds!==1)throw Error('Stun slot '+i)
    cycleSlot(-1);updateHud()
    if(slot!==MELEE||$('model').textContent!==signatures[i].name||!$('aim').hidden||!$('reload').hidden)throw Error('Crew slot '+i)
    if(getComputedStyle($('kit').querySelector('svg')).fill==='none'||$('kit').querySelectorAll('button[aria-pressed=true]').length!==1)throw Error('Selector icons')
-   cycleSlot(1)
-   if(slot!==SW9||$('fire').textContent!=='FIRE'||$('aim').hidden||$('reload').hidden)throw Error('Slot wrap')
+   for(const expected of [STUN_GRENADE,frag,SW9]){
+     cycleSlot(1)
+     if(slot!==expected)throw Error('Slot wrap '+i)
+   }
+   if($('fire').textContent!=='FIRE'||$('aim').hidden||$('reload').hidden)throw Error('Starter control reset')
  }
  {
    start([0,1],0)
    if(cash()||order(PISTOL)||!owns(SW9)||!owns(MELEE))throw Error('Starter kit')
    for(const i of kit.keys()){
      if(!kit[i].price)continue
+     if(i===frag||i===STUN_GRENADE){
+       if(owns(i)||$('kit').children[i].ariaDisabled!=='false')throw Error('Free starter upgrade state')
+       continue
+     }
      equip(i)
      $('kit').children[i].click()
      if(slot!==SW9||owns(i)||$('kit').children[i].ariaDisabled!=='true')throw Error('Locked item selected')

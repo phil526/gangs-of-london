@@ -50,7 +50,7 @@ async function offlineAudio(p){
  await p.setContent('<div id="banter"></div><script type="application/json" id="samples">{}</script>')
  await p.addScriptTag({content:bundle.outputFiles[0].text})
  await p.evaluate(async()=>{
-   const rate=44100,ac=new OfflineAudioContext(2,rate*21,rate)
+   const rate=44100,ac=new OfflineAudioContext(2,rate*22,rate)
    const settings={volume:100,effectsVolume:100,voices:0,music:0}
    await audio.loadAudio(ac,settings)
    const player={faction:0,x:0,z:0},buffers=new Set(),events=[],checks=[]
@@ -109,11 +109,21 @@ async function offlineAudio(p){
    at(18,()=>{player.x=5;player.z=5;audio.mixMatch(0,1)})
    at(19,()=>{audio.beginAudio([player],audio.PEMBURY);audio.mixMatch(0,0)})
    at(20,()=>audio.stopAudio())
+   at(21,()=>{
+     if(audio.footsteps(0,true))throw Error('Crawl sound played while paused')
+     audio.beginAudio([player],2)
+     if(!audio.footsteps(0,true))throw Error('Crawl sound missing')
+   })
+   at(21.5,()=>{
+     settings.effectsVolume=0
+     if(audio.footsteps(0,true))throw Error('Crawl sound played while muted')
+   })
    const [render]=await Promise.all([ac.startRendering(),...events])
    const samples=(from,to,channel=0)=>render.getChannelData(channel).subarray(from*rate,to*rate)
    const peak=(from,to)=>samples(from,to).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
    const power=(from,to,channel)=>samples(from,to,channel).reduce((m,x)=>m+x*x,0)/((to-from)*rate)
-   if(!(peak(0,21)<1))throw Error('Clipped or invalid audio samples')
+   if(!(peak(0,22)<1))throw Error('Clipped or invalid audio samples')
+   if(!(peak(21.01,21.4)>.002&&peak(21.5,22)<.0001))throw Error('Crawl sound missing or sustained')
    for(const [from,to,name] of checks)if(peak(from,to)<.015)throw Error('Silent cue '+name)
    if(peak(8.05,8.9)>.0001||peak(9.4,10)>.0001)throw Error('Interrupted reload continued playing')
    if(peak(10.5,11)<.015||peak(13.5,14)<.015)throw Error('Park ambience missing before or after pause')
@@ -126,7 +136,7 @@ async function offlineAudio(p){
    if(!(jets>4*distant&&distant>.000001))throw Error('Fountains did not follow player distance')
    if(!(power(19.5,20)>.00001&&peak(20.2,21)<.0001))throw Error('Courtyard ambience or pause failed')
  })
- console.log('Six arcade cues, park, deck, fountains and courtyard ambience, playback rates, mute, reload cancellation and pause verified')
+ console.log('Six arcade cues, park, deck, fountains and courtyard ambience, crawling, playback rates, mute, reload cancellation and pause verified')
 }
 ;(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})

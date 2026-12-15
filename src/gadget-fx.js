@@ -201,7 +201,7 @@ export function gadgetFX(scene,settings){
    for(const [actor,{until,color}] of halos){
      if(actor.dead||until<=now||actor.stunUntil<=now){halos.delete(actor);continue}
      const fade=smoothstep(until-now,0,.23)
-     p.set(actor.x,(actor.y||0)+2.35-.56*(actor.duck||0),actor.z)
+     p.set(actor.x,(actor.y||0)+2.35-.56*(actor.duck||0)-.86*(actor.prone||0),actor.z)
      wave(p,.362,.16*sin(now*2),color,fade*.56)
      for(let i=0;i<5;i++){
        const angle=now*2.6+turn*i/5

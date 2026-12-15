@@ -7,7 +7,7 @@ window.advance=n=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let j=0;j<n;j++)simulate(.01)
  updateHud()
- return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,aim,slot,rounds,reload,rush,dead:player.dead,run}
+ return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,prone:player.prone,aim,slot,rounds,reload,rush,dead:player.dead,run}
 }
 window.callNow=()=>{call=4}
 window.counter=()=>{player.x=0;player.z=52;updateHud()}
@@ -143,6 +143,10 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    assert.equal(await mode(),'night')
    await tap(2);assert.equal(await mode(),'random')
    assert.equal(await p.textContent('#scoring'),'POINTS')
+   for(const choice of ['Smoke','Stun']){
+     await tap(10)
+     assert.equal(await p.getAttribute('#choose'+choice,'aria-pressed'),'true')
+   }
    console.log('Controller menus, settings, purchases, crews, map and roles passed')
    await tap(0)
    await p.waitForSelector('#hud:not([hidden])')
@@ -156,6 +160,15 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    await send([1],[],1)
    assert.ok((await send([],[],40)).low<.01)
    assert.ok(await p.isHidden('#stance'))
+   assert.equal((await send([1],[],40)).prone,0)
+   assert.ok((await send([1],[],65)).prone>.99)
+   assert.ok((await send([],[],60)).prone>.99)
+   assert.equal(await p.innerText('#stance'),'PRONE')
+   await tap(1)
+   const kneel=await send([],[],60)
+   assert.ok(kneel.low>.99&&kneel.prone<.01)
+   await tap(1)
+   assert.ok((await send([],[],60)).low<.01)
    const walk=await send([],[.6,0,0,0],20)
    assert.ok(walk.x>start.x+.15&&walk.x<start.x+.65)
    const run=await send([10],[0,-1,0,0],50)
@@ -172,7 +185,7 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    // Move clear of the shop so X reloads instead of opening the counter.
    const clear=await send([],[0,-1],55)
    assert.ok(clear.z<start.z)
-   console.log('Xbox B toggle, slide into cover, jump and continued sprint after sliding passed')
+   console.log('Xbox B toggle and hold to prone, slide into cover, jump and continued sprint after sliding passed')
    const view=await send([],[0,0,.7,-.6],30)
    assert.ok(view.yaw<-.1&&view.pitch>.05)
    const fire=await send([6,7],[],25)
@@ -183,6 +196,11 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    assert.equal((await tap(3)).slot,4)
    assert.equal((await tap(4)).slot,0)
    assert.equal((await tap(11)).slot,4)
+   for(const [slot,count] of [[5,1],[6,2]]){
+     const grenade=await tap(5)
+     assert.equal(grenade.slot,slot)
+     assert.equal(grenade.rounds,count)
+   }
    assert.equal((await tap(5)).slot,0)
    await p.evaluate(()=>callNow());await send([12],[],3)
    assert.ok((await send()).rush>11)
@@ -203,7 +221,9 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    const purchase=await send()
    assert.equal(purchase.slot,5)
    assert.equal(purchase.rounds,3)
+   assert.equal((await tap(5)).slot,6)
    assert.equal((await tap(5)).slot,0)
+   assert.equal((await tap(4)).slot,6)
    assert.equal((await tap(4)).slot,5)
    await send([],[],30)
    for(const left of [2,1,0]){
@@ -213,8 +233,10 @@ window.endRound=()=>finish([20,8],2,1,null,2)
      assert.equal(held.rounds,left||30)
      await send([],[],1)
    }
+   assert.equal((await tap(4)).slot,6)
    assert.equal((await tap(4)).slot,4)
-   await tap(5)
+   assert.equal((await tap(5)).slot,6)
+   assert.equal((await tap(5)).slot,0)
    console.log('Xbox counter purchase, three trigger presses, return and spent-item skip passed')
    for(const slot of [10,11,12]){
      await tap(2)

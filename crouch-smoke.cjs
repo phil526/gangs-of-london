@@ -52,6 +52,18 @@ window.testCrouch=()=>{
        check(Math.abs(floor-player.y)<.02,'replay foot placement '+floor)
      }
    }
+   // Holding while already crouched must never expose a standing frame.
+   keys.slide=true;keys.KeyC=1
+   for(let i=0;i<55;i++){
+     advancePlayer(1)
+     check(eyeHeight(player)-player.y<.86,'stood up before going prone')
+   }
+   keys.KeyC=0;advancePlayer(35)
+   const flat=eyeHeight(player)-player.y
+   check(player.prone>.99&&flat>.25&&flat<.5&&Math.abs(cam.position.y-eyeHeight(player))<.04,'persistent prone view')
+   visibility(false,'prone')
+   toggle()
+   check(low>.99&&player.prone<.01,'tap from prone should crouch')
    toggle()
    check(low<.01,'stand toggle')
    visibility(true,'standing again')
@@ -72,6 +84,31 @@ window.testCrouch=()=>{
      spawn(player)
      advancePlayer(35)
      check(low<.01&&eyeHeight(player)-player.y>1.5,'respawn clears crouch')
+
+     // A low stone barrier in the square screens a prone body, but
+     // leaves the crouched player visible to the same observer.
+     Object.assign(player,{x:12.3,z:-26,guard:0})
+     Object.assign(rival,{x:4,z:-26})
+     keys.slide=true;keys.KeyC=1
+     advancePlayer(21)
+     check(low>.99&&!player.prone,'premature prone')
+     visibility(true,'crouched at low barrier')
+     advancePlayer(35)
+     keys.KeyC=0
+     check(player.prone>.99,'hold from standing')
+     visibility(false,'prone at low barrier')
+     // On the open side, check the actual hit volume as well as the view.
+     const hitAt=h=>sampleHit({x:15,z:-26},h,-1,0,0,5,false,0,0,rival).victim
+     check(!hitAt(.84)&&hitAt(.23)===player,'prone hit height')
+     keys.KeyW=true;advancePlayer(50);keys.KeyW=false
+     check(player.z<-26.5&&player.z>-27.6&&player.prone>.99&&!run,'slow crawl')
+     keys.Space=true;advancePlayer(45)
+     check(grounded&&player.prone<.01&&low<.01,'jump clears prone')
+     keys.slide=true;keys.KeyC=1;advancePlayer(50)
+     spawn(player)
+     advancePlayer(50);keys.KeyC=0
+     check(player.prone<.01&&low<.01,'respawn clears prone and held input')
+     console.log('Prone cover, hit height, crawl, jump and respawn passed')
 
      // Hold sprint through the slide, resume it from cover, or stop moving
      // until the slide ends. None should require a second crouch press.
@@ -100,8 +137,20 @@ window.testCrouch=()=>{
        advancePlayer(15)
        check(from-player.z>2&&run>.95&&low<.02,input+' failed to regain full sprint')
      }
+     // The same sprint with a long press should settle into a crawl.
      resetKeys()
-     console.log('Sprint recovery after slides passed for keyboard and touch movement')
+     spawn(player)
+     Object.assign(player,{x:0,z:52})
+     keys.KeyW=keys.ShiftLeft=true
+     advancePlayer(20)
+     keys.slide=true;keys.KeyC=1
+     advancePlayer(10)
+     check(slide>0&&!player.prone,'missing initial slide')
+     advancePlayer(45);keys.KeyC=0
+     advancePlayer(10)
+     check(!slide&&player.prone>.99&&run<.01,'held crouch failed to settle into prone')
+     resetKeys()
+     console.log('Sprint recovery on a tap and slide into prone on hold passed')
    }
    console.log(label+' passed')
  }

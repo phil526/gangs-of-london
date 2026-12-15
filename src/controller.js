@@ -114,6 +114,7 @@ function menu(state,dir,hit,actions){
      if(hit(i))$(id).click()
    }
    const stash=!$('roles').hidden
+   if(hit(10))$('grenades').querySelector('[aria-pressed=false]').click()
    if(hit(2)&&stash)$('roles').querySelector('[aria-pressed=false]').click()
    if(hit(stash?3:2)&&!$('timeOfDay').hidden){
      const modes=[...$('timeOfDay').querySelectorAll('[data-mode]')]
@@ -212,6 +213,7 @@ function play(hit,down,actions){
  if(hit(10))sprinting=!sprinting
  if(Math.hypot(analog.x,analog.y)<.12)sprinting=false
  analog.sprint=sprinting
+ analog.crouch=down(1)
  analog.aim=down(6);analog.fire=down(7)
  if(hit(7))keys.fireTap=.13
  keys.pad=analog

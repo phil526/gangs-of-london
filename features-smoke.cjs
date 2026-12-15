@@ -122,6 +122,15 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        })).map(button=>button.textContent)
      })
      assert.deepEqual(blocked,[],'Clipped or obstructed stops at '+width+' × '+height)
+     const usable=await p.locator('#grenades button,#depart').evaluateAll(buttons=>buttons.every(button=>{
+       const {x,y,width,height}=button.getBoundingClientRect()
+       return button.scrollWidth<=button.clientWidth+1&&button.contains(document.elementFromPoint(x+width/2,y+height/2))
+     }))
+     assert.ok(usable,'Grenades and Start must be reachable at '+width+' × '+height)
+     await p.tap('#chooseSmoke')
+     assert.equal(await p.getAttribute('#chooseSmoke','aria-pressed'),'true')
+     await p.tap('#chooseStun')
+     assert.equal(await p.getAttribute('#chooseStun','aria-pressed'),'true')
      if(width===320)for(const [i,name] of names.entries()){
        await p.locator('.stop').nth(i).tap()
        assert.equal(await p.textContent('#district'),name)
