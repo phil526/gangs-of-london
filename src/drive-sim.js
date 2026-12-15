@@ -1,5 +1,5 @@
 import {factions} from './factions.js'
-import {roads,first,last,street,streetX,endsAtQuay} from './street-props.js'
+import {roads,first,last,street,streetX,endsAtQuay,roadDistance} from './street-props.js'
 import {makePeople,updatePeople,scatter} from './foot-traffic.js'
 import {startBoarding,animateBoarding} from './boarding.js'
 import {focusHit,magazine,walk} from './on-foot.js'
@@ -12,6 +12,19 @@ export const distance=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 export const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
 const angle=(a,b)=>Math.atan2(sin(b-a),cos(b-a))
 const approach=(a,b,n)=>a+clamp(b-a,-n,n)
+
+const driveGrace=15
+export const speedLimitMph=55
+export const speeding=speed=>Math.round(abs(speed)*2.237)>speedLimitMph
+
+// Sample the street grid only for nearby patrols. A turn past a solid
+// block can break contact even when both cars are close to the junction.
+function visibleAcrossStreet(a,b,d){
+ for(let i=2;i<d;i+=2){
+   if(roadDistance(a.x+(b.x-a.x)*i/d,a.z+(b.z-a.z)*i/d)>14)return false
+ }
+ return true
+}
 export function district(x,z){
  if(abs(x-400)<15&&z>=288&&z<=391)return 'Monument Underpass'
  if(abs(x-400)<15&&z>391&&z<500)return 'London Bridge'
@@ -193,7 +206,7 @@ function traffic(){
  Object.assign(officer,{x:53,z:3,yaw:-pi/2,speed:10,index:3,cruise:10})
  return cars
 }
-function navigate(car,target,dt){
+function navigate(car,target,dt,carChase=false){
  const points=route(car,target)
  let goal=points.slice(1).find(q=>distance(car,q)>5)||target
  // At a junction the nearest axis changes. Stay on the outgoing street.
@@ -202,9 +215,11 @@ function navigate(car,target,dt){
    if(abs(dx)>17&&abs(dz)>17)goal=abs(dx)>abs(dz)?{x:target.x,z:street(car.z)}:{x:street(car.x),z:target.z}
  }
  const delta=angle(car.yaw,Math.atan2(goal.x-car.x,car.z-goal.z))
- car.yaw+=clamp(delta,-dt*3.4,dt*3.4)
- const speed=car.pursuing?clamp(14+distance(car,target)*.22,16,35):car.cruise
- car.speed=approach(car.speed,speed*Math.max(.22,cos(delta)),dt*14)
+ const turn=dt*(carChase?2.2:3.4)
+ car.yaw+=clamp(delta,-turn,turn)
+ const speed=carChase?clamp(10+distance(car,target)*.14,12,21):
+   car.pursuing?clamp(14+distance(car,target)*.22,16,35):car.cruise
+ car.speed=approach(car.speed,speed*Math.max(.22,cos(delta)),dt*(carChase?8:14))
  car.x+=sin(car.yaw)*car.speed*dt
  car.z-=cos(car.yaw)*car.speed*dt
  constrain(car,1.15)
@@ -263,7 +278,7 @@ export function cityRun(event=()=>{}){
  const s={p,cars,foot:null,transfer:null,people:makePeople(roads),...streetRides(),ammo:magazine,get focus(){return this.foot||p},
    visits:Array(halls.length*3).fill(0),changed:Array(halls.length*3).fill(-Infinity),exitHall:null,
    jobs:jobs(0),selected:0,lap:0,done:0,earned:0,time:0,impact:0,immunity:0,alert:false,incident:0,
-   stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
+   driveGrace,warning:0,stop:0,escape:0,siren:0,hold:0,collisions:0,busts:0,streak:0}
  const vehicle=()=>mount(s)||startBoarding(s)
  const snatch=()=>grabPhone(s,event)
  function reload(){
@@ -293,7 +308,7 @@ export function cityRun(event=()=>{}){
    }
  }
  function release(){
-   s.alert=false;s.stop=0;s.escape=0;s.siren=0;s.incident=0
+   s.alert=false;s.stop=0;s.escape=0;s.siren=0;s.incident=0;s.warning=0
    for(const c of cars)if(c.pursuing){
      c.pursuing=false;c.returning=true
      let best=Infinity
@@ -305,7 +320,7 @@ export function cityRun(event=()=>{}){
    parkRide(s)
    s.exitHall=null
    s.transfer=null;s.foot=null;s.ammo=magazine
-   release();s.busts++;s.streak=0;s.hold=0;s.immunity=8
+   release();s.busts++;s.streak=0;s.hold=0;s.immunity=8;s.driveGrace=driveGrace
    Object.assign(p,newDriver())
    event('bust',{onFoot})
  }
@@ -314,7 +329,7 @@ export function cityRun(event=()=>{}){
    parkRide(s)
    s.exitHall=null
    s.transfer=null;s.foot=null;s.ammo=magazine
-   Object.assign(p,newDriver());s.hold=0
+   Object.assign(p,newDriver());s.hold=0;s.driveGrace=driveGrace;s.warning=0
  }
  function select(index){
    const hall=halls[-index-2]
@@ -340,13 +355,18 @@ export function cityRun(event=()=>{}){
    s.jobs.forEach((j,i)=>{if(!j.done&&distance(j,actor)<nearest){nearest=distance(j,actor);s.selected=i}})
    event('drop',{amount,job,complete})
  }
- function impact(){
+ function impact(speed,pursuing=false){
    if(s.impact>0)return
    s.collisions++
    s.impact=.65
+   // Apply the contact penalty just once, even if a patrol overlaps the
+   // player for several physics steps while they accelerate away.
+   if(pursuing)p.speed*=.9
    event('impact')
+   return speed>12
  }
  function tick(dt,input,spec){
+   let hardCrash=false
    s.time+=dt;s.immunity=Math.max(0,s.immunity-dt);s.impact=Math.max(0,s.impact-dt)
    s.incident=Math.max(0,s.incident-dt)
    if(s.transfer)animateBoarding(s,dt,event)
@@ -361,15 +381,20 @@ export function cityRun(event=()=>{}){
      }
      if(input.fire)fire()
      if(!s.ammo&&!s.foot.delay)reload()
-   }else if(drive(p,input,spec,dt)>4)impact()
+   }else{
+     const hit=drive(p,input,spec,dt)
+     if(hit>4)hardCrash=impact(hit)
+     if(abs(p.speed)>.5)s.driveGrace=Math.max(0,s.driveGrace-dt)
+   }
    const actor=s.focus
    updatePeople(s.people,actor,dt)
-   let nearest=Infinity
+   let nearest=Infinity,watching=null,watchRange=36,inSight=false
+   const checkDriving=!s.foot&&!s.alert&&!s.driveGrace&&!s.immunity
    for(const car of cars){
      const police=car.kind==='police'
      if(car.pursuing){
        if(s.foot&&distance(car,actor)<5)car.speed=0
-       else navigate(car,actor,dt)
+       else navigate(car,actor,dt,!s.foot)
      }else follow(car,p,dt,cars,s.foot)
      const d=distance(actor,car)
      if(!s.foot&&d<9){
@@ -379,28 +404,51 @@ export function cityRun(event=()=>{}){
        const gap=hypot(dx,dz)
        if(gap<2.18){
          const hit=abs(p.speed)>4
-         if(hit)impact()
-         if(!car.pursuing){
+         if(hit&&impact(abs(p.speed),car.pursuing))hardCrash=true
+         if(car.pursuing){
+           car.x-=(2.18-gap)*dx/(gap||1);car.z-=(2.18-gap)*dz/(gap||1);constrain(car,1.15)
+         }else{
            p.x+=(2.18-gap)*dx/(gap||1);p.z+=(2.18-gap)*dz/(gap||1);constrain(p,1.55)
+           if(hit)p.speed*=-.19
          }
          car.speed=0
-         if(hit)p.speed*=car.pursuing?.76:-.19
        }
      }
      if(!police)continue
-     if(!s.immunity&&d<45&&(abs(p.speed)>18||s.impact>.25||s.alert&&d<30||s.loot&&d<22)&&!car.pursuing){
+     // Car offences get one responding patrol. Keep incidents on foot,
+     // including phone runs, independent of the opening driving grace.
+     if(!s.immunity&&!car.pursuing&&((s.foot&&s.alert&&d<30)||(s.loot&&d<22&&(s.foot||!s.alert)))){
        if(!s.alert)event('chase')
        s.alert=car.pursuing=true
      }
-     if(car.pursuing)nearest=Math.min(nearest,d)
+     if(car.pursuing){
+       nearest=Math.min(nearest,d)
+       if(!s.foot&&d<=35&&visibleAcrossStreet(car,p,d))inSight=true
+     }else if(checkDriving&&d<watchRange&&visibleAcrossStreet(car,p,d)){
+       watchRange=d;watching=car
+     }
+   }
+   // Measure continuous exposure once per simulation step, regardless
+   // of the number of patrols. Slowing down cancels the warning.
+   s.warning=watching&&!s.alert&&speeding(p.speed)?s.warning+dt/1.25:0
+   if(watching&&!s.alert&&(hardCrash||s.warning>=1-1e-9)){
+     s.warning=0
+     watching.pursuing=s.alert=inSight=true
+     nearest=watchRange
+     event('chase')
    }
    if(s.alert){
      s.siren=clamp(1-nearest/115,.08,1)
-     const caught=s.foot?nearest<7:nearest<12&&abs(p.speed)<4.5
-     s.stop=clamp(s.stop+(caught?dt:-dt*1.5),0,2.4)
-     s.escape=nearest>60&&!s.incident?s.escape+dt:0
-     if(s.stop>=2.4)pullOver()
-     else if(s.escape>=4){release();s.immunity=5;event('escape')}
+     const caught=s.foot?nearest<7:nearest<8&&abs(p.speed)<2.5
+     // Fractions keep the HUD and progress continuous when changing modes.
+     s.stop=clamp(s.stop+(caught?dt:-dt*1.5)/(s.foot?2.4:3.5),0,1)
+     const clear=s.foot?nearest>60:!inSight
+     s.escape=clear&&!s.incident?s.escape+dt/(s.foot?4:2):0
+     if(s.stop>=1-1e-9)pullOver()
+     else if(s.escape>=1-1e-9){
+       if(!s.foot)s.driveGrace=12
+       release();s.immunity=5;event('escape')
+     }
    }
    updateRides(s,dt,event,route)
    if(!s.transfer)handoff(dt)

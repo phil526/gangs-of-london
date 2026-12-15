@@ -30,9 +30,15 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        }
        throw Error('No live phone available on the kerb')
      }
-     // Re-stage the opening junction after the variable time spent on foot.
-     // Keep the live simulation in charge of the actual pursuit.
+     // Repeat the opening junction, then stage a later pass in a clear
+     // lane. Leave detection, timing and the pursuit to the simulation.
      window.openingPatrol=()=>Object.assign(s.cars[7],cityRun().s.cars[7])
+     window.laterPatrol=()=>{
+       s.driveGrace=0
+       Object.assign(s.p,newDriver(),{speed:27})
+       Object.assign(s.cars[7],{x:3,z:35,yaw:0,speed:10,cruise:10,index:0,
+         path:[{x:3,z:100},{x:3,z:0},{x:3,z:-300}]})
+     }
      window.park=()=>Object.assign(s.p,{...s.jobs[s.selected],speed:0,yaw:0})
      window.cruise=(seconds,throttle=0)=>{for(let i=0;i<seconds/step;i++)tick(step,{throttle,reverse:0,steer:0},carSpecs[model])}
      window.riverside=seconds=>{
@@ -314,7 +320,17 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        await page.keyboard.press('g')
        await press(14);await press(0)
        await page.evaluate(()=>{openingPatrol();cruise(3,1);step()})
+       assert.equal((await status()).alert,false)
+       assert.ok(await page.locator('#drive-status').isHidden())
+       await page.evaluate(()=>{laterPatrol();cruise(.6,.05);step()})
+       assert.equal((await status()).alert,false)
+       assert.equal(await page.textContent('#drive-status span'),'SLOW DOWN · 55 MPH')
+       const warning=await page.locator('#drive-status i').evaluate(el=>parseFloat(el.style.width))
+       assert.ok(warning>45&&warning<55)
+       await shot('warning')
+       await page.evaluate(()=>{cruise(.75,.05);step()})
        assert.equal((await status()).alert,true)
+       assert.equal(await page.textContent('#drive-status span'),'POLICE PURSUIT')
        await shot('police')
        await press(8)
        assert.ok(await page.locator('#garage-link').isDisabled())

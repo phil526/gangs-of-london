@@ -2,7 +2,7 @@ import {seatsNear,magazine} from './on-foot.js'
 import {physical,label,hint} from './bindings.js'
 import {carSpecs} from './car-specs.js'
 import {cash,money,ownsCar,sessionOnly} from './progression.js'
-import {clamp,deliveryFee,district,distance,roads,route} from './drive-sim.js'
+import {clamp,deliveryFee,district,distance,roads,route,speeding,speedLimitMph} from './drive-sim.js'
 import {first,last,endsAtQuay} from './street-props.js'
 import {halls,inside,nearby,countVisits,starPosition,starRunning} from './night-spots.js'
 import {phoneTime,phoneValue} from './street-rides.js'
@@ -395,18 +395,20 @@ export function drivingHUD(root,s,touch){
      n.firstElementChild.style.transform='rotate('+heading+'rad)'
      n.lastElementChild.textContent=Math.round(path.slice(1).reduce((a,q,i)=>a+distance(path[i],q),0))+' m'
    }
-   status.hidden=!s.alert&&d>30
+   status.hidden=!s.alert&&!s.warning&&d>30
    if(!status.hidden){
-     status.style.setProperty('--status',s.alert?'#ff5362':'#ffd320')
-     status.firstElementChild.textContent=s.alert?(s.stop>0?(walking?'BEING ARRESTED':'PULLING OVER'):s.escape?'LOSING POLICE':'POLICE PURSUIT'):
-       s.hold?'HANDING OVER':d>6.8?'STOP IN THE RING':walking?'STOP TO DELIVER':'BRAKE TO DELIVER'
-     status.lastElementChild.style.width=(100*clamp(s.alert?(s.escape?s.escape/4:s.stop/2.4):s.hold/1.05,0,1))+'%'
+     status.style.setProperty('--status',s.escape?'#76fbc8':s.alert?'#ff5362':'#ffd320')
+     status.firstElementChild.textContent=s.warning?'SLOW DOWN · '+speedLimitMph+' MPH':
+       s.escape?'LOSING POLICE':s.stop?(walking?'BEING ARRESTED':'PULLING OVER'):
+       s.alert?'POLICE PURSUIT':s.hold?'HANDING OVER':d>6.8?'STOP IN THE RING':walking?'STOP TO DELIVER':'BRAKE TO DELIVER'
+     const progress=s.alert?s.escape||s.stop:s.warning||s.hold/1.05
+     status.lastElementChild.style.width=(100*clamp(progress,0,1))+'%'
    }
    map($('mini').firstElementChild,s,false)
    if(walking&&!riding)return
    const speed=Math.round(abs(p.speed)*2.237),car=s.ride||carSpecs[index]
    set('drive-speed',String(speed).padStart(3,'0'))
-   $('drive-speed').style.color=abs(p.speed)>18?'#ffbe42':''
+   $('drive-speed').style.color=!s.driveGrace&&speeding(p.speed)?'#ffbe42':''
    set('gear',p.speed<-.3?'R':speed<1?'N':riding||car.electric?'D':String(Math.min(7,1+Math.floor(speed/28))))
    set('drive-model',car.name)
    if(speed!==oldSpeed||oldCar!==car)gauge($('dial').firstElementChild,speed,riding?car.limit*2.237:car.mph)

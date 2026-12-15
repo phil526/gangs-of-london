@@ -1,6 +1,10 @@
-# Gangs of London 1.49.0
+# Gangs of London 1.49.1
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.49.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.49.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Open World car chases in 1.49.1
+
+You get 15 seconds of driving before traffic offences can trigger a pursuit. A nearby patrol gives you an amber warning above 55 mph. Slow down before the bar fills to cancel it. A single patrol follows you if a chase starts. The green **Losing Police** bar fills in two seconds when you pull away or turn out of sight behind a building.
 
 ## King’s Cross and Hackney in 1.49
 
@@ -290,7 +294,9 @@ Start at Piccadilly Circus and follow the yellow line towards Dean Street. Stop 
 
 Each drop pays £100–£300 into your Bossman’s wallet. Each consecutive delivery adds £25 to the next fee, up to £100 extra per drop. The last drop of the circuit pays another £250. The map shows the full fee. Earnings are saved after each delivery. Leaving the mode ends the current run.
 
-Crashes or driving over 40 mph near a patrol can start a pursuit. The speed readout turns amber above 40 mph. You cannot make a delivery or change cars until the pursuit is over. If the police pull you over, you return to Piccadilly with your cash and completed drops intact. Your streak resets.
+After the opening grace period, speeding above 55 mph in sight of a patrol within 36 metres starts a 1.25-second warning. A hard crash nearby can still trigger an immediate chase. Small bumps are forgiven. Get more than 35 metres clear or break sight behind a building for two seconds to end the chase. You then have 12 seconds of driving before traffic offences can trigger another pursuit.
+
+Police need to keep you almost stationary within eight metres for 3.5 seconds to pull you over. You cannot make a delivery or change cars during a pursuit. A police stop returns you to Piccadilly with your cash and completed drops intact. Your streak resets. Phone snatching and incidents on foot still draw their usual police response.
 
 | Action | Keyboard | Xbox |
 | --- | --- | --- |

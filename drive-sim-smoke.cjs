@@ -122,7 +122,8 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    assert.ok(slide.yaw>normal.yaw&&slide.slip>normal.slip&&slide.speed<normal.speed)
    const launch=session(spec)
    launch.run(8,{throttle:1})
-   assert.ok(launch.s.p.z< -150&&launch.s.alert)
+   assert.ok(launch.s.p.z< -150&&!launch.s.alert&&launch.s.warning===0)
+   assert.equal(launch.count('chase'),0,spec.name+' chased on the opening straight')
    assert.equal(launch.s.collisions,0,spec.name+' blocked on the opening straight')
  }
  // A faster car must stay behind a bus on a shared stretch of road.
@@ -144,12 +145,35 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    assert.ok(Math.abs(cab.x-bus.x)>4||Math.abs(cab.z-bus.z)>6.2,'Overlapping traffic at junction')
  }
  assert.ok(bus.z< -10&&cab.x> -193,'Junction deadlock')
- const patrol=session()
- patrol.run(3,{throttle:1})
+ // Isolate a later encounter on the same street. The other lane leaves
+ // enough room for the player to pass without hitting the patrol.
+ const cruise={throttle:.05}
+ function encounter(){
+   const sim=session(),{s}=sim
+   const patrol=s.cars.find(c=>c.kind==='police')
+   s.cars.splice(0,s.cars.length,patrol)
+   Object.assign(patrol,{x:3,z:35,yaw:0,speed:10,cruise:10,index:0,
+     path:[{x:3,z:100},{x:3,z:0},{x:3,z:-300}]})
+   s.driveGrace=0
+   s.p.speed=27
+   return sim
+ }
+ function pursuit(){
+   const sim=encounter()
+   sim.run(1.24,cruise)
+   assert.ok(!sim.s.alert&&sim.s.warning>.95&&sim.s.warning<=1,'Expected a warning before pursuit')
+   sim.run(.03,cruise)
+   assert.ok(sim.s.alert&&sim.s.siren>0,'Sustained speeding never drew a pursuit')
+   assert.equal(sim.count('chase'),1)
+   return sim
+ }
+ const patrol=pursuit()
  const officer=patrol.s.cars.find(c=>c.pursuing)
  assert.ok(officer)
  patrol.reset()
+ assert.equal(patrol.s.driveGrace,15)
  patrol.run(6)
+ assert.equal(patrol.s.driveGrace,15,'Waiting in a parked car used up the grace period')
  assert.ok(!officer.returning&&!officer.pursuing,'Patrol failed to rejoin traffic')
  console.log('Clear opening straight, convoy spacing and police return passed')
  console.log('All four cars, traffic, first delivery, reverse, handbrake and reset passed')
@@ -197,26 +221,100 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
  for(const a of [newDriver(),...bays])for(const b of bays)checkRoute(a,b)
  console.log('36 destinations, street routes, parking, payment and new circuits passed')
 
- const blocked=session()
- blocked.run(3,{throttle:1})
- assert.ok(blocked.s.alert)
+ const blocked=pursuit()
  const job=blocked.s.jobs[blocked.s.selected]
  Object.assign(blocked.s.p,{x:job.x,z:job.z,speed:0})
  blocked.run(1.5)
  assert.equal(blocked.s.hold,0)
  assert.equal(blocked.count('drop'),0)
 
- // Isolate the first police encounter and its possible outcomes.
+ // A warning can be cancelled by slowing down. After the initial grace
+ // period it still takes a continuous infraction to start a pursuit.
+ const boundary=encounter()
+ boundary.s.p.speed=55.2/2.237
+ boundary.run(1.5,{throttle:.04})
+ assert.equal(Math.round(boundary.s.p.speed*2.237),55)
+ assert.ok(!boundary.s.alert&&!boundary.s.warning,'Warned while speedometer still read 55')
+ boundary.s.p.speed=55.6/2.237
+ boundary.run(.2,cruise)
+ assert.ok(boundary.s.warning>0,'No warning at 56 mph')
+ const warning=encounter()
+ warning.run(.65,cruise)
+ assert.ok(warning.s.warning>.45&&warning.s.warning<.6)
+ warning.run(.3,{reverse:1})
+ assert.equal(warning.s.warning,0)
+ warning.run(1.6,cruise)
+ assert.equal(warning.count('chase'),0)
+ warning.reset()
+ assert.equal(warning.s.driveGrace,15)
+ warning.s.p.speed=10
+ warning.run(14.96,cruise)
+ assert.ok(warning.s.driveGrace>0&&warning.s.driveGrace<.1)
+ warning.run(.1,cruise)
+ assert.equal(warning.s.driveGrace,0)
+ for(const speed of [8,16]){
+   const {s,run,count}=encounter()
+   s.cars[0].z=68
+   Object.assign(s.p,{x:-9.4,yaw:-Math.PI/2,speed})
+   run(.6)
+   assert.equal(count('impact'),1)
+   assert.equal(count('chase'),speed>12?1:0,'Impact severity ignored')
+ }
+ // An active pursuit should not recruit every passing patrol. A single
+ // contact must not drain the player's speed on every simulation step.
+ const contact=pursuit(),lead=contact.s.cars[0],driver=contact.s.p
+ contact.s.cars.push({...lead,x:3,z:driver.z-9,pursuing:false})
+ contact.run(.2,cruise)
+ assert.equal(contact.s.cars.filter(c=>c.pursuing).length,1)
+ Object.assign(lead,{x:driver.x,z:driver.z-3,yaw:0,speed:0})
+ driver.speed=0
+ contact.run(1,{throttle:1})
+ assert.ok(driver.speed>5&&!contact.s.busts,'Continued contact pinned an accelerating car')
+
+ // Compare breaking sight around a corner with opening a gap on a straight.
+ // Hold the positions steady to test the two-second clock independently.
+ for(const hidden of [false,true]){
+   const {s,run,count}=pursuit(),patrol=s.cars[0]
+   Object.assign(s.p,{x:8,z:31,speed:0})
+   const position=hidden?{x:31,z:8}:{x:8,z:68}
+   assert.equal(distance(s.p,position)<35,hidden)
+   function hold(){
+     Object.assign(patrol,position,{speed:0})
+     return idle
+   }
+   run(1,hold)
+   assert.ok(s.alert&&Math.abs(s.escape-.5)<.01,'Escape progress at one second')
+   run(.97,hold)
+   assert.equal(count('escape'),0)
+   run(.05,hold)
+   assert.ok(!s.alert&&count('escape')===1&&s.driveGrace>11.9&&s.driveGrace<=12)
+   Object.assign(s.p,newDriver(),{speed:27})
+   Object.assign(patrol,{x:3,z:35,yaw:0,speed:10,index:0,returning:false})
+   run(1.5,cruise)
+   assert.equal(count('chase'),1,'Police immediately restarted the chase')
+ }
+
+ // Keep the unmodified patrol AI in motion. The starter car can now
+ // shake it by settling at 45 mph, without racing to the map boundary.
+ const moderate=pursuit()
+ moderate.run(8,p=>({throttle:+(p.speed<20),reverse:+(p.speed>20.2)}))
+ assert.equal(Math.round(moderate.s.p.speed*2.237),45)
+ assert.ok(moderate.count('escape')===1&&!moderate.s.alert&&!moderate.s.collisions)
+
+ // Exercise the remaining outcomes, including a run to the city bounds.
  for(const outcome of ['bust','escape','reset']){
-   const sim=session(),{s,run,count,reset}=sim
-   run(3,{throttle:1})
-   assert.ok(s.alert&&s.siren>0)
-   assert.equal(count('chase'),1)
+   const {s,run,count,reset}=pursuit()
    if(outcome==='reset')reset()
-   else if(outcome==='bust')run(6,p=>({reverse:+(p.speed>1)}))
-   else{
-     // A clear run to the edge of the map.
-     for(let k=s.cars.length-1;k>=0;k--)if(!s.cars[k].pursuing)s.cars.splice(k,1)
+   else if(outcome==='bust'){
+     s.p.speed=0
+     Object.assign(s.cars[0],{x:s.p.x,z:s.p.z+6,yaw:0,speed:0})
+     run(1.75)
+     assert.ok(Math.abs(s.stop-.5)<.01,'Pull-over timer at its midpoint')
+     run(1.72)
+     assert.equal(count('bust'),0)
+     run(.06)
+     assert.equal(s.driveGrace,15)
+   }else{
      run(9,{throttle:1})
      assert.ok(count('impact')>0,'No collision at city edge')
    }
@@ -227,7 +325,7 @@ const bundle=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    assert.ok(s.cars.every(c=>!c.pursuing))
    assert.equal(s.earned,0)
  }
- console.log('Police chase, pull-over, escape, pursuit reset and city bounds passed')
+ console.log('Driving grace, warnings, impacts, single patrol, pull-over, both escapes, cooldown, reset and city bounds passed')
 
  // Both ends of the animation should be closed. The same pose and sound
  // contacts play in either direction. Check across several car headings.

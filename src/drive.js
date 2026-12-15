@@ -20,7 +20,7 @@ export function openDrive(settings,touch,usingPad,leave){
  let model=preferred,pad={},padMode=usingPad,focus=0,held=0,blocked=0,origin=0
  const {s,tick,select,reset,vehicle,reload,fire,snatch}=cityRun((type,data)=>{
    audio.event(type)
-   if(type==='chase')hud.notice('Patrol alerted',s.selected<0?'':'Lose the pursuit before handing over',s.foot?1.65:2.5)
+   if(type==='chase')hud.notice('Patrol alerted',s.foot?(s.selected<0?'':'Lose the pursuit before handing over'):'Break contact for 2 seconds',1.65)
    if(type==='escape')hud.notice('All clear','Back on route')
    if(type==='lostPhone')hud.notice('Phone taken', 'Catch the red rider to snatch it back',1.8)
    if(type==='bankPhone'){
