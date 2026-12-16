@@ -59,7 +59,7 @@ export const driveMarkup=`
      <div id="walk-pad" hidden>
        <button id="walk-stick" aria-label="Move on foot"><i></i></button>
        <button id="walk-aim" aria-pressed="false">Aim</button>
-       <button id="walk-crouch" aria-pressed="false" aria-label="Crouch or stand, hold to go prone">Crouch</button>
+       <button id="walk-crouch" aria-pressed="false" aria-label="Crouch or stand, tap during a sprint to slide, hold to go prone">Crouch</button>
        <button id="walk-fire">Fire</button>
        <button id="walk-load">Load</button>
      </div>
@@ -305,7 +305,7 @@ export function drivingHUD(root,s,touch){
      const walk=touch?'Drag to look. Push the stick to the edge to sprint. Tap Aim and hold Fire. Tap Get in by the car.':
        (pad?'Sticks to move and look. ':k.move+' to move. Use the mouse to look. ')+
        k.sprint+' to sprint, '+k.aim+' to aim, '+k.fire+' to fire and '+k.reload+' to reload. Press '+k.vehicle+' by the car to get in.'
-     const crouch=' Tap '+(touch?'Crouch':k.crouch)+' to crouch or hold to go prone. Tap to rise one stance at a time.'
+     const crouch=' Tap '+(touch?'Crouch':k.crouch)+' to crouch, tap while sprinting to slide or hold to go prone.'
      set('drive-guide',walk+crouch+' The blue marker shows your car. '+rides)
    }else{
      const drive=touch?'Arrows to steer, accelerate and reverse. Tap the map to choose a drop. Tap Get out':
@@ -359,7 +359,7 @@ export function drivingHUD(root,s,touch){
      $('drive-hud').classList.toggle('walking',walking&&!riding)
      $('drive-hud').classList.toggle('riding',riding)
      const hints=riding?{Ride:k.move,Snatch:k.snatch,'Get off':k.vehicle,Map:k.map}
-       :walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,'Crouch / hold prone':k.crouch,Aim:k.aim,Fire:k.fire,Reload:k.reload,Snatch:k.snatch,Ride:k.vehicle}
+       :walking?{Move:k.move,...(pad?{Look:'RS'}:{}),Sprint:k.sprint,'Crouch / slide / hold prone':k.crouch,Aim:k.aim,Fire:k.fire,Reload:k.reload,Snatch:k.snatch,Ride:k.vehicle}
        :{...(pad?{Drive:k.gas,Brake:k.brake}:{Drive:k.move}),Slide:k.slide,Camera:k.camera,Map:k.map,...(pad?{}:{Pause:'Esc'})}
      $('drive-help').replaceChildren(...Object.entries(hints).map(([name,key])=>{
        const line=document.createElement('span'),button=document.createElement('b')
@@ -376,9 +376,9 @@ export function drivingHUD(root,s,touch){
      const sight=$('walk-cross'),kit=$('walk-kit')
      sight.classList.toggle('marked',!!p.shot?.hit&&s.time-p.shot.time<.23)
      sight.style.setProperty('--spread',.91+p.kick*.42-p.zoom*.21)
-     set('walk-crouch',p.stance===1?'Stand':'Crouch')
+     set('walk-crouch',p.canSlide?'Slide':p.stance===1?'Stand':'Crouch')
      $('walk-crouch').setAttribute('aria-pressed',!!p.stance)
-     set('walk-stance',p.stance===2?'Prone':p.stance?'Crouched':'Sidearm')
+     set('walk-stance',p.slide?'Sliding':p.stance===2?'Prone':p.stance?'Crouched':'Sidearm')
      kit.classList.toggle('low',!!p.stance)
      set('walk-ammo',String(s.ammo).padStart(2,'0'))
      set('walk-mag',p.reload?'Loading':'/ '+magazine)

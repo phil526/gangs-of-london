@@ -60,7 +60,7 @@ const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let lastKiller=null
 const stanceHold=new StanceHold()
-let crouched=false,prone=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
+let slideReady=false,crouched=false,prone=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
 let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
@@ -345,7 +345,7 @@ function spawn(a){
  if(a===player){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
  stanceHold.clear()
- prone=crouched=slideCrouch=keys.slide=false
+ slideReady=prone=crouched=slideCrouch=keys.slide=false
  slide=slideLock=slidePose=low=drop=damp=0;yaw=sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
@@ -1077,11 +1077,13 @@ function human(dt){
    stanceHold.clear()
    prone=crouched=slideCrouch=false
  }
+ const momentum=Math.hypot(vx,vz)
+ const tappedAtSpeed=slideReady&&keys.slide&&!aiming&&!firing
+ slideReady=!!(canDuck&&!slideLock&&momentum>4.4&&((wantsSprint&&r>.1)||tappedAtSpeed))
  const gesture=canDuck?stanceHold.update(dt,keys.slide,keys.KeyC||keys.touchCrouch!=null||pad?.crouch,crouched):''
  if(gesture==='crouch'){
    crouched=true
-   const momentum=Math.hypot(vx,vz)
-   slideCrouch=!!(wantsSprint&&r>.1&&!slideLock&&momentum>4.4)
+   slideCrouch=slideReady
    if(slideCrouch){
      slide=.76;slideLock=1.35
      sx=vx/momentum;sz=vz/momentum
@@ -1329,13 +1331,13 @@ function updateHud(){
  const usingPad=document.body.classList.contains('gamepad')
  const down=crouched&&!player.dead
  $('stance').hidden=!down||(!prone&&!usingPad&&!$('touch').hidden)
- number('stance',prone?'PRONE':'CROUCHED')
+ number('stance',slide?'SLIDING':prone?'PRONE':'CROUCHED')
  const toggle=$('slide')
  if(toggle.ariaPressed!==String(down))toggle.ariaPressed=String(down)
- const action=down&&!prone?'STAND':'CROUCH'
+ const action=down&&!prone?'STAND':!down&&slideReady?'SLIDE':'CROUCH'
  if(toggle.textContent!==action){
    toggle.textContent=action
-   toggle.setAttribute('aria-label',action==='STAND'?'Stand or hold to go prone':'Crouch or hold to go prone')
+   toggle.setAttribute('aria-label',action==='SLIDE'?'Slide or hold to go prone':action==='STAND'?'Stand or hold to go prone':'Crouch or hold to go prone')
  }
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){

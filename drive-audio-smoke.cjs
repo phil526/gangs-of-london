@@ -14,7 +14,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
    // or train position under test. The last view omits location entirely.
    const views=[[0,450,0],[448,410,0],[448,410,8],[400,450,8],[600,450,8],[500,490,8],
      [400,314,0],[400,314,8],[400,386,8],[400,386,0],[0,350,4],[400,350,4],[]]
-   const seconds=24+views.length+5,sampleRate=44100
+   const seconds=24+views.length+6,sampleRate=44100
    const ac=new OfflineAudioContext(2,sampleRate*seconds,sampleRate)
    const Old=window.AudioContext
    window.AudioContext=function(){return ac}
@@ -27,7 +27,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
        if(t===40)s.event('snatch')
        if(t===41)s.event('bankPhone')
        const ride=t<38?{kind:'bike',speed:14,limit:14}:t<39?{kind:'scooter',speed:11,limit:11}:null
-       s.update(.05,{foot:{speed:ride?.speed||0,steps:3},ride,throttle:1})
+       s.update(.05,{foot:{speed:ride?.speed||0,steps:3,slide:t>=42&&t<42.75},ride,throttle:1})
        return
      }
      if(t>=24){
@@ -126,6 +126,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),esbu
  assert.ok(data.underpass>data.outdoor*1.5,'Engine reflections missing in the tunnel')
  assert.ok(Math.abs(mean(36.5)-mean(24.5))<2,'Location ambience lingered with no coordinates')
  assert.ok(data.bike>data.parkedBike*4&&data.scooter>data.parkedScooter*4,'Missing motor note or it persisted after dismounting')
+ assert.ok(peak(42)>peak(39.5)+5,'Missing sliding scrape')
  for(const t of [40,41])assert.ok(peak(t)>peak(39.5)+5,'Missing phone cue '+t)
  await p.evaluate(()=>{
   document.querySelector('button').onclick=()=>{
