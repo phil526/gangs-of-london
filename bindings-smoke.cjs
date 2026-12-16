@@ -13,6 +13,7 @@ window.stepInput=(n=0)=>{
 }
 `
 const main=`
+window.stickInput=()=>[keys.x,keys.y,keys.stickSprint]
 window.screenName=()=>state
 window.readPad=t=>pollController(state,t,padActions)
 `
@@ -319,6 +320,85 @@ async function rebind(p){
  console.log('Per-device resets and defaults after reload passed')
 }
 
+async function sizes(p){
+ const joystick=p.getByRole('slider',{name:'Joystick size'})
+ const buttons=p.getByRole('slider',{name:'Action buttons size'})
+ const values=()=>p.locator('.touchSizes output').allTextContents()
+ const tablet={width:1194,height:834}
+ await p.setViewportSize(tablet)
+ await p.tap('#settings')
+ assert.deepEqual(await values(),['100%','100%'])
+ await joystick.fill('160')
+ await buttons.fill('150')
+ await shot(p,'tablet-sizes')
+ await p.reload()
+ await p.tap('#settings')
+ assert.deepEqual(await values(),['160%','150%'])
+ await p.tap('#close')
+ await match(p,true)
+ const session=await p.context().newCDPSession(p)
+ const input=()=>p.evaluate(()=>stickInput())
+ for(const [scale,button] of [[160,150],[80,80],[100,100]]){
+   if(scale!==160){
+     await p.tap('#pause')
+     await p.tap('#opts')
+     if(scale===80){
+       await joystick.fill('80')
+       assert.equal(await buttons.inputValue(),'150')
+       await buttons.fill('80')
+     }else{
+       await p.locator('#volume').fill('25')
+       await p.tap('.touchSizes button')
+       assert.equal(await p.inputValue('#volume'),'25')
+     }
+     assert.deepEqual(await values(),[scale+'%',button+'%'])
+     await p.tap('#dialog .back:last-child')
+     await p.tap('#continue')
+   }
+   const b=await p.locator('#stick').boundingBox()
+   assert.equal(b.width,scale)
+   assert.ok(Math.abs((await p.locator('#fire').boundingBox()).width-76*button/100)<.1)
+   const finger=(type,dy)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:dy==null?[]:[
+     {id:1,x:b.x+b.width/2,y:b.y+b.height*(.5-dy)}]})
+   await finger('touchStart',0)
+   assert.ok((await input()).every(v=>!v))
+   await finger('touchMove',.3)
+   await p.waitForFunction(()=>stickInput()[1]<-.8)
+   assert.ok((await input())[1]<-.8&&!(await input())[2])
+   await finger('touchMove',.47)
+   await p.waitForFunction(()=>stickInput()[2])
+   assert.deepEqual(await input(),[0,-1,true])
+   await finger('touchEnd')
+   assert.ok((await input()).every(v=>!v))
+   const errors=[]
+   for(const [width,height] of [[1194,834],[1024,768],[768,1024],[844,390],[667,375],[568,320],[390,844],[320,568]]){
+     await p.setViewportSize({width,height})
+     const issues=await p.evaluate(()=>{
+       const controls=[...document.querySelectorAll('#touch>*')]
+       const other=[...document.querySelectorAll('#pause,#kit,#health,#ammo,#map,#board,#shopPrompt')]
+       const issues=[]
+       for(const a of controls){
+         const r=a.getBoundingClientRect()
+         if(r.x<0||r.y<0||r.right>innerWidth||r.bottom>innerHeight)issues.push(a.id+' clipped')
+         for(const b of [...controls,...other]){
+           if(a===b)continue
+           const s=b.getBoundingClientRect()
+           if(r.left<s.right&&r.right>s.left&&r.top<s.bottom&&r.bottom>s.top)issues.push(a.id+' overlaps '+b.id)
+         }
+       }
+       return issues
+     })
+     if(issues.length)errors.push({width,height,issues})
+     if(scale===160)await shot(p,'max-'+width)
+   }
+   assert.deepEqual(errors,[])
+   await p.setViewportSize(tablet)
+ }
+ await session.detach()
+ await p.close()
+ console.log('Touch sizes, storage, reset, in-match changes, layouts and scaled sprint passed')
+}
+
 async function phone(p){
  await p.tap('#controls')
  await shot(p,'touch-controls')
@@ -379,6 +459,7 @@ async function phone(p){
  const html=await bundle()
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
  try{
+   await sizes(await setup(browser,html,true))
    const desktop=await setup(browser,html)
    await controls(desktop)
    await match(desktop)

@@ -77,7 +77,13 @@
 #drive-preview{position:absolute;bottom:6%;right:var(--edge);text-align:right;pointer-events:none;text-shadow:0 2px 8px #050815}
 #drive-preview b{display:block;font:italic clamp(33px,4.6vw,84px)/1 D;text-transform:uppercase}
 #drive .car-controls{position:absolute;right:var(--edge);top:var(--edge)}
-#drive-hud{pointer-events:none;box-shadow:inset 0 -7vh 14vh #03091691,inset 0 9vh 12vh -7vh #05091da8;text-shadow:0 2px 6px #020715cc}
+#drive-hud{
+ --pedal:min(calc(clamp(50px,7vw,78px) * var(--touch-buttons)),14.5vw,23dvh);
+ --walk-stick:min(calc(105px * var(--touch-stick)),40vw,39dvh);
+ --walk-button:min(calc(54px * var(--touch-buttons)),20vw,19dvh);
+ --walk-fire:calc(var(--walk-button) * 1.425);
+ --walk-bottom:max(var(--edge),22px);
+ pointer-events:none;box-shadow:inset 0 -7vh 14vh #03091691,inset 0 9vh 12vh -7vh #05091da8;text-shadow:0 2px 6px #020715cc}
 #drive-hud button{pointer-events:auto}
 #district-tag{position:absolute;top:var(--edge);left:var(--edge);font-style:italic}
 #district-tag .dh span{color:var(--cyan);font:italic .55em D;letter-spacing:.05em;margin-left:.64em}
@@ -111,10 +117,10 @@
 #drive-help b{color:var(--y);margin-right:.4em}
 #drive #pedals{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;padding:0 3.5vw max(16px,env(safe-area-inset-bottom))}
 #pedals div{display:flex;align-items:end;gap:5px}
-#drive #pedals button{background:#071325bd;min-height:clamp(50px,7vw,78px);min-width:clamp(50px,7vw,78px);padding:6px;border-radius:16px;font:22px D}
+#drive #pedals button{background:#071325bd;min-height:var(--pedal);min-width:var(--pedal);padding:6px;border-radius:16px;font:22px D}
 #drive #pedals button.pushed{color:#081326;background:var(--y)}
 #drive #pedals .go{background:#ffd233ea;color:#081326}
-#drive #pedals .minor{font-size:14px;min-height:42px}
+#drive #pedals .minor{font-size:14px;min-height:max(40px,calc(42px * var(--touch-buttons)))}
 #roadbook{touch-action:pan-y;display:grid;place-items:center;padding:12px;background:#030a17ab;backdrop-filter:blur(9px)}
 #roadbook>div{display:grid;grid-template-columns:1.05fr 1fr;background:linear-gradient(125deg,#10243c,#071221);border:1px solid #627d9f77;box-shadow:0 20px 70px #0008;width:min(92vw,950px);max-height:95dvh;overflow:auto}
 #roadbook .plan{display:flex;align-items:center;background:#081524}
@@ -175,7 +181,7 @@
  #drive-event{top:16%}
 }
 @media(pointer:coarse){
- #drive #mini,#dial{bottom:clamp(86px,11vw,115px)}
+ #drive #mini,#dial{bottom:max(clamp(86px,11vw,115px),calc(var(--pedal) + max(16px,env(safe-area-inset-bottom)) + 8px))}
  #drive-help{display:none}
  #drive-status{bottom:25%;max-width:45%}
 }
@@ -196,7 +202,7 @@
  #drive .dh span{display:none}
  #drive-nav{top:15%}
  #drive-event{top:22%}
- #drive #pedals button{font-size:18px;min-width:46px;padding:5px}
+ #drive #pedals button{font-size:18px;padding:4px}
  #drive #pedals .minor{font-size:12px}
  #drive #pedals div{gap:3px}
  #drive #pedals{padding-inline:8px}
@@ -226,17 +232,17 @@
 #walk-ammo{font:italic 52px/1 D}
 #walk-mag{font:italic 17px D;color:#ccdaed}
 #walk-kit i{position:absolute;right:0;bottom:0;height:3px;background:var(--y)}
-#drive #walk-pad button{padding:0;position:absolute;aspect-ratio:1;border-radius:50%;width:54px;font:italic 14px D;box-shadow:inset 0 0 0 3px #0717294f;background:#0c1e37a8;border:1.5px solid #e1f8ff86}
-#drive #walk-pad #walk-stick{bottom:max(var(--edge),20px);left:var(--edge);width:105px}
+#drive #walk-pad button{padding:0;position:absolute;aspect-ratio:1;border-radius:50%;width:var(--walk-button);font:italic 14px D;box-shadow:inset 0 0 0 3px #0717294f;background:#0c1e37a8;border:1.5px solid #e1f8ff86}
+#drive #walk-pad #walk-stick{bottom:max(var(--edge),20px);left:var(--edge);width:var(--walk-stick)}
 #walk-stick i{width:44%;height:44%;background:#ffffff85;border-radius:50%;pointer-events:none}
-#drive #walk-pad #walk-fire{bottom:max(var(--edge),22px);right:var(--edge);width:77px;color:#11182b;background:#ffd633ec;font-size:19px}
-#drive #walk-pad #walk-aim{right:calc(var(--edge) + 87px);bottom:max(var(--edge),29px)}
-#drive #walk-pad #walk-load{right:var(--edge);bottom:calc(max(var(--edge),22px) + 86px)}
-#drive #walk-pad #walk-crouch{right:calc(var(--edge) + 70px);bottom:calc(max(var(--edge),22px) + 78px);font-size:12px}
+#drive #walk-pad #walk-fire{bottom:var(--walk-bottom);right:var(--edge);width:var(--walk-fire);color:#11182b;background:#ffd633ec;font-size:19px}
+#drive #walk-pad #walk-aim{right:calc(var(--edge) + var(--walk-fire) + 10px);bottom:max(var(--edge),29px)}
+#drive #walk-pad #walk-load{right:var(--edge);bottom:calc(var(--walk-bottom) + var(--walk-fire) + 9px)}
+#drive #walk-pad #walk-crouch{right:calc(var(--edge) + var(--walk-fire) + 10px);bottom:calc(var(--walk-bottom) + var(--walk-fire) + 9px);font-size:12px}
 #drive #walk-pad :is(#walk-aim,#walk-crouch)[aria-pressed=true]{background:var(--cyan);color:#11182b}
 @media(pointer:coarse){
- #drive .walking #mini{bottom:144px;width:103px}
- .walking #walk-kit{bottom:175px;min-width:105px;padding:6px 11px 7px 16px}
+ #drive .walking #mini{bottom:calc(var(--walk-bottom) + var(--walk-stick) + 12px);width:103px}
+ .walking #walk-kit{bottom:calc(var(--walk-bottom) + var(--walk-fire) + var(--walk-button) + 18px);min-width:105px;padding:6px 11px 7px 16px}
  #walk-kit .thin{font-size:9px}
  #walk-ammo{font-size:33px}
  #walk-mag{font-size:13px}
@@ -249,8 +255,8 @@
  #drive .walking #drive-status{bottom:32%;max-width:50%;min-width:135px}
 }
 @media(max-height:480px) and (orientation:landscape){
- #drive .walking #mini{width:75px;bottom:128px}
- #drive .walking #walk-kit{bottom:167px;min-width:86px;padding:4px 9px 6px 16px}
+ #drive .walking #mini{width:75px}
+ #drive .walking #walk-kit{min-width:86px;padding:4px 9px 6px 16px}
  .walking #walk-ammo{font-size:24px}
  .walking #walk-mag{font-size:11px}
  #drive .walking #walk-kit:not(.low) .thin{display:none}

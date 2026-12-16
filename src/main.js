@@ -1,3 +1,4 @@
+import {touchSizes} from './touch-size.js'
 import {matchXP,clearAward} from './kill-award.js'
 import {bindingPanel,controlGuide} from './bindings-ui.js'
 import {resolve,hint} from './bindings.js'
@@ -186,8 +187,10 @@ function options(returning){
  if(returning!==true)previous=state
  const sliders=['volume','effectsVolume','voices','music','sensitivity','quality'].map((k,i)=>
    '<label class="row">'+['Master volume','Effects','Team voices','Music','Look sensitivity','Render scale'][i]+'<input id="'+k+'" type="range" min="'+[0,0,0,0,10,50][i]+'" max="'+[100,100,100,100,150,100][i]+'" value="'+settings[k]+'"><output>'+settings[k]+'%</output></label>').join('')
+ const sizing='<section id="touchSizes"></section>'
  panel('settings','SETTINGS',`
-   <div>${sliders}</div>
+   ${touch?sizing:''}
+   <div class="mixSliders">${sliders}</div>
    <div>
    <label class="row">Dialogue captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
@@ -198,6 +201,7 @@ function options(returning){
      <small>${room?'Host sets the current lighting · Changes apply next match':'Saved per map · Random picks once per match'}</small>
    </div>
    </div>
+   ${touch?'':sizing}
    <button id="remap" class="back">REMAP CONTROLS</button>
    <button id="effects" class="back"></button><button class="back">DONE</button>`)
  $('remap').onclick=()=>remap()
@@ -218,7 +222,11 @@ function options(returning){
    try{localStorage.setItem(bloodKey,settings.blood?'on':'off')}catch{}
  }
  $('captions').onchange=e=>{settings.captions=e.target.checked;syncAudio()}
- dialog.querySelectorAll('input[type=range]').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()});dialog.querySelector('.back:last-child').onclick=back}
+ touchSizes($('touchSizes'))
+ dialog.scrollTop=0
+ dialog.querySelectorAll('.mixSliders input').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()})
+ dialog.querySelector('.back:last-child').onclick=back
+}
 function chooseStop(pair){
  playMusic('lobby')
  match=pair
@@ -598,8 +606,10 @@ $('jump').onpointerdown=()=>keys.Space=true;$('reload').onclick=press
 let stick=$('stick')
 stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stick.onpointermove(e)}
 stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
- let b=stick.getBoundingClientRect(),x=e.clientX-b.left-50,y=e.clientY-b.top-50,r=Math.max(35,Math.hypot(x,y))
- keys.x=x/r;keys.y=y/r;keys.stickSprint=r>42;stick.firstChild.style.transform='translate('+keys.x*35+'px,'+keys.y*35+'px)'}}
+ const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
+ const travel=.35*b.width,r=Math.max(travel,Math.hypot(x,y))
+ keys.x=x/r;keys.y=y/r;keys.stickSprint=r>.42*b.width
+ stick.firstChild.style.transform='translate('+keys.x*travel+'px,'+keys.y*travel+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
 const padActions={pause,resume,back,capture:edges=>{
  if(!editor?.waiting())return false

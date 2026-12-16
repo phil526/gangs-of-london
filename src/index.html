@@ -57,11 +57,42 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #hit{transform:rotate(45deg);color:var(--y)}
 #msg{top:34%;font:italic 2em D;text-align:center}#feed{position:absolute;right:2%;top:3%;font-size:.85em;text-align:right}#feed div{padding:.35em .75em;margin-bottom:4px;background:#071226bb}
 #pause{position:absolute;pointer-events:auto;right:2%;top:19%}
-#touch{pointer-events:none}#touch button,#stick{pointer-events:auto;position:absolute;width:58px;height:58px;border:1px solid #fffa;background:#0a142388;border-radius:50%;font-size:12px}
-#stick{left:8%;bottom:24%;width:100px;height:100px}#stick i{display:block;background:white;border-radius:50%;width:40px;height:40px;margin:29px}
+#touch{
+ pointer-events:none;
+ --stick:min(calc(100px * var(--touch-stick)),40vw,39dvh);
+ --button:min(calc(58px * var(--touch-buttons)),21vw,19dvh);
+ --fire:calc(var(--button) * 1.31);
+ --floor:max(24%,min(26dvh,100px));
+ --lower:max(28%,var(--floor));
+ --upper:max(45%,calc(var(--lower) + var(--button) + 8px))
+}
+#touch button,#stick{pointer-events:auto;touch-action:none;position:absolute;width:var(--button);height:var(--button);border:1px solid #fffa;background:#0a142388;border-radius:50%;font-size:clamp(11px,calc(var(--button) * .21),17px)}
+#stick{display:grid;place-items:center;left:8%;bottom:var(--floor);width:var(--stick);height:var(--stick)}
+#stick i{background:white;border-radius:50%;width:40%;height:40%}
+#jump,#slide{left:max(23%,calc(8% + var(--stick) + 12px));bottom:var(--lower)}
+#slide{bottom:var(--upper)}
+#touch #fire{width:var(--fire);height:var(--fire);right:6%;bottom:var(--lower)}
+#aim{right:max(18%,calc(6% + var(--fire) + 12px));bottom:max(20%,min(26dvh,100px))}
+#reload{right:5%;bottom:max(53%,calc(var(--lower) + var(--fire) + 8px))}
+@media(max-height:540px) and (orientation:landscape){
+ #pause{top:3%}
+ #reload{bottom:calc(var(--lower) + var(--fire) + 8px)}
+}
+@media(max-aspect-ratio:1/1){
+ #touch{--floor:max(24%,calc(3% + 90px + min(10.2vh,84px)));--lower:var(--floor)}
+ #stick{left:5%}
+ #jump,#slide{left:8%;bottom:calc(var(--floor) + var(--stick) + 10px)}
+ #slide{left:calc(8% + var(--button) + 8px)}
+ #aim{bottom:var(--floor)}
+}
+@media(max-width:510px) and (orientation:portrait){
+ #hud #pause{top:12%}
+ #aim{right:6%;bottom:calc(var(--floor) + var(--fire) + 10px)}
+ #reload{right:6%;bottom:calc(var(--floor) + var(--fire) + var(--button) + 20px)}
+}
 @media(min-aspect-ratio:1/1) and (max-aspect-ratio:3/2){#home{background-position:58% center}#brand{left:4%;top:50%}}
 @media(max-aspect-ratio:1/1){:root{--u:2vw}#home{background-position:73% top;background-size:auto 70%;background-color:#050c19;background-repeat:no-repeat}#home:before{content:'';position:absolute;inset:0;background:linear-gradient(transparent 32%,#050c19 69%)}#brand{top:auto;bottom:12%;left:13%;transform:none;text-align:center}#play{height:13vw;font-size:6vw}.links{font-size:3vw;margin:5vw auto 0}#logo{margin-bottom:6vw}#board{font-size:9px;top:1%}#map{top:12%;width:22vw}#feed{top:10%}#ammo,#health{font-size:10px}#pause{top:23%}}
-@media(max-height:520px){#stick{bottom:33%}#health{bottom:3%;font-size:10px}#dialog{padding:16px 28px}h2{margin-bottom:10px;font-size:31px}p{margin:8px 0;font-size:13px}.links{font-size:1.7vw}.back{margin-top:10px}}
+@media(max-height:520px){#health{bottom:3%;font-size:10px}#dialog{padding:16px 28px}h2{margin-bottom:10px;font-size:31px}p{margin:8px 0;font-size:13px}.links{font-size:1.7vw}.back{margin-top:10px}}
 
 .team:nth-child(3) img{content:url(data:image/png;base64,@oldboys)}
 .team:nth-child(4) img{content:url(data:image/png;base64,@triads)}
@@ -167,7 +198,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #hit{color:white}#hit:after{inset:-19px;mask:radial-gradient(circle,transparent 10px,black 11px)}
 @media(pointer:fine){#pause{width:2.5em;font-size:.84em;opacity:.7}}
 @media(max-aspect-ratio:1/1){#board{font-size:9px}#map{top:11%;width:22vw}#ammo,#health{font-size:9px}}
-@media(max-height:520px){#board,#health,#ammo{font-size:9px}#stick{bottom:31%}}
+@media(max-height:520px){#board,#health,#ammo{font-size:9px}}
 
 #phone{pointer-events:auto;position:absolute;right:3%;top:35%;width:9.8em;display:flex;flex-direction:column;gap:.9em;padding:1.5em .5em 1em;border:.25em solid #191b27;box-shadow:inset 0 0 0 1px #ffffff6e,0 .55em 2em #06132880;transform:rotate(6deg);border-radius:1.55em;background:radial-gradient(ellipse at top,#174877,#131327 68%);animation:call .45s ease-out}
 @keyframes call{from{opacity:0;transform:translateX(200%) rotate(24deg)}}
@@ -179,10 +210,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #direction{position:absolute;inset:0;margin:auto;width:21vmin;height:21vmin;border-radius:50%;border-top:.65vmin solid #ff493d;border-left:.65vmin solid transparent;border-right:.65vmin solid transparent;filter:drop-shadow(0 0 8px #c00)}
 @media(max-width:650px),(max-height:540px){#phone{top:24%;font-size:9px;right:2%}}
 @media(pointer:coarse) and (orientation:landscape){#phone{left:2%;right:auto;top:28%}}
-@media(pointer:coarse) and (orientation:landscape){#jump{left:max(23%,174px)!important;bottom:28%!important}}
-@media(orientation:portrait){#slide{left:7%!important;bottom:calc(61% - 66px)!important}}
-@media(orientation:landscape){#slide{bottom:calc(28% + 63px)!important}}
-#touch #slide{font:15px D;letter-spacing:.02em}
+#touch #slide{font:clamp(12px,calc(var(--button) * .26),20px) D;letter-spacing:.02em}
 #touch #slide[aria-pressed=true]{background:var(--y);color:#081423;border-color:#fff}
 #stance{position:absolute;left:0;bottom:calc(100% + .35em);padding:.28em .66em;background:#071414ed;border-left:3px solid var(--y);border-radius:3px;color:var(--y);font:clamp(12px,1.1vw,19px)/1 D;letter-spacing:.08em}
 #banter{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);background:#060f20e6;padding:.52em 1em;border-radius:6px;font:clamp(13px,1.2vw,23px) B;text-align:center;width:max-content;max-width:48%;line-height:1.35}
@@ -254,8 +282,6 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 @media(max-aspect-ratio:1/1){
  #kit{bottom:calc(3% + 78px);gap:3px}#kit button{width:clamp(41px,12vw,60px)}
  #banter{bottom:auto;top:26%;max-width:73%}
- #touch #aim{bottom:max(24%,150px)!important}
- #touch #slide{left:9%!important}
  #hud #ammo{font-size:9px}
 }
 #objective{position:absolute;top:calc(2.1% + 4.06em);left:50%;transform:translateX(-50%);background:#081620e5;color:var(--y);border-bottom:2px solid currentColor;display:flex;align-items:center;gap:.67em;font:clamp(14px,1.28vw,22px) D;letter-spacing:.06em;padding:.36em .88em;border-radius:3px;white-space:nowrap}
@@ -368,6 +394,9 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
  .shop h2 span{padding:4px 6px}
  .striped{height:9px}
  #shopPrompt{bottom:29%;font-size:15px;padding:9px 12px}
+}
+@media(pointer:coarse) and (max-width:760px){
+ #hud #shopPrompt{bottom:69%;max-width:52vw;white-space:normal}
 }
 /* Keep current and match-best counts next to the pulse display. */
 .streakPanel{display:flex;align-items:center;gap:.45em;background:#071414df;border:1px solid #99e9df50;border-left:3px solid var(--accent);border-radius:3px;padding:.29em .62em;font:clamp(10px,.92vw,16px)/1 B;letter-spacing:.06em}
@@ -519,6 +548,26 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 }
 @media(max-height:800px){#dialog:has(.timeSettings) .row{padding:7px 0}#dialog:has(.timeSettings) .back{margin-top:14px}}
 #dialog:has(.timeSettings){touch-action:pan-y}
+.touchSizes{grid-column:1/-1;border-block:1px solid #88cfff50;padding:4px 12px 8px;background:#06152999;margin:6px 0 12px;touch-action:pan-y}
+.touchSizes>div{display:flex;align-items:center;justify-content:space-between;color:var(--y);font:italic 20px D;letter-spacing:.04em}
+.touchSizes button,#drive .touchSizes button{font:12px B;text-transform:uppercase;letter-spacing:.05em;color:#b7ddff;min-height:40px;padding:0 4px;background:none;border:none}
+.touchSizes button:hover{color:white}
+.touchSizes label{display:grid;grid-template-columns:105px 1fr 40px 42px;align-items:center;gap:8px;min-height:44px;font-size:14px}
+.touchSizes input{min-width:0;width:100%;height:42px;touch-action:none;margin:0}
+.touchSizes output{text-align:right;font-variant-numeric:tabular-nums;color:var(--y)}
+.touchSizes i{justify-self:center;border-radius:50%;border:1px solid #fffa;width:calc(20px * var(--touch-buttons));aspect-ratio:1;background:#ffd33133}
+.touchSizes .stick{width:calc(26px * var(--touch-stick));background:radial-gradient(circle,#fff 28%,#9ce5ff25 31%)}
+@media(max-width:440px){
+ .touchSizes{padding-inline:6px}
+ .touchSizes label{grid-template-columns:1fr 40px 42px;gap:0 6px}
+ .touchSizes span{grid-column:1/-1}
+}
+@media(min-width:820px) and (min-height:681px) and (orientation:landscape){
+ #dialog:has(.timeSettings){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;width:min(94vw,860px);padding:28px}
+ #dialog:has(.timeSettings) h2{grid-column:1/-1}
+ #dialog:has(.timeSettings) .row{min-height:42px}
+ #dialog:has(.timeSettings) .back{margin-top:8px;min-height:40px}
+}
 @media(max-height:650px) and (orientation:portrait){
  #dialog:has(.timeSettings){padding:15px}
  #dialog:has(.timeSettings) h2{margin-bottom:14px}
@@ -801,11 +850,9 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 @media(max-aspect-ratio:1/1){
  #kit button,.gamepad #kit button{height:min(5.1vh,42px)}
  #kit{--tile:min(12.5vw,66px);bottom:calc(3% + 78px)}
- #touch #stick{bottom:max(24%,calc(3% + 90px + min(10.2vh,84px)))}
  #banter{bottom:auto}
  #hud #health{width:min(42vw,205px)}
  #hud #ammo{font-size:clamp(7px,2.2vw,10px)}
- #touch #aim{bottom:max(24%,174px)!important}
 }
 /*shop*/
 /*driving*/
@@ -1092,7 +1139,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small id="capacity"></small></div><div id="ticks"><i></i></div><span id="model"></span></div>
 <button id="phone" hidden><small>SW9 &nbsp; / &nbsp; INCOMING CALL</small><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><path d="M16 31l7 6 8-16 3 19 8-12 6 4"/></svg><b>RUSH HOUR</b><span>DOUBLE POINTS<br>12 SECONDS</span><em>ANSWER &nbsp; [E]</em></button>
 <div id="direction" hidden></div><div id="ribbon"></div><div id="reticle"></div><div id="hit" hidden></div><div id="msg"></div><button id="pause" aria-label="Pause" class="square"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5V19M16 5V19"/></svg></button>
-<div id="touch" hidden><button id="slide" aria-label="Crouch or hold to go prone" aria-pressed="false" style="left:max(23%,174px);bottom:45%">CROUCH</button><button id="jump" style="left:7%;bottom:61%">JUMP</button><div id="stick"><i></i></div><button style="right:6%;bottom:28%;width:76px;height:76px" id="fire">FIRE</button><button style="right:max(18%,104px);bottom:20%" id="aim">AIM</button><button style="right:5%;bottom:max(53%,190px)" id="reload">LOAD</button></div>
+<div id="touch" hidden><button id="slide" aria-label="Crouch or hold to go prone" aria-pressed="false">CROUCH</button><button id="jump">JUMP</button><div id="stick"><i></i></div><button id="fire">FIRE</button><button id="aim">AIM</button><button id="reload">LOAD</button></div>
 </div>
 <div class="full" id="scores" hidden><section aria-label="Live scoreboard">
 <header>SCOREBOARD <span class="xpTally"><span id="scoreXP"></span><span id="careerXP"></span></span><span id="scoreClock"></span></header><div id="scoreVenue"></div>

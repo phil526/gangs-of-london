@@ -1,3 +1,4 @@
+import {touchSizes} from './touch-size.js'
 import {footInput} from './foot-input.js'
 import {resolve,physical} from './bindings.js'
 import {cityRun,clamp,newDriver,starts} from './drive-sim.js'
@@ -15,6 +16,11 @@ export function openDrive(settings,touch,usingPad,leave){
  root.id='drive';root.className='full';root.innerHTML=driveMarkup
  document.body.appendChild(root)
  const $=id=>root.querySelector('#'+id),keys=new Set(),audio=motorSound(settings)
+ if(touch){
+   const panel=document.createElement('section')
+   $('routes').after(panel)
+   touchSizes(panel)
+ }
  const purchase=$('garage-purchase')
  let mode='loading',view,started=false,camera=0,orbit=0,clock=0,elapsed=0,dirty=true,lastSize=''
  let model=preferred,pad={},padMode=usingPad,focus=0,held=0,blocked=0,origin=0

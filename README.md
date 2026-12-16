@@ -94,7 +94,8 @@ You can also open **Remap Controls** from either **Controls** or **Settings**. C
 
 * Pick an action and press the new key, mouse button or controller button. An occupied input swaps the two actions. Scroll wheel directions work for cycling equipment.
 * Use Escape or Xbox Menu to cancel a change. Reset restores just the current mode and device. Changes save automatically in this browser, with a session-only fallback when storage is unavailable.
-* Pause and menu navigation stay fixed so you can always get back to Settings. Stick axes and the touch layout stay fixed too. The Controls screen and gameplay prompts show your current bindings.
+* Under **Settings → Touch size**, adjust **Joystick** (80–160%) and **Action buttons** (80–150%) in 5% steps. Open Settings from the title screen or pause menu. In Open World, use the route map. Changes apply immediately and are saved in this browser. **Reset sizes** restores both to 100% without changing your other settings. Controls fit the available space on smaller screens.
+* Pause and menu navigation stay fixed so you can always get back to Settings. Stick axes also stay fixed. The Controls screen and gameplay prompts show your current bindings.
 
 To slide, tap crouch during a sprint. Keep moving with sprint active to run as soon as the slide ends. Release sprint or stop moving to stay in cover. Moving and sprinting again takes you straight out of cover. On Xbox, keep the stick tilted to continue a sprint or centre it to stop.
 
