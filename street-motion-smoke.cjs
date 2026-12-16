@@ -20,50 +20,7 @@ const bundle=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:
  const {T,streetPlayer,pedestrians,stepSpan,walkPlayer,nextToCar,shoulderView,startBoarding,animateBoarding}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
  const {root,update}=streetPlayer(new T.Scene())
  const shoes=root.children.filter(o=>o.isGroup).slice(0,2)
- const hands=root.children.filter(o=>o.isGroup).slice(2,4)
  const pelvis=root.children.find(o=>o.isBone)
- for(const hz of [30,60,120]){
-   const dt=1/hz,run={forward:1,run:true}
-   for(const exit of ['run','stop','prone','blocked']){
-     const s={p:{x:-3,z:60,yaw:0,speed:0},cars:[]}
-     const f=s.foot=nextToCar(s,1)
-     f.pitch=f.yaw=f.facing=0
-     function advance(input,n){
-       for(let i=0;i<n;i++){
-         walkPlayer(s,input,dt)
-         update(f,dt,i*dt)
-       }
-     }
-     advance(run,hz/3)
-     assert.ok(f.canSlide)
-     const {steps,x,z}=f,high=shoulderView(s).y
-     if(exit==='blocked')s.cars.push({x,z:z-4,yaw:0})
-     f.crouchPress=true
-     advance({...run,crouch:exit==='prone'},1)
-     assert.ok(f.slide>0&&f.speed>8)
-     const after=exit==='run'?run:exit==='prone'?{crouch:true}:{turn:2}
-     advance(after,Math.floor(.26*hz))
-     if(exit==='blocked'){
-       assert.ok(!f.slide&&z-f.z<1.4,'Stopped at the vehicle')
-       continue
-     }
-     assert.equal(f.steps,steps)
-     assert.ok(shoulderView(s).y<high-.58&&pelvis.position.y<.28)
-     assert.ok(shoes.some(o=>o.position.z<-.6)&&shoes.some(o=>o.position.z>.15))
-     assert.ok(hands.every(o=>o.position.y>.15),'Clear the ground while sliding')
-     assert.ok(f.speed<7&&f.speed>5)
-     advance(after,Math.ceil(.52*hz))
-     assert.equal(f.slide,0)
-     assert.equal(f.stance,exit==='run'?0:exit==='prone'?2:1)
-     if(exit==='stop'){
-       assert.ok(Math.abs(x-f.x)<.001&&Math.abs(z-f.z-4.2864)<.01,'Momentum independent of view and frame rate')
-       advance(run,2)
-       assert.equal(f.stance,0)
-     }
-     assert.ok(!f.canSlide,'Cooldown')
-   }
- }
- console.log('Slide momentum, pose, collisions, sprint recovery and prone cancel passed at 30, 60 and 120 Hz')
  for(const rate of [30,60,120])for(const [speed,strafe,forward,aim] of [[3.3,0,1,0],[6.4,0,1,0],[2.16,1,0,1],[2.16,0,-1,1]]){
    const f={speed,strafe,forward,aim,steps:0,x:0,y:.018,z:0,yaw:0,facing:0,pitch:0,kick:0,reload:0}
    const span=stepSpan(speed,aim,strafe),prev=[],checks=[0,0]
@@ -90,6 +47,7 @@ const bundle=require('esbuild').buildSync({stdin:{resolveDir:__dirname,contents:
    assert.ok(checks.every(n=>n>2))
  }
  const chest=root.children.filter(o=>o.isBone)[1]
+ const hands=root.children.filter(o=>o.isGroup).slice(2,4)
  for(const hz of [30,60,120]){
    const dt=1/hz,s={p:{x:-3,z:60,yaw:0,speed:0},cars:[]}
    const f=s.foot=nextToCar(s,1)

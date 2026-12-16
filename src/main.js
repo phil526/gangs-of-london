@@ -138,7 +138,7 @@ function controls(){
  showControls(padActive)
 }
 function showControls(xbox){
- const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / slide / hold prone','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
+ const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / hold prone','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
  panel('controls','CONTROLS',
    '<div class="guideActions"><button id="editControls" class="cta">REMAP CONTROLS</button><button id="inputType"></button></div>'+
    '<div id="guideBody" tabindex="0" aria-label="Controls and gameplay tips"><div id="mappings"></div>'+

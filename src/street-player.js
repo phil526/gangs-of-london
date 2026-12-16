@@ -245,7 +245,7 @@ function reach(limb,end,pole){
 }
 
 function stepLeg(leg,root,f,move,run,dx,dz,span,reset){
- const {side:s,shoe,pin}=leg,{low=0,prone=0,slidePose:slide=0}=f
+ const {side:s,shoe,pin}=leg,{low=0,prone=0}=f
  const phase=(f.steps+(s>0?1:0))%2
  const across=abs(dx),contact=lerp(.78+.19*f.aim,.46,run)-.17*across
  const lift=clamp((phase-contact)/(2-contact),0,1)
@@ -265,7 +265,7 @@ function stepLeg(leg,root,f,move,run,dx,dz,span,reset){
  // Lock the sole in world space through a turn. Ease out of a plant if
  // the player reverses, stops, or has been pushed past the leg's reach.
  const stride=Math.floor((f.steps+(s>0?1:0))*.5)
- if(reset||!move||phase>contact||slide>.05)leg.plant=null
+ if(reset||!move||phase>contact)leg.plant=null
  else if(leg.plant===stride){
    const u=pin.x-f.x,v=pin.z-f.z,px=c*u-b*v,pz=b*u+c*v
    const weight=move*(1-smoothstep(Math.hypot(px-x,pz-z),.14,.34))*(1-smoothstep(phase,.85*contact,contact))
@@ -282,21 +282,16 @@ function stepLeg(leg,root,f,move,run,dx,dz,span,reset){
  const extend=smoothstep(prone,s<0?0:.12,s<0?.88:1)
  x=lerp(x,s*(.219+.114*crawl),extend)
  z=lerp(z,.976-.219*crawl,extend)
- // Lead with the left heel and fold the other knee to the outside.
- x=lerp(x,s<0?-.155:.32,slide)
- z=lerp(z,s<0?-.74:.29,slide)
- turn=lerp(turn,s<0?PI:PI-1.12,slide)
  const ground=floor(f.x+c*x+b*z,f.z-b*x+c*z)-root.position.y
  leg.ground=clamp(ground,-.14,.14)
  shoe.position.set(x,lerp(Math.max(ankles,support)+height,.146+.05*crawl,extend)+leg.ground,z)
- shoe.position.y=lerp(shoe.position.y,leg.ground+(s<0?.125:.092),slide)
- shoe.rotation.set(lerp(lerp(-toe,.37+.29*crawl,extend),s<0?-.57:.06,slide),lerp(turn,PI-s*1.23,extend),0,'YXZ')
+ shoe.rotation.set(lerp(-toe,.37+.29*crawl,extend),lerp(turn,PI-s*1.23,extend),0,'YXZ')
 }
 
-function solveLeg(leg,dx,low,prone,slide){
+function solveLeg(leg,dx,low,prone){
  const {side:s,shoe,shade}=leg
  const bend=lerp(.19+low*.24,1,smoothstep(prone,0,.55))
- reach(leg,shoe.position,dir.set(s*bend+dx*.37*(1-low)+(s>0?.84*slide:0),-.15*prone+.21*slide,prone-1))
+ reach(leg,shoe.position,dir.set(s*bend+dx*.37*(1-low),-.15*prone,prone-1))
  shade.position.x=shoe.position.x
  shade.position.y=leg.ground+.016
  shade.position.z=shoe.position.z-.051
@@ -304,7 +299,7 @@ function solveLeg(leg,dx,low,prone,slide){
 }
 
 const target=new T.Vector3(),rest=new T.Vector3(),look=new T.Quaternion()
-function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload,prone=0,slide=0){
+function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload,prone=0){
  const cycle=1-reload/1.45
  const check=smoothstep(cycle,0,.21)*(1-smoothstep(cycle,.73,1))
  const lift=lerp(aim,1,check)
@@ -325,11 +320,6 @@ function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload,prone=0,slide=
      .107-(left?.023+.441*dip:0)-.077*check+.042*kick+.039*snap,-forward)
    target.applyAxisAngle(axis,pitch*(1-check))
    target.add(dir.set(0,.4,0).applyQuaternion(rig.chest.quaternion)).add(rig.chest.position)
-   if(slide){
-     // Keep one arm out for balance and the other clear of the bent knee.
-     if(left)rest.lerp(dir.set(-.42,.24,.45),slide)
-     else rest.lerp(dir.set(.23,.58,-.24),slide)
-   }
    hand.position.lerpVectors(rest,target,lift)
    hand.position.z-=.115*sin(lift*PI)
    if(prone){
@@ -347,7 +337,6 @@ function poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload,prone=0,slide=
      -s*(.082+.23*run),s*(.06+.094*run),'YXZ')
    look.setFromEuler(turn.set(pitch*(1-check)+kick*.24+check*.55-.43*snap-(left?dip*1.5:0),
      left?-.39-.31*dip:.18*check,left?-.49:.48*check,'YXZ'))
-   if(!left&&slide)hand.rotation.x=lerp(hand.rotation.x,-.23,slide)
    hand.quaternion.slerp(look,lift)
    if(prone){
      look.setFromEuler(turn.set((pitch*.78+kick*.24+check*.47)*lift,left?-.24*lift:0,.15*s,'YXZ'))
@@ -368,7 +357,7 @@ export function streetPlayer(scene,team=0){
  let dx=0,dz=1,move=0,run=0,runner,bank=0,brake=0,pace=0
  function update(f,dt,time){
    prop.visible=!f.stowed
-   const {speed,steps,aim,kick,reload,pitch,low=0,prone=0,slidePose:slide=0}=f
+   const {speed,steps,aim,kick,reload,pitch,low=0,prone=0}=f
    shade.scale.set(1+.17*low,1+1.93*prone,1)
    const x=f.x-root.position.x,z=f.z-root.position.z,distance=Math.hypot(x,z)
    const reset=runner!==f||distance>1.5
@@ -378,8 +367,8 @@ export function streetPlayer(scene,team=0){
    brake=lerp(brake,reset?0:clamp((pace-speed)/Math.max(.01,dt),-13,13),k)
    pace=speed
    runner=f
-   move=lerp(move,smoothstep(speed,0,1.48-.55*prone)*(1-slide),k)
-   run=lerp(run,smoothstep(speed,3.3,6.4)*(1-slide),k)
+   move=lerp(move,smoothstep(speed,0,1.48-.55*prone),k)
+   run=lerp(run,smoothstep(speed,3.3,6.4),k)
    const idle=(1-move)*(1-aim)
    const breath=sin(time*2.8),wave=cos(PI*steps+.24)*move,weight=sin(PI*steps-.64)*move
    const delta=Math.atan2(sin(f.yaw-f.facing),cos(f.yaw-f.facing))
@@ -398,9 +387,7 @@ export function streetPlayer(scene,team=0){
    pelvis.rotation.set(0,-.146*wave+.135*aim-.116*idle,.054*weight+.025*idle,'YXZ')
    pelvis.position.y=lerp(pelvis.position.y,.428-.014*bob*move,low)
    pelvis.position.y=lerp(pelvis.position.y,.145+.006*breath+.008*bob*move,prone)
-   pelvis.position.y=lerp(pelvis.position.y,.26,slide)
-   pelvis.position.z+=.138*low-.065*slide
-   pelvis.rotation.z+=.16*slide
+   pelvis.position.z+=.138*low
    pelvis.rotation.x=-.19*low-1.17*prone
    pelvis.rotation.y*=1-.69*prone
    const span=f.stowed?1.05:stepSpan(speed,aim,f.strafe,low,prone)
@@ -413,16 +400,16 @@ export function streetPlayer(scene,team=0){
      const reachY=sqrt(Math.max(.48,.893**2-(end.x-start.x)**2-(end.z-start.z)**2))
      pelvis.position.y-=Math.max(0,start.y-end.y-reachY)
    }
-   for(const leg of legs)solveLeg(leg,dx,low,prone,slide)
+   for(const leg of legs)solveLeg(leg,dx,low,prone)
    chest.position.copy(pelvis.position).add(dir.set(0,.07,.002).applyQuaternion(pelvis.quaternion))
    const twist=(.135*wave*(1-aim)-.235*aim-.09*idle-.033*bank)*(1-.5*prone)
    const lean=lerp(-.044-.057*move-.199*run-.086*aim+.03*kick+.008*breath+.005*brake-.52*low,
      -1.29+.023*breath+.04*weight+.044*kick,prone)
-   chest.rotation.set(lerp(lean,.24-.23*aim,slide),twist+.21*slide,.041*weight-.064*dx*move-.034*idle-.029*bank*move,'YXZ')
-   neck.rotation.set(-chest.rotation.x*(.73+.17*prone)+pitch*(.76-.34*prone)+.016*breath,
+   chest.rotation.set(lean,twist,.041*weight-.064*dx*move-.034*idle-.029*bank*move,'YXZ')
+   neck.rotation.set(-lean*(.73+.17*prone)+pitch*(.76-.34*prone)+.016*breath,
      -twist*.88-sin(delta)*.56+.075*sin(time*1.16)*idle-.046*bank,-.03*weight+.034*idle+.018*bank,'YXZ')
    head.userData.expression(time,sin(delta),pitch,0,0)
-   poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload,prone,slide)
+   poseArms(rig,steps,move,run,breath,aim,pitch,kick,reload,prone)
    phoneGrab(driver,f)
  }
  const driver={root,rig,shade,neck,head,reach,poseArms,prop,phone}

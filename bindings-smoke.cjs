@@ -451,19 +451,8 @@ async function phone(p){
  await step(p,20)
  await touch('touchCancel',[])
  assert.ok((await step(p,75)).prone<.01,'Cancelled touch must not keep counting as a hold')
- await p.tap('#slide')
- assert.ok((await step(p,40)).low<.01)
- const edge=await point('#stick',4,-45)
- await touch('touchStart',[edge])
- await step(p,35)
- assert.equal(await p.textContent('#slide'),'SLIDE')
- await touch('touchStart',[edge,crouch])
- assert.ok((await step(p,12)).slide>0)
- await touch('touchEnd',[])
- assert.equal((await step(p,90)).slide,0)
- assert.equal(await p.textContent('#slide'),'STAND')
  await session.detach()
- console.log('Touch slide, aim toggle, simultaneous movement with fire, prone hold, taps and cancellation passed')
+ console.log('Touch aim toggle, simultaneous movement with fire, prone hold, taps and cancellation passed')
 }
 
 ;(async()=>{

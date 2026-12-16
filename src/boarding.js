@@ -57,7 +57,7 @@ export function startBoarding(s){
    const approach=enter?rise+min(1.75,path.length/3.18+min(.21,path.length*.52)+abs(turn(f.facing,door.yaw))*.055):0
    s.transfer={side,enter,door,path,approach,lower,rise,elapsed:0,phase:+enter,open:0,walking:approach>0,
      startYaw:f?.yaw,startPitch:f?.pitch,startZoom:f?.zoom}
-   if(enter)Object.assign(f,{stowed:true,slide:0,slidePose:0,canSlide:false,shot:null,reload:0,kick:0,raised:0})
+   if(enter)Object.assign(f,{stowed:true,shot:null,reload:0,kick:0,raised:0})
    else s.foot=door
    Object.assign(p,{speed:0,steer:0,slip:0,slide:0,roll:0,pitch:0,brake:false})
    s.hold=0

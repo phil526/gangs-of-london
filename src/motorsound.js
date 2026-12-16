@@ -335,7 +335,7 @@ export function motorSound(settings){
    }
  }
 
- let model=-1,gear=0,shift=0,rpm=900,previousLoad=0,lastStep=null,riding=false,sliding=false
+ let model=-1,gear=0,shift=0,rpm=900,previousLoad=0,lastStep=null,riding=false
  function update(dt,{speed:signed=0,throttle=0,slip:slide=0,model:index=0,rain:wet=false,siren=0,foot=null,
    ride=null,x=0,z=0,time=ac.currentTime}){
    if(closed||paused||document.hidden)return
@@ -350,8 +350,6 @@ export function motorSound(settings){
    railway(x,z,time,inside)
    drops(6300,.18*rain*(1-.9*inside))
    sirenVoice(596+Math.sin(7*t)*7,.149*clamp(siren))
-   if(level&&foot?.slide&&!sliding)hit('grit',wet?2600:1670,310,.17,.63,0,0,tunnel)
-   sliding=!!foot?.slide
    if(foot){
      if(lastStep===null){
        // Fade all car-specific sources without losing the street ambience.

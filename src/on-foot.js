@@ -61,7 +61,6 @@ export function nextToCar(s,side){
  const x=p.x+a*side*1.76-b*.55,z=p.z+b*side*1.76+a*.55,yaw=p.yaw+side*.48
  return {x,z,y:floor(x,z),yaw,pitch:-.052,facing:yaw,strafe:0,forward:0,speed:0,
    stanceHold:new StanceHold(),stance:0,lower:0,low:0,prone:0,
-   slide:0,slideLock:0,slidePose:0,slideCrouch:false,canSlide:false,slideX:0,slideZ:0,
    stride:0,steps:0,aim:0,zoom:0,kick:0,reload:0,delay:0,raised:0,shot:null}
 }
 // Lower the hips before extending the legs. Keep the view and skeleton on
@@ -81,28 +80,11 @@ export function stepSpan(speed,aim,strafe,low=0,prone=0){
 }
 export function walk(s,input,dt){
  const f=s.foot
- const sprint=input.run&&!input.aim&&!input.fire&&!f.raised&&hypot(input.strafe||0,input.forward||0)>.1
- f.slideLock=max(0,f.slideLock-dt)
  const action=f.stanceHold.update(dt,f.crouchPress,!!input.crouch,!!f.stance)
  f.crouchPress=false
- if(action==='crouch'){
-   f.stance=1
-   // Both fingers can lift between ticks. Use the last completed stride.
-   if(f.canSlide&&!input.aim&&!input.fire){
-     f.slide=.76
-     f.slideLock=1.35
-     f.slideCrouch=true
-   }
- }else if(action){
-   f.stance=action==='prone'?2:f.stance-1
-   f.slide=0
-   f.slideCrouch=false
- }
- // Only a slide may auto-stand. A deliberate crouch stays low at full stick.
- if(f.slideCrouch&&!f.slide&&!f.stanceHold.active&&sprint){
-   f.stance=0
-   f.slideCrouch=false
- }
+ if(action==='tap')f.stance--
+ if(action==='crouch')f.stance=1
+ if(action==='prone')f.stance=2
  const stepDown=dt*(f.lower>1||f.stance===2?3:4.5)
  lowerBody(f,f.lower+clamp(f.stance-f.lower,-stepDown,stepDown))
  f.yaw+=(input.turn||0)*dt
@@ -125,33 +107,13 @@ export function walk(s,input,dt){
  const dx=f.strafe*a+f.forward*b,dz=f.strafe*b-f.forward*a
  const speed=f.stance===2?(aiming?.62:1):f.stance?(aiming?1.3:2.18):aiming?2.16:input.run?6.4:3.3
  const x0=f.x,z0=f.z
- const sliding=f.slide>0
- if(sliding){
-   // Integrate the deceleration over this tick. Looking around never
-   // redirects the momentum captured from the last running stride.
-   const elapsed=min(dt,f.slide),travel=elapsed*(2.6+8*(f.slide-elapsed/2))
-   f.x+=f.slideX*travel;f.z+=f.slideZ*travel
-   f.slide-=elapsed
- }else{
-   f.x+=dx*speed*dt;f.z+=dz*speed*dt
- }
+ f.x+=dx*speed*dt;f.z+=dz*speed*dt
  constrain(f,s,x0,z0)
  f.y=floor(f.x,f.z)
- const moved=hypot(f.x-x0,f.z-z0)
- const step=sliding?moved:min(hypot(dx,dz)*speed*dt,moved)
+ const step=min(hypot(dx,dz)*speed*dt,hypot(f.x-x0,f.z-z0))
  f.speed=step/dt
- f.canSlide=!!(sprint&&!f.stance&&!f.slideLock&&f.speed>4.4)
- if(f.canSlide){
-   f.slideX=(f.x-x0)/moved
-   f.slideZ=(f.z-z0)/moved
- }
- if(sliding){
-   if(f.speed<1)f.slide=0
- }else{
-   f.stride+=step
-   f.steps+=step/stepSpan(f.speed,f.aim,f.strafe,f.low,f.prone)
- }
- f.slidePose+=((f.slide>0?1:0)-f.slidePose)*(1-Math.exp(-dt*(f.slide?17:13)))
+ f.stride+=step
+ f.steps+=step/stepSpan(f.speed,f.aim,f.strafe,f.low,f.prone)
  const yaw=aiming||f.stance===2?f.yaw:f.speed>.16?Math.atan2(f.x-x0,z0-f.z):f.facing
  f.facing+=Math.atan2(sin(yaw-f.facing),cos(yaw-f.facing))*accel
 }
@@ -186,7 +148,7 @@ export function clearance(s,x,y,z,dx,dy,dz,limit,ignoreParked=false){
 export function shoulderOffset(s){
  return .57-.11*s.foot.zoom-(s.portrait?.17:0)
 }
-const drop=f=>.55*(f.low||0)+.49*(f.prone||0)+.14*(f.slidePose||0)
+const drop=f=>.55*(f.low||0)+.49*(f.prone||0)
 export function shoulderView(s){
  const f=s.foot,a=cos(f.yaw),b=sin(f.yaw),pitch=f.pitch+.013*f.kick
  const dx=b*cos(pitch),dy=sin(pitch),dz=-a*cos(pitch)
@@ -195,7 +157,7 @@ export function shoulderView(s){
  const len=hypot(u,v,w),y=f.y+1.44-drop(f)
  const space=clearance(s,f.x,y,f.z,u/len,v/len,w/len,len+.24)
  const k=clamp((space-.22)/len,0,1)
- return {x:f.x+u*k,y:y+v*k,z:f.z+w*k,dx,dy,dz,near:distance*k<.82,fov:55-14*f.zoom+(s.portrait?7:0)+4*(f.slidePose||0)}
+ return {x:f.x+u*k,y:y+v*k,z:f.z+w*k,dx,dy,dz,near:distance*k<.82,fov:55-14*f.zoom+(s.portrait?7:0)}
 }
 export function focusHit(s){
  const cam=shoulderView(s)

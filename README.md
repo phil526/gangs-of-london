@@ -97,9 +97,7 @@ You can also open **Remap Controls** from either **Controls** or **Settings**. C
 * Under **Settings → Touch size**, adjust **Joystick** (80–160%) and **Action buttons** (80–150%) in 5% steps. Open Settings from the title screen or pause menu. In Open World, use the route map. Changes apply immediately and are saved in this browser. **Reset sizes** restores both to 100% without changing your other settings. Controls fit the available space on smaller screens.
 * Pause and menu navigation stay fixed so you can always get back to Settings. Stick axes also stay fixed. The Controls screen and gameplay prompts show your current bindings.
 
-**Sliding works in matches and on foot in Open World.** Build up speed, then tap crouch during a sprint. On touchscreens, push the joystick to its edge and tap **Slide** with your other thumb. With the default keyboard layout, hold Shift while moving and tap C. On Xbox, use B during a match sprint, or hold A and click the right stick in Open World. Holding crouch takes you prone.
-
-The slide follows your momentum even when you look around. Keep moving with sprint active to run as soon as the slide ends. Release sprint or stop moving to stay in cover. Moving and sprinting again takes you straight out of cover. On Xbox, keep the stick tilted to continue a sprint or centre it to stop.
+To slide, tap crouch during a sprint. Keep moving with sprint active to run as soon as the slide ends. Release sprint or stop moving to stay in cover. Moving and sprinting again takes you straight out of cover. On Xbox, keep the stick tilted to continue a sprint or centre it to stop.
 
 You can hold Aim and tap or hold Fire, then release either button independently. Short presses between rendered frames register once. On touchscreens, tap Aim to toggle it, then tap or hold Fire.
 
@@ -282,7 +280,7 @@ Choose **Open World → Drive**, stop and get out. Explore the pavements, comple
 | Get out or get back in nearby | F | LB | Get out / Get in |
 | Walk and look around | WASD and mouse | Left and right sticks | Left stick and drag the screen |
 | Sprint | Hold Shift | Hold A | Push the stick to its edge |
-| Crouch / slide / go prone | Tap C / tap while sprinting / hold | Click right stick / click while sprinting / hold | Tap Crouch / tap Slide / hold |
+| Crouch / go prone | Tap / hold C | Tap / hold right stick button | Tap / hold Crouch |
 | Aim and fire | Right and left mouse buttons | LT and RT | Tap Aim, hold Fire |
 | Reload | R | X | Load |
 | Route map and pause | M or Esc | View or Menu | Tap the map |

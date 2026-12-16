@@ -89,7 +89,7 @@ export function mount(s){
  s.rideReady=s.snatchReady=null
  sync(f,parked)
  Object.assign(f,{pitch:-.052,aim:0,zoom:0,kick:0,delay:0,reload:0,shot:null,raised:0,strafe:0,forward:0,
-   stance:0,low:0,prone:0,lower:0,slide:0,slidePose:0,slideLock:0,canSlide:false,slideCrouch:false})
+   stance:0,low:0,prone:0,lower:0})
  f.stanceHold?.clear()
  return 'mount'
 }
