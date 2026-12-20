@@ -1,6 +1,12 @@
-# Gangs of London 1.50.0
+# Gangs of London 1.52.0
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.51.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.52.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## Detection and quiet streets in 1.52
+
+In a match, press **D-pad up**, **middle click** or **Z** to mark one rival or place a yellow waypoint for four seconds. A short orange triangle marks an exposed rival above their head. A clear contact in radar range, a confirmed crew hit within two seconds or your own ping can reveal them. Firing alone cannot. Smoke and walls hide the triangle immediately. The radar can hold the last known location until a hit or ping times out. Pings are personal, including in rooms. **LB / L1** answers a ringing phone and otherwise swaps weapons. **E** still answers on a keyboard.
+
+Outdoor night matches have quiet distant traffic and occasional bird calls. Enter a building to soften the road sound. The station, arcade and park keep their own ambience. Use Effects volume to change this mix. Open World controls are independent.
 
 ## Faction and loadout in 1.51
 
@@ -24,6 +30,8 @@ Choose **Play Now** and pick your faction. A rival is drawn from the other nine.
 | Primary / secondary | 1 / 2 or wheel | Tap Y | Tap Triangle |
 | Draw faction melee | V or 5 | Hold Y or click RS | Hold Triangle or click R3 |
 | Throw once | 3 | RB | R1 |
+| Ping | Middle click or Z | D-pad up | D-pad up |
+| Answer Rush Hour | E | LB | L1 |
 
 The secondary may be a pistol or your faction’s melee item. Hold the swap button for about a third of a second to bring out melee even with a pistol equipped. With a pistol loadout, tap again to restore the last ranged weapon. Each grenade press throws one of your selected type and automatically brings your previous weapon back. Use the icons on touchscreens.
 
@@ -460,8 +468,9 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | X | Reload, or open Bossman’s when at the counter |
 | Y | Tap to switch primary and secondary, hold for melee |
 | RB | Throw selected grenade |
-| LB or D-pad left / right | Swap weapons |
-| D-pad up | Answer Rush Hour |
+| LB | Answer Rush Hour while ringing, otherwise swap weapons |
+| D-pad left / right | Swap weapons |
+| D-pad up | Ping a rival or a location |
 | View / Menu | Toggle scoreboard / pause and resume |
 
 Open **Controls** to view or change the bindings. **Look sensitivity** affects the right stick and mouse. If your active controller disconnects, the game pauses. Reconnect and press **Menu** to resume.
@@ -738,7 +747,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-Run `node loadout-smoke.cjs` for all 48 equipment combinations, rival draws, timing, saves, controller prompts and recoil bounds. Run `node loadout-art.cjs` with Playwright and Chrome to rebuild the included preview sheets from the game models. Set `CHROME_PATH` if needed.
+Run `node detection-smoke.cjs` for contact, occlusion, expiry, saved controls and ambience checks. Run `node loadout-smoke.cjs` for all 48 equipment combinations, rival draws, timing, saves, controller prompts and recoil bounds. Run `node loadout-art.cjs` with Playwright and Chrome to rebuild the included preview sheets from the game models. Set `CHROME_PATH` if needed.
 
 For a shorter run, `QUICK_SMOKE=1 node smoke.cjs` plays 14 Team Deathmatch fixtures covering all ten crews on both sides and all seven Team Deathmatch maps. Run `node cycle-motion-smoke.cjs` to check steering, grip, pedalling, mounting, the chase camera and phone markers.
 

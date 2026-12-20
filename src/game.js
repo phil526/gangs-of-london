@@ -9,7 +9,8 @@ import {newSeries} from './series.js'
 import {highlights} from './highlights.js'
 import {finale} from './finale.js'
 import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
-import {setupScores,recordKill,refreshScores} from './scores.js'
+import {Detection,target,radarPoint} from './detection.js'
+import {setupScores,recordKill,refreshScores,scoresOpen} from './scores.js'
 import {startAwards,awardKill,clearAward,updateAward,finishAward} from './kill-award.js'
 import {granary,pembury} from './new-districts.js'
 import {square,SQUARE} from './square.js'
@@ -293,6 +294,8 @@ function actorBadge(a){
 const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9,9.5,9.5]
 const wingRoute=[11,9,9,12.5,16.5,14,16,14,14,16]
 function spawn(a){
+ if(a===player){contacts.reset();hideContacts();keys.ping=false}
+ else contacts.forget(a)
  sync?.life(a)
  a.lastAck=0
  resetCover(a);resetPose(a)
@@ -342,7 +345,7 @@ function spawn(a){
  gait(a.char,a.phase,0,0,0,0,0,1.66)
  a.char.lod(4)
  actorBadge(a)
- a.marker.visible=true
+ a.marker.visible=a.team===player.team
  a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
  if(a===player){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
@@ -657,6 +660,8 @@ function damage(a,b,value,confirmed,confirmedPoints){
    if(b.guard>0||b.hp<=0)return
    b.hp=Math.max(0,b.hp-value)
  }
+ if(!b.hp)contacts.forget(b)
+ else if(confirmed!==undefined||value>0)contacts.hit(player,a,b,time)
  const doubled=!series.kills&&(a===player?rush:a.remote?.rush)>0
  const points=stash||b.hp?0:confirmedPoints??Math.min(series.target-scores[a.team],doubled?2:1)
  if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points)
@@ -722,6 +727,7 @@ function damage(a,b,value,confirmed,confirmedPoints){
  if(milestone)tone(330,660,.21,.18,'triangle')
  }
 }
+export function ringing(){return call>0}
 function ring(dt){
  if(call>0){
  if(keys.answer||keys.KeyE){if(sync?.guest)sync.button(4);rush=12;call=0;tone(330,990,.53,.24,'triangle');message('RUSH HOUR   ×2',1.3)}
@@ -1015,7 +1021,7 @@ function animateActor(a,dt,heading,watching,vertical){
  const range=dist(a,player)
  a.marker.scale.setScalar(clamp(range*.12,.86,3.25));a.marker.scale.y*=.245
  a.marker.position.y=2.104-.558*a.duck-.78*a.prone
- a.marker.visible=a.team===player.team||sight(player,a)
+ a.marker.visible=a.team===player.team
  const distance=Math.hypot(stepX,stepZ)
  const ease=1-Math.exp(-15*dt)
  const travelling=distance/Math.max(.0001,dt)
@@ -1375,6 +1381,7 @@ function number(id,text){
  if(el.textContent!==String(text))el.textContent=text
 }
 function updateHud(){
+ updateContacts()
  const usingPad=document.body.classList.contains('gamepad')
  const down=crouched&&!player.dead
  $('stance').hidden=!down||(!prone&&!usingPad&&!$('touch').hidden)
@@ -1389,7 +1396,7 @@ function updateHud(){
  $('phone').hidden=call<=0&&rush<=0
  if(call>0||rush>0){
  $('phone').classList.toggle('live',rush>0)
- $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':!usingPad&&matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    ['+controlHint('match',usingPad?12:'KeyE')+']'
+ $('phone').querySelector('em').textContent=rush>0?'×2    '+Math.ceil(rush)+'s':!usingPad&&matchMedia('(pointer:coarse)').matches?'TAP TO ANSWER':'ANSWER    ['+controlHint('match',usingPad?4:'KeyE')+']'
  }
  $('direction').hidden=hurt<=0||player.dead>0
  $('direction').style.transform='rotate('+arc+'rad)'
@@ -1431,8 +1438,74 @@ function updateHud(){
  if(hint)number('fortHint',hint)
  drawRadar()
 }
+const contacts=new Detection()
+const projected=new T.Vector3(),headingRay=new T.Vector3(),badges=[]
+const radarScale=()=>radius>15?4.7:7
+function badge(i,point,place=false){
+ projected.copy(point).project(cam)
+ const x=projected.x*innerWidth/2,y=-projected.y*innerHeight/2
+ if(!(Math.abs(projected.z)<1&&Math.abs(x)<innerWidth/2-8&&y>16-innerHeight/2&&y<innerHeight/2))return i
+ if(!$('scope').hidden&&Math.hypot(x,y)>.409*Math.min(innerWidth,innerHeight)-12)return i
+ if(!badges[i]){
+   const tag=document.createElement('i')
+   $('contacts').append(tag)
+   badges.push(tag)
+ }
+ const tag=badges[i]
+ tag.className=place?'waymark':'detected'
+ tag.hidden=false
+ const lift=!place&&Math.abs(x)<12&&y<9?Math.max(0,Math.min(12,18+y)):0
+ tag.style.transform='translate(-50%,-100%) translate('+x+'px,'+(y-4-lift)+'px)'
+ return i+1
+}
+function hideContacts(i=0){
+ for(;i<badges.length;i++)badges[i].hidden=true
+}
+function placePing(){
+ const d=cam.getWorldDirection(headingRay),p=cam.position
+ const a=target(player,actors,p,d,eyeHeight,sight)
+ let point
+ if(!a){
+   const width=Math.max(.0001,Math.hypot(d.x,d.z)),dx=d.x/width,dz=d.z/width,dy=d.y/width
+   let t=Math.min(width*64,wall(player,dx,dz,dy,p.y))
+   // Stop at the first level surface, including tilted paths and Westfield.
+   const floor=maps[active].stage.userData.debrisHeight
+   for(let j=.16;j<t+.16;j+=.16){
+     const step=Math.min(t,j),z=p.z+dz*step,at={x:p.x+dx*step,y:p.y+dy*step,z}
+     if(at.y<=(floor?.(at,at.y)??ground(z))+.04){t=step;break}
+   }
+   t=Math.max(.02,t-.08)
+   point={x:p.x+dx*t,y:p.y+dy*t,z:p.z+dz*t}
+ }
+ if(contacts.ping(time,a,point))tone(a?840:648,a?1220:966,.157,.124)
+}
+function updateContacts(){
+ const requested=keys.ping
+ keys.ping=false
+ if(player.dead||matchOver()||!$('killcam').hidden){
+   contacts.reset();hideContacts();return
+ }
+ cam.updateMatrixWorld()
+ if(requested&&!scoresOpen()&&player.stunUntil<=time)placePing()
+ contacts.scan(player,actors,time,Math.min(27.3,139/radarScale()),active===WESTFIELD,sight)
+ let i=0
+ if(!scoresOpen()){
+   for(const a of contacts.exposed){
+     const pos=a.char.a.position
+     i=badge(i,{x:pos.x,y:pos.y+a.char.height-.55*a.duck-.79*a.prone+.068,z:pos.z})
+   }
+   const pin=contacts.pin
+   if(pin&&!pin.actor){
+     const r=Math.max(.01,dist(player,pin)),p=cam.position
+     if(wall(player,(pin.x-player.x)/r,(pin.z-player.z)/r,(pin.y-p.y)/r,p.y)>r-.025&&
+        !gadgets.blocks(player,pin,p.y,pin.y))i=badge(i,pin,true)
+   }
+ }
+ hideContacts(i)
+}
+
 function drawRadar(){
- map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(radius>15?4.7:7,radius>15?4.7:7);map.rotate(yaw);map.translate(-player.x,-player.z)
+ map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(radarScale(),radarScale());map.rotate(yaw);map.translate(-player.x,-player.z)
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
  map.fillRect(-radius,-halfLength,2*radius,fullLength)
  if(player.upper)map.strokeRect(-radius,-halfLength,2*radius,fullLength)
@@ -1456,8 +1529,19 @@ function drawRadar(){
  else if(active<2)for(let s of [-1,1])map.strokeRect(s*6,-halfLength,s*.2,fullLength)
  map.setLineDash([])
  for(let a of actors)if(!a.dead&&a!==player){
- if(active===WESTFIELD&&Math.abs(player.y-a.y)>2.4)continue
- map.fillStyle=map.shadowColor=teamColor[a.team];map.shadowBlur=9;map.beginPath();map.arc(a.x,a.z,.83,0,pi*2);map.fill()}
+   const ally=a.team===player.team
+   if(ally&&active===WESTFIELD&&Math.abs(player.y-a.y)>2.4)continue
+   const spot=ally?a:contacts.radar.get(a)
+   if(!spot)continue
+   const pos=ally?spot:radarPoint(player,spot,137/radarScale())
+   map.fillStyle=map.shadowColor=ally?teamColor[a.team]:'#ff8918'
+   map.shadowBlur=8;map.beginPath();map.arc(pos.x,pos.z,.83,0,pi*2);map.fill()
+ }
+ if(contacts.pin){
+   const mark=radarPoint(player,contacts.pin,137/radarScale())
+   map.strokeStyle=map.shadowColor=contacts.pin.actor?'#ff8d26':'#ffe064'
+   map.lineWidth=.36;map.beginPath();map.arc(mark.x,mark.z,1.62,0,pi*2);map.stroke()
+ }
  if(active!==WESTFIELD||!player.upper)markShops(map)
  hall.radar(map,player)
  stash?.radar(map)
@@ -1492,7 +1576,7 @@ export function tick(dt){
  }
  if(sync)sync.send(dt,{time,clock,scores,yaw,pitch,altitude,stash,hall,props},matchOver())
  parking?.update(time,settings.flicker)
- if(!matchOver())mixMatch(yaw,time,parking?.alarms,sight)
+ if(!matchOver())mixMatch(yaw,time,parking?.alarms,sight,$('scene').dataset.timeOfDay==='night',hall.inside(player)||active===WESTFIELD&&!player.upper)
  const environment=maps[active].stage.userData
  environment.flicker=settings.flicker
  environment.animate?.(time)

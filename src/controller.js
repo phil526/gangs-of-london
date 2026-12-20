@@ -1,6 +1,6 @@
 import {physical,hint,identifyPad,padName,padGlyph} from './bindings.js'
 // Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
-import {keys,nearCounter,useHall,cycleSlot,equip,press,skipReplay,kitAction,showControlsOnKit} from './game.js'
+import {keys,ringing,nearCounter,useHall,cycleSlot,equip,press,skipReplay,kitAction,showControlsOnKit} from './game.js'
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
 import {neighbour} from './network.js'
 import {MELEE} from './kit.js'
@@ -222,10 +222,11 @@ function play(hit,down,actions,t){
  if(hit(1))keys.slide=true
  if(hit(2))press()
  const action=swap.step(t,hit(3),down(3))
- if(hit(5)){swap.cancel();kitAction(3)}
+ if(hit(12))keys.ping=true
+ if(hit(4)&&ringing()){swap.cancel();keys.answer=true}
+ else if(hit(5)){swap.cancel();kitAction(3)}
  else if(action==='melee'||hit(11)){swap.cancel();equip(MELEE)}
  else if(action==='swap'||hit(4)||hit(14)||hit(15)){swap.cancel();cycleSlot()}
- if(hit(12))keys.answer=true
 }
 function lost(state,actions){
  const paused=padActive&&state==='playing'

@@ -10,11 +10,11 @@ const layouts={
  match:{
    key:[...movement,['ShiftLeft','Sprint'],...jump,['KeyC','Crouch / slide / hold prone'],...fire,
      ['KeyR','Reload'],['KeyF','Interact / shop'],['KeyE','Answer phone'],['Tab','Scoreboard'],
-     ['KeyV','Draw melee'],['WheelUp','Swap weapons'],['WheelDown','Swap weapons · alt'],
+     ['Mouse1','Ping'],['KeyZ','Ping · alt'],['KeyV','Draw melee'],['WheelUp','Swap weapons'],['WheelDown','Swap weapons · alt'],
      ['Digit1','Primary'],['Digit2','Secondary'],['Digit3','Throw grenade'],['Digit5','Draw melee · alt']],
    pad:[...triggers,[0,'Jump / skip replay'],[1,'Crouch / slide / hold prone'],[10,'Sprint toggle'],
-     [2,'Reload / interact'],[11,'Melee'],[8,'Scoreboard'],[12,'Answer phone'],
-     [3,'Tap to swap / hold for melee'],[5,'Throw grenade'],[4,'Swap weapons'],[14,'Swap · left'],[15,'Swap · right']]
+     [2,'Reload / interact'],[11,'Melee'],[8,'Scoreboard'],[12,'Ping'],
+     [3,'Tap to swap / hold for melee'],[5,'Throw grenade'],[4,'Swap / answer phone'],[14,'Swap · left'],[15,'Swap · right']]
  },
  drive:{
    key:[['KeyW','Accelerate'],['KeyS','Brake / reverse'],['KeyA','Steer left'],['KeyD','Steer right'],
@@ -81,6 +81,15 @@ for(const [mode,devices] of Object.entries(layouts)){
    if(device==='pad'&&values.every((v,i)=>v===ids[i]))values=ids.map(id=>standard(mode,device,id))
    // Old on-foot layouts could use C or RS for another action. Give
    // crouch the vacated control without resetting the player's other binds.
+   if(mode==='match'&&device==='key'&&saved){
+     // Preserve existing rebinds of the new defaults, even when both are taken.
+     for(const id of ['Mouse1','KeyZ']){
+       if(saved[id]==null&&values.indexOf(id)!==values.lastIndexOf(id)){
+         const free=ids.find(key=>!key.startsWith('Wheel')&&!values.includes(key))
+         if(free)values[ids.indexOf(id)]=free
+       }
+     }
+   }
    if(mode==='foot'&&saved){
      const id=device==='pad'?11:'KeyC'
      if(saved[id]==null&&values.indexOf(id)!==values.lastIndexOf(id)){

@@ -75,6 +75,34 @@ export function courtBounce(ac){
  return b
 }
 
+// A separate outdoor bed keeps the distant road sound steady between pass-bys.
+// Low, irregular swells in each ear suggest tyres a few streets away.
+export function distantTraffic(ac){
+ const rate=12000,length=31*rate,blend=rate
+ const b=ac.createBuffer(2,length,rate),random=noise(349)
+ for(let c=0;c<2;c++){
+   const out=b.getChannelData(c)
+   let bass=0,road=0,air=0,envelope=0
+   for(let i=0;i<length+blend;i++){
+     const n=random()
+     bass+=.032*(n-bass)
+     road+=.137*(n-road)
+     air+=.41*(n-air)
+     if(!(i%48)){
+       const t=i/rate
+       envelope=.46+.13*Math.sin(t*.89+c*.45)+.17*Math.sin(t*.61+c*.31)
+     }
+     const value=(road-bass)*(.63+.34*envelope)+(air-road)*.15*envelope+.16*bass
+     if(i<length)out[i]=value
+     else{
+       const j=i-length,v=j*Math.PI/(2*blend)
+       out[j]=out[j]*Math.sin(v)+value*Math.cos(v)
+     }
+   }
+ }
+ return b
+}
+
 // Short phrases from different trees, with a sliding note and a trill.
 export function birdsong(ac,phrase){
  const rate=16000,b=ac.createBuffer(1,rate*1.4,rate),wave=b.getChannelData(0)

@@ -2,7 +2,7 @@ import {factions,teamSize} from './factions.js'
 import {spot,answer,label} from './crew-talk.js'
 import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
 import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY} from './venues.js'
-import {venueBed,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
+import {venueBed,distantTraffic,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
 import {alarmClip,alarmMixer} from './car-alarm.js'
 
 // The same index selects both the recording and its optional caption.
@@ -220,7 +220,28 @@ export function playerHurt(fatal,t){
 // A moving source passes across the stereo field over the existing bed.
 // The train follows Camden Vale's 36-second cycle. Granary Square hears
 // a quieter, more distant pass from the tracks at King's Cross.
-let nextPass,panSide,nextCall,phrase,deck,impulse
+let nextPass,panSide,nextCall,phrase,deck,impulse,road,nextRobin,nightCall
+function nightSounds(time,dark,shelter){
+ if(!dark){
+   if(road){release(road,.38);road=null}
+   return
+ }
+ if(!road){
+   if(!buffers.has('night-road'))buffers.set('night-road',distantTraffic(ac))
+   road=sound('night-road',0,1,0,fx,true,0,(3*venue+time)%31)
+ }
+ const gain=(shelter?.018:venue===3||venue===WESTFIELD||venue===GRANARY?.033:.061)
+ if(road.last!==gain){road.last=gain;road.level.setTargetAtTime(gain,ac.currentTime,.19)}
+ if(time<nextRobin)return
+ if(shelter||speaking||listener.dead||listener.flinch>0||!settings.volume||!settings.effectsVolume){
+   nextRobin=time+3.84;return
+ }
+ nightCall=(nightCall+1+Math.floor(2*Math.random()))%3
+ nextRobin=time+17+Math.random()*16
+ const clip='robin'+nightCall
+ if(!buffers.has(clip))buffers.set(clip,birdsong(ac,nightCall))
+ sound(clip,.024,.94+.096*Math.random(),(.65-nightCall*.61)*Math.cos(angle),fx,false,4400)
+}
 // Warm the filters during match loading, before the first gameplay frame.
 function prepareAmbience(){
  if(!ac||!renderedBeds.has(venue))return
@@ -232,14 +253,20 @@ function prepareAmbience(){
    deck.alarms=alarmMixer(ac,(age,pan,cutoff)=>sound('car-alarm',0,1,pan,deck.input,false,cutoff,age),release)
  }
 }
-function city(time){
+function city(time,night,shelter){
  const [name,level,passing,cutoff]=ambience[venue]
  const park=venue===HYDE_PARK,square=venue===GRANARY
+ const dark=night&&venue!==0&&venue!==2&&!park
+ nightSounds(time,dark,shelter)
  if(!bed){
    if(renderedBeds.has(venue)){
      bed=sound(name,0,1,0,fx,true,square?2000:0,time%buffers.get(name).duration)
      if(!deck&&!square)bed.level.setTargetAtTime(level,ac.currentTime,.11)
-   }else bed=sound(name,level,1,0,fx,true,0,venue===2?time%36:0)
+   }else bed=sound(name,name==='street'&&dark?.03:level,1,0,fx,true,0,venue===2?time%36:0)
+ }
+ if(bed&&name==='street'){
+   const gain=dark?(shelter?.012:.03):level
+   if(bed.last!==gain){bed.last=gain;bed.level.setTargetAtTime(gain,ac.currentTime,.16)}
  }
  deck?.update(listener,bed)
  if(square){
@@ -279,7 +306,7 @@ function city(time){
  panSide*=-1
  const pan=panSide*Math.cos(angle)*.72||.01
  const rate=train?1:(deck?.76:.94)+Math.random()*.12
- const node=sound(train?'rail':'passby',passing,rate,pan,deck?.input||fx,false,cutoff)
+ const node=sound(train?'rail':'passby',passing*(dark&&!train?(shelter?.1:.23):1),rate,pan,deck?.input||fx,false,cutoff)
  if(node?.pan){
    node.pan.setValueAtTime(pan,ac.currentTime)
    node.pan.linearRampToValueAtTime(-pan,ac.currentTime+node.buffer.duration/node.playbackRate.value)
@@ -489,16 +516,17 @@ export function stopAudio(roundEnd=false){
  breath=reaction=null;exertion=nextGrunt=0
  for(const node of active){
    if(node===tail)release(node,.95)
-   else if(node===bed&&renderedBeds.has(venue))release(node,.03)
+   else if(node===road||node===bed&&renderedBeds.has(venue))release(node,.03)
    else{node.stop();active.delete(node)}
  }
  deck?.stop();deck=null
- bed=speaking=exchange=null
+ road=bed=speaking=exchange=null
  caption.hidden=true;syncAudio()
 }
 export function beginAudio(team,map,continuing=false){
  stopAudio()
  actors=team;listener=team[0];venue=map;angle=0
+ nextRobin=4.5+Math.random()*4;nightCall=Math.floor(Math.random()*3)
  nextPass=map===2?8.5:6+Math.random()*5;panSide=1
  if(map===HYDE_PARK){nextCall=1.8+Math.random()*2;phrase=Math.floor(Math.random()*3)}
  if(map===PEMBURY){nextCall=2+Math.random()*1.5;phrase=Math.floor(Math.random()*2)}
@@ -600,10 +628,10 @@ function endExchange(team,local=false){
  next=ac.currentTime+24+Math.random()*(tryReport?3:14)
  checkAt=next
 }
-export function mixMatch(yaw,time,alarms,sight){
+export function mixMatch(yaw,time,alarms,sight,night=false,shelter=false){
  angle=yaw
  if(!ac||!playing)return
- city(time)
+ city(time,night,shelter)
  deck?.alarms(time,yaw,listener,settings.volume&&settings.effectsVolume?alarms:null)
  if(speaking||ac.currentTime<next||(!settings.voices&&!settings.captions))return
  if(exchange?.caller){

@@ -7,9 +7,40 @@ window.advance=n=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let j=0;j<n;j++)simulate(.01)
  updateHud()
- return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,prone:player.prone,aim,slot,rounds,reload,rush,dead:player.dead,run}
+ return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,prone:player.prone,aim,slot,rounds,reload,rush,pin:contacts.pin?.until,dead:player.dead,run}
 }
 window.callNow=()=>{call=4}
+window.checkBadge=stage=>{
+ if(stage==='restore'){window.unstage();return}
+ const foe=actors.find(a=>a.team!==player.team)
+ if(stage==='approach'){
+   const restore=actors.slice(1).map(a=>[a,a.x,a.z,a.y,a.duck,a.prone,a.dead,a.char.a.visible])
+   window.unstage=()=>{
+     for(const [a,x,z,y,duck,prone,dead,visible] of restore){
+       Object.assign(a,{x,z,y,duck,prone,dead})
+       a.char.a.visible=visible
+       a.char.a.position.set(x,y,z)
+     }
+     contacts.reset();updateContacts()
+   }
+   for(const [a] of restore)if(a!==foe){a.dead=9;a.char.a.visible=false}
+   const d=cam.getWorldDirection(new T.Vector3())
+   Object.assign(foe,{x:cam.position.x+6*d.x,z:cam.position.z+6*d.z,y:player.y,duck:0,prone:0})
+   foe.char.a.position.set(foe.x,foe.y,foe.z)
+   foe.char.project(foe.char,active===1||active>=ESTATE,foe.dead,foe.upper,maps[active].stage.userData.shadowTime)
+   if(window.testShots){
+     renderer.setSize(innerWidth,innerHeight,false)
+     cam.aspect=eye.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();eye.updateProjectionMatrix()
+     renderer.clear();renderer.render(scene,cam);renderer.clearDepth();renderer.render(hands,eye)
+   }
+ }else if(stage==='duck')foe.duck=1
+ else if(stage==='mark'){foe.duck=0;keys.ping=true}
+ else if(stage==='down')foe.dead=1
+ else if(stage==='clear'){contacts.reset();keys.ping=true}
+ updateContacts()
+ const tags=[...document.querySelectorAll('#contacts i')].filter(el=>el.getBoundingClientRect().width>0)
+ return [tags.length,tags[0]?.className,tags[0]?.getBoundingClientRect().top,contacts.pin?.actor===foe]
+}
 window.counter=()=>{player.x=0;player.z=52;updateHud()}
 window.knockdown=()=>{damage(actors[5],player,100);advance(60)}
 window.endRound=()=>finish([20,8],2,1,null,2)
@@ -166,6 +197,17 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    await tap(0)
    await p.waitForSelector('#hud:not([hidden])')
    const start=await send([],[],2)
+   if(process.env.SNAPSHOTS)await p.evaluate(()=>window.testShots=true)
+   const badge=step=>p.evaluate(step=>window.checkBadge(step),step)
+   const near=await badge('approach')
+   assert.deepEqual(near.slice(0,2),[1,'detected'])
+   assert.ok(near[2]>0&&near[2]<350)
+   await shot('contact')
+   assert.ok((await badge('duck'))[2]>near[2]+10)
+   assert.equal((await badge('mark'))[3],true)
+   assert.equal((await badge('down'))[0],0)
+   assert.deepEqual((await badge('clear')).slice(0,2),[1,'waymark'])
+   await badge('restore')
    const idle=await send([],[.09,-.08,.07,-.08],30)
    assert.deepEqual([idle.x,idle.z,idle.yaw,idle.pitch],[start.x,start.z,start.yaw,start.pitch])
    await send([1],[],1)
@@ -224,7 +266,15 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    assert.equal(await p.textContent('#kit button:nth-child(7) small'),'1')
    await send()
    assert.equal((await tap(3)).slot,0)
-   await p.evaluate(()=>callNow());await send([12],[],3)
+   await p.evaluate(()=>callNow())
+   const marked=await send([12],[],3)
+   assert.ok(marked.pin>0)
+   assert.equal(marked.rush,0)
+   assert.equal(marked.slot,0)
+   assert.equal((await send([12],[],45)).pin,marked.pin,'Held up repeated the ping')
+   await send()
+   const answered=await send([4],[],3)
+   assert.equal(answered.slot,0,'Answering changed guns')
    assert.ok((await send()).rush>11)
    await send([8]);await send([8]);await send()
    assert.ok(await p.isVisible('#scores'))
