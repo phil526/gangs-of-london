@@ -1,3 +1,4 @@
+const {lineup}=require('./match-fixture.cjs')
 // Exercise the production menu, controls, replay renderer and live scoreboard.
 // A deterministic simulation clock lets the test inspect individual frames.
 const {chromium}=require('playwright'),fs=require('fs'),esbuild=require('esbuild'),assert=require('node:assert/strict')
@@ -24,8 +25,8 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'fixture',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace("if(state==='playing')tick(","if(state==='playing'&&!window.manual)tick(")}))
    }
  }]})).outputFiles[0].text
@@ -79,20 +80,20 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      await shot('crews-'+width)
      if(width===390)for(const [home,away] of [[7,6],[9,8],[8,9]]){
        await teams.nth(home).tap()
-       assert.equal(await p.locator('.chosen').textContent(),crewNames[home])
-       await teams.nth(away).tap()
-       assert.equal(await p.locator('.stop').count(),names.length)
-       assert.deepEqual(await p.locator('.pair strong').allTextContents(),[crewNames[home],crewNames[away]])
+       const pair=await p.locator('.crewLine span').allTextContents()
+       assert.equal(pair[0],crewNames[home])
+       assert.ok(crewNames.includes(pair[1])&&pair[1]!==pair[0])
+       await p.tap('#mapRules')
+       assert.deepEqual(await p.locator('.pair strong').allTextContents(),pair)
        await p.keyboard.press('Escape')
-       assert.equal(await p.locator('.chosen').textContent(),crewNames[home])
-       await teams.nth(home).tap()
-       assert.equal(await p.locator('.chosen').count(),0)
+       assert.deepEqual(await p.locator('.crewLine span').allTextContents(),pair)
+       await p.tap('#rackBack')
+       await checkPortraits()
      }
    }
-   await p.locator('.team').nth(0).click()
-   await checkPortraits()
+   await lineup(p,0,1)
    assert.equal(await p.locator('.stop').count(),0)
-   await p.locator('.team').nth(1).click()
+   await p.click('#mapRules')
    assert.equal(await p.locator('.stop').count(),names.length)
    assert.equal(await p.textContent('#district'),'CHINATOWN')
    await p.keyboard.press('ArrowUp')
@@ -102,9 +103,14 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      assert.equal(await p.textContent('#district'),names[id])
    }
    await p.keyboard.press('Escape')
-   assert.equal(await p.locator('.chosen').textContent(),'POLICE')
-   await checkPortraits()
-   await p.locator('.team').nth(1).click()
+   assert.equal(await p.textContent('.crewLine span:first-child'),'POLICE')
+   await p.click('#mapRules')
+   await p.click('#moreRounds')
+   await p.click('#timeOfDay [data-mode="day"]')
+   await p.keyboard.press('Escape')
+   await p.click('#mapRules')
+   assert.equal(await p.textContent('#roundCount'),'1')
+   assert.equal(await p.getAttribute('#timeOfDay [aria-pressed=true]','data-mode'),'night')
    // The keyboard and Xbox selector use the same diagram neighbours.
    for(const [key,id] of [['ArrowLeft',7],['ArrowRight',6],['ArrowRight',5],['ArrowLeft',6],['ArrowLeft',7],['ArrowUp',4],['ArrowDown',3]]){
      await p.keyboard.press(key)
@@ -122,15 +128,23 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        })).map(button=>button.textContent)
      })
      assert.deepEqual(blocked,[],'Clipped or obstructed stops at '+width+' × '+height)
-     const usable=await p.locator('#grenades button,#depart').evaluateAll(buttons=>buttons.every(button=>{
+     const usable=await p.locator('#depart').evaluateAll(buttons=>buttons.every(button=>{
        const {x,y,width,height}=button.getBoundingClientRect()
        return button.scrollWidth<=button.clientWidth+1&&button.contains(document.elementFromPoint(x+width/2,y+height/2))
      }))
-     assert.ok(usable,'Grenades and Start must be reachable at '+width+' × '+height)
-     await p.tap('#chooseSmoke')
-     assert.equal(await p.getAttribute('#chooseSmoke','aria-pressed'),'true')
-     await p.tap('#chooseStun')
-     assert.equal(await p.getAttribute('#chooseStun','aria-pressed'),'true')
+     assert.ok(usable,'Apply must be reachable at '+width+' × '+height)
+     await p.tap('#changeCrews')
+     const tiles=await p.locator('[data-item],#deploy,#mapRules,#phase,#gearMode').evaluateAll(buttons=>buttons.filter(button=>{
+       const {x,y,width,height}=button.getBoundingClientRect()
+       return !button.contains(document.elementFromPoint(x+width/2,y+height/2))
+     }).map(b=>b.id||b.dataset.item))
+     assert.deepEqual(tiles,[],'Kit layout at '+width+' × '+height)
+     for(const item of [7,5,6]){
+       const selector='[data-item="'+item+'"]'
+       await p.tap(selector)
+       assert.equal(await p.getAttribute(selector,'aria-pressed'),'true')
+     }
+     await p.tap('#mapRules')
      if(width===320)for(const [i,name] of names.entries()){
        await p.locator('.stop').nth(i).tap()
        assert.equal(await p.textContent('#district'),name)
@@ -148,7 +162,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        assert.equal(await p.isHidden('#'+id),stash)
        assert.equal(await p.isDisabled('#'+id),stash)
      }
-     assert.equal(await time(),i===3?'night':'day')
+     assert.equal(await time(),'night')
      assert.ok(await p.isHidden('#eveningPreview'))
      for(const mode of ['day','evening','night']){
        await p.tap('#timeOfDay [data-mode='+mode+']')
@@ -191,7 +205,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.tap('#timeOfDay [data-mode=evening]')
    assert.match(await p.textContent('#mode'),/5V5.*TEAM DEATHMATCH/)
    console.log('Ten crews and Tube stops, phone touch targets, time previews and three Stash Run role selectors passed')
-   await p.tap('#depart')
+   await p.tap('#depart');await p.tap('#deploy')
    await p.waitForSelector('#hud:not([hidden])')
    assert.equal(await p.getAttribute('#scene','data-time-of-day'),'evening')
    // Key repeat must not undo a tap. The touch button uses the same stance.

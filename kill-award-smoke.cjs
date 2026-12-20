@@ -24,8 +24,8 @@ window.awards={
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'award-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace(/^requestAnimationFrame\(frame\)$/m,'window.loadArena=()=>{settings.quality=70;venue=5;begin([0,1])}') }))
    }
  }]})).outputFiles[0].text

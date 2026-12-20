@@ -1,3 +1,4 @@
+import {impulse} from './impulse.js'
 import {sidePalm} from './poses.js'
 import * as T from 'three'
 import {paint} from './world.js'
@@ -181,31 +182,24 @@ export function monitor(){
  return {reset,hit,tick,display,get rate(){return bpm},get tilt(){return side*roll},get sway(){return Math.sin(breath)*(.002+.000078*(bpm-72))},get side(){return side}}
 }
 
-// The camera follows a small part of the movement. The hands take the
-// sharper impulse and the wrist trails it. All offsets are presentation only.
+// The same recoil curve offsets sights and aim. Wrist motion stays cosmetic.
 export function handMotion(){
  const grip=new T.Vector3(-.09,-.16,-.39),offset=new T.Vector3()
- let strength=1,last=-Infinity,twist=0,stress=0,index=0
+ const recoil=impulse()
+ let last=-Infinity,stress=0
  function reset(){
-   last=-Infinity
-   twist=stress=index=0
+   last=-Infinity;stress=0;recoil.reset()
  }
- function kick(now,power=1){
-   strength=power
-   // Preserve the tail of the previous movement across closely spaced beats.
-   twist*=Math.exp(-14*(now-last))
-   twist+=Math.sin(++index*2.4)*.83+.17
+ function kick(now,slot,power){
+   recoil.kick(now,slot,power)
    stress=Math.min(1,stress+.36)
    last=now
  }
- function pose(dt,now,gun,cam,aim,load,vitals,handActivity){
+ function pose(dt,now,gun,cam,aim,load,vitals,handActivity,sight){
    const t=now-last
    stress*=Math.exp(-dt*3.9)
    const strain=clamp((vitals.rate-80)/68,0,1)+Math.abs(vitals.tilt)*.6
-   // A fast lift, a softer return past neutral and a delayed wrist follow-through.
-   const snap=t<.5?Math.exp(-t*22)*(.45*Math.cos(33*t)+1.68*Math.sin(33*t)):0
-   const follow=t<.5?Math.exp(-t*15)*Math.sin(26*t):0
-   const roll=twist*follow
+   const {snap,follow,lift,rock}=sight
    const steady=1-.63*aim
    const pulse=stress*.85+strain
    // A shot or hit briefly overrides a steady pose. Elevated pulse alone
@@ -214,22 +208,19 @@ export function handMotion(){
    const tremor=(.0015+.008*pulse)*steady*(1-.75*load)*activity
    const x=tremor*(Math.sin(now*41)+.55*Math.sin(now*57.3))
    const y=tremor*(Math.cos(now*47.3)+.48*Math.sin(now*32))
-   const lift=strength*steady*(snap+.25*follow)
-   const rock=steady*roll
    if(gun.gloves){
      const flick=t<.32?Math.exp(-t*17)*Math.sin(32*t):0
      gun.root.rotation.x+=.33*flick
      gun.root.rotation.z-=.077*flick
      gun.root.position.y+=.081*flick
    }
-   gun.root.position.z+=.089*lift
+   gun.root.position.z+=.071*lift
    gun.root.position.y+=.021*lift+.48*y
    gun.root.position.x+=.025*rock+.65*x
    gun.root.rotation.x+=.103*lift+y
    gun.root.rotation.y+=.034*rock+x
    gun.root.rotation.z+=.081*rock+.027*lift+1.4*x-.61*y
-   cam.rotation.x+=.015*lift
-   cam.rotation.z+=.012*rock
+   cam.rotation.z+=sight.bank
 
    // Rotate around the gloved palm so the watch and sleeve can move
    // independently without pulling the fingertips away during the animation.
@@ -237,9 +228,9 @@ export function handMotion(){
    const pivot=gun.gloves?sidePalm:grip
    offset.copy(pivot).applyQuaternion(gun.hand.quaternion)
    gun.hand.rotation.x+=wrist*(.097*follow-.056*snap)+y
-   gun.hand.rotation.z+=wrist*(.086*roll-.04*snap)+1.8*x
+   gun.hand.rotation.z+=wrist*(.086*rock-.04*snap)+1.8*x
    gun.hand.position.add(offset)
    gun.hand.position.sub(offset.copy(pivot).applyQuaternion(gun.hand.quaternion))
  }
- return {reset,kick,pose}
+ return {reset,kick,pose,sight:recoil.sample}
 }

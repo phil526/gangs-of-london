@@ -1,3 +1,4 @@
+const {setupMap,launch}=require('./match-fixture.cjs')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
 
@@ -166,6 +167,7 @@ async function offlineAudio(p){
  new MutationObserver(()=>{if(!el.hidden)window.caps.push(el.querySelector('b').innerText+'|'+el.querySelector('span').innerText)}).observe(el,{attributes:true,childList:true,subtree:true})
  })
  })
+ await p.route('**/Gangs-of-London.html',r=>r.fulfill({path:'index.html',contentType:'text/html'}))
  await p.goto('http://localhost:3000/Gangs-of-London.html')
  const sampleCount=await checkSamples(p)
  await p.click('#settings')
@@ -178,10 +180,10 @@ async function offlineAudio(p){
  await p.uncheck('#captions');await p.check('#captions')
 
  await p.click('#close');await p.click('#play')
- await p.locator('.team').nth(2).click();await p.locator('.team').nth(1).click()
+ await setupMap(p,2,1)
  await p.waitForSelector('.stop[aria-pressed=true][aria-label="CHINATOWN"]')
  await p.evaluate(()=>window.sources.length=0)
- await p.click('#depart')
+ await launch(p)
  await p.waitForFunction(()=>window.caps.length>0)
  await p.mouse.down()
  await p.waitForFunction(()=>window.sources.some(a=>Math.abs(a.len-.58)<.004))
@@ -211,9 +213,11 @@ async function offlineAudio(p){
    await p.click('#play')
    const pair=[[5,4],[6,7],[7,6],[4,5]][venue]
    await p.evaluate(()=>window.caps.length=0)
-   await p.locator('.team').nth(pair[0]).click();await p.locator('.team').nth(pair[1]).click()
+   await setupMap(p,pair[0],pair[1])
    await p.locator('.stop').nth(venue).click()
    await p.click('#depart')
+   await p.click('[data-item="'+[0,2,3,0][venue]+'"]')
+   await p.click('#deploy')
    await p.waitForSelector('#pulse')
    const names=await p.locator('#board div:not(:nth-child(2)) small').allTextContents()
    assert.deepEqual(names,pair.map(i=>factions[i].name),'Scoreboard mismatch')
@@ -223,7 +227,7 @@ async function offlineAudio(p){
      checkOpening(exchange,names)
      console.log(exchange)
    }
-   await p.keyboard.press(['Digit2','Digit3','Digit4','v'][venue])
+   await p.keyboard.press(['Digit2','Digit1','Digit1','v'][venue])
    await p.waitForSelector('#hud[data-slot="'+(venue+1)+'"]')
    const selected=await p.locator('#kit button[aria-pressed=true]').getAttribute('aria-label')
    if(selected!==['PISTOL','SHOTGUN','SNIPER','BOXING GLOVES'][venue])throw Error('Hotkey '+venue)
@@ -233,8 +237,15 @@ async function offlineAudio(p){
    await p.mouse.up()
    console.log('Selected and played '+selected)
    if(venue<3){
-     const [key,name,length,load]=[['z','SKORPION',.116,1.25],['x','SAWN-OFF',.53,1.51],['b','CROSSBOW',.39,1.4]][venue]
-     await p.keyboard.press(key)
+     const [id,name,length,load]=[[10,'SKORPION',.116,1.25],[11,'SAWN-OFF',.53,1.51],[12,'CROSSBOW',.39,1.4]][venue]
+     await p.keyboard.press('p');await p.click('#quit')
+     await p.click('#play')
+     await setupMap(p,...pair)
+     await p.locator('.stop').nth(venue).click()
+     await p.click('#depart')
+     await p.click('[data-item="'+id+'"]')
+     await p.click('#deploy')
+     await p.waitForSelector('#hud:not([hidden])')
      await p.waitForSelector('#kit button[aria-pressed=true][aria-label="'+name+'"]')
      await p.evaluate(()=>window.sources.length=0)
      await p.mouse.down()
@@ -255,11 +266,11 @@ async function offlineAudio(p){
  }
  for(const [map,seconds] of [['GRAHAME RISE',9.75],['HYDE PARK',19],['WESTFIELD CAR PARK',17]]){
    await p.click('#play')
-   await p.locator('.team').nth(0).click();await p.locator('.team').nth(1).click()
+   await setupMap(p,0,1)
    await p.getByRole('button',{name:map,exact:true}).click()
    await p.getByRole('button',{name:'DEFEND',exact:true}).click()
    await p.evaluate(()=>window.sources.length=0)
-   await p.click('#depart')
+   await launch(p)
    await p.waitForSelector('#objective:has-text("DEFEND THE STASH")')
    await p.waitForFunction(len=>window.sources.some(a=>a.loop&&Math.abs(a.len-len)<.1),seconds)
    await p.keyboard.press('p')
@@ -272,10 +283,10 @@ async function offlineAudio(p){
    ['PEMBURY ESTATE','pembury',9,8,23]
  ]){
    await p.click('#play')
-   await p.locator('.team').nth(home).click();await p.locator('.team').nth(away).click()
+   await setupMap(p,home,away)
    await p.getByRole('button',{name:map,exact:true}).click()
    await p.evaluate(()=>{window.sources.length=window.caps.length=0})
-   await p.click('#depart')
+   await launch(p)
    await p.waitForSelector('#scene[data-venue="'+slug+'"]')
    await p.waitForFunction(len=>window.sources.some(a=>a.loop&&Math.abs(a.len-len)<.1),seconds)
    if(home){

@@ -1,7 +1,6 @@
 import {factions,teamSize} from './factions.js'
 import {isStash} from './venues.js'
 import {validCode,normalizeCode,alphabet} from './peers.js'
-import {bindGrenades} from './grenade-menu.js'
 
 const $=id=>document.getElementById(id)
 const status='<p id="roomNotice" role="status"></p>'
@@ -117,12 +116,12 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
      </div>
      <input id="roomManual" aria-label="Copy invitation" hidden readonly>
      <div class="roomTeams"></div>
-     <div id="grenades"></div>
+     <p>${hosting?'Loadout ready.':'Choose your loadout when the host starts.'}</p>
      ${status}
      <p id="roomHint" role="status"></p>
      ${hosting?'<button id="startRoom" class="cta">START MATCH '+arrow+'</button>':''}`,hosting?'CLOSE ROOM':'LEAVE ROOM')
    $('dialog').classList.add('lobby')
-   bindGrenades($('grenades'),beep)
+
    $('roomCount').textContent=count+' / '+(2*teamSize)+' PLAYERS'
    $('roomPhoto').src=$('stop'+venue+(['evening','night'].includes(time)?'-'+time:'')).src
    $('roomMap').textContent=venueName

@@ -1,3 +1,4 @@
+const {setupMap}=require('./match-fixture.cjs')
 // Send real keyboard events to main.js. The test owns the simulation clock
 // so a slow renderer cannot skip the middle of a ladder or a bridge crossing.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
@@ -69,8 +70,8 @@ window.fortTest={
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'playground-input',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace(/^requestAnimationFrame\(frame\)$/m,'window.inGame=()=>state==="playing"')}))
    }
  }]})).outputFiles[0].text
@@ -86,10 +87,9 @@ window.fortTest={
    await page.route('**/index.html',r=>r.fulfill({contentType:'text/html',body}))
    await page.goto('http://localhost:3000/index.html')
    await page.click('#play')
-   await page.locator('.team').nth(0).click()
-   await page.locator('.team').nth(1).click()
+   await setupMap(page,0,1)
    await page.click('.stop[aria-label="HYDE PARK"]')
-   await page.click('#depart')
+   await page.click('#depart');await page.click('#deploy')
    await page.waitForFunction(()=>window.inGame?.())
    await page.evaluate(()=>fortTest.prepare(false))
 

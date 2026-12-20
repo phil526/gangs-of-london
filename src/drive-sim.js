@@ -2,7 +2,7 @@ import {factions} from './factions.js'
 import {roads,first,last,street,streetX,endsAtQuay,roadDistance} from './street-props.js'
 import {makePeople,updatePeople,scatter} from './foot-traffic.js'
 import {startBoarding,animateBoarding} from './boarding.js'
-import {focusHit,magazine,walk} from './on-foot.js'
+import {focusHit,magazine,walk,shoulderKick} from './on-foot.js'
 import {halls,inside,countVisits} from './night-spots.js'
 import {streetRides,mount,ride,updateRides,grabPhone,parkRide} from './street-rides.js'
 
@@ -292,6 +292,7 @@ export function cityRun(event=()=>{}){
    if(s.transfer||s.ride||!f||f.delay||f.reload)return
    if(!s.ammo){reload();return}
    const shot=focusHit(s)
+   shoulderKick(s)
    f.shot={...shot,time:s.time}
    // A tap is applied immediately. Keep the repeat interval longer than
    // the largest frame (250 ms) so its catch-up ticks cannot fire it twice.

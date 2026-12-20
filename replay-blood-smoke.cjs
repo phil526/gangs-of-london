@@ -1,3 +1,4 @@
+const {setupMap}=require('./match-fixture.cjs')
 // Run a controlled life and inspect the actual Kill Cam render pass. The
 // production mixer, damage handler and replay clock run unmodified.
 const fs=require('node:fs'),assert=require('node:assert/strict')
@@ -43,8 +44,8 @@ window.recordLife=(short=false)=>{
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'replay-blood-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace(/^requestAnimationFrame\(frame\)$/m,'')}))
    }
  }]})).outputFiles[0].text
@@ -58,10 +59,9 @@ window.recordLife=(short=false)=>{
    await page.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'}))
    await page.goto('http://localhost:3000/index.html')
    await page.click('#play')
-   await page.locator('.team').nth(0).click()
-   await page.locator('.team').nth(1).click()
+   await setupMap(page,0,1)
    await page.locator('.stop').nth(2).click()
-   await page.click('#depart')
+   await page.click('#depart');await page.click('#deploy')
    await page.waitForSelector('#hud:not([hidden])')
    await page.evaluate(()=>{setupReplay();recordLife()})
    let life=1

@@ -1,3 +1,12 @@
+import {impulse} from './impulse.js'
+import {kit,PISTOL} from './kit.js'
+
+const pistols=new WeakMap()
+const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+export function shoulderKick(s){
+ if(!pistols.has(s.foot))pistols.set(s.foot,impulse())
+ pistols.get(s.foot).kick(s.time,PISTOL,kit[PISTOL].lift)
+}
 // The orbit and centre-screen selection share one view, including any
 // shortening of the camera boom next to a shop or a passing bus.
 import {pushProps,propDistance,first,last,roadDistance,streetX,street as centre} from './street-props.js'
@@ -150,7 +159,8 @@ export function shoulderOffset(s){
 }
 const drop=f=>.55*(f.low||0)+.49*(f.prone||0)
 export function shoulderView(s){
- const f=s.foot,a=cos(f.yaw),b=sin(f.yaw),pitch=f.pitch+.013*f.kick
+ const f=s.foot,view=pistols.get(f)?.sample(s.time,f.zoom,f.low>.55,reducedMotion?.matches)
+ const yaw=f.yaw+(view?.yaw||0),a=cos(yaw),b=sin(yaw),pitch=f.pitch+(view?.pitch||0)
  const dx=b*cos(pitch),dy=sin(pitch),dz=-a*cos(pitch)
  const distance=3.46-1.91*f.zoom+(s.portrait?.68:0),side=shoulderOffset(s)
  const u=side*a-distance*dx,v=-distance*dy,w=side*b-distance*dz

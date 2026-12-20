@@ -2,8 +2,8 @@ import * as T from 'three'
 import {shadowDrift} from './sky.js'
 
 export const times=['day','evening','night']
-// Keep each venue's original lighting for a player's first visit.
-export const defaults=['day','day','day','night','day','day','day','day','day','day']
+// Only deliberate time preferences override the night service.
+export const defaults=Array(10).fill('night')
 
 // The main light, bounced light, background and atmospheric haze describe
 // a single scene. Dynamic actors and static architecture use the same rig.

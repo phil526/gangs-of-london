@@ -104,9 +104,9 @@ window.dialogue=async()=>{
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'soundscape-test',setup(build){
-     build.onLoad({filter:/[/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+audioFixture}))
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+gameFixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+audioFixture}))
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+gameFixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace(/^requestAnimationFrame\(frame\)$/m,'')}))
    }
  }]})).outputFiles[0].text
@@ -145,26 +145,24 @@ window.dialogue=async()=>{
    const menus=await count(theme)
    await click('close');await click('play')
    await score(theme)
-   await page.locator('.team').nth(0).click()
-   await score(theme)
    assert.equal(await count(theme),menus)
    assert.equal(await count('lobby'),0)
-   await page.locator('.team').nth(1).click()
+   await page.locator('.team').nth(0).click()
    await score('lobby')
    assert.ok(await page.evaluate(()=>looping('lobby')))
    const lobbyStarts=await count('lobby')
-   await click('changeCrews')
+   await click('rackBack')
    await score(theme)
    await click('close');await score(theme)
    await click('play');await score(theme)
    assert.equal(await count(theme),menus+1)
    await page.locator('.team').nth(0).click()
-   await page.locator('.team').nth(1).click()
+   await click('mapRules')
    await page.locator('.stop').nth(1).click()
    await score('lobby')
    assert.equal(await count('lobby'),lobbyStarts+1)
    assert.equal(await count(theme),menus+1)
-   await click('depart');await page.waitForSelector('#hud:not([hidden])')
+   await click('depart');await click('deploy');await page.waitForSelector('#hud:not([hidden])')
    await score()
    await page.evaluate(()=>takeHit(5))
    await hear('hurt',false);await hear('hurt-alt',false)
@@ -239,10 +237,11 @@ window.dialogue=async()=>{
    // film should change which music is playing.
    await click('settings');await slider('effectsVolume',0);await click('close')
    await click('play');await score(theme)
-   await page.locator('.team').nth(0).click();await page.locator('.team').nth(1).click()
+   await page.locator('.team').nth(0).click();await click('mapRules')
    await click('moreRounds')
    const play=async id=>{
      await click(id)
+     if(id==='depart'||id==='again')await click('deploy')
      await page.waitForSelector('#hud:not([hidden])')
      await score()
    }

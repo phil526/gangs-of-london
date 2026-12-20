@@ -18,6 +18,8 @@ window.visit=id=>{
  check(!marks(),'Map reset '+id)
  if(id>=HYDE_PARK){
    check(env.sunMap&&env.lampHalos,'Missing outdoor lighting on map '+id)
+   check(env.lampHalos.visible,'Default night lights missing on map '+id)
+   env.relight(0)
    check(!env.lampHalos.visible,'Outdoor lights active by day on map '+id)
    env.relight(2)
    check(env.lampHalos.visible,'Missing night lights on map '+id)
@@ -99,8 +101,8 @@ window.view=(from,to,damage=false)=>{
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'district-tests',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,'')}))
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,'')}))
    }
  }]})).outputFiles[0].text
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})

@@ -1,7 +1,6 @@
 import {factions,teamSize} from './factions.js'
 import {isStash} from './venues.js'
 import {bindTimeOfDay} from './time-menu.js'
-import {bindGrenades} from './grenade-menu.js'
 
 // The diagram and the real buttons share an 800 × 520 coordinate system.
 // Venue IDs stay in game order, independent of their location on the map.
@@ -65,7 +64,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  dialog.className='transit'
  dialog.innerHTML=`<header><div class="roundel" aria-hidden="true"><b>LONDON</b></div>
    <h2>CHOOSE YOUR STOP</h2><div class="pair">${teams}</div>
-   <button id="changeCrews" aria-label="Back to crews">${arrow} CREWS</button></header>
+   <button id="changeCrews" aria-label="Back to loadout">${arrow} LOADOUT</button></header>
    <div class="journey"><section class="venues" aria-label="London map">
    ${diagram}
    ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,5,6,8].includes(i)?' below':''}${isStash(i)?' stash':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
@@ -83,12 +82,10 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
          <div id="target"><span id="goalLabel"></span>${stepper('lowerTarget','higherTarget','pointCount','score target')}</div>
        </div>
        <div id="scoreType"><span id="scoreNote"></span><button id="scoring" aria-describedby="scoreNote"></button></div>
-       <div id="grenades"></div>
-       <button class="cta" id="depart">START MATCH ${arrow}</button>
+       <button class="cta" id="depart">APPLY ${arrow}</button>
      </div>
    </section></div>`
  const buttons=[...dialog.querySelectorAll('.stop')]
- bindGrenades($('grenades'),beep)
  const roles=[...$('roles').children]
  const photo=$('view').querySelector('img')
  const time=$('timeOfDay'),evening=$('eveningPreview'),night=$('nightPreview')
@@ -99,7 +96,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  })
  time.hidden=!lighting
  function preview(){
-   const mode=lighting?.times[venue]||'day'
+   const mode=lighting?.times[venue]||'night'
    const source=suffix=>document.getElementById('stop'+venue+suffix).src
    selectTime(mode)
    photo.src=source(mode==='day'||mode==='random'?'':'-'+mode)

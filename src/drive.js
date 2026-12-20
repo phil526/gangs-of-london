@@ -186,7 +186,7 @@ export function openDrive(settings,touch,usingPad,leave){
        const button=physical(context,id)
        return Number.isInteger(button)&&button>=0&&!(blocked&(1<<button))?read(button):0
      }
-     if(active(8,hit)||hit(9)||hit(1)){pause();return}
+     if(active(8,hit)||hit(9)){pause();return}
      if(s.transfer)return
      if(active(4,hit)){getInOrOut();return}
      if(s.foot){

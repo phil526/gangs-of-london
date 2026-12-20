@@ -16,7 +16,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
    export {gadgetSound} from './src/gadget-audio.js'
    export {motorSound} from './src/motorsound.js'
  `},plugins:[{name:'kit-bank',setup(build){
-   build.onLoad({filter:/[/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+'\nexport {buffers}'}))
+   build.onLoad({filter:/[\\/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+'\nexport {buffers}'}))
  }}],bundle:true,write:false,globalName:'mixer'})
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
  try{

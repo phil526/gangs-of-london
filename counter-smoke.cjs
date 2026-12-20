@@ -21,25 +21,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.reload()
  await p.click('#play')
  await p.locator('.team').nth(0).click()
- await p.locator('.team').nth(1).click()
- await p.click('#depart')
+ await p.click('#gearMode')
+ for(const [id] of prepaid)assert.equal(await p.getAttribute('[data-item="'+id+'"]','aria-disabled'),String(![5,6,7].includes(id)))
+ await p.click('#deploy')
  await p.waitForSelector('#pulse')
  console.log('Playing in Chinatown')
- // Pending upgrades must leave the free supplies usable. Other orders
- // stay locked until collection, including the unselected extra grenade.
- assert.deepEqual(await p.locator('#kit small:visible').allTextContents(),['1','2'])
- for(const [i,name] of prepaid){
-   if(i===5||i===6){
-     const button=p.locator('#kit button').nth(i)
-     assert.equal(await button.getAttribute('aria-disabled'),'false')
-     assert.equal(await button.getAttribute('aria-label'),name+' · '+(i===5?1:2)+' left')
-     continue
-   }
-   assert.equal(await p.locator('#kit [aria-disabled=true][aria-label="'+name+' · Collect at Bossman’s"]').count(),1,name+' must stay locked until pickup')
- }
+ // Pending orders leave the chosen base supply usable in Career.
+ assert.deepEqual(await p.locator('#kit small:visible').allTextContents(),['2'])
+ assert.equal(await p.locator('#kit button:visible').count(),3)
  await p.keyboard.press('Digit2')
- await p.waitForSelector('#msg:has-text("COLLECT PISTOL AT BOSSMAN’S")')
- assert.equal(await p.locator('#hud').getAttribute('data-slot'),'0')
+ await p.waitForSelector('#hud[data-slot="4"]')
+ await p.keyboard.press('Digit1')
+ await p.waitForSelector('#hud[data-slot="0"]')
  await p.evaluate(()=>document.querySelector('#scene').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:1415,movementY:-21})))
  await p.waitForFunction(()=>document.querySelector('#msg').innerText==='')
  if(process.env.SHOP_SHOTS)await p.screenshot({path:process.env.SHOP_SHOTS+'/storefront.jpg',quality:94})
@@ -48,24 +41,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await p.waitForSelector('#shopPrompt:enabled')
  await p.keyboard.up('w')
  for(const [i,name,capacity] of prepaid){
-   if(i===6){
-     // Collection must refresh the active slot even without switching.
-     await p.keyboard.press('Digit7')
-     await p.waitForSelector('#hud[data-slot="6"]')
-     await p.waitForFunction(()=>document.querySelector('#rounds').textContent==='2')
-   }
    await p.keyboard.press('f')
    await p.waitForSelector('#funds')
    assert.equal(await p.textContent('#funds'),'£750')
    const buy='[data-buy="'+i+'"]'
    assert.equal(await p.textContent(buy),'COLLECT')
    await p.click(buy)
-   await p.waitForSelector('#hud[data-slot="'+i+'"]')
-   const picked=p.locator('#kit [aria-pressed=true]')
    const stack=name.endsWith('GRENADE')
-   assert.equal(await picked.getAttribute('aria-label'),stack?name+' · 3 left':name)
-   if(stack)assert.equal(await picked.locator('small').innerText(),'3')
-   if(capacity){
+   if(!stack)await p.waitForSelector('#hud[data-slot="'+i+'"]')
+   const picked=p.locator('#kit button').nth(i)
+   assert.ok(await picked.isVisible())
+   assert.equal(await picked.getAttribute('aria-label'),stack?name+' · Throw · 3 left':name)
+   if(stack){
+     assert.equal(await picked.locator('small').innerText(),'3')
+     assert.equal(await p.locator('#kit small:visible').count(),1)
+     assert.equal(await p.getAttribute('#hud','data-slot'),'12')
+   }
+   if(capacity&&!stack){
      assert.equal(await p.textContent('#capacity'),'/ '+capacity)
      await p.waitForFunction(n=>document.querySelector('#rounds').textContent===String(n),capacity)
    }

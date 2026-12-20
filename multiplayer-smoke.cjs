@@ -1,3 +1,4 @@
+const {setupMap}=require('./match-fixture.cjs')
 // Default to the same-browser room transport. PEERJS_CLOUD=1 uses separate
 // browser contexts, internet signalling and WebRTC via a loopback TURN relay.
 // Only the test bundle gets these controls for spawning events and driving
@@ -47,13 +48,13 @@ window.step=(dt,action)=>{
 async function bundle(){
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'multiplayer-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        // After Grahame Rise, draw Trafalgar, Granary and then Pembury.
        .replace('random=Math.random','random=()=>window.draws.shift()')
        .replace(/^requestAnimationFrame\(frame\)$/m,`
          window.screenName=()=>state
-         window.draws=[0,0,0, .25,.85,0, 0,.95,.95]
+         window.draws=[0,0, .25,.95, 0,.85]
          settings.quality=50
          settings.cinema=false
        `)}))
@@ -112,7 +113,7 @@ async function bundle(){
    async function room(map,crews){
      await host.click('#multiplayer')
      await host.click('#hostRoom')
-     for(const team of crews)await host.locator('.team').nth(team).click()
+     await setupMap(host,...crews)
      assert.equal(await host.locator('.stop').count(),10)
      await host.click('[data-stop="'+map+'"]')
      if(map===5){
@@ -122,6 +123,9 @@ async function bundle(){
      }else if(await host.textContent('#roundCount')==='3')await host.click('#fewerRounds')
      await host.click('[data-mode="evening"]')
      await host.click('#depart')
+     await host.click('[data-item="0"]')
+     await host.click('[data-item="5"]')
+     await host.click('#deploy')
      const code=(await host.textContent('#inviteCode')).trim()
      assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/)
      assert.ok(await host.isDisabled('#startRoom'))
@@ -139,12 +143,15 @@ async function bundle(){
      await choose(2)
      if(map===5){
        await choose(5)
-       await guest.click('#chooseSmoke')
-       assert.equal(await guest.getAttribute('#chooseSmoke','aria-pressed'),'true')
-       assert.equal(await host.getAttribute('#chooseStun','aria-pressed'),'true')
      }
      await shot(guest,'lobby-'+map)
      await host.click('#startRoom')
+     await guest.waitForSelector('#deploy')
+     assert.equal(await guest.getAttribute('#phase','data-phase'),'evening')
+     assert.ok(await guest.isDisabled('#phase'))
+     await guest.click('[data-item="0"]')
+     await guest.click('[data-item="7"]')
+     await guest.click('#deploy')
      await together('playing')
      const [a,b]=await Promise.all(both.map(world))
      assert.equal(a.seat,0)
@@ -248,6 +255,11 @@ async function bundle(){
    assert.equal(await guest.textContent('#matchXP'),'600 XP')
    assert.equal(await host.textContent('#matchXP'),'0 XP')
    await host.click('#again')
+   assert.equal(await host.getAttribute('[data-item="5"]','aria-pressed'),'true')
+   await host.click('#deploy')
+   assert.equal(await guest.getAttribute('[data-item="7"]','aria-pressed'),'true')
+   await guest.click('[data-item="3"]')
+   await guest.click('#deploy')
    await together('playing')
    for(const page of both){
      const reset=await world(page)
@@ -258,7 +270,7 @@ async function bundle(){
    }
    // Use the guest's actual input stream and cooldown. The host keeps its
    // starter slot, determines the hit zone and sends back health and score.
-   await press(guest,'4')
+   assert.equal(await guest.getAttribute('#hud','data-slot'),'3')
    async function pairedStep(dt,guestAction,hostAction){
      await step(guest,dt,guestAction)
      await host.waitForFunction(()=>guestInputReady())
@@ -291,11 +303,8 @@ async function bundle(){
    }
    await shot(host,'prone')
    assert.deepEqual((await world(guest)).kit,[0,2,1])
-   await press(guest,'8')
-   await pairedStep(.3)
-   await guest.locator('#scene').dispatchEvent('mousedown',{button:0})
+   await press(guest,'3')
    const thrown=await pairedStep(.05)
-   await guest.mouse.up()
    assert.deepEqual((await world(guest)).kit,[0,2,0])
    assert.deepEqual(thrown.guestSpent,[0,0,1])
    console.log('Host and guest prone poses, separate tactical choices and confirmed smoke throw passed')
@@ -329,24 +338,28 @@ async function bundle(){
    }
    assert.equal(await guest.locator('#nextMatch').count(),0)
    await host.click('#nextMatch')
+   await host.click('#deploy')
+   await guest.click('#deploy')
    await together('playing')
    for(const page of both){
      const next=await world(page)
      assert.equal(next.venue,5)
-     assert.deepEqual(next.people.map(p=>p.faction),[0,0,0,0,0,1,1,1,1,1])
+     assert.deepEqual(next.people.map(p=>p.faction),[6,6,6,6,6,0,0,0,0,0])
      assert.equal(next.stash,null)
      assert.equal(next.seat,page===host?0:2)
    }
    // Retain the same connection while switching to the new districts.
-   for(const [venue,side,rival] of [[8,8,9],[9,9,8]]){
+   for(const [venue,side,rival] of [[8,6,9],[9,6,8]]){
      await step(host,.01,'timeout')
      await together('over')
      await host.click('#nextMatch')
+     await host.click('#deploy')
+     await guest.click('#deploy')
      await together('playing')
      const [a,b]=await Promise.all(both.map(world))
      for(const w of [a,b]){
        assert.equal(w.venue,venue)
-       assert.equal(w.light,'day')
+       assert.equal(w.light,'night')
        assert.equal(w.stash,null)
        assert.deepEqual(w.people.map(p=>p.faction),[...Array(5).fill(side),...Array(5).fill(rival)])
      }
@@ -354,7 +367,7 @@ async function bundle(){
      const snapshot=await step(host)
      await guest.waitForFunction(clock=>world().clock===clock,snapshot.clock)
    }
-   console.log('Shared Granary Square and Pembury Estate matches with Tech Bros and Punks passed')
+   console.log('Shared Granary Square and Pembury Estate matches with E Block retained and random opponents passed')
    await press(host,'p')
    await host.click('#quit')
    await wait(guest,'online')

@@ -1,4 +1,5 @@
-const key='gangs-of-london.time-of-day'
+const oldKey='gangs-of-london.time-of-day'
+const key=oldKey+'.v2'
 const modes=[
  ['day','Daytime','<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'],
  ['evening','Evening','<path d="M2 16h20M5 20h14M6 16a6 6 0 1 1 12 0M12 3v3M4 7l2 2m12 0 2-2M2 12h1m18 0h1"/>'],
@@ -8,6 +9,12 @@ const modes=[
 export function loadTimes(times){
  try{
    let saved=JSON.parse(localStorage.getItem(key))
+   if(!Array.isArray(saved)){
+     // The old save wrote every preset when just one district changed.
+     // Import only departures from the original day / Chinatown night defaults.
+     const old=JSON.parse(localStorage.getItem(oldKey))
+     if(Array.isArray(old))saved=old.map((v,i)=>v===(i===3?'night':'day')?null:v)
+   }
    if(!Array.isArray(saved)){
      // Version 1.28 only offered the choice at Camden Vale.
      const station=localStorage.getItem('gangs-of-london.station-lighting')

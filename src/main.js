@@ -7,7 +7,8 @@ import {createRoom} from './rooms.js'
 import {validCode,normalizeCode} from './peers.js'
 import {onlineInput,onlineFrame,onlineSeats,endOnline} from './game.js'
 import {openDrive} from './drive.js'
-import {slotKeys} from './kit.js'
+import {fitting} from './rack.js'
+import {readGear,rememberGear,rival} from './loadout.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
 import {isStash} from './venues.js'
@@ -19,7 +20,7 @@ import {playMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
-import {applyTimeOfDay,currentMap,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,equip,cycleSlot,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {applyTimeOfDay,currentMap,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,equip,cycleSlot,kitAction,showControlsOnKit,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 loadTimes(settings.timeOfDay)
 function chooseTime(map,mode){
@@ -104,7 +105,19 @@ function back(){
  if(state==='bindings'){editor.cancel();return}
  if(state==='online'){menu();return}
  if(state==='teams'&&creating){creating=false;online.open();return}
- if(state==='network'){teams(match[0]);return}
+ if(state==='network'){dress();return}
+ if(state==='loadout'){
+   const {guest,results:ending,pair}=draft
+   clearDraft()
+   if(guest)menu()
+   else if(ending){
+     const [us,them]=lastMatch.scores
+     playMusic(us===them?null:us>them?'victory':'defeat')
+     results()
+   }
+   else teams(pair[0])
+   return
+ }
  if(previous==='playing')resume()
  else if(previous==='paused')pause()
  else if(previous==='over')results()
@@ -130,7 +143,7 @@ function openShop(){
  })
 }
 function menu(){
- clearAward()
+ clearDraft();clearAward()
  editor=null;closeRoom()
  lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
@@ -142,10 +155,10 @@ function showControls(xbox){
  panel('controls','CONTROLS',
    '<div class="guideActions"><button id="editControls" class="cta">REMAP CONTROLS</button><button id="inputType"></button></div>'+
    '<div id="guideBody" tabindex="0" aria-label="Controls and gameplay tips"><div id="mappings"></div>'+
-   '<p>MULTIPLAYER · Choose Host Match, two crews and a Tube stop, then share the room code. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
+   '<p>MULTIPLAYER · Choose Host Match and your faction, check your loadout and share the room code. A different rival is picked automatically. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
    '<p>OPEN WORLD · Stop and use the vehicle button to get out. Approach a green e-bike or orange scooter and use the same button to ride. On foot or riding, use Snatch near a gold phone or a red rider carrying one. Keep the phone for 8 seconds to bank £75. Rival riders can take it back.</p>'+
    '<p>Tap crouch to duck. Hold for half a second to lie flat, then release and move to crawl. Tap once to come up to a crouch and again to stand. In matches, jump to get straight up. Tap crouch while sprinting to slide. Keep sprinting to run out of the slide, or release sprint to stay low.</p>'+
-   '<p>Each life starts with two frags and one stun or smoke grenade. Choose on the map screen or in the match room. Press LS on the Xbox map to switch. Bossman’s upgrades give you three of that type every life, even when you select the other option. The two electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
+   '<p>Choose your faction and press Start Match to use the last loadout. Free Play opens the full selection. Career uses gear collected at Bossman’s. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. C or LS switches equipment access. Enter or A starts the match.</p><p>Tap the weapon switch button to swap primary and secondary. Hold for your faction’s melee weapon. Throw uses one selected grenade and returns to your previous weapon. Each life gives you two frags, one stun or one smoke. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
  dialog.className='controls'
  const guide=$('guideBody')
  function edit(mode,action){
@@ -227,47 +240,75 @@ function options(returning){
  dialog.querySelectorAll('.mixSliders input').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()})
  dialog.querySelector('.back:last-child').onclick=back
 }
-function chooseStop(pair){
+let draft=null,controlDraft=null,selectedGear,guestCountdown
+function clearDraft(){
+ clearInterval(guestCountdown)
+ draft=controlDraft=null
+}
+function prepare(pair,map=venue,role=defend,results=false,guest=null){
+ clearDraft()
+ draft={pair,map,defend:role,row:0,results,guest,prefs:readGear(),rules:{...matchOptions},times:[...settings.timeOfDay]}
  playMusic('lobby')
- match=pair
- beep();scoreboard(false);state='network'
- network(dialog,pair,venuesList,venue,defend,beep,back,(stop,role)=>{
-   venue=stop;defend=role
-   if(creating)connect(undefined,matchConfig(pair,stop,role))
-   else begin(pair)
- },matchOptions,{times:settings.timeOfDay,choose:chooseTime})
- if(creating){
-   $('depart').firstChild.textContent='CREATE ROOM '
-   $('depart').setAttribute('aria-label','Create room')
+ dress()
+}
+function draftTimes(times=draft.times){
+ return {times,choose:(map,mode)=>{times[map]=mode}}
+}
+function dress(){
+ panel('loadout','','',false)
+ const label=draft.guest?'READY':creating?'CREATE ROOM':'START MATCH'
+ controlDraft=fitting(dialog,draft,venuesList,draftTimes(),beep,back,chooseStop,deploy,label)
+ if(draft.guest){
+   // Pick locally while the room is loading. An idle guest can't delay the
+   // host until the connection timeout. Later rounds retain this same kit.
+   const deadline=performance.now()+30000
+   const ready=$('deploy').querySelector(':scope > span')
+   guestCountdown=setInterval(()=>{
+     const left=Math.ceil((deadline-performance.now())/1000)
+     if(left<=0)deploy()
+     else ready.textContent='READY  ·  '+left+' S'
+   },250)
  }
+}
+function deploy(){
+ if(state!=='loadout'||!draft)return
+ const {pair,map,times,defend:role,rules,prefs,guest}=draft
+ selectedGear=rememberGear(prefs)
+ clearDraft()
+ if(guest){begin(pair);return}
+ venue=map;defend=role
+ Object.assign(matchOptions,rules)
+ if(times.some((mode,i)=>mode!==settings.timeOfDay[i])){
+   settings.timeOfDay=times
+   saveTimes(times)
+ }
+ if(creating)connect(undefined,matchConfig(pair,map,role))
+ else if(room)room.start(matchConfig(pair,map,role))
+ else begin(pair)
+}
+function chooseStop(){
+ beep();state='network'
+ const times=[...draft.times],rules={...draft.rules}
+ network(dialog,draft.pair,venuesList,draft.map,draft.defend,beep,back,(stop,role)=>{
+   Object.assign(draft,{map:stop,defend:role,rules,times})
+   dress()
+ },rules,draftTimes(times))
  dialog.scrollTop=0
 }
 function teams(side=null){
+ clearDraft()
  playMusic('night-service')
  previous='home'
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
- panel('teams','CHOOSE YOUR SIDE','<div class="gold label"></div><div class="teams">'+cards+'</div><button hidden class="back">CHANGE YOUR SIDE</button>')
- const buttons=[...dialog.querySelectorAll('.team')],change=dialog.querySelector('.back')
+ panel('teams','CHOOSE YOUR FACTION','<div class="gold label">'+teamSize+'V'+teamSize+'    /    RANDOM RIVAL</div><div class="teams">'+cards+'</div>')
+ const buttons=[...dialog.querySelectorAll('.team')]
  const poster=getComputedStyle(home).backgroundImage.split('url("')[1].split('")')[0]
- let picked=null
- function select(i){
-   picked=i
-   dialog.querySelector('h2').textContent=i===null?'CHOOSE YOUR SIDE':'CHOOSE YOUR RIVALS'
-   dialog.querySelector('.label').textContent=teamSize+'V'+teamSize+'    /    '+(i===null?'01   SIDE     ·     02   RIVALS     ·     03   MAP':'02   RIVALS     ·     03   MAP')
-   change.hidden=i===null
-   buttons.forEach((button,k)=>{
-     button.classList.toggle('chosen',i===k)
-     button.setAttribute('aria-pressed',String(i===k))
-   })
-   beep()
- }
  buttons.forEach((button,i)=>{
    if(i<2)button.querySelector('img').src=poster
-   button.onclick=()=>{if(picked===null)select(i);else if(picked===i)select(null);else chooseStop([picked,i])}
+   button.onclick=()=>{beep();prepare([i,rival(i,factions.length)])}
  })
- change.onclick=()=>select(null)
- select(side)
- if(side!==null)buttons[match[1]].focus({preventScroll:true})
+ beep()
+ if(side!==null)buttons[side].focus({preventScroll:true})
 }
 // A room is opt-in. Solo Play and the West End never open a connection.
 let room,creating=false,onlineLive=false,roomInfo,warning=''
@@ -316,7 +357,9 @@ function connect(code,config){
      venue=info.venue
      const flip=info.seat>=teamSize
      defend=flip?!info.defend:info.defend
-     begin(flip?[...info.match].reverse():info.match,continuing)
+     const pair=flip?[...info.match].reverse():info.match
+     if(!info.hosting&&!continuing)prepare(pair,venue,defend,false,info)
+     else begin(pair,continuing)
    },
    onPlay(){
      if(room!==connection)return
@@ -355,15 +398,7 @@ function lock(){
 }
 function resume(){
  heldMouse.clear();resetKeys()
- for(const [i,button] of [...$('kit').children].entries()){
-   const text=hint('match',(i<10?'Digit':'Key')+slotKeys[i])
-   const key=button.querySelector('b')
-   key.textContent=text
-   key.classList.toggle('longKey',text.length>5)
-   key.title=text
-   if(text.length===1)button.setAttribute('aria-keyshortcuts',text)
-   else button.removeAttribute('aria-keyshortcuts')
- }
+ showControlsOnKit(padActive)
  $('skipReplay').textContent=padActive?hint('match',0)+'   SKIP':'SKIP'
  $('scoreShortcut').textContent=(hint('match',8)+' · '+hint('match','Tab')).toUpperCase()
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
@@ -377,7 +412,7 @@ function begin(i,continuing=false){
  if(venue===3)await lettering
  if(connection!==room||state!=='loading')return
  if(!initialised){init(finish);initialised=true}
- start(i,venue,defend,venuesList[venue],roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null)
+ start(i,venue,defend,venuesList[venue],roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null,selectedGear)
  if(room){
    dialog.querySelector('p').textContent='WAITING FOR PLAYERS…'
    room.ready()
@@ -438,8 +473,8 @@ function randomMatch(previousMap,random=Math.random){
  const pick=count=>Math.floor(random()*count)
  const other=(count,skip)=>(skip+1+pick(count-1))%count
  const map=other(venuesList.length,previousMap)
- const side=pick(factions.length)
- return {map,crews:[side,other(factions.length,side)],defend:isStash(map)&&random()<.5}
+ const side=match[0]
+ return {map,crews:[side,rival(side,factions.length,random)],defend:isStash(map)&&random()<.5}
 }
 function results(){
  clearAward()
@@ -452,7 +487,7 @@ function results(){
    </button>
    <button class="cta" id="nextMatch" aria-label="Next Match" aria-describedby="newTeams">
      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c6 0 7-12 13-12h3m-3-3 3 3-3 3"/></svg>
-     <span>NEXT MATCH<small id="newTeams">Random map &amp; crews</small></span>
+     <span>NEXT MATCH<small id="newTeams">New map &amp; random rival</small></span>
    </button>
  </div>`
  const result=series?'<p class="gold">ROUND WINS   /   BEST OF '+series.rounds+'</p>':stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
@@ -465,12 +500,10 @@ function results(){
    $('quit').textContent='LEAVE ROOM'
    return
  }
- $('again').onclick=()=>room?room.start(matchConfig(match,venue,defend)):begin(match)
+ $('again').onclick=()=>prepare(match,venue,defend,true)
  $('nextMatch').onclick=()=>{
    const next=randomMatch(venue)
-   venue=next.map;defend=next.defend
-   if(room)room.start(matchConfig(next.crews,venue,defend))
-   else begin(next.crews)
+   prepare(next.crews,next.map,next.defend,true)
  }
  $('again').focus({preventScroll:touch})
 }
@@ -499,14 +532,22 @@ function gameplay(code,on){
  if(code==='WheelUp'||code==='WheelDown'){cycleSlot(code==='WheelUp'?-1:1);return}
  keys[code]=1
  if(code==='KeyF'&&!useHall()&&nearCounter())openShop()
- const shortcut=/^(Digit[0-9]|Key[A-Z])$/.test(code)?slotKeys.indexOf(code.at(-1)):-1
- if(shortcut>=0)equip(shortcut)
+ if(['Digit1','Digit2','Digit3','Digit5'].includes(code))kitAction(Number(code.at(-1)))
  if(code==='KeyV')equip(4)
  if(code==='KeyR')press()
  if(code==='KeyC')keys.slide=true
 }
 document.onkeydown=e=>{
  if(drive){drive.key(e,true);return}
+ if(state==='loadout'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyC:10}
+   const direction=e.code.startsWith('Arrow')?e.code:''
+   if(direction||Object.hasOwn(hot,e.code)){
+     e.preventDefault()
+     if(!e.repeat||direction)controlDraft(direction,i=>hot[e.code]===i)
+     return
+   }
+ }
  if(state==='bindings'&&editor.waiting()){
    e.preventDefault()
    if(!e.repeat)editor.capture('key',e.code)
@@ -611,7 +652,7 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>.42*b.width
  stick.firstChild.style.transform='translate('+keys.x*travel+'px,'+keys.y*travel+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
-const padActions={pause,resume,back,capture:edges=>{
+const padActions={pause,resume,back,loadout:(dir,hit)=>controlDraft(dir,hit),capture:edges=>{
  if(!editor?.waiting())return false
  if(edges&(1<<9))editor.cancel()
  else if(edges)editor.capture('pad',31-Math.clz32(edges&-edges))

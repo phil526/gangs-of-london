@@ -1,9 +1,11 @@
-import {physical,hint} from './bindings.js'
+import {physical,hint,identifyPad,padName,padGlyph} from './bindings.js'
 // Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
-import {keys,nearCounter,useHall,cycleSlot,equip,press,skipReplay} from './game.js'
+import {keys,nearCounter,useHall,cycleSlot,equip,press,skipReplay,kitAction,showControlsOnKit} from './game.js'
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
 import {neighbour} from './network.js'
 import {MELEE} from './kit.js'
+import {swapGesture} from './loadout.js'
+const swap=swapGesture()
 
 const $=id=>document.getElementById(id)
 let current=-1,held=0,direction='',repeatAt=0,focused=null,lastScreen='',sprinting=false,centreMenu=false
@@ -28,6 +30,8 @@ function focus(el){
 function mode(active){
  if(active===padActive)return
  padActive=active
+ showControlsOnKit(active)
+ swap.cancel()
  document.body.classList.toggle('gamepad',active)
  $('skipReplay').textContent=active?hint('match',0)+'   SKIP':'SKIP'
  $('padHelp').hidden=true
@@ -54,9 +58,9 @@ function items(state){
 }
 function guide(state){
  const help=$('padHelp')
- help.hidden=['playing','loading','finale','drive'].includes(state)
+ help.hidden=['playing','loading','finale','drive','loadout'].includes(state)
  if(help.hidden)return
- const hints=state==='network'?[['A','Start match'],['B','Crews']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
+ const hints=state==='network'?[['A','Apply'],['B','Loadout']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
  if(state==='home')hints.push(['View','Multiplayer'])
  if(state==='controls')hints.push(['RS','Scroll'])
@@ -65,11 +69,10 @@ function guide(state){
    if(stock.scrollHeight>stock.clientHeight)hints.push(['RS','Scroll'])
  }
  if(state==='network'){
-   if($('depart').textContent.includes('CREATE ROOM'))hints[0][1]='Create room'
    if(!$('roles').hidden)hints.push(['X','Role'])
    hints.push([$('roles').hidden?'X':'Y','Time of day'])
  }
- help.innerHTML='<span>Xbox</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+key+'</b>'+label).join('')
+ help.innerHTML='<span>'+padName+'</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+padGlyph(key)+'</b>'+label).join('')
 }
 function menu(state,dir,hit,actions){
  const root=$('dialog')
@@ -77,8 +80,7 @@ function menu(state,dir,hit,actions){
  const list=items(state)
  if(!list.includes(focused))focus(list[0])
  if(hit(1)){
-   if(state==='teams'&&root.querySelector('.chosen'))root.querySelector('.back').click()
-   else if(state==='paused')actions.resume()
+   if(state==='paused')actions.resume()
    else if(state==='over')$('quit').click()
    else if(state==='round')return
    else if(state!=='home')actions.back()
@@ -114,7 +116,6 @@ function menu(state,dir,hit,actions){
      if(hit(i))$(id).click()
    }
    const stash=!$('roles').hidden
-   if(hit(10))$('grenades').querySelector('[aria-pressed=false]').click()
    if(hit(2)&&stash)$('roles').querySelector('[aria-pressed=false]').click()
    if(hit(stash?3:2)&&!$('timeOfDay').hidden){
      const modes=[...$('timeOfDay').querySelectorAll('[data-mode]')]
@@ -173,7 +174,6 @@ function menu(state,dir,hit,actions){
      }
    }
    focused.click()
-   if(state==='teams'&&root.querySelector('.chosen')===focused)focus(list[(n+1)%list.length])
    if(state==='shop'&&focused?.disabled)focus(items(state)[0])
  }
 }
@@ -195,8 +195,9 @@ function buttonMask(pad){
  }
  return result
 }
-function play(hit,down,actions){
+function play(hit,down,actions,t){
  delete keys.pad
+ if(hit(9)||hit(8)||scoresOpen()||$('hud').classList.contains('out')||hit(2)&&nearCounter())swap.cancel()
  if(hit(9)){actions.pause();return}
  if(hit(8)){toggleScores();return}
  if(scoresOpen()){
@@ -220,9 +221,10 @@ function play(hit,down,actions){
  if(hit(0))keys.Space=true
  if(hit(1))keys.slide=true
  if(hit(2))press()
- if(hit(3)||hit(5)||hit(15))cycleSlot(1)
- else if(hit(4)||hit(14))cycleSlot(-1)
- else if(hit(11))equip(MELEE)
+ const action=swap.step(t,hit(3),down(3))
+ if(hit(5)){swap.cancel();kitAction(3)}
+ else if(action==='melee'||hit(11)){swap.cancel();equip(MELEE)}
+ else if(action==='swap'||hit(4)||hit(14)||hit(15)){swap.cancel();cycleSlot()}
  if(hit(12))keys.answer=true
 }
 function lost(state,actions){
@@ -233,7 +235,7 @@ function lost(state,actions){
 }
 export function pollController(state,t,actions){
  let pads
- try{pads=navigator.getGamepads?.()}catch{} // Embeds can block gamepad access.
+ try{pads=globalThis.TrocaderoPad?.read()??navigator.getGamepads?.()}catch{} // Embeds can block gamepad access.
  if(current>=0&&(!pads?.[current]||pads[current].connected===false)){
    lost(state,actions);return
  }
@@ -246,10 +248,15 @@ export function pollController(state,t,actions){
    if(current<0)return
  }
  const pad=pads[current],mask=buttonMask(pad),edges=mask&~held
+ const oldName=padName
+ identifyPad(pad.id)
+ if(oldName!==padName){
+   for(const el of document.querySelectorAll('.loadout [data-glyph]'))el.textContent=padGlyph(el.dataset.glyph)
+ }
  held=mask
  const hit=i=>!!(edges&(1<<i)),down=i=>!!(mask&(1<<i))
  const [x,y]=stick(pad.axes,0,.18),[rx,ry]=stick(pad.axes,2,.15,true)
- if(document.hidden||!document.hasFocus())return
+ if(document.hidden||!document.hasFocus()){swap.cancel();return}
  if(edges||x||y||rx||ry)mode(true)
  if(!padActive)return
  if(state==='bindings'&&actions.capture?.(edges))return
@@ -258,9 +265,9 @@ export function pollController(state,t,actions){
  if(lastScreen!==state||state==='online'&&!focused?.isConnected){
    // Moving while pressing Menu must not move the pause selection.
    centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
-   lastScreen=state;sprinting=false;direction=''
+   lastScreen=state;sprinting=false;direction='';swap.cancel()
    focus(null);guide(state)
-   if(!['loading','playing','finale','drive'].includes(state)){
+   if(!['loading','playing','finale','drive','loadout'].includes(state)){
      const list=items(state)
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
@@ -272,7 +279,7 @@ export function pollController(state,t,actions){
  if(state==='playing'){
    Object.assign(analog,{x,y,rx,ry})
    const mapped=i=>physical('match',i)
-   play(i=>hit(mapped(i)),i=>down(mapped(i)),actions)
+   play(i=>hit(mapped(i)),i=>down(mapped(i)),actions,t)
    return
  }
  if(Math.max(Math.abs(x),Math.abs(y))<.4)centreMenu=false
@@ -285,6 +292,10 @@ export function pollController(state,t,actions){
  if(state==='drive'){
    const pressure=i=>Math.max(pad.buttons?.[i]?.value||0,down(i)&&!pad.buttons?.[i]?.value?1:0)
    actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6),y,rx,ry,pressure)
+   return
+ }
+ if(state==='loadout'){
+   if(edges||move)actions.loadout(move?dir:'',hit)
    return
  }
  if(edges||move)menu(state,move?dir:'',hit,actions)

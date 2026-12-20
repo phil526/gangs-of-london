@@ -7,7 +7,7 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()==='log')console.log(m.text())})
 const src=fs.readFileSync('src/game.js','utf8')+`
-import {payMatch,order,collect,cash} from './progression.js'
+import {payMatch,order,collect,cash,pending} from './progression.js'
 import {GRENADE as frag} from './kit.js'
 window.sim=quick=>{
  init(()=>{})
@@ -192,30 +192,28 @@ window.sim=quick=>{
  for(let i=0;i<factions.length;i++){
    start([i,(i+1)%factions.length],i%4)
    cycleSlot(-1)
-   if(slot!==frag||rounds!==2)throw Error('Frag slot '+i)
-   cycleSlot(-1)
-   if(slot!==STUN_GRENADE||rounds!==1)throw Error('Stun slot '+i)
-   cycleSlot(-1);updateHud()
+   if(slot!==PISTOL||rounds!==12)throw Error('Secondary '+i)
+   equip(MELEE);updateHud()
    if(slot!==MELEE||$('model').textContent!==signatures[i].name||!$('aim').hidden||!$('reload').hidden)throw Error('Crew slot '+i)
    if(getComputedStyle($('kit').querySelector('svg')).fill==='none'||$('kit').querySelectorAll('button[aria-pressed=true]').length!==1)throw Error('Selector icons')
-   for(const expected of [STUN_GRENADE,frag,SW9]){
+   for(const expected of [PISTOL,SW9]){
      cycleSlot(1)
      if(slot!==expected)throw Error('Slot wrap '+i)
    }
    if($('fire').textContent!=='FIRE'||$('aim').hidden||$('reload').hidden)throw Error('Starter control reset')
  }
  {
-   start([0,1],0)
+   start([0,1],0,false,'',undefined,false,null,validKit([SNIPER,PISTOL,frag],true))
    if(cash()||order(PISTOL)||!owns(SW9)||!owns(MELEE))throw Error('Starter kit')
    for(const i of kit.keys()){
      if(!kit[i].price)continue
-     if(i===frag||i===STUN_GRENADE){
+     if(i===frag){
        if(owns(i)||$('kit').children[i].ariaDisabled!=='false')throw Error('Free starter upgrade state')
        continue
      }
      equip(i)
      $('kit').children[i].click()
-     if(slot!==SW9||owns(i)||$('kit').children[i].ariaDisabled!=='true')throw Error('Locked item selected')
+     if(slot!==SW9||owns(i)||!$('kit').children[i].hidden||keys.toss)throw Error('Unselected item acquired')
    }
    cycleSlot(1)
    if(slot!==MELEE)throw Error('Wheel did not skip locked slots')
@@ -224,9 +222,10 @@ window.sim=quick=>{
    payMatch([1,2])
    if(cash()!==300||!order(PISTOL)||cash()||order(PISTOL)||owns(PISTOL)||!pending(PISTOL))throw Error('First purchase')
    if(!collect(PISTOL)||pending(PISTOL)||cash()||collect(PISTOL))throw Error('Prepaid collection')
+   loadout=validKit([SW9,PISTOL,frag],true)
    refreshKit()
    cycleSlot(1)
-   if(slot!==PISTOL||$('kit').children[PISTOL].ariaDisabled!=='false')throw Error('Purchased slot')
+   if(slot!==PISTOL||$('kit').children[PISTOL].hidden)throw Error('Purchased slot')
    payMatch([2,2]);payMatch([20,17])
    if(cash()!==825||order(PISTOL)||order(SNIPER)||!collect(SHOTGUN)||cash()!==75)throw Error('Match rewards')
    for(let i=0;i<3;i++)payMatch([1,0])
@@ -238,6 +237,7 @@ window.sim=quick=>{
    const target=actors[5],wait=n=>{for(let k=0;k<n;k++)simulate(.01)}
    const prepare=(i,d=1.5)=>{
      for(const a of actors.slice(1))a.dead=99
+     if(i===SNIPER||i===SHOTGUN)loadout[0]=i
      equip(i);wait(32)
      Object.assign(target,{x:player.x,y:0,z:player.z-d,dead:0,hp:100,duck:0,guard:0})
      yaw=0;pitch=-.16
@@ -484,7 +484,7 @@ window.sim=quick=>{
  // Compare the whole first-person pose so a stable local wrist cannot hide
  // drift from its parent. Include high pulse after stopping a sprint.
  for(const rifle of [SW9,SNIPER]){
-   start([0,1],0)
+   start([0,1],0,false,'',undefined,false,null,[rifle,PISTOL,frag])
    for(const a of actors.slice(1)){a.dead=99;a.char.a.visible=false}
    equip(rifle)
    const advance=n=>{for(let i=0;i<n;i++)simulate(.01)}

@@ -5,9 +5,9 @@ const {chromium}=require('playwright')
 ;(async()=>{
  const bundle=await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'west-end-controls',setup(build){
-     build.onLoad({filter:/[/]drive-scene\.js$/},()=>({contents:'export const drivingScene=()=>({draw(){},dispose(){}})'}))
-     build.onLoad({filter:/[/]motorsound\.js$/},()=>({contents:'export const motorSound=()=>({update(){},event(){},pause(){},dispose(){}})'}))
-     build.onLoad({filter:/[/]drive\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace('const hud=drivingHUD',`
+     build.onLoad({filter:/[\\/]drive-scene\.js$/},()=>({contents:'export const drivingScene=()=>({draw(){},dispose(){}})'}))
+     build.onLoad({filter:/[\\/]motorsound\.js$/},()=>({contents:'export const motorSound=()=>({update(){},event(){},pause(){},dispose(){}})'}))
+     build.onLoad({filter:/[\\/]drive\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace('const hud=drivingHUD',`
        window.atScooter=()=>{
          // Keep the payout deterministic here. The simulation tests
          // separately exercise the competing riders and patrols.
@@ -30,7 +30,7 @@ const {chromium}=require('playwright')
          riding:s.ride?.kind,rideSpeed:s.ride?.speed,loot:!!s.loot,balance:cash(),
          ammo:s.ammo,zoom:s.foot?.zoom,keys:[...keys]})
        const hud=drivingHUD`)}))
-     build.onLoad({filter:/[/]main\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,`
+     build.onLoad({filter:/[\\/]main\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,`
        import {assign as remapDrive,physical as loadedBinding} from './bindings.js'
        window.footBindings=()=>['KeyR','KeyC',7,11].map(id=>loadedBinding('foot',id))
        window.setButtons=changes=>{
@@ -162,8 +162,8 @@ const {chromium}=require('playwright')
    assert.equal((await tick()).stance,1)
    await key.press('z')
    assert.equal((await tick()).stance,0)
-   // The right stick now fires, so its former crouch action moved to RT.
-   assert.equal((await tick(10,{7:1})).stance,2)
+   // RS now fires. B remains on crouch after moving fire off RT.
+   assert.equal((await tick(10,{1:1})).stance,2)
    assert.equal((await tick(8,{})).prone,1)
    await buttons([['foot','KeyE','KeyO'],['foot',3,5],['foot','KeyW','KeyT']])
    await page.evaluate(()=>atScooter())

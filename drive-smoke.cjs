@@ -5,7 +5,7 @@ const cars=[['Vesper GTR',0],['Sabre R',1800],['Apex V12',3000],['Ion S',900]]
 const money=n=>'£'+n.toLocaleString('en-GB')
 const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
  name:'drive-test',setup(build){
-   build.onLoad({filter:/[/]drive\.js$/},args=>({contents:"import {focusHit,shoulderOffset} from './on-foot.js';"+fs.readFileSync(args.path,'utf8').replace('const hud=drivingHUD',`
+   build.onLoad({filter:/[\\/]drive\.js$/},args=>({contents:"import {focusHit,shoulderOffset} from './on-foot.js';"+fs.readFileSync(args.path,'utf8').replace('const hud=drivingHUD',`
      window.driver=()=>({model,mode,camera,wet,speed:s.p.speed,alert:s.alert,done:s.done,selected:s.selected,earned:s.earned})
      window.street=()=>({foot:!!s.foot,phase:s.transfer?.phase,opening:s.transfer?.open,x:s.focus.x,z:s.focus.z,yaw:s.focus.yaw,car:[s.p.x,s.p.z],ammo:s.ammo,
        reload:s.foot?.reload,zoom:s.foot?.zoom,down:s.people.filter(q=>q.down>=0).length,flee:s.people.filter(q=>q.flee).length})
@@ -47,7 +47,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        window.step()
      }
      const hud=drivingHUD`)}))
-   build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+   build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
      .replace('requestAnimationFrame(frame);pollController','pollController')
      .replace('requestAnimationFrame(frame)\n','window.step=()=>frame(last+50)\nwindow.payMatch=payMatch\n')}))
  }
@@ -223,7 +223,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      assert.equal(await page.innerText('#drive-cash'),'£0')
      await shot('chase')
      if(mobile)await click('#vehicle-toggle')
-     else await press(4)
+     else await press(3)
      await tick()
      await transition(false)
      const parked=await street()
@@ -243,7 +243,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      }else{
        await press(6)
        assert.ok((await street()).zoom>0)
-       await press(4)
+       await press(3)
      }
      await transition(true)
      assert.deepEqual((await street()).car,parked.car)
@@ -258,7 +258,7 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
        await page.keyboard.down('w');await tick();await page.keyboard.up('w')
        assert.ok((await status()).speed>0)
        await page.keyboard.press('v');await tick();await shot('wide')
-       await press(3);assert.equal((await status()).camera,2);await shot('bonnet')
+       await press(13);assert.equal((await status()).camera,2);await shot('bonnet')
        await page.keyboard.press('v')
        await page.evaluate(()=>{cruise(1.3);step()})
        assert.equal((await status()).camera,3)
@@ -406,12 +406,12 @@ const js=async()=> (await esbuild.build({entryPoints:['src/main.js'],bundle:true
      await page.evaluate(()=>bikeView())
      assert.match(await page.textContent('#spot-use'),/Snatch phone/)
      if(mobile)await click('#spot-use')
-     else await press(3)
+     else await press(4)
      await tick()
      assert.ok(await page.locator('#phone-run').isVisible())
      await shot('snatch')
      if(mobile)await click('#vehicle-toggle')
-     else await press(4)
+     else await press(3)
      await tick()
      assert.ok(await page.locator('#walk-kit').isVisible())
      if(mobile)await click('#drive-pause')

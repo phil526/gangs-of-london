@@ -1,3 +1,4 @@
+const {setupMap}=require('./match-fixture.cjs')
 // Real game, recorded plays and post-match render passes with a test clock.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
@@ -58,8 +59,8 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'finale-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture+"\nimport {cash} from './progression.js'"}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture+"\nimport {cash} from './progression.js'"}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace('requestAnimationFrame(frame)\n','window.padFrame=t=>pollController(state,t,padActions)\n')+`
          window.stageRound=mode=>{dismiss();state='playing';return round(mode)}
          window.advanceFilm=dt=>{if(state!=='finale')throw Error(state);if(lastMatch.show.draw(dt))results()}
@@ -96,10 +97,9 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
    const poses=()=>page.evaluate(()=>poses())
    const read=id=>page.textContent('#'+id)
    await page.click('#play')
-   await page.locator('.team').nth(2).click()
-   await page.locator('.team').nth(5).click()
+   await setupMap(page,2,5)
    await page.locator('.stop').nth(5).click()
-   await page.tap('#depart')
+   await page.tap('#depart');await page.tap('#deploy')
    await page.waitForSelector('#hud:not([hidden])')
    await page.keyboard.press('Tab')
    await round('player')
@@ -149,7 +149,7 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
    await page.tap('#advance')
    await page.click('#openShop');await page.click('#close')
    assert.deepEqual(await data(),first)
-   await page.click('#again')
+   await page.click('#again');await page.click('#deploy')
    await page.waitForSelector('#hud:not([hidden])')
    const fresh=await poses()
    assert.ok(fresh.every(p=>p[3])&&fresh.filter(p=>p[0]).length===9)

@@ -20,8 +20,8 @@ window.readPad=t=>pollController(state,t,padActions)
 async function bundle(){
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'bindings-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+game}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+game}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace(/^requestAnimationFrame\(frame\)$/m,main)}))
    }
  }]})).outputFiles[0].text
@@ -49,13 +49,15 @@ async function setup(browser,html,mobile=false){
  await p.goto('http://localhost:3000/index.html')
  return p
 }
-async function match(p,touch=false){
+async function match(p,touch=false,primary=0){
  const click=selector=>touch?p.tap(selector):p.click(selector)
  await click('#play')
  await click('.team:nth-child(1)')
- await click('.team:nth-child(2)')
+ await click('#mapRules')
  await click('[data-stop="5"]')
  await click('#depart')
+ await click('[data-item="'+primary+'"]')
+ await click('#deploy')
  await p.waitForFunction(()=>screenName()==='playing')
 }
 const step=(page,n=0)=>page.evaluate(n=>stepInput(n),n)
@@ -143,7 +145,8 @@ async function defaults(p){
  assert.equal((await step(p,30)).rounds,hip.rounds)
 
  // Verify the sniper scope does not intercept the second mouse button.
- await p.keyboard.press('4')
+ await p.keyboard.press('p');await p.click('#quit')
+ await match(p,false,3)
  await down('right')
  const scoped=await step(p,60)
  assert.ok(scoped.scoped&&scoped.aim>.98)
@@ -152,7 +155,8 @@ async function defaults(p){
  assert.equal(shot.rounds,scoped.rounds-1)
  assert.ok(shot.scoped)
  await up('right')
- await p.keyboard.press('1')
+ await p.keyboard.press('p');await p.click('#quit')
+ await match(p)
  const rifle=await step(p,50)
  assert.equal(rifle.slot,0)
  const padAim=await send(p,[6],25)
@@ -274,7 +278,8 @@ async function rebind(p){
  const remapped=await send(p,[6,5],25)
  assert.ok(remapped.rounds<armed.rounds-1&&remapped.aim>.98)
  await send(p,[],20)
- assert.equal((await send(p,[7],20)).slot,3,'The previous trigger now cycles equipment')
+ assert.equal((await send(p,[7],20)).slot,6,'The previous trigger now throws a grenade')
+ assert.equal((await send(p,[7],50)).slot,0,'Return to the primary after the throw')
  await send(p)
  console.log('Keyboard movement, crouch/prone and jump swaps, keyboard fire with mouse aim, Xbox action swaps and persistence passed')
 

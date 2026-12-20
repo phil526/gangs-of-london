@@ -1,3 +1,4 @@
+const {setupMap,launch}=require('./match-fixture.cjs')
 // Drive the real results buttons, round transitions, payouts and controller.
 // Only the test bundle controls the clock and the draw for the next fixture.
 const fs=require('node:fs'),assert=require('node:assert/strict')
@@ -19,7 +20,10 @@ window.expire=scored=>{
 const main=`
 window.screenName=()=>state
 window.fundsNow=cash
-window.pickMatch=randomMatch
+window.pickMatch=(previous,random,own)=>{
+ const saved=match
+ try{match=[own,null];return randomMatch(previous,random)}finally{match=saved}
+}
 window.drawNext=values=>{window.roll=()=>values.shift()}
 settings.quality=50
 settings.cinema=false
@@ -32,8 +36,9 @@ async function checkDraw(page){
    Array.from({length:venues-1},(_,k)=>{
      const pairs=new Set(),roles=new Set(),maps=new Set()
      for(let a=0;a<count;a++)for(let b=0;b<count-1;b++)for(const role of [0,.99]){
-       const rolls=[(k+.5)/(venues-1),(a+.5)/count,(b+.5)/(count-1),role]
-       const {map,crews,defend}=pickMatch(previous,()=>rolls.shift())
+       const rolls=[(k+.5)/(venues-1),(b+.5)/(count-1),role]
+       const {map,crews,defend}=pickMatch(previous,()=>rolls.shift(),a)
+       if(crews[0]!==a)throw Error('Lost your faction')
        maps.add(map)
        roles.add(defend)
        pairs.add(crews.join('-'))
@@ -59,8 +64,8 @@ async function checkDraw(page){
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'next-match-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+game}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+game}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace('requestAnimationFrame(frame)\n','window.padFrame=t=>pollController(state,t,padActions)\n')
        .replace('random=Math.random','random=window.roll||Math.random')+main}))
    }
@@ -120,13 +125,12 @@ async function checkDraw(page){
 
    await checkDraw(page)
    await page.click('#play')
-   await page.locator('.team').nth(0).click()
-   await page.locator('.team').nth(1).click()
+   await setupMap(page,0,1)
    await page.click('[data-stop="5"]')
    await page.click('#moreRounds')
    await page.click('#lowerTarget')
    await page.click('#scoring')
-   await page.click('#depart')
+   await launch(page)
    await fresh(5,0,1)
    await finish(2,true)
    assert.equal(await state(),'finale')
@@ -140,11 +144,17 @@ async function checkDraw(page){
    await page.click('#openShop')
    await page.keyboard.press('Escape')
    await results('VICTORY',450)
-   await page.evaluate(()=>drawNext([0,.25,0,.75]))
+   await page.evaluate(()=>drawNext([0,.25,.75]))
    await page.keyboard.press('Tab')
    assert.equal(await focused(),'nextMatch')
    await page.keyboard.press('Enter')
-   await fresh(6,2,3,0)
+   assert.equal(await state(),'loadout')
+   await page.keyboard.press('Escape')
+   await results('VICTORY',450)
+   await page.evaluate(()=>drawNext([0,.25,.75]))
+   await page.click('#nextMatch')
+   await page.keyboard.press('Enter')
+   await fresh(6,0,3,0)
    console.log('Win, rewatch, shop and keyboard Next Match passed')
 
    await finish(2)
@@ -155,6 +165,8 @@ async function checkDraw(page){
    assert.equal(await focused(),'nextMatch')
    await shot('pad')
    await page.evaluate(()=>drawNext([.94,0,0]))
+   await pad(0)
+   assert.equal(await state(),'loadout')
    await pad(0)
    await fresh(5,0,1)
    console.log('Loss, controller focus, Next Match and restored scoring passed')
@@ -167,14 +179,16 @@ async function checkDraw(page){
      return bounds.top>=panel.top&&bounds.bottom<=panel.bottom
    }))
    await shot('mobile')
-   await page.evaluate(()=>drawNext([0,.65,0,.1]))
+   await page.evaluate(()=>drawNext([0,.65,.1]))
    await page.tap('#nextMatch')
-   await fresh(6,6,7,1)
+   await page.tap('#deploy')
+   await fresh(6,0,6,1)
    await finish(2)
    await page.keyboard.press('Escape')
    await results('VICTORY',1575)
    await page.tap('#again')
-   await fresh(6,6,7,1)
+   await page.tap('#deploy')
+   await fresh(6,0,6,1)
    await page.keyboard.press('p')
    assert.equal(await page.locator('#nextMatch').count(),0)
    await page.click('#quit')

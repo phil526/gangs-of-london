@@ -66,8 +66,8 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'daylight-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,'')}))
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace(/^requestAnimationFrame\(frame\)$/m,'')}))
    }
  }]})).outputFiles[0].text
  const html=fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'
@@ -90,16 +90,16 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
      await p.click('#timeOfDay [data-mode="'+mode+'"]')
      assert.equal(await selected(),mode)
    }
-   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','day','night','day','day','day','day','day','day'])
+   assert.deepEqual(await p.evaluate(()=>preferences()),Array(10).fill('night'))
    await p.evaluate(()=>localStorage.setItem('gangs-of-london.station-lighting','evening'))
    await p.reload()
-   assert.deepEqual(await p.evaluate(()=>preferences()),['day','day','evening','night','day','day','day','day','day','day'])
+   assert.deepEqual(await p.evaluate(()=>preferences()),Array.from({length:10},(_,i)=>i===2?'evening':'night'))
    const saved=['night','evening','random','day','evening','night','night','evening','random','night']
    for(const count of [6,8]){
      const previous=saved.slice(0,count)
      await p.evaluate(times=>localStorage.setItem('gangs-of-london.time-of-day',JSON.stringify(times)),previous)
      await p.reload()
-     assert.deepEqual(await p.evaluate(()=>preferences()),previous.concat(Array(saved.length-count).fill('day')))
+     assert.deepEqual(await p.evaluate(()=>preferences()),previous.concat(Array(saved.length-count).fill('night')))
    }
    await p.click('#settings')
    assert.equal(await p.inputValue('#timeMap'),'3')
@@ -114,11 +114,11 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
    await p.evaluate(()=>Promise.all([document.fonts.load('48px Han'),document.fonts.load('40px D')]))
    for(const [map,view] of views.entries()){
      await p.click('#play')
-     await p.locator('.team').nth(0).click();await p.locator('.team').nth(1).click()
+     await p.locator('.team').nth(0).click();await p.click('#mapRules')
      await p.locator('.stop').nth(map).click()
      assert.equal(await selected(),saved[map])
      await choose('day')
-     await p.click('#depart')
+     await p.click('#depart');await p.click('#deploy')
      await p.waitForSelector('#hud:not([hidden])')
      const expect=mode=>({map,mode,value:modes.indexOf(mode)})
      await p.evaluate(()=>advanceClock())

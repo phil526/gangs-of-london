@@ -1,3 +1,4 @@
+const {setupMap,launch}=require('./match-fixture.cjs')
 // Run real match input and rendering with a deterministic clock and still bots.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const esbuild=require('esbuild'),{chromium}=require('playwright')
@@ -39,6 +40,8 @@ window.stepWeapon=(frames,fire,draw)=>{
 window.blockPath=()=>blockers.push({x:0,z:41,w:5,d:1,h:6})
 window.unblockPath=()=>blockers.pop()
 window.cycleItem=n=>{cycleSlot(n);return slot}
+// Switch just the test primary between firing sequences, like a shop replacement.
+window.setPrimary=id=>{loadout[0]=id}
 window.aimItem=on=>{keys.aim=on}
 window.faceTeaHouse=()=>{player.x=5;player.z=0;yaw=-pi/2;pitch=0}
 window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
@@ -46,8 +49,8 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'specials-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('else bot(a,dt)','')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('requestAnimationFrame(frame)\n','window.inGame=()=>state==="playing"\n')}))
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('else bot(a,dt)','')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('requestAnimationFrame(frame)\n','window.inGame=()=>state==="playing"\n')}))
    }
  }]})).outputFiles[0].text
  const html=fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'
@@ -67,19 +70,19 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
    await p.click('#play')
    const crewCount=await p.locator('.team').count()
    assert.equal(crewCount,10)
-   await p.locator('.team').nth(3).click()
-   await p.locator('.team').nth(1).click()
+   await setupMap(p,3,1)
    await p.locator('.stop').nth(3).click()
-   await p.click('#depart')
+   await launch(p)
    await p.waitForFunction(()=>window.inGame?.())
    await p.evaluate(()=>prepare())
    const step=(frames=0,fire=false,draw=false)=>p.evaluate(args=>stepWeapon(...args),[frames,fire,draw])
    const shot=async name=>{
      if(process.env.SNAPSHOTS)await p.screenshot({path:process.env.SNAPSHOTS+'/'+name+'.jpg',quality:95})
    }
-   const slots=['z','x','b'],names=['skorpion','sawn-off','crossbow']
+   const names=['skorpion','sawn-off','crossbow']
    const pick=async i=>{
-     await p.keyboard.press(slots[i])
+     await p.evaluate(i=>setPrimary(10+i),i)
+     await p.keyboard.press('Digit1')
      const draw=await step(4)
      assert.equal(draw.slot,i+10)
      const rest=await step(34)
@@ -88,7 +91,7 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
      assert.equal(await p.getAttribute('#hud','data-slot'),String(i+10))
      return rest
    }
-   assert.equal(await p.evaluate(()=>cycleItem(-1)),12)
+   assert.equal(await p.evaluate(()=>cycleItem(-1)),1)
    assert.equal(await p.evaluate(()=>cycleItem(1)),0)
    for(let i=0;i<3;i++){
      const rest=await pick(i)
@@ -146,7 +149,7 @@ window.panes=()=>props.pieces.filter(p=>p.kind==='glass'&&p.cool).length
    const bow=await pick(2)
    s=await step(1,true)
    assert.ok(s.reload>0&&!s.flash&&s.rounds===0&&s.hp===100)
-   await p.keyboard.press('z')
+   await p.keyboard.press('Digit2')
    assert.equal((await step(9)).hp,100)
    s=await step(2)
    assert.equal(s.points,2)

@@ -135,11 +135,11 @@ const money=n=>'£'+n.toLocaleString('en-GB')
        })
        for(const [width,height] of [[320,568],[360,740],[390,844],[430,930],[568,320],[640,360],[700,390],[812,375],[844,390],[915,414],[1024,768],[1140,700],[1280,720],[1920,1080]]){
          await page.setViewportSize({width,height})
-         const tappable=await page.evaluate(()=>[...document.querySelectorAll('#kit button')].filter(button=>{
+         const tappable=await page.evaluate(()=>[...document.querySelectorAll('#kit button:not([hidden])')].filter(button=>{
            const {x,y,width,height}=button.getBoundingClientRect()
            return button.contains(document.elementFromPoint(x+width/2,y+height/2))
          }).length)
-         assert.equal(tappable,5+extras.length,'Touch slot obstructed at '+width+' x '+height)
+         assert.equal(tappable,4,'Touch slot obstructed at '+width+' x '+height)
        }
      }
      assert.deepEqual(errors,[])

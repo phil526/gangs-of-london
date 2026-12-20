@@ -5,7 +5,7 @@ const {chromium}=require('playwright')
 ;(async()=>{
  const bundle=await esbuild.build({entryPoints:['src/audio.js'],bundle:true,globalName:'matchAudio',write:false,
    plugins:[{name:'observe-dialogue',setup(build){
-     build.onLoad({filter:/[/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+
+     build.onLoad({filter:/[\\/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+
        '\nexport {buffers,spot,answer,factions,teamSize,lines};export const state=()=>({speaking,exchange,next,voices,fx})'}))
    }}]})
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})

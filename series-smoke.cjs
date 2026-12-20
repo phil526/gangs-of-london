@@ -1,3 +1,4 @@
+const {setupMap}=require('./match-fixture.cjs')
 // Exercise match setup and use the production damage, timeout and extraction
 // paths to end rounds. Only the test bundle has a manual clock and gamepad.
 const fs=require('node:fs'),assert=require('node:assert/strict')
@@ -28,8 +29,8 @@ window.playStep=(event,count=1)=>{
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'series-test',setup(build){
-     build.onLoad({filter:/[/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace('requestAnimationFrame(frame)\n','window.padFrame=t=>pollController(state,t,padActions)\n')+`
          window.screenName=()=>state
          window.fundsNow=()=>cash()
@@ -60,13 +61,13 @@ window.playStep=(event,count=1)=>{
    const shot=async name=>{if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/series-'+name+'.jpg',quality:93})}
    async function map(){
      await page.click('#play')
-     await page.locator('.team').nth(0).click()
-     await page.locator('.team').nth(1).click()
+   await setupMap(page,0,1)
      await page.locator('.stop').nth(5).click()
    }
    async function start(id){
      if(id==='pad')await pad(0)
      else await page.tap('#'+id)
+     if(id==='depart'||id==='again')await page.tap('#deploy')
      await page.waitForFunction(()=>screenName()==='playing')
      const info=await page.evaluate(()=>roundInfo())
      assert.deepEqual(info.scores,[0,0])

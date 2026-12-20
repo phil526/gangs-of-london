@@ -55,7 +55,7 @@ window.tour={
    if(nearby(s)!==q)throw Error('Wrong station')
    return q.label
  },
- pad(){controller(null,i=>i===3,()=>false,0,0,0,0,0,0)},
+ pad(){controller(null,i=>i===4,()=>false,0,0,0,0,0,0)},
  advance(dt){s.time+=dt;hud.draw(model,padMode)},
  status(){return s.visits},
  draw(dt=0){
@@ -67,10 +67,10 @@ window.tour={
 ;(async()=>{
  const js=(await esbuild.build({entryPoints:['src/main.js'],bundle:true,write:false,plugins:[{
    name:'tour',setup(build){
-     build.onLoad({filter:/[/]drive\.js$/},args=>({contents:
+     build.onLoad({filter:/[\\/]drive\.js$/},args=>({contents:
        "import {halls,nearby} from './night-spots.js';import {walk,shoulderView} from './on-foot.js';"+
        fs.readFileSync(args.path,'utf8').replace('const hud=drivingHUD',fixture+'\nconst hud=drivingHUD')}))
-     build.onLoad({filter:/[/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('requestAnimationFrame(frame)\n','')}))
+     build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8').replace('requestAnimationFrame(frame)\n','')}))
    }
  }]})).outputFiles[0].text
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
@@ -121,7 +121,7 @@ window.tour={
        const label=await p.evaluate(([id,i])=>tour.station(id,i),[id,i])
        assert.equal(await p.textContent('#street-name'),name)
        assert.ok(await p.isVisible('#spot-use'))
-       assert.ok((await p.textContent('#spot-use')).includes(label))
+       assert.ok((await p.textContent('#spot-use')).includes(label),label+' vs '+await p.textContent('#spot-use'))
        if(!i)await p.keyboard.press('KeyE')
        else if(i===1)await p.evaluate(()=>tour.pad())
        else await p.tap('#spot-use')

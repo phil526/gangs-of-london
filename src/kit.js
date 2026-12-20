@@ -2,7 +2,6 @@
 export const SW9=0,PISTOL=1,SHOTGUN=2,SNIPER=3,MELEE=4
 export const STUN_GRENADE=5,GRENADE=6,SMOKE_GRENADE=7,STUN_GUN=8,TASER=9
 export const SKORPION=10,SAWN_OFF=11,CROSSBOW=12
-export const slotKeys='1234567890ZXB'
 const gadget={capacity:1,lift:0,zoom:0,load:1,gadget:true}
 const orb={...gadget,capacity:3,throwable:true,delay:.56}
 export const kit=[
@@ -46,31 +45,38 @@ export const signatures=[
  {name:'LAPTOP BAG',icon:'M21 8H37V1H63V8H79V29H21ZM42 8H58V5H42ZM26 12V15H74V12ZM45 16V21H55V16Z'},
  {name:'STAGE MIC',icon:'M16 23L58 9L62 19L19 29ZM63 13Q61 1 73 1Q84 1 84 12Q84 23 73 23Q64 23 63 13Z'}
 ]
-export function kitBar(element,onPick,available,pending,matchCapacity){
+export function kitBar(element,onPick,matchCapacity,initial){
  const slots=kit.map(({icon},i)=>{
    const button=document.createElement('button')
-   button.innerHTML='<b>'+slotKeys[i]+'</b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
+   button.innerHTML='<b></b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
    if(kit[i].throwable)button.append(document.createElement('small'))
-   button.setAttribute('aria-keyshortcuts',slotKeys[i])
    if(kit[i].colour)button.style.setProperty('--item',kit[i].colour)
    button.onclick=()=>onPick(i)
+   button.hidden=!initial.includes(i)
+   button.style.order=initial.indexOf(i)
    element.append(button)
    return button
  })
- return (slot,faction,ammo)=>{
+ return (slot,faction,ammo,order)=>{
    const special=signatures[faction],item=slot===MELEE?special:kit[slot]
    slots[MELEE].querySelector('path').setAttribute('d',special.icon)
    slots.forEach((el,i)=>{
      const label=i===MELEE?special.name:kit[i].name
-     const locked=!available(i)
+     const position=order.indexOf(i)
+     el.hidden=position<0
      el.setAttribute('aria-pressed',i===slot)
-     el.setAttribute('aria-disabled',locked)
-     el.title=locked?label+(pending(i)?' · Collect at Bossman’s':kit[i].throwable?' · Choose before a match':' · Locked · £'+kit[i].price):label
+     if(el.hidden){
+       el.removeAttribute('aria-keyshortcuts')
+       el.removeAttribute('aria-label')
+       el.removeAttribute('title')
+       return
+     }
+     el.style.order=position
+     el.title=label
      if(kit[i].throwable){
-       const count=el.lastElementChild
-       count.hidden=locked
-       count.textContent=locked?'':ammo[i]
-       if(!locked)el.title+=' · '+ammo[i]+' left'
+       el.lastElementChild.textContent=ammo[i]
+       el.title+=' · Throw · '+ammo[i]+' left'
+       el.setAttribute('aria-disabled',ammo[i]===0)
      }
      el.setAttribute('aria-label',el.title)
    })

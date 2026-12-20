@@ -322,7 +322,7 @@ export function drivingHUD(root,s,touch){
    const room=inside(s.foot),station=nearby(s),leaving=room&&s.exitHall===room
    const place=room&&!leaving?room:halls[-s.selected-2]
    const target=leaving?room:room?room.stations.find(q=>!s.visits[q.index])||room:destination(s,place)
-   const riding=!!s.ride,ready=s.snatchReady,button=$('spot-use')
+   const riding=!!s.ride,ready=!room&&s.snatchReady,button=$('spot-use')
    const mobileGrab=touch&&riding&&!s.loot
    button.hidden=!station&&!ready&&!mobileGrab
    button.classList.toggle('snatch',!!ready)
