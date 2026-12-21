@@ -37,7 +37,7 @@ import {parkingEffects,carSurface} from './parking.js'
 import {DECK,isRamp,deckHeight,deckBarriers,deckStep,deckLimit,linkRamps,debrisHeight} from './decks.js'
 import {stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
-import {breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
+import {signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
@@ -156,6 +156,10 @@ function shift(a,dx,dz,dt=0){
 function eyeHeight(a){
  // Bot visibility, impact checks and the player's view share this height.
  return 1.59+(a.y??0)+(a===player?altitude-low*.77:a.human?a.air-.77*a.duck:-.565*(a.duck||0))-.46*(a.prone||0)
+}
+function blockedReport(a){
+ const r=Math.max(.01,dist(a,player)),ear=eyeHeight(player),height=eyeHeight(a)
+ return wall(player,(a.x-player.x)/r,(a.z-player.z)/r,(height-ear)/r,ear)<r-.08
 }
 function sight(a,b,eye=eyeHeight(a)){
  const r=Math.max(.01,dist(a,b))
@@ -836,7 +840,7 @@ function strike(){
  sync?.event(1,player.netId,slot,yaw,pitch,0)
  const {victim,contact}=trace(yaw,pitch,true,true)
  if(victim)damage(player,victim,item.points)
- if(contact){tone(159,41,.13,.24,'triangle');tone(73,26,.1,.23)}
+ if(contact&&!contactSound(victim||player)){tone(159,41,.13,.24,'triangle');tone(73,26,.1,.23)}
 }
 function shoot(facing=yaw,elevation=pitch){
  if(item.gadget&&!rounds)return
@@ -898,13 +902,13 @@ function remoteAction(a,i,angle,elevation,aiming){
  if(kit[i].gadget){
    gadgets.activate(i,actors,angle,elevation,time,a,sync.guest)
  }else if(i===MELEE){
-   swish(a.faction)
+   swish(a.faction,a)
    if(!sync.guest){
      const {victim}=trace(angle,elevation,true,true,a,aiming)
      if(victim)damage(a,victim,kit[i].points)
    }
  }else{
-   fireSound(a,i)
+   fireSound(a,i,blockedReport(a))
    if(i===CROSSBOW){
      if(!flights.has(a.netId)){
        const seat=a.netId
@@ -973,7 +977,7 @@ function bot(a,dt){
    if(!prop)maps[active].stage.userData.damage.hit(new T.Vector3(a.x,eyeHeight(a),a.z),to,time)
  }
  trail(origin,to)
- if(!fireSound(a))pop(.115/(1+dist(a,player)*.11))
+ if(!fireSound(a,0,blockedReport(a)))pop(.115/(1+dist(a,player)*.11))
  if(good)damage(a,target,target===player||target.human?13:21)
  }}
  if(stash&&!cover){
@@ -1477,7 +1481,7 @@ function placePing(){
    t=Math.max(.02,t-.08)
    point={x:p.x+dx*t,y:p.y+dy*t,z:p.z+dz*t}
  }
- if(contacts.ping(time,a,point))tone(a?840:648,a?1220:966,.157,.124)
+ if(contacts.ping(time,a,point)&&!signalPing(!!a))tone(a?840:648,a?1220:966,.157,.124)
 }
 function updateContacts(){
  const requested=keys.ping
@@ -1697,7 +1701,7 @@ export function onlineFrame(packet,final){
      if(kind===1)remoteAction(a,...data)
      else{
        const from=new T.Vector3(...data.slice(0,3)),to=new T.Vector3(...data.slice(3,6))
-       if(!a.human)fireSound(a)
+       if(!a.human)fireSound(a,0,blockedReport(a))
        a.pulse=1
        effects.flash(from,to,time,false)
        if(data[6]){

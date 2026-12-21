@@ -17,7 +17,11 @@ async function checkSamples(page){
  }
  for(let count=0;count<5;count++)required.push('radio'+count)
  for(let slot=0;slot<13;slot++)required.push('kit'+slot)
- required.push('kit-load')
+ required.push('kit-load','cue-ping','city-bed','contact4','city-robin0','city-robin1','city-robin2','burst5','burst6','burst7')
+ for(const s of [0,1,2,3,10,11,12]){
+   required.push('kit'+s+'B','kit'+s+'C')
+   for(const tail of ['street','tile','deck','arcade','distant'])required.push(tail+s)
+ }
  const files=fs.readdirSync('audio').filter(f=>f.endsWith('.mp3')).map(f=>f.slice(0,-4)).sort()
  const embedded=await page.evaluate(()=>Object.keys(JSON.parse(document.getElementById('samples').textContent)).sort())
  assert.deepEqual(embedded,files,'Standalone audio bank differs from the audio folder')
@@ -156,10 +160,17 @@ async function offlineAudio(p){
  const decode=AudioContext.prototype.decodeAudioData
  window.decoded=0;window.sources=[];window.caps=[]
  AudioContext.prototype.decodeAudioData=async function(...args){
-   const buf=await decode.apply(this,args);window.decoded++;return buf
+   // Identify the actual clip by its encoded bytes. Alternate recordings vary in length.
+   const bank=window.cueBank??=new Map(Object.entries(JSON.parse(document.getElementById('samples').textContent))
+     .filter(([name])=>/^kit/.test(name)).map(([name,data])=>[data,name]))
+   const src=new Uint8Array(args[0])
+   let text=''
+   if(src.length<200000)for(let i=0;i<src.length;i+=8192)text+=String.fromCharCode(...src.subarray(i,i+8192))
+   const id=text&&bank.get(btoa(text))
+   const buf=await decode.apply(this,args);window.decoded++;buf.cue=id;return buf
  }
  AudioBufferSourceNode.prototype.start=function(...args){
-   window.sources.push({loop:this.loop,t:this.context.currentTime,len:this.buffer.duration,rate:this.playbackRate.value})
+   window.sources.push({cue:this.buffer.cue,loop:this.loop,t:this.context.currentTime,len:this.buffer.duration,rate:this.playbackRate.value})
    return start.apply(this,args)
  }
  window.addEventListener('load',()=>{
@@ -186,12 +197,12 @@ async function offlineAudio(p){
  await launch(p)
  await p.waitForFunction(()=>window.caps.length>0)
  await p.mouse.down()
- await p.waitForFunction(()=>window.sources.some(a=>Math.abs(a.len-.58)<.004))
+ await p.waitForFunction(()=>window.sources.some(a=>/^kit0[BC]?$/.test(a.cue)))
  await p.waitForFunction(()=>window.caps.length>1)
  await p.mouse.up()
  await p.keyboard.press('p')
  await p.waitForSelector('#continue')
- const state=await p.evaluate(()=>({captions:window.caps,hidden:document.querySelector('#banter').hidden,decoded:window.decoded,samples:Object.keys(JSON.parse(document.getElementById('samples').textContent)).length,ambient:window.sources.filter(a=>a.loop&&Math.abs(a.len-18)<.1).length,shots:window.sources.filter(a=>Math.abs(a.len-.58)<.004).length}))
+ const state=await p.evaluate(()=>({captions:window.caps,hidden:document.querySelector('#banter').hidden,decoded:window.decoded,samples:Object.keys(JSON.parse(document.getElementById('samples').textContent)).length,ambient:window.sources.filter(a=>a.loop&&Math.abs(a.len-18)<.1).length,shots:window.sources.filter(a=>/^kit0[BC]?$/.test(a.cue)).length}))
  console.log(JSON.stringify(state))
  if(state.samples!==sampleCount||!state.hidden||state.decoded!==state.samples||!state.ambient||!state.shots)throw Error('Audio check failed')
  checkOpening(state.captions,['OLD BOYS','ROADMEN'])
@@ -233,11 +244,11 @@ async function offlineAudio(p){
    if(selected!==['PISTOL','SHOTGUN','SNIPER','BOXING GLOVES'][venue])throw Error('Hotkey '+venue)
    await p.evaluate(()=>window.sources.length=0)
    await p.mouse.down()
-   await p.waitForFunction(i=>i===3?window.sources.some(a=>Math.abs(a.len-.25)<.0002):+document.querySelector('#rounds').textContent<=[11,5,4][i],venue)
+   await p.waitForFunction(i=>i===3?window.sources.some(a=>a.cue==='kit4'):+document.querySelector('#rounds').textContent<=[11,5,4][i],venue)
    await p.mouse.up()
    console.log('Selected and played '+selected)
    if(venue<3){
-     const [id,name,length,load]=[[10,'SKORPION',.116,1.25],[11,'SAWN-OFF',.53,1.51],[12,'CROSSBOW',.39,1.4]][venue]
+     const [id,name,load]=[[10,'SKORPION',1.25],[11,'SAWN-OFF',1.51],[12,'CROSSBOW',1.4]][venue]
      await p.keyboard.press('p');await p.click('#quit')
      await p.click('#play')
      await setupMap(p,...pair)
@@ -249,10 +260,10 @@ async function offlineAudio(p){
      await p.waitForSelector('#kit button[aria-pressed=true][aria-label="'+name+'"]')
      await p.evaluate(()=>window.sources.length=0)
      await p.mouse.down()
-     await p.waitForFunction(len=>window.sources.some(a=>Math.abs(a.len-len)<.0001),length)
+     await p.waitForFunction(id=>window.sources.some(a=>new RegExp('^kit'+id+'[BC]?$').test(a.cue)),id)
      await p.mouse.up()
      if(name!=='CROSSBOW')await p.keyboard.press('r')
-     await p.waitForFunction(load=>window.sources.some(a=>Math.abs(a.len-1.36)<.0001&&Math.abs(a.len/a.rate-load)<.001),load)
+     await p.waitForFunction(load=>window.sources.some(a=>a.cue==='kit-load'&&Math.abs(a.len/a.rate-load*1.28/1.36)<.001),load)
      console.log('Verified action and reload audio for '+name)
    }
    await p.keyboard.press('Digit1')

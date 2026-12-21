@@ -1,6 +1,14 @@
-# Gangs of London 1.52.0
+# The Dons of London 1.52.1
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.52.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.52.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## The Dons of London and weapon audio in 1.52.1
+
+The title, character studio, Open World loading screen and arcade listing now use **The Dons of London**. Existing bookmarks, progress and saved controls keep working. Build with Node 22, `npm ci` and `npm run build`. The build packs the six original menu images into lossless WebP and checks the decoded pixels.
+
+The SW9, pistol, shotgun, sniper, Skorpion, sawn-off and crossbow each have three close recordings, a distance recording and separate tails for outdoor streets, arcades, station tiles and the car park. Nearby rivals sound muffled through solid walls. An unloaded clip can fall back to a short cue while the browser decodes the recording. On foot in the West End, pistol shots and reloads use the same kit as matches.
+
+**Settings → Effects** controls these recordings, melee contact, gadget launches, blasts and pings. The sounds are embedded for offline play. Run `node kit-audio-smoke.cjs` and `node audio-smoke.cjs` to check the weapon mix and input timing.
 
 ## Detection and quiet streets in 1.52
 
@@ -164,7 +172,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-ElevenLabs supplied 42 new voice clips and 14 new effects. Each of the 13 equipment slots now has its own extra layer, and a shared reload recording follows the item's timing. The West End uses the new pistol and reload layers on foot. The original 51 recordings remain in the game. All 191 recordings, including the additions in 1.49, play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 249 current recordings play offline.
 
 ## Inside London in 1.42
 
@@ -791,11 +799,11 @@ Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts
 
 Run `node series-smoke.cjs` to check configurable targets, scoring modes, controller input, round transitions, cumulative totals, MVP replay and single payouts in Team Deathmatch and Stash Run.
 
-Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer counts, voice selection, sighting and reply timing, captions and round resets. Run `node kit-audio-smoke.cjs` for all 13 equipment layers, reload timing, original sounds, cancellation, spatial audio, muted playback and Open World.
+Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer counts, voice selection, sighting and reply timing, captions and round resets. Run `node kit-audio-smoke.cjs` for all 13 equipment slots, the four reflection types, shots through walls, reload timing, cancellation, muted playback and Open World.
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node audio-smoke.cjs` with the same Playwright setup to check all 191 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node audio-smoke.cjs` with the same Playwright setup to check all 249 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

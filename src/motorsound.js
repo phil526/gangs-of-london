@@ -130,7 +130,7 @@ export function motorSound(settings){
    const node=ac.createBufferSource(),gain=ac.createGain()
    node.buffer=buffer
    node.playbackRate.value=load?buffer.duration/1.35:pitch
-   gain.gain.value=load?.28:.34
+   gain.gain.value=load?.43:.49
    node.level=gain.gain
    route(node,gain,load?.19:0,load?null:street)
    if(load)loading=node
@@ -141,6 +141,7 @@ export function motorSound(settings){
      gain.disconnect()
    }
    node.start()
+   return true
  }
  function layer(source,band,pan=0,reflect=null){
    const gain=ac.createGain()
@@ -307,7 +308,7 @@ export function motorSound(settings){
      hit('triangle',481,292,.066,.089,.026,.18)
    }else if(name==='fire'){
      const pitch=.96+Math.random()*.08
-     recording(false,pitch)
+     if(recording(false,pitch))return
      hit('grit',5600*pitch,680,.68,.155,0,0,street)
      hit('triangle',211*pitch,44,.44,.255,0,0,street)
      hit('grit',1320,260,.39,.46,.018,0,street)
@@ -315,7 +316,7 @@ export function motorSound(settings){
      hit('sine',1320,1175,.14,.112,.042)
      hit('sine',1976,1976,.092,.135,.076)
    }else if(name==='reload'){
-     recording(true)
+     if(recording(true))return
      hit('grit',3520,890,.22,.159,0,.19)
      hit('triangle',680,433,.08,.113,.024,.19)
      hit('grit',1270,4650,.32,.133,.34,.19)

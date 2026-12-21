@@ -70,7 +70,7 @@ function logo(){
  else{c.moveTo(145,0);c.lineTo(145,150);c.moveTo(0,75);c.lineTo(290,75)}c.stroke()}
  cross('#fff',30,true);cross('#e62c37',13,true);cross('#fff',50);cross('#e62c37',30);c.restore()
  c.font='500px D'
- for(const [s,y,color] of [['GANGS OF',193,'#fffef6'],['LONDON',604,'#ffcf19']]){
+ for(const [s,y,color] of [['THE DONS OF',193,'#fffef6'],['LONDON',604,'#ffcf19']]){
  c.save();const m=c.measureText(s);c.translate(0,y);c.scale(1400/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft),380/m.actualBoundingBoxAscent)
  c.fillStyle=color;c.fillText(s,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);c.restore()}
  c.restore();c.globalCompositeOperation='destination-out'

@@ -227,8 +227,8 @@ function nightSounds(time,dark,shelter){
    return
  }
  if(!road){
-   if(!buffers.has('night-road'))buffers.set('night-road',distantTraffic(ac))
-   road=sound('night-road',0,1,0,fx,true,0,(3*venue+time)%31)
+   if(!buffers.has('city-bed')&&!buffers.has('night-road'))buffers.set('night-road',distantTraffic(ac))
+   road=sound(buffers.has('city-bed')?'city-bed':'night-road',0,1,0,fx,true,0,(3*venue+time)%31)
  }
  const gain=(shelter?.018:venue===3||venue===WESTFIELD||venue===GRANARY?.033:.061)
  if(road.last!==gain){road.last=gain;road.level.setTargetAtTime(gain,ac.currentTime,.19)}
@@ -238,7 +238,7 @@ function nightSounds(time,dark,shelter){
  }
  nightCall=(nightCall+1+Math.floor(2*Math.random()))%3
  nextRobin=time+17+Math.random()*16
- const clip='robin'+nightCall
+ const clip=(buffers.has('city-robin'+nightCall)?'city-robin':'robin')+nightCall
  if(!buffers.has(clip))buffers.set(clip,birdsong(ac,nightCall))
  sound(clip,.024,.94+.096*Math.random(),(.65-nightCall*.61)*Math.cos(angle),fx,false,4400)
 }
@@ -319,14 +319,17 @@ function bearing(a){
 // The street mixer owns a separate AudioContext. Only share the decoded
 // recording, so its pause and disposal never touch the match graph.
 export function streetKitBuffer(loading){
- return buffers.get(loading?'kit-load':'kit1')
+ return buffers.get(loading?'kit-load':take(1))
 }
-export function gadgetLayer(slot,at){
- if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
- const d=at?dist(at,listener):0
- const gain=[.36,.41,.38,.31,.34][slot-5]
- if(gain)sound('kit'+slot,gain/(1+d*.053),.976+.048*Math.random(),
-   at?bearing(at)*.9:0,deck?.input||fx,false,d?15000/(1+d*.07):0)
+export function gadgetLayer(slot,at,event='pulse'){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return true
+ const d=at?dist(at,listener):0,pan=at?bearing(at)*.9:0
+ const burst=event==='burst',range=[89,128,39][slot-5]||72
+ if(d>range)return true
+ const volume=burst?[.411,.598,.344][slot-5]:[.33,.37,.34,.37,.36][slot-5]
+ const radius=burst?[25,32,13][slot-5]:14
+ const gain=volume*sat((range-d)/(.24*range))/(1+(d/radius)**1.45)
+ return !!sound((burst?'burst':'kit')+slot,gain,.986+.028*Math.random(),pan,deck?.input||fx,false,d?15000/(1+d*.07):0)
 }
 // Render each arcade cue once. A single buffer lets the mixer cut an entire
 // sequence on a pause or item switch without leaving timers running.
@@ -398,12 +401,56 @@ function stockCue(slot,loading=false){
  buffers.set(key,buffer)
  return key
 }
-export function fireSound(a,slot=0){
+// The recordings include the muzzle transient. Play a single direct
+// take plus one early reflection, independent of the input/aim clock.
+const takes=['','B','C','B','','C','','B','C','','C','B'],counters=new Map()
+const reportLevel={0:1,1:.97,2:.925,3:.93,10:.93,11:.85,12:.79}
+const colour=[1.03,1.085,.94,.99,.96,1.045,.94,1.069,.98,1.04]
+const sat=t=>Math.max(0,Math.min(1,t))
+function take(slot,remote=false){
+ const key='kit'+slot,id=slot+(remote?20:0)
+ const n=counters.get(id)||0
+ counters.set(id,(n+1)%takes.length)
+ const name=key+takes[n]
+ return buffers.has(name)?name:key
+}
+function field(actor,slot,d,pan,blocked){
+ const local=actor===listener,remote=!local,room=venue===2?'tile':venue===WESTFIELD?'deck':
+   venue===0||venue===3||venue===4?'arcade':'street'
+ const distant=d>=14||blocked
+ const dry=distant&&buffers.has('distant'+slot)?'distant'+slot:take(slot,remote)
+ const tone=colour[actor.faction]||1
+ const pitch=1+.42*(tone*(.948+.105*Math.random())-1)
+ const gain=(local?.49:.323*sat((144-d)/30)/(1+d*.076))*(blocked?.57:1)*reportLevel[slot]
+ const filter=d>30?1/((1-sat((d-30)/16))/18000+sat((d-30)/16)*(1+.09*d)/14000):d?17500:0
+ const source=sound(dry,gain,pitch,pan,fx,false,filter)
+ if(!source)return false
+ const covered=sat((40-Math.abs(listener.z))/6)*sat(1-(listener.y||0)/4.5)
+ const wet=(room==='tile'?.579:room==='deck'?.11+.66*covered:room==='arcade'?.573:venue===HYDE_PARK?.255:.54)
+ const amount=wet*sat((18-d)/4)*(local?1:.70)
+ const early=room==='tile'?129:room==='arcade'?82:0
+ if(amount>.001)sound(room+slot,gain*amount/1.035,early?early/(early+d):1,pan*.51,fx)
+ return true
+}
+export function signalPing(enemy){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
+ return !!sound('cue-ping',.31,enemy?1.09:.96)
+}
+export function contactSound(point){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
+ const d=dist(point,listener)
+ if(d>=24)return true
+ return !!sound('contact4',.36/(1+(d/6)**1.45),.986+.028*Math.random(),bearing(point)*.8)
+}
+export function fireSound(a,slot=0,blocked=false){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
+ const pan=close?0:bearing(a)*.88
+ if(d>=144)return true
+ if(reportLevel[slot]&&buffers.has('kit'+slot))return field(a,slot,d,pan,blocked&&!close)
+ // Short fallback until the selected recording decodes.
  const variation=([1.03,1.13,.92,.99,.96,1.06,.94,1.09,1.02,1.12][a.faction]??1)*(.948+Math.random()*.105)
  const pitch=([1,1.27,.71,.85][slot]??1)*variation
- const pan=close?0:bearing(a)*.88
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
  const key=stockCue(slot)||(slot===1?'snap':slot>=2||heavy?'crack':'snap')
@@ -412,15 +459,7 @@ export function fireSound(a,slot=0){
  if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
  const bus=deck?.input||fx,cutoff=close?0:14000/(1+.09*d)
  const s=sound(key,v,pitch,pan,bus,false,cutoff)
- // Leave the existing attack and room echo in place. Use a narrower pitch
- // range on the recorded layer and shorten overlapping tails at high rates.
- const rapid=slot===0||slot===SKORPION
- const layer=sound('kit'+slot,volume*(rapid?.56:.72),1+.42*(variation-1),pan,bus,false,cutoff)
- if(layer&&rapid&&layer.buffer.duration>.17){
-   layer.level.setTargetAtTime(0,ac.currentTime+.095,.046)
-   layer.stop(ac.currentTime+.36)
- }
- if(!s)return !!layer
+ if(!s)return false
  // The tiled station has a longer echo than the arcade.
  if(venue!==1&&venue!==5&&venue!==HYDE_PARK&&venue!==WESTFIELD&&d<18){
    const echo=ac.createDelay(.2)
@@ -478,20 +517,21 @@ export function cancelReload(){
 export function reloadSound(speed=1,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  cancelReload()
- const key=stockCue(slot,true)
- const base=key?sound(key,.39,speed):sound('reload',.39,.89*speed)
  const buffer=buffers.get('kit-load')
+ const key=buffer?null:stockCue(slot,true)
+ const base=buffer?null:key?sound(key,.39,speed):sound('reload',.39,.89*speed)
  // Finish just before the ready cue. The automatic reload on slot 12
  // starts with the action itself, so fade in under the initial pluck.
- const load=buffer&&sound('kit-load',slot===CROSSBOW?0:.29,speed*buffer.duration/1.28)
- if(load&&slot===CROSSBOW)load.level.setTargetAtTime(.22,ac.currentTime,.104)
+ const load=buffer&&sound('kit-load',slot===CROSSBOW?0:.46,speed*buffer.duration/1.28)
+ if(load&&slot===CROSSBOW)load.level.setTargetAtTime(.36,ac.currentTime,.104)
  reload=[base,load]
  return !!(base||load)
 }
 // A short band of moving air under each swing, routed via the effects slider.
-export function swish(team){
+export function swish(team,at){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return
- sound('kit4',.35,[1,1.17,.91,1.27,.84,1.08,.95,1.13,1.035,1.21][team]??1,0,deck?.input||fx)
+ const d=at?dist(at,listener):0
+ if(sound('kit4',.36/(1+d*.1),[1,1.07,.96,1.09,.94,1.04,.97,1.06,1.015,1.085][team]??1,at?bearing(at)*.86:0,deck?.input||fx))return
  const t=ac.currentTime,b=ac.createBuffer(1,Math.ceil(ac.sampleRate*.25),ac.sampleRate)
  const data=b.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
@@ -526,6 +566,7 @@ export function stopAudio(roundEnd=false){
 export function beginAudio(team,map,continuing=false){
  stopAudio()
  actors=team;listener=team[0];venue=map;angle=0
+ counters.clear()
  nextRobin=4.5+Math.random()*4;nightCall=Math.floor(Math.random()*3)
  nextPass=map===2?8.5:6+Math.random()*5;panSide=1
  if(map===HYDE_PARK){nextCall=1.8+Math.random()*2;phrase=Math.floor(Math.random()*3)}

@@ -6,7 +6,8 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
 
 ;(async()=>{
  const keys=[...Array.from({length:13},(_,i)=>'kit'+i),'kit-load']
- const bank=Object.fromEntries([...keys,'snap','crack','reload'].map(key=>
+ const keysOnDisk=fs.readdirSync('audio').filter(f=>/^(kit\w*|kit-load|snap|crack|reload|burst\d|contact4|(distant|street|arcade|tile|deck)\d+)\.mp3$/.test(f)).map(f=>f.slice(0,-4))
+ const bank=Object.fromEntries(keysOnDisk.map(key=>
    [key,fs.readFileSync('audio/'+key+'.mp3','base64')]))
  assert.equal(new Set(keys.map(k=>bank[k])).size,keys.length,'Duplicate kit recording')
  const bundle=await esbuild.build({stdin:{resolveDir:process.cwd(),contents:`
@@ -41,9 +42,8 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        const pitch=this.playbackRate.value
        check(Number.isFinite(pitch)&&pitch>0,'Invalid playback rate on '+key)
        sources.push({key,node:this,pitch})
-       // Let the original cues start, but listen to the new layers alone
-       // during the first pass. The final rapid sequence uses the full mix.
-       if(isolate&&!key.startsWith('kit'))this.disconnect()
+       // Audition the dry recordings first, then the complete spatial mix.
+       if(isolate&&/^(street|arcade|tile|deck)/.test(key))this.disconnect()
        return start.apply(this,args)
      }
      function capture(fn){
@@ -61,7 +61,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        else if(kit[i].gadget){
          let tones=0
          mixer.gadgetSound(i,kit[i].throwable?'burst':'pulse',()=>tones++,actor)
-         check(tones>=2,'Original tones missing for '+kit[i].name)
+         check(tones===(buffers.has(kit[i].throwable?'burst'+i:'kit'+i)?0:i===7||i===8||i===9?2:3),'Unexpected backing cue '+kit[i].name)
        }else mixer.fireSound(actor,i)
      }
      const bases=['crack','snap','crack,snap','crack,snap','synthetic','','','','','','play10','play11','play12']
@@ -70,7 +70,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        check(old===bases[i],'Original cue changed for '+kit[i].name+' ('+old+')')
      }
      function layer(list,key){
-       const added=list.filter(s=>s.key.startsWith('kit'))
+       const added=list.filter(s=>/^(kit|distant|burst)/.test(s.key))
        check(added.length===1&&added[0].key===key&&!added[0].node.loop,'Expected one '+key+' layer')
        return added[0]
      }
@@ -79,8 +79,9 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        at(t,()=>{
          begin()
          const list=capture(()=>action(i))
-         original(i,list)
-         layer(list,'kit'+i)
+         const direct=i>=5&&i<=7?'burst'+i:'kit'+i
+         layer(list,direct)
+         check(list.map(s=>s.key).join(',')===direct+(loaders.includes(i)?',street'+i:''),'Unwanted synthetic cue for '+i)
        })
        at(t+.81,()=>mixer.stopAudio())
      }
@@ -91,7 +92,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
          begin()
          const list=capture(()=>reload(i))
          const sample=layer(list,'kit-load')
-         check(list.length===2&&list.some(s=>s.key===(i<10?'reload':'ready'+i)),'Lost original reload '+i)
+         check(list.length===1,'Unexpected layer on recorded reload '+i)
          const duration=sample.node.buffer.duration/sample.pitch
          check(duration<kit[i].load&&duration>kit[i].load*.9,'Reload out of sync '+i)
        })
@@ -102,7 +103,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        const t=20.1+n*2+j
        at(t,()=>{
          begin()
-         const source=layer(capture(()=>action(i,{faction:0,x,z:0})),'kit'+i)
+         const source=layer(capture(()=>action(i,{faction:0,x,z:0})),i===5?'burst5':x>14?'distant0':'kit0')
          check(source.node.pan?.value*x>0&&source.node.cutoff?.value>0,'Missing spatial cue '+i)
        })
        at(t+.81,()=>mixer.stopAudio())
@@ -115,7 +116,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
            if(i<=7)mixer.gadgetSound(i,'launch',()=>{})
          }
        })
-       check(!tones.length,'Extra recording on gadget launch or ready')
+       check(tones.map(v=>v.key).join(',')==='kit5,kit6,kit7','One physical launch per throw')
        const rates=new Set()
        for(const crew of mixer.factions.keys())rates.add(layer(capture(()=>mixer.swish(crew)),'kit4').pitch)
        check(rates.size===mixer.factions.length,'Crew swing rates lost')
@@ -130,7 +131,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        }
        // Simulate an unavailable recording without muting the old sounds.
        for(let i=0;i<13;i++){
-         const key='kit'+i,sample=buffers.get(key)
+         const key=(i>=5&&i<=7?'burst':'kit')+i,sample=buffers.get(key)
          buffers.delete(key)
          const list=capture(()=>action(i))
          original(i,list)
@@ -142,12 +143,28 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
        check(capture(()=>reload(0)).map(s=>s.key).join(',')==='reload','Lost reload fallback')
        buffers.set('kit-load',sample)
        mixer.stopAudio()
+       // Check what the production mixer actually selected, including
+       // obstruction at close range and complete replacement of old layers.
+       for(const [map,tail] of [[0,'arcade'],[1,'street'],[2,'tile'],[7,'deck']]){
+         mixer.beginAudio([player],map)
+         for(const slot of loaders){
+           const near=capture(()=>mixer.fireSound(player,slot))
+           check(near.length===2&&near[0].key==='kit'+slot&&near[1].key===tail+slot,'Room '+map+' slot '+slot)
+           const peer={faction:1,x:4,z:2}
+           const hidden=capture(()=>mixer.fireSound(peer,slot,true))
+           check(hidden[0]?.key==='distant'+slot,'Wall '+map+' slot '+slot)
+           check(!capture(()=>mixer.fireSound({...peer,x:155},slot)).length,'Beyond hearing range')
+         }
+         mixer.stopAudio()
+       }
        isolate=false
      })
      for(let n=0;n<12;n++)at(25+n*kit[0].delay,()=>{
        if(n===0)begin()
        const list=capture(()=>action(0))
-       original(0,list);layer(list,'kit0')
+       const pattern=['','B','C','B','','C','','B','C','','C','B']
+       layer(list,'kit0'+pattern[n])
+       check(list[1]?.key==='street0'&&list.length===2,'Shot should have a single reflection')
      })
      at(26.24,()=>mixer.stopAudio())
      const [render]=await Promise.all([ac.startRendering(),...events])
@@ -177,11 +194,12 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      window.AudioContext=Native
      const both=()=>{street.event('fire');street.event('reload')}
      const shots=capture(()=>street.event('fire')),loads=capture(()=>street.event('reload'))
-     const shot=layer(shots,'kit1'),load=layer(loads,'kit-load')
+     const shot=layer(shots,shots[0].key),load=layer(loads,'kit-load')
+     check(/^kit1[BC]?$/.test(shots[0].key),'Wrong pistol take')
      check(shot.node.context===road&&load.node.context===road,'Wrong street mixer')
      check(shot.node.level.value>0&&load.node.level.value>0,'Silent street recordings')
      check(Math.abs(load.node.buffer.duration/load.pitch-1.35)<.001,'Incorrect street reload timing')
-     check(shots.length>1&&loads.length>1,'Missing original street effects')
+     check(shots.length===1&&loads.length===1,'Synthetic duplicate in street kit')
      street.pause(true)
      check(!capture(both).length,'Street cues during pause')
      street.pause(false)
@@ -194,6 +212,6 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
      check(!capture(both).length,'Street cues after disposal')
    })
    assert.deepEqual(errors,[])
-   console.log('All 13 kit layers, original cues, ten crew rates, reload timing, cancellation, spatial playback, fallback, mute, pause and Open World passed')
+   console.log('All 13 recorded kit slots, alternates, reflections, ten crew rates, reload timing, cancellation, spatial playback, fallback, mute, pause and Open World passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
