@@ -19,11 +19,11 @@ export function pistolPose(gun,aim,cycle,draw,run,pendulum,hipX,fit,kick){
  const catchUp=windowed(1-draw,.5,.74,.75,1)
  const stride=run*(1-reveal)
  const raise=4*aim*hip
- root.position.x+=(.071*fit-hipX)*hip+.025*raise+.052*reveal*fit+.07*entry
+ root.position.x+=(.152*fit-hipX)*hip+.041*raise+.052*reveal*fit+.07*entry
  root.position.y+=.062*aim+.21*reveal-.108*dip-.015*raise-.34*entry+.023*catchUp+.05*stride
  root.position.z-=.46+.403*aim-.5*reveal-.136*stride-.103*entry
  root.rotation.set(root.rotation.x-.059*hip+.198*run+.11*reveal+.16*sweep-.077*dip-.22*entry+.16*stride,
-   .06*hip+1.15*reveal+.27*entry-.68*stride+.1*pendulum,
+   .105*hip+1.15*reveal+.27*entry-.68*stride+.1*pendulum,
    root.rotation.z+.035*hip-.435*reveal-.16*raise-.4*entry-.81*stride)
  weapon.scale.setScalar(1)
  // The returning hand trails the turn, then the fingers close last.

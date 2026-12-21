@@ -1,4 +1,4 @@
-const {setupMap}=require('./match-fixture.cjs')
+const {setupMap,passReport}=require('./match-fixture.cjs')
 // Default to the same-browser room transport. PEERJS_CLOUD=1 uses separate
 // browser contexts, internet signalling and WebRTC via a loopback TURN relay.
 // Only the test bundle gets these controls for spawning events and driving
@@ -219,8 +219,8 @@ async function bundle(){
    await step(guest,.01)
    assert.ok(await awardHidden(host),'The victim gets no award')
    assert.equal(await awardHidden(guest),false)
-   assert.equal(await guest.textContent('#killXP'),'125')
-   assert.match(await guest.textContent('#killLog .precision'),/HEADSHOT\s+\+25 XP/)
+   assert.equal(await guest.textContent('#killXP'),'62.5')
+   assert.match(await guest.textContent('#killLog .precision'),/HEADSHOT\s+\+12\.5 XP/)
    assert.equal(await guest.locator('#killLog svg').count(),1)
    assert.match(await guest.textContent('#killLog'),/KILL/)
    await shot(guest,'award')
@@ -233,7 +233,7 @@ async function bundle(){
    await press(guest,'Tab')
    await step(guest)
    assert.match(await guest.textContent('#scoreTeams .self th'),/Big Gaz.*YOU/i)
-   assert.equal(await guest.textContent('#scoreXP'),'125 XP')
+   assert.equal(await guest.textContent('#scoreXP'),'62.5 XP')
    await shot(guest,'scores')
    await press(guest,'Tab')
    await checkXP(host,'0 XP')
@@ -241,7 +241,7 @@ async function bundle(){
    // trigger a second award or credit the victim sharing this browser.
    const next=await step(host)
    await guest.waitForFunction(clock=>world().clock===clock,next.clock)
-   await checkXP(guest,'125 XP')
+   await checkXP(guest,'62.5 XP')
    await press(guest,'p')
    await wait(guest,'paused')
    await step(host,.01,'timeout')
@@ -257,20 +257,25 @@ async function bundle(){
    await together('playing')
    assert.deepEqual((await world(guest)).scores,[0,0])
    assert.ok(await awardHidden(guest))
-   await checkXP(guest,'125 XP')
+   await checkXP(guest,'62.5 XP')
    await step(host,.01,'limit')
    await together('finale')
    for(const page of both){
      assert.equal(await page.textContent('#winnerName'),'ROADMEN')
      await press(page,'Escape')
    }
+   // Both sides see their own report, whichever of them won.
+   await together('report')
+   assert.equal(await guest.textContent('#reportXP'),'+312.5 XP')
+   assert.match(await host.textContent('.levelReport header'),/NO XP EARNED/)
+   for(const page of both)await passReport(page)
    await together('over')
    assert.equal(await host.textContent('#dialog h2'),'DEFEAT')
    assert.equal(await guest.textContent('#dialog h2'),'VICTORY')
    assert.equal(await host.textContent('.receipt strong'),'+£300')
    assert.equal(await guest.textContent('.receipt strong'),'+£550')
    assert.deepEqual(await guest.locator('.matchStats b').allTextContents(),['6','0','5'])
-   assert.equal(await guest.textContent('#matchXP'),'625 XP')
+   assert.equal(await guest.textContent('#matchXP'),'312.5 XP')
    assert.equal(await host.textContent('#matchXP'),'0 XP')
    await host.click('#again')
    assert.equal(await host.getAttribute('[data-item="5"]','aria-pressed'),'true')
@@ -307,8 +312,8 @@ async function bundle(){
      if(!kills)assert.ok(await awardHidden(guest))
      if(kills<2)for(let i=0;i<4;i++)await pairedStep(.3)
    }
-   await checkXP(guest,'225 XP')
-   assert.match(await guest.textContent('#killLog .precision'),/HEADSHOT\s+\+25 XP/)
+   await checkXP(guest,'112.5 XP')
+   assert.match(await guest.textContent('#killLog .precision'),/HEADSHOT\s+\+12\.5 XP/)
    await checkXP(host,'0 XP')
    console.log('Guest sniper body and head hits, host health confirmation, scoring and XP passed')
    // Both directions must carry a held crouch and preserve the guest's
@@ -371,7 +376,7 @@ async function bundle(){
    for(const page of both){
      assert.equal(await page.textContent('#winnerName'),'E BLOCK')
      assert.equal(await page.textContent('#moment'),'STASH EXTRACTED')
-     await press(page,'Escape')
+     await press(page,'Escape');await passReport(page)
      assert.equal(await page.textContent('#dialog h2'),'VICTORY')
    }
    assert.equal(await guest.locator('#nextMatch').count(),0)
@@ -390,6 +395,8 @@ async function bundle(){
    // two are Team Deathmatch at Regent Quarter and Stash Run on the Soho roofs.
    for(const [venue,side,rival] of [[8,6,9],[9,6,8],[10,6,9],[13,6,8]]){
      await step(host,.01,'timeout')
+     await together('report')
+     for(const page of both)await passReport(page)
      await together('over')
      await host.click('#nextMatch')
      await host.click('#deploy')

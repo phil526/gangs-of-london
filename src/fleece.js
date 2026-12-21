@@ -3,6 +3,7 @@ import {box,orb,round,paint} from './world.js'
 import {weave} from './textiles.js'
 import {tone} from './clothes.js'
 import {scalp} from './portraits.js'
+import {fitCut} from './outfits.js'
 
 const tau=Math.PI*2,ink=0x14171d,white=0xf1efed
 // Panel, shoulder, joggers, lower arm, contrast tape and hem.
@@ -16,6 +17,7 @@ const colours=[
  [0x68abcf,0x70b4d4,0x64a7d1,0x69acd6,0xe7f3fe,0x426e96]
 ]
 export function cutFor(wear){
+ if(wear?.[13])return fitCut(wear[13])
  if(!wear?.[0])return null
  const id=wear[0],[shell,yoke,legs,cuff,trim,hem]=colours[id]
  return {id,shell,yoke,legs,cuff,trim,hem,

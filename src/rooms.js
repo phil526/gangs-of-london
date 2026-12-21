@@ -36,7 +36,7 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
  const guests=new Map()
  let settings=configuration(config),seats=[0],me=0,hostId=null
  let phase='connecting',round=0,loaded=false,timer,ownLook
- const selection=look=>correctWear(look)&&(look.slice(0,3).some(Boolean)||look[6])?look.slice():null
+ const selection=look=>correctWear(look)&&(look.slice(0,3).some(Boolean)||look[6]||look[13])?look.slice():null
  // Cosmetic choices are locked before play. The room assigns their seats.
  function readLooks(values){
    const result=Array(capacity).fill(null)

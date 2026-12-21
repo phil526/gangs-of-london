@@ -169,7 +169,7 @@
 .shop #shopStatus{grid-area:status;color:#ffda59;font-size:clamp(13px,1.4vw,16px);line-height:1.28;text-wrap:balance}
 .shop #saveNote{grid-area:save;margin-top:4px;font-size:13px;color:#b8cbbf}
 @media(min-width:1000px){
- .shop .stock{--columns:6}
+ .shop .stock{--columns:7}
  .shop .offer button{font-size:clamp(16px,min(1.6vw,2.85dvh),23px)}
  .gamepad #dialog.shop{--art:clamp(55px,10dvh,125px)}
 }

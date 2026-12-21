@@ -1,7 +1,8 @@
 // Extra grenades for the next round. Shares the look of Bossman's, but these
 // are used up: whatever is left goes when the round ends.
 import {kit,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE} from './kit.js'
-import {cash,money,supplied,supplyCap,supplyPrice,buySupply} from './progression.js'
+import {cash,money,supplied,supplyCap,supplyPrice,buySupply,unlocked} from './progression.js'
+import {required} from './ranks.js'
 import {saveNote} from './armoury.js'
 
 const effects={
@@ -14,6 +15,7 @@ const effects={
 const name=slot=>slot===GRENADE?'FRAG':kit[slot].name.replace(' GRENADE','')
 const reasons={
  changed:'Your stock changed in another tab. Nothing was charged.',
+ rank:'You have not unlocked that grenade yet. Nothing was charged.',
  full:'You already have the most you can carry.',
  cash:'Not enough cash. Nothing was charged.',
  unsaved:'This browser could not save the purchase. Nothing was charged.'
@@ -49,13 +51,13 @@ export function supplyShop(dialog,{onPurchase,done}){
    dialog.querySelector('#saveNote').textContent=saveNote()
    dialog.querySelector('#shopStatus').textContent=note||'Extras last for your next round only. They do not come back when you respawn, and unused ones are lost when the round ends.'
    for(const button of buttons){
-     const slot=Number(button.dataset.supply),held=supplied(slot),price=supplyPrice(slot)
+     const slot=Number(button.dataset.supply),held=supplied(slot),price=supplyPrice(slot),locked=!unlocked(slot)
      const card=button.closest('article')
-     card.querySelector('small').textContent=held+' OF '+supplyCap+' EXTRA'
+     card.querySelector('small').textContent=locked?'LOCKED':held+' OF '+supplyCap+' EXTRA'
      card.querySelector('i').style.width=100*held/supplyCap+'%'
      button.dataset.held=held
-     button.disabled=held>=supplyCap||cash()<price
-     button.textContent=held>=supplyCap?'FULL':cash()<price?money(price-cash())+' SHORT':'BUY 1 · '+money(price)
+     button.disabled=locked||held>=supplyCap||cash()<price
+     button.textContent=locked?'LEVEL '+required(slot):held>=supplyCap?'FULL':cash()<price?money(price-cash())+' SHORT':'BUY 1 · '+money(price)
      button.setAttribute('aria-label',name(slot)+' '+button.textContent)
    }
  }

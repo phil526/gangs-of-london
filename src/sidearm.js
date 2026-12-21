@@ -104,7 +104,7 @@ export function glove(parent,s,cloth,edge){
  return {arm:sleeve(parent,s,cloth,edge),fingers,thumb}
 }
 
-export function sidearm(weapon,hand,c,edge,trim){
+export function sidearm(weapon,hand,[c,bright,dark],edge,trim){
  const top=group()
  weapon.add(top)
  const graphite=0x303945
@@ -117,10 +117,10 @@ export function sidearm(weapon,hand,c,edge,trim){
  round(weapon,0,-.244,-.108,.032,.113,.027,welt,.011).rotation.x=-.22
  round(weapon,0,-.29,-.063,.032,.026,.143,welt,.011).rotation.x=-.06
  round(weapon,0,-.225,-.043,.025,.07,.024,welt,.01).rotation.x=-.39
- round(weapon,0,-.274,.061,.122,.256,.148,trim,.024).rotation.x=-.22
+ round(weapon,0,-.274,.061,.122,.256,.148,dark,.024).rotation.x=-.22
  round(weapon,0,-.402,.094,.133,.035,.156,lining,.009).rotation.x=-.18
  for(const s of [-1,1]){
-   box(top,s*.066,-.126,-.125,.004,.011,.467,c)
+   box(top,s*.066,-.126,-.125,.004,.011,.467,bright)
    for(let j=0;j<13;j++){
      const z=.116-j*.017-(j>6?.245:0)
      box(top,s*.066,-.086,z,.005,.078,.009,lining).rotation.x=-.32
@@ -133,7 +133,7 @@ export function sidearm(weapon,hand,c,edge,trim){
  }
  round(top,0,-.037,-.127,.068,.011,.302,welt,.004)
  round(top,0,-.023,-.351,.017,.032,.028,lining,.004)
- box(top,0,-.02,-.336,.009,.014,.002,edge)
+ box(top,0,-.02,-.336,.009,.014,.002,bright)
  lacquer(top,.44)
  const cloth=new T.Color(trim).lerp(new T.Color(0x859aba),.54)
  const left=glove(hand,-1,cloth,edge),right=glove(weapon,1,cloth,edge)

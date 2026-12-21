@@ -14,6 +14,7 @@ export const calls={
 // Police, Roadmen, E Block and Tech Bros own a call each. The rest borrow one.
 const crewCalls=[0,1,0,8,1,0,6,8,8,8]
 export const callOf=a=>crewCalls[a.faction]
+export const crewCall=faction=>({...calls[crewCalls[faction]],kind:crewCalls[faction]})
 // What E Block shout as the bike arrives, from their own recorded lines:
 // "Next time, bring the first team!"
 const sendOff=4
@@ -59,7 +60,7 @@ export function createSupport(scene,game){
    if(!people.has(a))people.set(a,{progress:0,wait:0})
    return people.get(a)
  }
- const eligible=a=>!!a&&Object.hasOwn(calls,callOf(a))
+ const eligible=a=>!!a&&!a.noCall&&Object.hasOwn(calls,callOf(a))
  const ready=a=>eligible(a)&&record(a).progress>=callKills
  const rivals=team=>game.actors().filter(a=>a.team!==team)
  const mine=side=>side.caller.team===game.player().team

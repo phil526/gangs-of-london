@@ -1,3 +1,4 @@
+const {passReport}=require('./match-fixture.cjs')
 // The real page from the last KO to the results, with the keyboard, mouse,
 // touch and a simulated pad. Only the test bundle advances the frames.
 const fs=require('node:fs'),assert=require('node:assert/strict'),esbuild=require('esbuild')
@@ -71,6 +72,8 @@ window.play=()=>{resume();flowTest.calm()}
    assert.equal(await page.evaluate(()=>money()),paid)
    await page.keyboard.down('Enter');await go(page);await page.keyboard.up('Enter')
    await page.keyboard.press('Escape');await go(page)
+   assert.equal(await page.evaluate(()=>stateNow()),'report','XP report before the results')
+   await passReport(page);await go(page)
    assert.equal(await page.evaluate(()=>stateNow()),'over')
    assert.equal(await page.evaluate(()=>document.activeElement.id),'again','primary button focused')
    assert.ok(await page.evaluate(()=>document.getElementById('dialog').classList.contains('reveal')))
@@ -80,7 +83,7 @@ window.play=()=>{resume();flowTest.calm()}
    await match(page)
    const funds=await page.evaluate(()=>money())
    await page.evaluate(()=>{flowTest.score([0,4]);flowTest.kill(5)});await go(page,25)
-   await page.keyboard.press('Escape');await go(page);await page.keyboard.press('Escape');await go(page)
+   await page.keyboard.press('Escape');await go(page);await page.keyboard.press('Escape');await go(page);await passReport(page);await go(page)
    assert.equal(await page.evaluate(()=>stateNow()),'over')
    await page.keyboard.down('Enter');await page.waitForTimeout(20)
    await page.keyboard.up('Enter')
@@ -105,6 +108,8 @@ window.play=()=>{resume();flowTest.calm()}
    await page.evaluate(()=>{flowTest.score([4,1]);flowTest.kill()});await go(page,25)
    await page.evaluate(()=>hold(0));assert.equal(await go(page),'finale');await page.evaluate(()=>hold());await go(page)
    await page.evaluate(()=>hold(1));await go(page,2);await page.evaluate(()=>hold());await go(page,2)
+   assert.equal(await page.evaluate(()=>stateNow()),'report')
+   await page.evaluate(()=>hold(0));await go(page,2);await page.evaluate(()=>hold());await go(page,2)
    assert.equal(await page.evaluate(()=>stateNow()),'over')
    const buttons=await page.locator('#dialog button').evaluateAll(list=>list.map(b=>b.id))
    for(const id of ['again','nextMatch','supplies','openShop','watchAgain','quit'])assert.ok(buttons.includes(id),id)

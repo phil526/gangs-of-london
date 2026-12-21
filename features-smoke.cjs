@@ -80,7 +80,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      await shot('crews-'+width)
      if(width===390)for(const [home,away] of [[7,6],[9,8],[8,9]]){
        await teams.nth(home).tap()
-       assert.ok(await p.isVisible('#dialog.locker.fixed'))
+       assert.equal(await p.isVisible('#dialog.locker.fixed'),home>7);assert.ok(await p.isVisible('#dialog.locker'))
        await p.tap('#fcGo')
        const pair=await p.locator('.crewLine span').allTextContents()
        assert.equal(pair[0],crewNames[home])
@@ -136,7 +136,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      }))
      assert.ok(usable,'Apply must be reachable at '+width+' × '+height)
      await p.tap('#changeCrews')
-     const tiles=await p.locator('[data-item],[data-secondary],#supplies,#deploy,#mapRules,#phase,#gearMode').evaluateAll(buttons=>buttons.filter(button=>{
+     const tiles=await p.locator('[data-item],[data-secondary],#supplies,#deploy,#mapRules,#phase,#prevCall,#nextCall').evaluateAll(buttons=>buttons.filter(button=>{
        const {x,y,width,height}=button.getBoundingClientRect()
        return !button.contains(document.elementFromPoint(x+width/2,y+height/2))
      }).map(b=>b.id||b.dataset.item||'secondary '+b.dataset.secondary))

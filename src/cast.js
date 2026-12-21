@@ -1,4 +1,5 @@
-import {correctWear,tone,expanded} from './clothes.js'
+import {visibleLook,tone} from './clothes.js'
+import {fitBody,fitHat,ownHat,armPatch,HIGHVIS} from './outfits.js'
 import {cutFor,outer,lows,covering,fittedCap,raisedHood} from './fleece.js'
 import {portrait,wearsShades} from './portraits.js'
 import {hairstyle,spikes} from './hair.js'
@@ -10,6 +11,7 @@ import * as T from 'three'
 import {box,round,cyl,sign,group,pi,shadow} from './world.js'
 import {stitchMeshes as batch,weave} from './textiles.js'
 import {factions} from './factions.js'
+import {gunPaint} from './steel.js'
 import {handset} from './cycle-kit.js'
 const ink=0x111721,black=0x060910,navy=0x212c3e,silver=0xb7c6ca,lemon=0xd9f228,gold=0xe5b459,cream=0xfff1d8
 const detailSphere=new T.SphereGeometry(.5,9,6)
@@ -120,11 +122,12 @@ function crewAccessories(h,t,id){
  }
 }
 export function headgear(h,t,id,near=true,wear=null){
+ const fit=wear?.[13]||0
  const style=looks[t-4]?.[id]
  const face=complexions[t][id]
  const hair=style?style.hair:t===3&&id===1?0x595854:t===3&&id===3?0x58372b:[0x403022,0x191716,0x796b59,0x14151a][face]
- const custom=t===1&&wear&&(wear[0]||wear[2]||wear[6])
- const hooded=custom&&!wear[6]&&[0,3,4].includes(wear[0])
+ const custom=t===1&&wear&&(wear[0]||wear[2]||wear[6]||fit)
+ const hooded=custom&&!fit&&!wear[6]&&[0,3,4].includes(wear[0])
  const open=custom&&wear[2]!==3
  if(portrait(h,t,id,face,hair,style,!!open,!wear||wear[2]<2))eyewear(h,t,id)
  if(custom){
@@ -135,7 +138,8 @@ export function headgear(h,t,id,near=true,wear=null){
  if(t!==1)hairstyle(h,t,id,hair,style?.glint,style?.skin)
  if(style)return crewAccessories(h,t,id)
  if(t===0){
-   if(id===2)return
+   if(ownHat(fit)){fitHat(h,fit,near,!wearsShades(t,id));return}
+   if(id===2&&fit!==HIGHVIS)return
    const tall=id===1||id===4
    // The chequered band follows the crown all the way around the temples.
    form(h,navy,[[1.714,.122,.138],[1.742,.129,.145],[1.754,.143,.157,.004],
@@ -471,7 +475,7 @@ const maroon=0x831e37
 // separate two-bone solve on each side of the jacket.
 function upperRig(t,id,near,base,cut){
  const rig=group(),grip=group(),chains=[]
- const [paint,edge,trim]=factions[t].paint
+ const [paint,edge,trim]=gunPaint
  const style=looks[t-4]?.[id]
  const c=cut?cut.yoke:t===9?style.skin:style?.shirt??style?.jacket??[navy,[0x222633,0x474d55,0x181a20,0x303d56,0x515763][id],[maroon,0x552034,0x9c2945,0x682134,0x78293f][id],[0x06654c,0x004434,0x17705f,0x124039,0x167354][id]][t]
  const accent=[lemon,silver,cream,gold,silver,gold,0xeff7ff,0xb3764a,0xf1f6ff,ink][t]
@@ -504,6 +508,7 @@ function upperRig(t,id,near,base,cut){
      orb(part,s*.09,.145,0,.006,.052,.049,t?gold:navy)
      orb(part,s*.094,.145,0,.005,.028,.027,t?maroon:cream)
    }
+   if(near&&!lower)armPatch(part,s,cut)
    batch(part);if(near)clothLighting(part)
    rig.add(part);return part
  }
@@ -723,27 +728,32 @@ function neckTone(t,id){
  return looks[t-4]?.[id].skin??[0xeeb293,0xa76a4e,0xdda782,0xe6ac86][complexions[t][id]]
 }
 function upper(t,id,near,profile,wear){
- const cut=cutFor(wear),custom=t===1&&wear&&(wear[0]||wear[2]||wear[6])
+ const cut=cutFor(wear),fit=cut?.fit,custom=t===1&&wear&&(wear[0]||wear[2]||wear[6]||fit)
  const throat=t===1&&custom&&wear[2]<2?[0xeeb293,0xa76a4e,0xdda782,0xe6ac86][complexions[t][id]]:neckTone(t,id)
  const p=group(),head=group()
  if(!near){
    const style=looks[t-4]?.[id]
    const orb=(p,x,y,z,w,h,d,c)=>box(p,x,y,z,w,h,d,c,distantSphere)
    const c=style?.jacket??[lemon,0x161d28,maroon,0x075740][t]
-   if(cut)outer(p,cut,false)
+   if(fit)fitBody(p,cut,false)
+   else if(cut)outer(p,cut,false)
    else form(p,c,[[.879,.208,.151],[1.12,.19,.133],[1.36,.236,.147],[1.47,.089,.09]],10)
    form(p,throat,[[1.42,.094,.092],[1.553,.082,.09]],10)
+   if(fit){
+     profile(head)
+     if(ownHat(fit))fitHat(head,fit,false)
+   }
    if(!cut)band(p,1.01,.212,.155,.058,t===0?silver:ink)
-   if(!t)box(p,0,1.237,0,.292,.089,.303,navy)
+   if(!t&&!fit)box(p,0,1.237,0,.292,.089,.303,navy)
    if(t===2)for(let j=0;j<3;j++)band(p,1.419+j*.044,.159,.139,.045,j===1?cream:maroon)
    if(t===3)box(p,0,1.336,.14,.105,.204,.013,cream)
-   if(t===6){
+   if(t===6&&!fit){
      band(p,1.454,.123,.113,.097,0x102b55)
      band(p,1.486,.125,.115,.011,0xeff7ff)
      box(p,0,1.211,.147,.012,.378,.013,silver)
      for(const s of [-1,1])box(p,s*.115,1.34,-.127,.22,.017,.025,0xeff7ff).rotation.y=-s*.2
    }
-   if(t===7){
+   if(t===7&&!fit){
      form(p,cream,[[.977,.027,.012,.143],[1.353,.077,.019,.138],[1.442,.083,.045,.073]],8)
      for(const s of [-1,1])box(p,s*.064,1.39,.145,.033,.128,.018,cream).rotation.z=s*.32
      orb(p,0,1.278,.162,.048,.048,.016,gold)
@@ -761,20 +771,20 @@ function upper(t,id,near,profile,wear){
    }
    const shades=wearsShades(t,id)
    const hair=style?.hair??(t===2?0x604a37:!t&&id===2?0x403022:ink)
-   if(t!==1||custom)profile(head)
+   if((t!==1||custom)&&!fit)profile(head)
    if(custom)covering(head,wear,false)
    if(!custom||wear[2]<2&&!wear[6])form(head,t===9?new T.Color(hair).lerp(new T.Color(style.skin),.52).getHex():hair,[[1.651,.112,.127,-.006],[1.744,.126,.135,-.004],[1.808,.083,.1],[1.83,0,0]],12,.92,
      (v,a,k)=>{if(!k)v[1]+=.074*Math.cos(a)})
-   if(!t&&id!==2)band(head,1.739,.137,.145,.026,cream)
-   if(!t&&id!==2||t===2)orb(head,0,1.713,.125,.241,.024,.189,ink)
-   if(custom&&!wear[6]&&[0,3,4].includes(wear[0])){
+   if(!t&&!ownHat(fit)&&(id!==2||fit))band(head,1.739,.137,.145,.026,cream)
+   if(!t&&!ownHat(fit)&&(id!==2||fit)||t===2)orb(head,0,1.713,.125,.241,.024,.189,ink)
+   if(custom&&!fit&&!wear[6]&&[0,3,4].includes(wear[0])){
      raisedHood(head,wear,false,ink)
    }else if(t===1&&!custom){
      form(head,ink,[[1.427,.153,.149,-.028],[1.685,.157,.177,-.011],[1.802,.112,.139],[1.829,0,0]],12)
      box(head,0,1.66,.158,.128,.026,.012,0x865139)
    }
    if(t===4)band(p,1.429,.171,.142,.088,cream)
-   if(t===5){
+   if(t===5&&!fit){
      band(p,.934,.214,.157,.026,gold)
      orb(p,0,1.24,-.138,.157,.181,.027,gold)
    }
@@ -785,14 +795,15 @@ function upper(t,id,near,profile,wear){
    if(t===2)box(p,.054,1.308,-.15,.078,.296,.037,maroon)
    if(t===3)orb(p,0,1.298,-.145,.148,.152,.015,gold)
  }else if(cut){
-   outer(p,cut)
+   if(fit)fitBody(p,cut)
+   else outer(p,cut)
    form(p,throat,[[1.412,.093,.085],[1.536,.08,.082],[1.58,.086,.087]],28,.957)
  }else{
    coat(p,t,id,near)
    waist(p,t,id)
  }
  batch(p)
- if(near){headgear(head,t,id,near,wear);clothLighting(p,t,id)}
+ if(near){headgear(head,t,id,near,wear);clothLighting(p,fit?0:t,id)}
  batch(head)
  if(near)for(const m of head.children)if(m.material?.vertexColors){
    m.material=new T.MeshPhongMaterial({vertexColors:true,shininess:27,specular:0x252020})
@@ -804,7 +815,7 @@ function upper(t,id,near,profile,wear){
  return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression,profile:head.userData.profile}
 }
 export function character(t,n,appearance=null){
- const wear=t===1&&correctWear(appearance)?expanded(appearance):null
+ const wear=visibleLook(t,appearance)
  const cut=cutFor(wear)
  const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[],details=[],soles=[]
  const shade=shadow(a,0,0,1.31,1.09)

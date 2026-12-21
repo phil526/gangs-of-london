@@ -1,11 +1,11 @@
 import * as T from 'three'
 import {character} from './cast.js'
-import {correctWear} from './clothes.js'
+import {visibleLook} from './clothes.js'
 import {cutFor} from './fleece.js'
 import {retire} from './fitting-room.js'
 
 export function costume(a,wear,scene){
- const active=a.faction===1&&correctWear(wear)&&(wear.slice(0,3).some(Boolean)||wear[6])?wear.slice():null
+ const active=visibleLook(a.faction,wear)
  if((active?.join()||'')===(a.wear?.join()||''))return
  const old=a.char,next=character(a.faction,a.n,active)
  const root=next.a

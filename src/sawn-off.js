@@ -6,8 +6,9 @@ import {lacquer,flare} from './finish.js'
 import {glove} from './sidearm.js'
 import {sidePalm} from './poses.js'
 import {factions} from './factions.js'
+import {gunPaint} from './steel.js'
 
-const gilt=0xefab4f,ivory=0xffe1a3,bronze=0x8a4b26,steel=0x49546a,blue=0x263145,ink=0x101523
+const gilt=0xefab4f,ivory=0xffe1a3,bronze=0x3b4047,steel=0x5b646e,blue=0x23282f,ink=0x101523
 const sides=[-1,1],ease=T.MathUtils.smoothstep
 const beat=(t,a,b,c,d)=>ease(t,a,b)-ease(t,c,d)
 const ring=new T.CylinderGeometry(.5,.5,1,28)
@@ -139,8 +140,8 @@ function body(p,colour,trim){
 }
 
 export function sawnOff(team){
- const [colour,edge,trim]=factions[team].paint
- const cloth=new T.Color(trim).lerp(new T.Color(0x859aba),.46)
+ const [colour,,trim]=gunPaint,[,edge,crewTrim]=factions[team].paint
+ const cloth=new T.Color(crewTrim).lerp(new T.Color(0x859aba),.46)
  const root=group(),weapon=group(),hand=group(),charm=group()
  root.add(weapon)
  const {dial,jewels,plinth}=body(weapon,colour,trim)

@@ -1,4 +1,4 @@
-const {setupMap}=require('./match-fixture.cjs')
+const {setupMap,passReport}=require('./match-fixture.cjs')
 // Real game, recorded plays and post-match render passes with a test clock.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
@@ -70,7 +70,7 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
      build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace('requestAnimationFrame(frame)\n','window.padFrame=t=>pollController(state,t,padActions)\n')+`
          window.stageRound=mode=>{dismiss();state='playing';return round(mode)}
-         window.advanceFilm=dt=>{if(state!=='finale')throw Error(state);if(lastMatch.show.draw(dt))results()}
+         window.advanceFilm=dt=>{if(state!=='finale')throw Error(state);if(lastMatch.show.draw(dt))afterFinale()}
          window.screenName=()=>state
        `}))
    }
@@ -146,6 +146,7 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
    assert.equal(await read('moment'),'ELIMINATED AMAN')
    await draw(.91);await shot('fall')
    await draw(.4)
+   await passReport(page)
    assert.ok(await page.isVisible('#again'))
    assert.deepEqual(await data(),first)
    assert.deepEqual(await page.evaluate(()=>cues),[5.4,1.4])
@@ -174,12 +175,14 @@ window.poses=()=>actors.map(a=>[a.char.a.visible,a.char.p.rotation.x,a.char.p.po
    assert.equal(await page.evaluate(()=>spray()),false)
    assert.equal(await read('moment'),'ELIMINATED BIG LEN')
    await page.evaluate(()=>pressPad(1))
+   assert.equal(await page.evaluate(()=>screenName()),'report');await passReport(page)
    assert.equal(await page.evaluate(()=>screenName()),'over')
    await round('draw')
    assert.ok(await page.isHidden('#champions')&&await page.isVisible('#slowMo article'))
    await page.keyboard.press('Escape')
    await round('empty')
    assert.ok(await page.isHidden('#finale'))
+   await passReport(page)
    assert.equal(await page.textContent('#dialog h2'),'DRAW')
    console.log('Rival MVP, controller and draws passed')
    await round('extract')

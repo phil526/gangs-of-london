@@ -73,8 +73,10 @@ function studio(){
      [1.581,.56,.59,.027,.035],[1.415,.897,.84,.042,.021],
      [1.226,1.334,.866,.024,.023]
    ][part]
-   const focus=centre*root.scale.y
-   const depth=Math.max(high,across/aspect)*root.scale.y/(2*Math.tan(lens.fov*Math.PI/360))
+   // A constable's helmet stands taller than any other hat.
+   const tall=wear[13]===6&&(part===0||part===3)?.09:0
+   const focus=(centre+tall/2)*root.scale.y
+   const depth=Math.max(high+tall,across/aspect)*root.scale.y/(2*Math.tan(lens.fov*Math.PI/360))
    const z=Math.cos(angle)*forward
    lens.position.set(Math.sin(angle)*forward,focus+depth*elevation,z+depth)
    lens.lookAt(Math.sin(angle)*forward,focus,z)
@@ -92,12 +94,12 @@ export function displayFit(canvas,wear,index=0,part=0,angle=.29,faction=1){
  studio().draw(canvas,wear,index,part,angle,faction)
 }
 export function finishFit(){room?.clear()}
-export function badgeFor(index,wear){
- const key=[index,wear[0],wear[2],...wear.slice(6)].join(':')
+export function badgeFor(index,wear,faction=1){
+ const key=[faction,index,wear[0],wear[2],...wear.slice(6)].join(':')
  if(badges.has(key))return badges.get(key)
  const c=document.createElement('canvas')
  c.width=c.height=160
- displayFit(c,wear,index,3,index%2?-.25:.27)
+ displayFit(c,wear,index,3,index%2?-.25:.27,faction)
  const src=c.toDataURL('image/webp',.9)
  badges.set(key,src)
  if(badges.size>24)badges.delete(badges.keys().next().value)

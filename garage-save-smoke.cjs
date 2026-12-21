@@ -8,7 +8,7 @@ const bundle=esbuild.buildSync({
 const script=new vm.Script(bundle.outputFiles[0].text+'\nwallet')
 const tab=localStorage=>script.runInNewContext({localStorage})
 function storage(save){
- const data=new Map()
+ const data=new Map([['gangs-of-london.xp.v1','200000']])
  if(save)data.set(key,JSON.stringify(save))
  return {
    getItem:k=>data.get(k)??null,
@@ -103,10 +103,10 @@ for(const blocked of ['getItem','setItem']){
  if(blocked==='getItem')session.payDelivery(900)
  assert.equal(session.buyCar(3),true)
  assert.equal(session.sessionOnly,true)
- session.payMatch([0,1])
- assert.equal(session.order(1),true)
- assert.ok(session.ownsCar(3)&&session.pending(1))
- assert.equal(session.cash(),0)
+ for(let i=0;i<3;i++)session.payMatch([0,1])
+ assert.equal(session.order(8),true)
+ assert.ok(session.ownsCar(3)&&session.pending(8))
+ assert.equal(session.cash(),50)
  assert.equal(tab(store).ownsCar(3),false)
 }
 console.log('Session-only progress after storage read or write failure passed')

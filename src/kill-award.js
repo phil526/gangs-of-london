@@ -1,26 +1,22 @@
 // XP is personal. The points beside each skull are the team's actual score gain.
+import {careerXP,earnXP,level,reward,showXP,xpSessionOnly} from './ranks.js'
 const $=id=>document.getElementById(id)
 const award=$('killAward'),log=$('killLog'),amount=$('killXP')
 const help=$('assistAward')
 let shared=0,stack=0,lastHelp=-Infinity
-const perAssist=25
-const perKill=100,perHead=25,windowSeconds=2.2
-const storage='gangs-of-london.xp.v1'
-let total=0,sessionOnly=false,last=-Infinity,chain=0,chainXP=0,precision=0
-export const matchXP=kills=>(kills*perKill+precision+shared)+' XP'
+const {ko:perKill,head:perHead,assist:perAssist}=reward,windowSeconds=2.2
+let last=-Infinity,chain=0,chainXP=0,precision=0,knockouts=0
+const earned=()=>knockouts*perKill+precision+shared
+export const matchXP=()=>showXP(earned())+' XP'
+// For the report after the match. It was paid as it was earned.
+export function matchReward(){
+ const after=careerXP()
+ return {before:Math.max(0,after-earned()),after,head:precision,assist:shared}
+}
 
 function career(add){
- if(!sessionOnly){
-   try{
-     const saved=Number(localStorage.getItem(storage))
-     if(Number.isSafeInteger(saved)&&saved>=0)total=saved
-   }catch{sessionOnly=true}
- }
- total+=add
- if(add&&!sessionOnly){
-   try{localStorage.setItem(storage,String(total))}catch{sessionOnly=true}
- }
- $('careerXP').textContent=(sessionOnly?'SESSION':'CAREER')+'  '+total.toLocaleString('en-GB')+' XP'
+ const total=earnXP(add)
+ $('careerXP').textContent='LEVEL '+level(total)+'   ·   '+(xpSessionOnly?'SESSION':'CAREER')+'  '+showXP(total)+' XP'
 }
 
 export function clearAward(){
@@ -31,11 +27,11 @@ export function clearAward(){
  log.replaceChildren()
 }
 export function startAwards(kills,continuing=false){
- if(!continuing)precision=shared=0
+ if(!continuing)precision=shared=knockouts=0
  lastHelp=-Infinity;stack=0
  help.hidden=true;help.classList.remove('ending')
  clearAward()
- $('scoreXP').textContent=matchXP(kills)
+ $('scoreXP').textContent=matchXP()
  career(0)
 }
 
@@ -44,23 +40,23 @@ export function awardAssist(time,kills){
  lastHelp=time
  shared+=perAssist
  career(perAssist)
- $('scoreXP').textContent=matchXP(kills)
- help.textContent=(stack>1?stack+' ASSISTS':'ASSIST')+'  +'+(stack*perAssist)+' XP'
+ $('scoreXP').textContent=matchXP()
+ help.textContent=(stack>1?stack+' ASSISTS':'ASSIST')+'  +'+showXP(stack*perAssist)+' XP'
  help.style.opacity=1
  help.hidden=false
 }
 export function awardKill(time,kills,points,killsMode,carrier,revenge,headshot=false){
  if(time-last>=windowSeconds)clearAward()
  last=time
- chain++
+ chain++;knockouts++
  const bonus=headshot?perHead:0
  precision+=bonus
  chainXP+=perKill+bonus
  career(perKill+bonus)
- $('scoreXP').textContent=matchXP(kills)
+ $('scoreXP').textContent=matchXP()
  // Replace just the digits to restart the pop, even for several kills in one frame.
  const digits=document.createElement('span')
- digits.textContent=chainXP
+ digits.textContent=showXP(chainXP)
  amount.replaceChildren(digits)
  const row=$('killLine').content.firstElementChild.cloneNode(true)
  const title=['','KILL','DOUBLE KILL','TRIPLE KILL','QUAD KILL'][chain]||chain+'× KILL'
@@ -71,7 +67,7 @@ export function awardKill(time,kills,points,killsMode,carrier,revenge,headshot=f
  if(headshot){
    const tag=document.createElement('span')
    tag.className='precision'
-   tag.textContent='HEADSHOT  +'+perHead+' XP'
+   tag.textContent='HEADSHOT  +'+showXP(perHead)+' XP'
    row.append(tag)
  }
  const detail=[carrier?'CARRIER DOWN':'',revenge?'REVENGE':''].filter(Boolean)

@@ -1,5 +1,6 @@
-import {kit,PISTOL,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN,TASER} from './kit.js'
+import {kit,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN,TASER} from './kit.js'
 import {money,cash,owns,order,pending,collect,orderCount,completion,drawBonus,winBonus,sessionOnly} from './progression.js'
+import {reached,required} from './ranks.js'
 
 export function shopButton(afterRound=false){
  if(afterRound)return '<button class="shopLink resultShop" id="openShop" aria-keyshortcuts="G">SHOP <span>BOSSMAN’S</span><strong>'+money(cash())+'</strong> ›</button>'
@@ -17,7 +18,6 @@ export function saveNote(){
 }
 
 const effects={
- [PISTOL]:kit[PISTOL].points+' base damage',
  [SHOTGUN]:'Spread damage',
  [SNIPER]:'2 body shots or 1 headshot',
  [SKORPION]:'Rapid fire',
@@ -55,12 +55,13 @@ function shelfCard(slot){
 
 export function shop(dialog,atCounter,onPurchase){
  // Group the shelves without changing slot numbers or the order of the kit bar.
- const stock=kit.flatMap((item,i)=>item.price?[i]:[])
+ // Levels unlock the guns, so only a gun already paid for is still here to collect.
+ const stock=kit.flatMap((item,i)=>item.price||pending(i)?[i]:[])
  const offers=[...stock.filter(i=>!kit[i].gadget),...stock.filter(i=>kit[i].gadget)]
  dialog.insertAdjacentHTML('beforeend',`
    <div class="striped"></div>
    <div class="wallet"><div><small>AVAILABLE CASH</small><strong id="funds"></strong></div>
-   <button id="openCloset">ROADMEN &nbsp; / &nbsp; CLOTHING</button>
+   <button id="openCloset">CREW OUTFITS</button>
    <div class="terms">Finish a match <b>${money(completion)}</b><br>Win <b>+${money(winBonus)}</b> &nbsp; Draw <b>+${money(drawBonus)}</b></div></div>
    <div class="stock" role="region" aria-label="Shop stock" tabindex="0">${offers.map(shelfCard).join('')}</div>
    <div id="shopStatus" role="status"></div><div id="saveNote"></div>`)
@@ -70,15 +71,15 @@ export function shop(dialog,atCounter,onPurchase){
    const hint=atCounter?'Collect to equip. Yours to keep across all crews.':'Order once. Collect at the £ counter behind your starting point with X on Xbox, F on keyboard or a tap.'
    dialog.querySelector('#shopStatus').textContent=note||hint
    for(const i of offers){
-     const {name,price}=kit[i],owned=owns(i),paid=pending(i),due=price-cash()
+     const {name,price}=kit[i],owned=owns(i),paid=pending(i),due=price-cash(),locked=!owned&&!paid&&!reached(i)
      const button=dialog.querySelector('[data-buy="'+i+'"]')
      const card=button.closest('article')
      card.classList.toggle('owned',owned)
      card.classList.toggle('paid',paid)
-     card.querySelector('small').textContent=owned?'ALL CREWS':paid?'PAID · READY TO COLLECT':due>0?money(due)+' TO GO':atCounter?'AVAILABLE NOW':'IN STOCK'
+     card.querySelector('small').textContent=owned?'ALL CREWS':paid?'PAID · READY TO COLLECT':locked?'UNLOCKS AT LEVEL '+required(i):due>0?money(due)+' TO GO':atCounter?'AVAILABLE NOW':'IN STOCK'
      card.querySelector('i').style.width=(owned||paid?100:Math.min(100,cash()/price*100))+'%'
-     button.disabled=owned||(paid?!atCounter:due>0)
-     button.textContent=owned?'✓ OWNED':paid?(atCounter?'COLLECT':'ON ORDER'):(due>0?'LOCKED':atCounter?'BUY':'ORDER')+' · '+money(price)
+     button.disabled=owned||locked||(paid?!atCounter:due>0)
+     button.textContent=owned?'✓ OWNED':paid?(atCounter?'COLLECT':'ON ORDER'):locked?'LEVEL '+required(i):(due>0?'LOCKED':atCounter?'BUY':'ORDER')+' · '+money(price)
      button.setAttribute('aria-label',name+' '+button.textContent)
      button.onclick=()=>{
        const success=atCounter?collect(i):order(i)

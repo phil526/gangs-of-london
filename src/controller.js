@@ -68,13 +68,16 @@ function guide(state){
  help.hidden=['playing','ending','loading','finale','drive','loadout','locker','flyover'].includes(state)
  if(help.hidden)return
  const hints=state==='network'?[['A','Apply'],['B','Loadout']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
- if(state==='round')hints.length=1
+ if(state==='round'||state==='resetDone')hints.length=1
+ if(state==='report')hints.splice(0,2,['A','Continue'])
+ if(state==='reset')hints.splice(0,2,['X','Hold to reset'],['B','Cancel'])
+ if(state==='settings'&&$('resetAccount'))hints.push(['X','Reset progress'])
  if(state==='supplies')hints[0][1]='Buy'
  if(state==='round'||state==='over')hints.push(['LB','Shop'],['View','Grenades'])
  if(state==='home')hints.push(['View','Multiplayer'])
  if(state==='controls')hints.push(['RS','Scroll'])
  if(state==='shop'){
-   hints.push(['X','Clothing'])
+   hints.push(['X','Outfits'])
    const stock=$('dialog').querySelector('.stock')
    if(stock.scrollHeight>stock.clientHeight)hints.push(['RS','Scroll'])
  }
@@ -95,12 +98,15 @@ function menu(state,dir,hit,actions){
    if(state==='paused')actions.resume()
    else if(state==='over')$('quit').click()
    else if(state==='round')return
+   else if(state==='report')$('reportDone').click()
+   else if(state==='resetDone')$('resetDone').click()
    else if(state!=='home')actions.back()
    return
  }
  if((state==='round'||state==='over')&&hit(8)){$('supplies')?.click();return}
  if((state==='round'||state==='over')&&hit(4)){$('openShop')?.click();return}
  if(state==='paused'&&hit(9)){actions.resume();return}
+ if(state==='settings'&&hit(2)&&$('resetAccount')){$('resetAccount').click();return}
  if(state==='home'&&hit(2)){$('openWorld').click();return}
  if(state==='home'&&hit(3)){$('armoury').click();return}
  if(state==='home'&&hit(8)){$('multiplayer').click();return}
@@ -250,6 +256,7 @@ function play(hit,down,actions,t){
 function lost(state,actions){
  const paused=padActive&&state==='playing'
  current=-1;held=0;direction='';mode(false)
+ actions.wipe?.(false)
  if(state==='drive')actions.disconnect()
  if(paused)actions.pause()
 }
@@ -294,6 +301,12 @@ export function pollController(state,t,actions){
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
  }
+ if(state==='reset'){
+   actions.wipe(down(2))
+   if(hit(1)){actions.wipe(false);actions.cancelWipe()}
+   return
+ }
+ actions.wipe?.(false)
  if(state==='flyover'){
    if(hit(0)||hit(9))actions.flyover()
    return

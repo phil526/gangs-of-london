@@ -24,11 +24,13 @@ import {startAwards,awardAssist,awardKill,clearAward,updateAward,finishAward} fr
 import {granary,pembury} from './new-districts.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
-import {currentStyle,owns,matchCapacity,money,streakBonus,supplyTypes} from './progression.js'
+import {currentLook,owns,matchCapacity,money,streakBonus,supplyTypes} from './progression.js'
 import {validKit,cycle,category,rack,throwPower,MELEE_ROW,THROW_ROW} from './loadout.js'
 import {hint} from './bindings.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
-import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,GRENADE,STUN_GUN,TASER,SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
+import {thames} from './thames.js'
+import {uzi as singleUzi,dualUzi} from './uzi.js'
+import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,GRENADE,STUN_GUN,TASER,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI} from './kit.js'
 import {skorpion} from './skorpion.js'
 import {sawnOff} from './sawn-off.js'
 import {crossbow} from './crossbow.js'
@@ -495,6 +497,9 @@ function navigation(){
    (x,z)=>!isRamp(x,z)&&free(x,z,true),()=>DECK,{upper:true}):null
  coverWorld={spots,roof,actors,clearWalk,sight,eye:eyeHeight}
 }
+// Whether the player's crew brings its killstreak call, chosen in the loadout.
+let useCall=true
+export function bringCall(on){useCall=on}
 export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false,online=null,gear){
  endOnline()
  ended=settled=false;closing=null
@@ -503,8 +508,6 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  const flip=online?.seat>=teamSize
  if(!continuing){
    series=newSeries(rules);skill=profile(series.bots);loadout=validKit(gear)
-   // A new career has no second gun. Keep that slot empty rather than lend one.
-   if(gear?.length===4&&gear[1]===null)loadout[1]=null
  }
  // Bought grenades last one round. stockRound() adds the next round's.
  extra.fill(0);issued.fill(0)
@@ -541,7 +544,8 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  }
  coverWorld.actors=actors
  player=actors[0];slot=loadout[0]
- for(const a of actors)if(!online||a===player||!a.human)costume(a,a===player?currentStyle().equipped:null,scene)
+ for(const a of actors)a.noCall=a===player&&!useCall
+ for(const a of actors)if(!online||a===player||!a.human)costume(a,a===player?currentLook(a.faction):null,scene)
  venueName=venueLabel
  const multi=series.rounds>1
  const status='ROUND '+(series.history.length+1)+' / '+series.rounds+'   ·   WINS '+series.wins.join(' – ')
@@ -603,7 +607,7 @@ const cached=new Map(),ammo=[],readyAt=[]
 // ammo[] holds the free grenades, which refill every life. Bought grenades sit
 // in extra[] until the round ends. issued[] keeps a spent type in the kit bar.
 const extra=kit.map(()=>0),issued=kit.map(()=>0),lifeStock=[]
-const featured={[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow}
+const featured={[SHOTGUN]:thames,[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow,[UZI]:singleUzi,[DUAL_UZI]:dualUzi}
 let loadout=validKit(),lastArm=SW9,throwType=loadout[THROW_ROW],actionStart=-Infinity,releaseRequired=false
 let returnSlot=-1,returnAt=0,tossAfter=0
 let padHints=false
@@ -642,7 +646,7 @@ export function pickup(i){
  // A pistol, or a first second gun, goes in the secondary slot.
  let row=category(i)
  if(row<0)return
- if(row<MELEE_ROW)row=loadout.includes(i)?loadout.indexOf(i):loadout[1]===null||i===PISTOL?1:0
+ if(row<MELEE_ROW)row=loadout.includes(i)?loadout.indexOf(i):i===PISTOL?1:0
  loadout[row]=i
  if(!loadout.slice(0,MELEE_ROW).includes(lastArm))lastArm=loadout[0]
  if(returnSlot>=0&&!loadout.includes(returnSlot))returnSlot=loadout[0]
@@ -682,7 +686,7 @@ function selectModel(){
    const key=team*kit.length+slot
    if(!cached.has(key)){
      let support
-     if(slot===SHOTGUN||slot===SNIPER){
+     if(slot===SNIPER){
        const {hand,sleeves}=models[team]
        support=new T.Group()
        for(const part of hand.children)if(part!==sleeves.left)support.add(part.clone())
@@ -693,7 +697,7 @@ function selectModel(){
    }
    gun=cached.get(key)
  }
- if(team===1)jacket(gun,player.wear)
+ jacket(gun,player.wear)
  gun.root.visible=true;gun.flash.visible=false
  refreshKit()
 }
@@ -721,7 +725,6 @@ function rangeIndicator(){
 export function kitAction(n){
  if(n===5)equip(loadout[MELEE_ROW])
  else if(n===3)equip(throwType)
- else if(n===2&&loadout[1]===null)message('NO SECOND GUN YET',1.15)
  else if(n===1||n===2)equip(loadout[n-1])
 }
 export function equip(i){
@@ -735,7 +738,7 @@ export function equip(i){
  if(i!==loadout[MELEE_ROW])lastArm=i
  drawItem(i)
 }
-function drawItem(i,duration=.235){
+function drawItem(i,duration=kit[i].draw??.235){
  if(reload)cancelReload()
  if(!item.throwable)ammo[slot]=rounds
  slot=i;item=kit[i];rounds=stockOf(i)
@@ -940,7 +943,7 @@ function bikeShot(b,victim,from,to,hit){
  recordShot(b,start,end,time,{strike:struck})
  trail(start,end)
  const gun={x:b.x,y:b.y,z:b.z,faction:6}
- fireSound(gun,SKORPION,blockedReport(gun))
+ fireSound(gun,UZI,blockedReport(gun))
  if(hit&&!sync?.guest)damage(b.owner,victim,shotDamage,undefined,undefined,false,0,true)
 }
 // Beside the caller, on the same floor and never inside a wall.
@@ -1066,7 +1069,8 @@ function trace(angle,elevation,primary,melee=false,owner=player,aiming=keys.aim|
  const limit=melee?2.15/Math.hypot(1,dy):95
  const result=sampleHit(owner,height,dx,dy,dz,limit,melee,aiming?.004:.008,0,owner)
  const {closest,victim,prop}=result
- const offset=melee?0:1.3,side=melee?0:.17*(1-(owner===player?aim:aiming))
+ const offset=melee?0:1.3,hand=owner.shotSlot===DUAL_UZI&&owner.hand||1
+ const side=melee?0:.17*hand*(1-(owner===player?aim:aiming))
  const from=new T.Vector3(owner.x+dx*offset-dz*side,height+(melee?0:-.16)+dy*offset,owner.z+dz*offset+dx*side)
  const to=new T.Vector3(owner.x+dx*closest,height+dy*closest,owner.z+dz*closest)
  if(!melee&&primary){
@@ -1118,6 +1122,8 @@ function shoot(facing=yaw,elevation=pitch){
    swish(player.faction)
    return
  }
+ // The right Uzi has the first round of a full pair. Then they take turns.
+ if(slot===DUAL_UZI)player.hand=rounds%2?-1:1
  rounds--;kick=1;actionStart=time
  viewMotion.kick(time,slot,item.lift)
  if(!fireSound(player,slot)&&slot!==CROSSBOW)pop(.53)
@@ -1148,11 +1154,18 @@ function resolveAttack(owner,slot,yaw,pitch,aiming){
      pellet(trace(yaw+spread*Math.cos(a),pitch+spread*Math.sin(a),false,false,owner,aiming))
    }
    // Only award a headshot when most pellets that hit that player struck the head.
-   for(const [a,{total,heads}] of hits)damage(owner,a,total*kit[slot].points,undefined,undefined,heads*2>total)
+   const {points,falloff}=kit[slot]
+   for(const [a,{total,heads}] of hits)damage(owner,a,total*Math.round(points*pelletShare(falloff,dist(owner,a))),undefined,undefined,heads*2>total)
  }else if(centre.victim){
    const {points,headPoints=points}=kit[slot]
    damage(owner,centre.victim,centre.headshot?headPoints:points,undefined,undefined,centre.headshot)
  }
+}
+// The share of a pellet's damage left at this range.
+function pelletShare(falloff,d){
+ if(!falloff)return 1
+ const [near,far,least]=falloff
+ return 1-(1-least)*T.MathUtils.smoothstep(d,near,far)
 }
 // A guest sends a timed action, never a victim ID or a score. Resolve
 // the same arcade collision and effect logic used for the local player.
@@ -1171,6 +1184,7 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
      if(victim)damage(a,victim,kit[i].points)
    }
  }else{
+   if(i===DUAL_UZI)a.hand=-(a.hand||-1)
    fireSound(a,i,blockedReport(a))
    if(i===CROSSBOW){
      if(!flights.has(a.netId)){
@@ -1558,7 +1572,7 @@ function human(dt){
  const custom=slot===PISTOL||slot===SW9||!!gun.pose
  const hipX=Math.min(.327,.224*cam.aspect)
  const fit=Math.min(1,cam.aspect*1.17)
- const entry=draw/.235
+ const entry=draw/(item.draw??.235)
  const loading=Math.pow(Math.sin(pi*cycle),1.32),sway=hip*(1-.7*loading)
  const load=custom?0:loading
  const handOut=Math.sin(pi*clamp((cycle-.06)/.81,0,1))**2
@@ -1670,11 +1684,6 @@ function human(dt){
    }
  }else if(custom){
    followWrists(gun)
- }else if(slot===SHOTGUN){
-   const pump=Math.sin(pi*clamp((.71-player.cd)/.42,0,1))
-   gun.hand.position.z+=pump*.135
-   gun.root.rotation.z-=pump*.09
-   gun.root.position.z-=.079
  }else if(slot===SNIPER){
    gun.root.position.y-=.062*hip
    gun.root.position.z-=.08
@@ -1815,7 +1824,7 @@ function updateHud(){
  const charging=item.gadget&&!item.throwable&&!rounds
  const left=Math.max(0,readyAt[slot]-time)
  number('rounds',melee?'∞':charging?left.toFixed(1)+'s':rounds)
- number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
+ number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+(item.finish||'BLACK STEEL'))
  if(ribbonTime<=0)$('ribbon').textContent=''
  if(!closing)updateAward(time)
  supportPanel(usingPad);rivalPanel()
@@ -1830,7 +1839,9 @@ function updateHud(){
  rangeIndicator()
  tacticalOverlay($('tacticalHaze'),player,time,reducedMotion?.matches||!settings.flicker)
  number('streak',streak);number('bestStreak',bestStreak)
- $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
+ $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0
+ const close=aim.toFixed(2)
+ if($('reticle').dataset.aim!==close){$('reticle').dataset.aim=close;$('reticle').style.setProperty('--aim',close)}
  vitals.display(player.hp,player.dead)
  $('hud').classList.toggle('out',player.dead>0)
  const replaying=replayHUD(player.dead)

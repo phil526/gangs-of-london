@@ -210,10 +210,10 @@ window.sim=quick=>{
    if($('fire').textContent!=='FIRE'||$('aim').hidden||$('reload').hidden)throw Error('Starter control reset')
  }
  {
-   start([0,1],0,false,'',undefined,false,null,validKit([SNIPER,PISTOL,frag],true))
-   if(cash()||order(PISTOL)||!owns(SW9)||!owns(MELEE))throw Error('Starter kit')
+   start([0,1],0,false,'',undefined,false,null,validKit([SNIPER,PISTOL,frag]))
+   if(cash()||order(SNIPER)||loadout[0]!==SW9||!owns(SW9)||!owns(PISTOL)||!owns(MELEE))throw Error('Starter kit')
    for(const i of kit.keys()){
-     if(!kit[i].price)continue
+     if(!kit[i].price&&!kit[i].unlock)continue
      if(i===frag){
        if(owns(i)||$('kit').children[i].ariaDisabled!=='false')throw Error('Free starter upgrade state')
        continue
@@ -223,20 +223,21 @@ window.sim=quick=>{
      if(slot!==SW9||owns(i)||!$('kit').children[i].hidden||keys.toss)throw Error('Unselected item acquired')
    }
    cycleSlot(1)
-   if(slot!==MELEE)throw Error('Wheel did not skip locked slots')
+   if(slot!==PISTOL)throw Error('Wheel did not skip locked slots')
    cycleSlot(-1)
    if(slot!==SW9)throw Error('Reverse wheel did not skip locked slots')
    payMatch([1,2])
-   if(cash()!==300||!order(PISTOL)||cash()||order(PISTOL)||owns(PISTOL)||!pending(PISTOL))throw Error('First purchase')
-   if(!collect(PISTOL)||pending(PISTOL)||cash()||collect(PISTOL))throw Error('Prepaid collection')
-   loadout=validKit([SW9,PISTOL,frag],true)
-   refreshKit()
-   cycleSlot(1)
-   if(slot!==PISTOL||$('kit').children[PISTOL].hidden)throw Error('Purchased slot')
+   if(cash()!==300||order(STUN_GRENADE)||order(PISTOL))throw Error('Locked stock was sold')
    payMatch([2,2]);payMatch([20,17])
-   if(cash()!==825||order(PISTOL)||order(SNIPER)||!collect(SHOTGUN)||cash()!==75)throw Error('Match rewards')
-   for(let i=0;i<3;i++)payMatch([1,0])
-   if(!order(SNIPER)||!collect(SNIPER)||cash()!==225)throw Error('Final purchase')
+   if(cash()!==1125||!order(STUN_GUN)||cash()!==275||order(STUN_GUN)||owns(STUN_GUN)||!pending(STUN_GUN))throw Error('First purchase')
+   if(!collect(STUN_GUN)||pending(STUN_GUN)||cash()!==275||collect(STUN_GUN))throw Error('Prepaid collection')
+   loadout=validKit([SW9,PISTOL,STUN_GUN,frag])
+   refreshKit()
+   if(loadout[2]!==STUN_GUN||$('kit').children[STUN_GUN].hidden)throw Error('Purchased slot')
+   for(let i=0;i<2;i++)payMatch([1,0])
+   if(collect(SNIPER)||cash()!==1175||!collect(TASER)||cash()!==175)throw Error('Final purchase')
+   localStorage.setItem('gangs-of-london.xp.v1','200000')
+   if(validKit([SNIPER,SHOTGUN,MELEE,frag])[0]!==SNIPER)throw Error('Level did not unlock the guns')
    console.log('Starter kit, locked inputs, payout amounts, purchase limits and wheel verified')
  }
  {
@@ -252,9 +253,9 @@ window.sim=quick=>{
    prepare(PISTOL);shoot();press()
    if(!reload||target.hp!==52||rounds!==11)throw Error('Pistol')
    prepare(SHOTGUN)
-   if(reload||rounds!==6)throw Error('Switch during reload')
+   if(reload||rounds!==7)throw Error('Switch during reload')
    shoot()
-   if(scores[0]!==1||target.hp||rounds!==5)throw Error('Shotgun scoring')
+   if(scores[0]!==1||target.hp||rounds!==6)throw Error('Shotgun scoring')
    prepare(PISTOL)
    if(rounds!==11)throw Error('Magazine retention')
    press();wait(100)
@@ -281,7 +282,7 @@ window.sim=quick=>{
    prepare(MELEE);wait(30);shoot();equip(SNIPER)
    if(contactAt)throw Error('Stale melee contact')
    player.dead=.01;simulate(.02)
-   if(slot!==SNIPER||rounds!==5||ammo[SHOTGUN]!==6||reload)throw Error('Kit respawn')
+   if(slot!==SNIPER||rounds!==5||ammo[SHOTGUN]!==7||reload)throw Error('Kit respawn')
    console.log('All crew slots, magazine retention, reload, zoom, contact, scoring and respawn verified')
  }
  {
@@ -466,7 +467,7 @@ window.sim=quick=>{
    const {left,right,top}=gun.gloves
    if(left.arm===right.arm||!left.fingers.rotation.y||gun.root.position.y>-.3)throw Error('Pistol entry')
    advance(41)
-   if(Math.abs(gun.root.position.x)>.1||gun.root.position.z>-1.25||left.fingers.rotation.y)throw Error('Pistol framing')
+   if(gun.root.position.x<.12||gun.root.position.x>.2||gun.root.position.z>-1.25||left.fingers.rotation.y)throw Error('Pistol framing')
    keys.aim=true;advance(62)
    if(Math.abs(gun.root.position.x)>.003||gun.root.position.y<0||gun.weapon.scale.z!==1)throw Error('Pistol raised')
    const centre=gun.root.position.y

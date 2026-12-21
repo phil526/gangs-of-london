@@ -34,6 +34,7 @@ const sheets=Array.from({length:11},(_,i)=>{
  const image='url(data:image/webp;base64,'+b64('generated_images/loadout-'+i+'.webp')+')'
  return i===10?'.fitting{--utility:'+image+'}':'.fitting[data-crew="'+i+'"]{--sheet:'+image+'}'
 })
+sheets.push(':root{--guns:url(data:image/webp;base64,'+b64('generated_images/guns.webp')+')}')
 const loadout=file('src/loadout.css').toString().replace('@equipmentPictures',sheets.join('\n'))
 page=page.replace('/*loadout*/',()=>loadout)
 page=page.replace('/*shop*/',()=>file('src/shop.css').toString())

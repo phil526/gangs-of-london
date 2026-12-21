@@ -3,9 +3,10 @@ import {sidearm} from './sidearm.js'
 import * as T from 'three'
 import {group,pi,box,cyl,round,orb,paint} from './world.js'
 import {lacquer,flare} from './finish.js'
-import {PISTOL,SHOTGUN,SNIPER,MELEE,signatures} from './kit.js'
+import {PISTOL,MELEE,signatures} from './kit.js'
 import {crest} from './wardrobe.js'
 import {factions} from './factions.js'
+import {gunPaint} from './steel.js'
 
 const ink=0x10141e,rubber=0x222b3b,steel=0x788798,cream=0xffefcb,gold=0xeeb44a,red=0xb12038
 const sides=[-1,1]
@@ -185,17 +186,16 @@ export function extraModel(team,slot,support){
      hand.position.set(-.63,0,0)
    }else rightHand(weapon,trim,edge)
  }else if(slot===PISTOL){
-   gloves=sidearm(weapon,hand,c,edge,trim)
+   gloves=sidearm(weapon,hand,gunPaint,edge,trim)
  }else{
-   const model=slot===SHOTGUN?shotgun:sniper
-   model(weapon,c,edge,trim)
+   sniper(weapon,...gunPaint)
    rightHand(weapon,trim,edge)
    hand.add(support)
  }
  lacquer(weapon,slot===MELEE?.59:.9)
  const flash=flare(weapon)
- flash.position.z=[0,-.382,-.883,-1.31,0][slot]
- flash.scale.setScalar([0,.34,.77,.72,0][slot])
+ flash.position.z=[0,-.382,0,-1.31,0][slot]
+ flash.scale.setScalar([0,.34,0,.72,0][slot])
  flash.visible=false
  const sleeves=gloves&&{left:gloves.left.arm,right:gloves.right.arm}
  return {root,weapon,hand,charm,flash,gloves,sleeves,display(){}}

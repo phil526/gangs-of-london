@@ -1,7 +1,7 @@
 // Buy extra grenades through the real menus, then play the rounds they are for.
 // Covers keyboard, touch, both match modes and a private guest. The clock is
 // driven by hand. The shop, wallet, match rules and room protocol are real.
-const {setupMap,lineup}=require('./match-fixture.cjs')
+const {setupMap,lineup,allGear}=require('./match-fixture.cjs')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
 const wallet='gangs-of-london.armoury.v1'
@@ -65,7 +65,7 @@ const shot=async(p,name)=>{if(process.env.SNAPSHOTS)await p.screenshot({path:pro
 
 async function solo(browser,html){
  const context=await browser.newContext({viewport:{width:1280,height:720}})
- const p=await open(context,html,{cash:640,owned:['PISTOL']})
+ const p=await open(context,html,{cash:640,owned:['PISTOL','TASER']})
  const funds=()=>p.textContent('#funds'),note=()=>p.textContent('#shopStatus')
  await p.click('#play')
  await setupMap(p,0,1)
@@ -143,7 +143,7 @@ async function solo(browser,html){
  assert.match(await p.textContent('#supplies'),/£240/)
  await p.click('#nextRound');await playing(p)
  assert.deepEqual(await stocks(p),[1,2,0])
- assert.deepEqual(await read(p),{cash:240,owned:['PISTOL'],orders:[],cars:[]})
+ assert.deepEqual(await read(p),{cash:240,owned:['PISTOL','TASER'],orders:[],cars:[]})
  await p.evaluate(()=>timeout())
  await p.waitForFunction(()=>['round','finale','over'].includes(screenName()))
  await context.close()
@@ -175,6 +175,7 @@ async function short(browser,html){
 async function touch(browser,html){
  const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true})
  const p=await open(context,html,{cash:200,owned:[]})
+ await allGear(p)
  await p.tap('#play');await p.tap('.team:nth-child(1)');await p.tap('#fcGo')
  await p.tap('#supplies');await p.tap(buy(7));await p.tap('#supplyDone')
  await p.tap('[data-item="6"]');await p.tap('#deploy');await playing(p)

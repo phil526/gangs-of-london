@@ -90,9 +90,9 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail,suit=nu
  const cut=new T.BufferAttribute(new Float32Array(count*2),2)
  const geo=new T.BufferGeometry(),ix=[],samples=[]
  const base=new T.Color(colour),trim=new T.Color(detail)
- const tattoo=faction===9&&!isLeg
+ const tattoo=faction===9&&!isLeg&&!suit
  const stripe=new T.Color(suit?suit.trim:[0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458,0xe9f3ff,0xb3764a,0xa5bfd3,0x441c32][faction])
- const folds=suit?.folds??1
+ const folds=suit?.folds??1,reflective=new T.Color(0xd2dade)
  const cuff=suit?new T.Color(suit.cuff):null
  const volume=suit?suit.volume*(isLeg?1.01:1.035):isLeg?[1.035,1.066,1.025,.97,1.06,1.028,1.044,.981,.996,.961][faction]:[1,1.14,1.015,.964,1.066,1.01,1.054,.996,1,.918][faction]
  for(let i=0;i<profile.length;i++){
@@ -108,7 +108,7 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail,suit=nu
      const seam=tattoo?0:fold*folds*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
      const tape=x*s>.994?1:0
      const pressed=isLeg&&(faction===3||faction===7)&&Math.abs(z)>.99
-     const padding=!suit&&!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
+     const padding=suit?.puff&&!isLeg&&h<1.78?(suit.puff[0]>6?.05:.085)*Math.sin(h*(suit.puff[0]>6?31:14.5)+.3*z):!suit&&!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
      const welt=tattoo?0:(pressed?.048:.022*tape)+padding
      const taper=isLeg?.81+.19*T.MathUtils.smoothstep(h,-.04,.21):1
      const radius=r*volume*taper*(1+.071*pleat-.114*seam+(.037*Math.cos(3*a+3*h)+.03*Math.cos(2*a+5*h))*(.23+.77*folds)+welt)
@@ -118,6 +118,7 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail,suit=nu
      if(suit){
        if(!isLeg&&h>=.93)col=cuff
        if(h>(isLeg?1.87:1.81))col=trim
+       if(suit.tape&&!isLeg&&(h>.24&&h<.35||h>.76&&h<.9))col=reflective
        if(suit.id===4&&x*s>.994&&h>.08&&h<1.81)col=stripe
      }else if(isLeg){
        if(h>1.88)col=trim
@@ -142,10 +143,10 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail,suit=nu
  }
  geo.setIndex(ix);geo.setAttribute('position',pos);geo.setAttribute('color',rgb)
  geo.setAttribute('uv',uv);geo.setAttribute('cut',cut)
- const leather=faction===7&&!isLeg,track=faction===6&&!isLeg
- const mat=new T.MeshPhongMaterial({map:tattoo?inkMap(s):weave(leather),vertexColors:true,shininess:faction===5?36:leather?34:14,specular:faction===5?0x51364e:leather?0x674139:0x191c21})
+ const leather=faction===7&&!isLeg&&!suit,track=faction===6&&!isLeg&&!suit
+ const mat=new T.MeshPhongMaterial({map:tattoo?inkMap(s):weave(leather),vertexColors:true,shininess:suit?.fit?isLeg?14:suit.gloss:faction===5?36:leather?34:14,specular:suit?.fit?!isLeg&&suit.gloss>40?0x4f5763:0x191c21:faction===5?0x51364e:leather?0x674139:0x191c21})
  mat.color.setScalar(tattoo?1:1.23)
- const sleeve=suit&&!isLeg&&s>0&&suit.id!==3
+ const sleeve=suit&&!suit.fit&&!isLeg&&s>0&&suit.id!==3
  mat.customProgramCacheKey=()=>tattoo?'ink':track?'double-stripe':sleeve?'zip':'tailored'
  mat.onBeforeCompile=shader=>{
    if(tattoo)return

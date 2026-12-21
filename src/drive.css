@@ -225,6 +225,10 @@
 #walk-cross{position:absolute;top:50%;left:50%;width:40px;height:40px;display:grid;place-items:center;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #000)}
 #walk-cross i{width:4px;height:4px;background:white;border-radius:50%;box-shadow:0 0 0 1px #0007}
 #walk-cross svg{position:absolute;width:100%;height:100%;stroke-width:2.3;transform:scale(var(--spread))}
+body[data-sight=red_circle] #walk-cross:not(.marked) i{background:#ff4740}
+body[data-sight=red_circle] #walk-cross:not(.marked) svg{display:none}
+body[data-sight=red_circle] #walk-cross:not(.marked):before{content:'';position:absolute;inset:6px;border:2px solid #ff4942;border-radius:50%;transform:scale(var(--spread))}
+body[data-sight=lined_target] #walk-cross:not(.marked) svg{transform:scale(calc(var(--spread)*2.1));stroke-width:1.2}
 #walk-cross.marked svg{transform:rotate(45deg) scale(1.14);color:#ff6444;stroke-width:3.2}
 #walk-kit{position:absolute;right:var(--edge);bottom:var(--edge);padding:10px 18px 12px 26px;background:linear-gradient(105deg,#08142432,#051127e0 44%);text-align:right;min-width:147px;text-transform:uppercase;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
 #walk-kit .thin{color:var(--cyan);font-size:12px;letter-spacing:.2em}

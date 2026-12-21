@@ -1,4 +1,4 @@
-const {setupMap,launch}=require('./match-fixture.cjs')
+const {setupMap,launch,passReport}=require('./match-fixture.cjs')
 // Drive the real results buttons, round transitions, payouts and controller.
 // Only the test bundle controls the clock and the draw for the next fixture.
 const fs=require('node:fs'),assert=require('node:assert/strict')
@@ -116,6 +116,7 @@ async function checkDraw(page){
      }
    }
    async function results(title,balance){
+     await passReport(page)
      assert.equal(await state(),'over')
      assert.equal(await page.textContent('#dialog h2'),title)
      assert.equal(await cash(),balance)

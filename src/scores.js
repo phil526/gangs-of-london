@@ -49,7 +49,7 @@ export function roundPortraits(actors){
    const face=document.createElement('img')
    face.className='look'
    face.alt=''
-   face.src=badgeFor(a.n,a.wear)
+   face.src=badgeFor(a.n,a.wear,a.faction)
    cell.prepend(face)
    opened=true
  })

@@ -1,3 +1,4 @@
+const {passReport}=require('./match-fixture.cjs')
 // Drive the real mixer in Chromium. All instrumentation lives in this test bundle.
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
@@ -259,7 +260,7 @@ window.dialogue=async()=>{
    await score('victory')
    await click('advance');assert.ok(await page.isVisible('#slowMo'))
    await score('victory')
-   await click('advance');await score('victory')
+   await click('advance');await score('victory');await passReport(page);await score('victory')
    assert.equal(await page.textContent('#dialog h2'),'VICTORY')
    await click('openShop');await click('close')
    await click('watchAgain');await held.press('Escape')
@@ -268,7 +269,7 @@ window.dialogue=async()=>{
    await end(1);await score('defeat')
    await play('nextRound');await end(1)
    await score('defeat')
-   await held.press('Escape');await score('defeat')
+   await held.press('Escape');await score('defeat');await passReport(page);await score('defeat')
    assert.equal(await page.textContent('#dialog h2'),'DEFEAT')
    assert.deepEqual(await starts(),[1,3])
    assert.ok(await page.evaluate(()=>!looping('victory')&&looping('defeat')))
@@ -277,6 +278,7 @@ window.dialogue=async()=>{
      await end(null)
      if(i<2){await score('lobby');await play('nextRound')}
    }
+   await passReport(page)
    assert.equal(await page.textContent('#dialog h2'),'DRAW')
    assert.deepEqual(await starts(),[1,3])
    await click('quit');await score(theme)

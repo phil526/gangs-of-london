@@ -1,7 +1,8 @@
 // Match payouts, deliveries, the garage and Bossman's share a single wallet.
-import {kit,GRENADE,STUN_GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE} from './kit.js'
-import {cleanWardrobe,fit} from './clothes.js'
+import {kit,PISTOL,GRENADE,STUN_GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE} from './kit.js'
+import {cleanWardrobe,fit,fitOutfit,hasStyle,visibleLook} from './clothes.js'
 import {carSpecs} from './car-specs.js'
+import {reached,resetCareer} from './ranks.js'
 
 const key='gangs-of-london.armoury.v1'
 export const money=n=>'£'+n.toLocaleString('en-GB')
@@ -16,6 +17,11 @@ const supplyPrices={[STUN_GRENADE]:75,[GRENADE]:100,[SMOKE_GRENADE]:50,[TEAR_GAS
 export const supplyPrice=slot=>supplyPrices[slot]
 const supplies=new Map()
 
+// Levels unlock the guns now. A gun bought before that stays owned, and a paid
+// order can still be collected. The Thames took over the old shotgun's place.
+const sellable=item=>item.price||item.unlock
+const saveName=item=>item.name==='THAMES'?'SHOTGUN':item.name
+const saved=names=>[...names].map(name=>saveName({name}))
 function read(){
  if(sessionOnly)return
  let raw
@@ -33,15 +39,16 @@ function read(){
    for(const car of carSpecs)if(car.price&&save.cars.includes(car.id))cars.add(car.id)
  }
  if(Array.isArray(save?.owned)){
-   for(const item of kit)if(item.price&&save.owned.includes(item.name))purchases.add(item.name)
+   // The pistol is free now. Keep the old receipt all the same.
+   for(const item of kit)if((sellable(item)||item===kit[PISTOL])&&save.owned.includes(saveName(item)))purchases.add(item.name)
  }
  if(Array.isArray(save?.orders)){
-   for(const item of kit)if(item.price&&!purchases.has(item.name)&&save.orders.includes(item.name))orders.add(item.name)
+   for(const item of kit)if(sellable(item)&&!purchases.has(item.name)&&save.orders.includes(saveName(item)))orders.add(item.name)
  }
 }
 function store(){
- const save={cash:balance,owned:[...purchases],orders:[...orders],cars:[...cars]}
- if(closet.owned.length||closet.equipped[2])save.style=closet
+ const save={cash:balance,owned:saved(purchases),orders:saved(orders),cars:[...cars]}
+ if(hasStyle(closet))save.style=closet
  if(supplies.size)save.supplies=Object.fromEntries([...supplies].map(([slot,n])=>[kit[slot].name,n]))
  try{localStorage.setItem(key,JSON.stringify(save));return true}catch{return false}
 }
@@ -61,6 +68,20 @@ export function wearItem(section,index,dye){
  write()
  return true
 }
+export function wearOutfit(crew,id){
+ read()
+ const profile={cash:balance,style:closet}
+ if(!fitOutfit(profile,crew,id))return false
+ balance=profile.cash
+ closet=profile.style
+ write()
+ return true
+}
+// The player's own look for a crew, or null for the original.
+export function currentLook(crew){
+ const style=currentStyle()
+ return visibleLook(crew,crew===1?style.equipped:[...style.equipped.slice(0,13),style.fits.worn[crew]])
+}
 export function ownsCar(index){
  const car=Number.isInteger(index)&&carSpecs[index]
  return !!car&&(car.price===0||cars.has(car.id))
@@ -76,8 +97,10 @@ export function buyCar(index){
 }
 export function owns(slot){
  const item=kit[slot]
- return !!item&&(!item.price||purchases.has(item.name))
+ return !!item&&(!sellable(item)||purchases.has(item.name))
 }
+// Earned by level, or bought before levels came in.
+export const unlocked=slot=>owns(slot)||!!kit[slot]&&(!kit[slot].price||kit[slot].throwable)&&reached(slot)
 // The free kit belongs to this player. A paid order stays in the wallet
 // until collection and only upgrades the corresponding slot afterwards.
 const tacticalKey='gangs-of-london.tactical'
@@ -106,7 +129,7 @@ export function orderCount(){return orders.size}
 export function order(slot){
  read()
  const item=kit[slot]
- if(!item?.price||owns(slot)||pending(slot)||balance<item.price)return false
+ if(!item?.price||!reached(slot)||owns(slot)||pending(slot)||balance<item.price)return false
  balance-=item.price
  orders.add(item.name)
  write()
@@ -116,9 +139,9 @@ export function order(slot){
 export function collect(slot){
  read()
  const item=kit[slot]
- if(!item?.price||owns(slot))return false
+ if(!item||!sellable(item)||owns(slot))return false
  if(!pending(slot)){
-   if(balance<item.price)return false
+   if(!item.price||!reached(slot)||balance<item.price)return false
    balance-=item.price
  }
  orders.delete(item.name)
@@ -133,6 +156,7 @@ export function buySupply(slot,shown){
  read()
  const price=supplyPrices[slot],held=supplied(slot)
  if(!supplyTypes.includes(slot)||held!==shown)return 'changed'
+ if(!unlocked(slot))return 'rank'
  if(held>=supplyCap)return 'full'
  if(balance<price)return 'cash'
  balance-=price
@@ -147,12 +171,25 @@ export function buySupply(slot,shown){
 // first. If that fails, keep it pending rather than issue it twice.
 export function takeSupplies(){
  read()
- const issued=supplyTypes.map(supplied),pending=[...supplies]
+ // Stock of a type that is still locked waits in the save until it unlocks.
+ const issued=supplyTypes.map(slot=>unlocked(slot)?supplied(slot):0),pending=[...supplies].filter(([slot])=>unlocked(slot))
  if(!pending.length)return issued
- supplies.clear()
+ for(const [slot] of pending)supplies.delete(slot)
  if(!sessionOnly&&store())return issued
  for(const [slot,n] of pending)supplies.set(slot,n)
  return supplyTypes.map(()=>0)
+}
+// Start the career again: XP, cash, unlocks, orders and grenades. Clothes and
+// cars stay. Nothing changes here unless the new save was written in full.
+export function resetProgress(){
+ read()
+ if(sessionOnly)return false
+ const save={cash:0,owned:[],orders:[],cars:[...cars]}
+ if(hasStyle(closet))save.style=closet
+ if(!resetCareer(JSON.stringify(save),key))return false
+ tactical=STUN_GRENADE
+ read()
+ return true
 }
 // Only the highest tier reached in one life pays, once per completed match.
 export function streakBonus(best){

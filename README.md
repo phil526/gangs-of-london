@@ -1,6 +1,35 @@
-# The Dons of London 1.56.0
+# The Dons of London 1.57.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.56.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.57.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.57.0
+
+**Match XP now has levels, and levels unlock the guns.** A KO pays 50 XP. A headshot or an assist adds 12.5. Every 5,000 XP is a level, and levels carry on past 35. Existing career XP is kept and counted at the new rate.
+
+| Level | Career XP | Gun | Grenade |
+| ---: | ---: | --- | --- |
+| 0 | 0 | SW9, pistol | Frag |
+| 5 | 25,000 | Skorpion | Stun |
+| 10 | 50,000 | Thames shotgun | Smoke |
+| 15 | 75,000 | Uzi | Tear gas |
+| 20 | 100,000 | Sawn-off | Flash |
+| 25 | 125,000 | Sniper | |
+| 30 | 150,000 | Crossbow | |
+| 35 | 175,000 | Dual Uzi | |
+
+Free Play and Career are now one mode with one saved loadout. Locked items can be previewed and show the level they need. Guns bought before this release stay unlocked, and paid orders can still be collected. The stun gun and Taser still cost cash at Bossman’s. After each match, win or lose, an XP report shows the split, the level bar, new unlocks and the next target. The first press fills the bar and the next one continues.
+
+**Three new guns.** The **Uzi** holds 24 rounds. The **Dual Uzi** holds 16 in each hand, fires them in turn, and closes both guns onto the sight when you aim. The **Thames** is a seven-shell lever shotgun that takes the old shotgun’s place. Its pellets keep full damage to 9 metres and fade to 46% by 26. The Thames and the pair have their own reload sounds. A kit can hold one of the Skorpion, Uzi and Dual Uzi. Every gun now has a black steel finish, most with walnut. Crew colours stay on the gloves and sleeves.
+
+**Crew outfits.** The Police have Undercover (£850), Armed Response (£1,650), Met Constable (£1,150) and a free High Vis Patrol. The Roadmen, Spice Boys, E Block and The Turks share Redline (£1,200), North Seven (£1,400) and Kingsland (£1,750). One purchase of a jacket covers all four, and each crew remembers its own choice. Find them after picking a faction, or under **Crew outfits** at Bossman’s, where Z / X or LT / RT change crew. They show in matches, on the scoreboard and to everyone in a private room.
+
+**Also new**
+
+- **Crosshair** in Settings and Pause: Red Circle or Lined Target. It is saved for you alone.
+- **Killstreak** row in the loadout: your crew’s call or None, saved for each crew.
+- **Reset progress** in Settings from the title screen. It needs a fresh two-second hold and clears XP, cash, unlocks, orders and grenades. Clothes, cars and settings stay.
+
+Private matches need everyone on 1.57.0, so refresh the page before joining. As before, each browser keeps its own save, so a host cannot verify a guest’s level.
 
 ## In 1.56.0
 
@@ -76,7 +105,7 @@ Team Deathmatch starts at **30 points** by default. Stash Run takes **three deli
 
 ## Weapon slots and the grenade shop
 
-Carry any two guns, one melee item and one grenade type. The primary and secondary rows list the same guns. Choosing the gun from the other row trades the pair. The melee slot takes your faction’s melee weapon, the stun gun or the Taser. Kits saved with an electric item or melee weapon in a gun slot move it to the melee slot and fill the gap with an available gun. A new career has no second gun until you collect one.
+Carry any two guns, one melee item and one grenade type. The primary and secondary rows list the same guns. Choosing the gun from the other row trades the pair. The melee slot takes your faction’s melee weapon, the stun gun or the Taser. Kits saved with an electric item or melee weapon in a gun slot move it to the melee slot and fill the gap with an available gun. A new player starts with the SW9 and pistol.
 
 Tap **3**, **RB** or a grenade icon for a short throw of about 8 metres. Hold it to wind up and release to throw. A bar below the reticle fills in just over a second, for up to about 20 metres on the flat. A stun, a death, a menu or leaving the window drops the wind-up without using a grenade.
 
@@ -98,7 +127,7 @@ In a private room each player shops with their own wallet. The Ready countdown k
 
 The title, character studio, Open World loading screen and arcade listing now use **The Dons of London**. Existing bookmarks, progress and saved controls keep working. Build with Node 22, `npm ci` and `npm run build`. The build packs the six original menu images into lossless WebP and checks the decoded pixels.
 
-The SW9, pistol, shotgun, sniper, Skorpion, sawn-off and crossbow each have three close recordings, a distance recording and separate tails for outdoor streets, arcades, station tiles and the car park. Nearby rivals sound muffled through solid walls. An unloaded clip can fall back to a short cue while the browser decodes the recording. On foot in the West End, pistol shots and reloads use the same kit as matches.
+The SW9, pistol, Thames, sniper, Skorpion, sawn-off and crossbow each have three close recordings, a distance recording and separate tails for outdoor streets, arcades, station tiles and the car park. Nearby rivals sound muffled through solid walls. An unloaded clip can fall back to a short cue while the browser decodes the recording. On foot in the West End, pistol shots and reloads use the same kit as matches.
 
 **Settings → Effects** controls these recordings, melee contact, gadget launches, blasts and pings. The sounds are embedded for offline play. Run `node kit-audio-smoke.cjs` and `node audio-smoke.cjs` to check the weapon mix and input timing.
 
@@ -120,11 +149,11 @@ Choose **Play Now** and pick your faction. A rival is drawn from the other nine.
 | Previous or next map | Q / E | LB / RB | L1 / R1 |
 | Toggle random lighting | T | Y | Triangle |
 | Open map and rules | F | X | Square |
-| Free Play or Career | C | LS | L3 |
+| Killstreak call | ↑ from Primary, then ← → | ↑ from Primary, then ← → | ↑ from Primary, then ← → |
 | Grenade shop | G | View | Create |
 | Start with this gear | Enter | A | Cross |
 
-**Free Play** offers every gun and melee item without a purchase. **Career** lists only collected gear as selectable. Each mode remembers its own equipment. Both keep the same wallet, shop orders and grenade upgrades. In a private room, the host sets the map and time. Guests have 30 seconds to make their own selection before their current choices are used.
+Your level decides which guns and grenades you can select. Collected gear stays available too. In a private room, the host sets the map and time. Guests have 30 seconds to make their own selection before their current choices are used.
 
 | In a match | Keyboard / mouse | Xbox | PS5 |
 | --- | --- | --- | --- |
@@ -219,7 +248,7 @@ In **Open World**, open the route map to meet Milan in Moorgate or Kerem on Char
 
 [Watch two quick eliminations in Trafalgar Square](docs/kill-xp.mp4)
 
-Each confirmed opponent kill earns **100 XP**. A gold counter and a small skull appear just above and to the right of your crosshair. Score again within 2.2 seconds and the counter adds the new XP to the previous award. Up to three lines show recent kills, including double and triple kills.
+Each confirmed opponent kill earns **50 XP**. A gold counter and a small skull appear just above and to the right of your crosshair. Score again within 2.2 seconds and the counter adds the new XP to the previous award. Up to three lines show recent kills, including double and triple kills.
 
 In Team Deathmatch, each line shows the amount added to your team's score. Each elimination counts once. In Stash Run you earn XP and see **Carrier Down** for stopping the carrier. Only the objective decides that round.
 
@@ -268,7 +297,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 271 current recordings play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 279 current recordings play offline.
 
 ## Inside London in 1.42
 
@@ -382,7 +411,7 @@ Bossman’s and the garage share your balance. Delivery fees still go into the s
 
 Earn cash in **Team Deathmatch** or **Stash Run**. Order through **Bossman’s** and collect at the **£** counter behind your starting point, or buy there directly. Each purchase unlocks all ten crew finishes. Your saved cash, orders and existing shortcuts carry over.
 
-Choose any of the three as your primary in Free Play or collect them for Career. Use the right stick to scroll the shop. Open World keeps its separate on-foot equipment.
+Choose any of the three as your primary once your level unlocks it. Use the right stick to scroll the shop. Open World keeps its separate on-foot equipment.
 
 ## London Bridge and Monument Underpass in 1.36
 
@@ -611,11 +640,11 @@ Finish the match to receive a single bonus based on your best streak. Three cons
 
 ## Match cash, the garage and Bossman’s Off Licence
 
-In Career every player starts with the SW9, their crew's melee item and £0. Finish a Team Deathmatch or Stash Run to earn £300 plus £150 for a win or £75 for a draw. Leaving early earns nothing. The results screen shows the payout and current balance.
+Every player starts with the SW9, pistol, frag, their crew's melee item and £0. Finish a Team Deathmatch or Stash Run to earn £300 plus £150 for a win or £75 for a draw. Leaving early earns nothing. The results screen shows the payout and current balance.
 
-Order at **Bossman’s Off Licence** from the main menu, pause screen or results. The pistol costs £300, the shotgun £750 and the sniper £1,200. The five gadgets cost £350–£1,000. The Skorpion costs £900, the sawn-off £1,050 and the crossbow £1,350. All cash is earned in the game.
+Order at **Bossman’s Off Licence** from the main menu, pause screen or results. Grenade upgrades cost £350–£600 once your level unlocks them. The stun gun costs £850 and the Taser £1,000. Levels unlock the guns. All cash is earned in the game.
 
-Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Collecting gear replaces the corresponding choice for that match and permanently unlocks it in Career. Online matches keep running while you shop.
+Look behind your starting point for the red and white awning. Both ends of every map have a shop marked **£** on the radar. Walk up, press **X** on Xbox, press **F** or tap the shop prompt, then select **Collect** on a paid order. You can also buy directly at the till. Collecting gear replaces the corresponding choice for that match and permanently unlocks it. Online matches keep running while you shop.
 
 Cash, uncollected orders, equipment and unlocked cars are saved in this browser for the current site. Clearing site data resets progress. If browser storage is unavailable, progress lasts until you reload or close the page.
 
@@ -661,7 +690,7 @@ Select two guns, one melee item and one grenade type. Use the mouse wheel to swa
 | --- | --- | --- |
 | Gun | SW9 | The original 30-round slot |
 | Gun | Pistol | 12 rounds with a short reload |
-| Gun | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one kill. |
+| Gun | Thames | 7 shells and a spread indicator. Multiple hits on one rival score one kill. |
 | Gun | Sniper | 5 rounds, circular scope, 50 body damage or 100 head damage |
 | Melee | Crew melee | Unlimited uses. The bar shows when the next strike is ready. |
 | Gun | Skorpion | 24 rounds and a live meter |
@@ -904,7 +933,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 271 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 279 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

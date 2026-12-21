@@ -20,6 +20,7 @@ async function checkSamples(page){
  required.push('kit-load','cue-ping','city-bed','contact4','city-robin0','city-robin1','city-robin2','burst5','burst6','burst7',
    'stash-lift','stash-drop','stash-bank','taser-impact','flash-ring','hacked-phone',
    'dog-call','dog-loose','dog-bark0','dog-bark1','dog-snarl','dog-bite','v1-dogs0','v1-dogs1','v4-dogs0','v4-dogs1',
+   'lever0','lever1','lever2','lever3','paired0','paired1','paired2','paired3',
    'two-up-dispatch','two-up-ignition','two-up-twin','two-up-tyre','two-up-clank','two-up-cut')
  for(const s of [0,1,2,3,10,11,12]){
    required.push('kit'+s+'B','kit'+s+'C')
@@ -244,10 +245,10 @@ async function offlineAudio(p){
    await p.keyboard.press(['Digit2','Digit1','Digit1','v'][venue])
    await p.waitForSelector('#hud[data-slot="'+(venue+1)+'"]')
    const selected=await p.locator('#kit button[aria-pressed=true]').getAttribute('aria-label')
-   if(selected!==['PISTOL','SHOTGUN','SNIPER','BOXING GLOVES'][venue])throw Error('Hotkey '+venue)
+   if(selected!==['PISTOL','THAMES','SNIPER','BOXING GLOVES'][venue])throw Error('Hotkey '+venue)
    await p.evaluate(()=>window.sources.length=0)
    await p.mouse.down()
-   await p.waitForFunction(i=>i===3?window.sources.some(a=>a.cue==='kit4'):+document.querySelector('#rounds').textContent<=[11,5,4][i],venue)
+   await p.waitForFunction(i=>i===3?window.sources.some(a=>a.cue==='kit4'):+document.querySelector('#rounds').textContent<=[11,6,4][i],venue)
    await p.mouse.up()
    console.log('Selected and played '+selected)
    if(venue<3){

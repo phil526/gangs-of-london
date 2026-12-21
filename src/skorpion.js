@@ -4,6 +4,7 @@ import {box,cyl,round,group,paint,pi} from './world.js'
 import {glove} from './sidearm.js'
 import {flare,lacquer} from './finish.js'
 import {factions} from './factions.js'
+import {gunPaint} from './steel.js'
 import {kit,SKORPION} from './kit.js'
 
 const ink=0x101621,carbon=0x253144,steel=0x65798d,gold=0xffbd49
@@ -47,8 +48,8 @@ function body(p,c,edge,trim){
  shell(p,.184,trim,[[-.394,-.067],[-.226,-.067],[-.143,-.154],[-.365,-.154]],.003)
  round(p,0,-.103,-.451,.148,.148,.135,carbon,.025)
  for(let j=0;j<4;j++)cyl(p,0,-.105,-.512-j*.026,j===3?.103:.123,.024,j===3?.103:.123,[ink,edge,trim,carbon][j]).rotation.x=pi/2
- round(p,0,-.284,.068,.112,.24,.134,carbon,.022).rotation.x=-.19
- for(let j=0;j<7;j++)round(p,0,-.234-.025*j,.073+.005*j,.119,.012,.128,ink,.004).rotation.x=-.19
+ round(p,0,-.284,.068,.112,.24,.134,0x84401d,.022).rotation.x=-.19
+ for(let j=0;j<7;j++)round(p,0,-.234-.025*j,.073+.005*j,.119,.012,.128,0x5c2710,.004).rotation.x=-.19
  round(p,0,-.195,-.298,.164,.058,.195,trim,.011)
  round(p,0,-.222,-.298,.156,.013,.183,edge,.006)
  round(p,0,-.23,-.298,.134,.009,.168,ink,.004)
@@ -111,15 +112,15 @@ function keepsake(p,c){
 
 export function skorpion(team){
  const root=group(),weapon=group(),hand=group(),cell=group()
- const [c,edge,trim]=factions[team].paint
+ const [c,edge,trim]=gunPaint,[,crewEdge,crewTrim]=factions[team].paint
  const charm=keepsake(weapon,c)
  const spine=body(weapon,c,edge,trim)
  root.add(weapon,hand);weapon.add(cell)
  round(cell,0,0,0,.113,.266,.149,carbon,.015)
  for(let i=0;i<4;i++)round(cell,0,-.112+i*.023,0,.124,.017,.155,i===2?edge:trim,.005)
  lacquer(cell,.35)
- const cloth=new T.Color(trim).lerp(new T.Color(0x859aba),.48)
- const left=glove(hand,-1,cloth,edge),right=glove(weapon,1,cloth,edge)
+ const cloth=new T.Color(crewTrim).lerp(new T.Color(0x859aba),.48)
+ const left=glove(hand,-1,cloth,crewEdge),right=glove(weapon,1,cloth,crewEdge)
  const meter=box(weapon,0,-.14,.234,.118,.009,.002,new T.MeshBasicMaterial())
  const flash=flare(weapon)
  flash.position.set(0,-.104,-.64);flash.scale.set(.36,.36,1)

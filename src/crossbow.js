@@ -5,6 +5,7 @@ import {group,box,round,cyl,pi} from './world.js'
 import {lacquer,souvenir} from './finish.js'
 import {glove} from './sidearm.js'
 import {factions} from './factions.js'
+import {gunPaint} from './steel.js'
 import {sidePalm} from './poses.js'
 
 const ink=0x0e1422,slate=0x283145,steel=0x788ca1,gold=0xe4a53c,pearl=0xffebb2
@@ -181,14 +182,14 @@ function streak(weapon,colour){
 }
 
 export function crossbow(team){
- const [colour,edge,trim]=factions[team].paint
+ const [colour,edge,trim]=gunPaint,[,crewEdge,crewTrim]=factions[team].paint
  const root=group(),weapon=group(),hand=group()
  root.add(weapon,hand)
  const gem=body(weapon,colour,edge,trim)
  const wings=[-1,1].map(s=>wing(weapon,s,colour,edge,trim))
  const bolt=streak(weapon,colour)
- const cloth=new T.Color(trim).lerp(new T.Color(0x758ba3),.36)
- const left=glove(hand,-1,cloth,edge),right=glove(weapon,1,cloth,edge)
+ const cloth=new T.Color(crewTrim).lerp(new T.Color(0x758ba3),.36)
+ const left=glove(hand,-1,cloth,crewEdge),right=glove(weapon,1,cloth,crewEdge)
  const charm=souvenir()
  charm.position.set(-.117,-.114,-.057)
  weapon.add(charm)

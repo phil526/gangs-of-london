@@ -1,31 +1,34 @@
 // Match gear keeps the stable slot IDs used by replays, models and network packets.
-import {SW9,PISTOL,SHOTGUN,SNIPER,MELEE,SKORPION,SAWN_OFF,CROSSBOW,STUN_GUN,TASER,
+import {SW9,PISTOL,SHOTGUN,SNIPER,MELEE,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI,STUN_GUN,TASER,
         STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE} from './kit.js'
-import {chooseTactical,owns} from './progression.js'
+import {chooseTactical,owns,unlocked} from './progression.js'
 
 // A kit is [primary, secondary, melee, throwable]. Both gun slots take any gun.
-const guns=[SW9,SKORPION,SHOTGUN,SNIPER,SAWN_OFF,CROSSBOW]
+const guns=[SW9,SKORPION,SHOTGUN,UZI,SAWN_OFF,SNIPER,CROSSBOW,DUAL_UZI]
 export const groups=[
  [...guns,PISTOL],[PISTOL,...guns],
  [MELEE,STUN_GUN,TASER],[GRENADE,STUN_GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE]
 ]
-export const GUN_ROWS=2,MELEE_ROW=2,THROW_ROW=3
+// The crew's killstreak call is the last row, kept apart from the equipment.
+export const GUN_ROWS=2,MELEE_ROW=2,THROW_ROW=3,STREAK_ROW=4
 export const category=id=>groups.findIndex(row=>row.includes(id))
-export const eligible=(id,career)=>!career||groups[THROW_ROW].includes(id)||owns(id)
+// Guns and grenades unlock by level. The stun gun and Taser come from Bossman's.
+export const eligible=id=>unlocked(id)
 export const count=id=>owns(id)?3:id===GRENADE?2:1
-export const options=(row,career)=>groups[row].filter(id=>eligible(id,career))
+// The Skorpion and both Uzis share one place, so a kit holds only one of them.
+export const family=id=>id===UZI||id===DUAL_UZI?SKORPION:id
+export const options=row=>groups[row].filter(eligible)
 // Older saves hold [primary, secondary, throwable], where the electric items
 // were primaries and melee could be the secondary. Move those to the melee slot
-// and fall back to a starter gun. A locked item is never granted. A career with
-// only the SW9 has no second gun, so its secondary stays null until one is owned.
-export function validKit(items,career=false){
+// and fall back to a starter gun. A locked item is never granted.
+export function validKit(items){
  let [primary,secondary,melee,thrown]=Array.isArray(items)?items:[]
  if(items?.length===3){thrown=melee;melee=undefined}
- const allowed=(row,id)=>groups[row].includes(id)&&eligible(id,career)
+ const allowed=(row,id)=>groups[row].includes(id)&&eligible(id)
  for(const id of [primary,secondary])if(!allowed(MELEE_ROW,melee)&&allowed(MELEE_ROW,id))melee=id
  if(!allowed(0,primary))primary=SW9
- if(!allowed(1,secondary)||secondary===primary)
-   secondary=options(1,career).find(id=>id!==primary)??null
+ if(!allowed(1,secondary)||family(secondary)===family(primary))
+   secondary=options(1).find(id=>family(id)!==family(primary))
  return [primary,secondary,allowed(MELEE_ROW,melee)?melee:MELEE,allowed(THROW_ROW,thrown)?thrown:GRENADE]
 }
 // Swap between the two guns. From melee, go back to the last gun in hand.
@@ -50,16 +53,20 @@ let session
 export function readGear(){
  let saved=session
  if(!session)try{saved=JSON.parse(localStorage.getItem(key))}catch{}
- return {career:saved?.career===true,play:validKit(saved?.play),owned:validKit(saved?.owned,true)}
+ // Before levels there were two kits. Carry on with the one last in use.
+ const chosen=saved?.kit??(saved?.career?saved.owned:saved?.play)
+ return {kit:validKit(chosen),quiet:Array.isArray(saved?.quiet)?saved.quiet.filter(n=>Number.isInteger(n)&&n>=0&&n<10):[]}
 }
 export function rememberGear(prefs){
- const career=prefs.career===true
- const chosen=validKit(career?prefs.owned:prefs.play,career)
+ const chosen=validKit(prefs.kit)
  if(chosen[THROW_ROW]!==GRENADE)chooseTactical(chosen[THROW_ROW])
- session={career,play:[...prefs.play],owned:[...prefs.owned]}
+ // quiet lists the crews that play without their killstreak call.
+ session={kit:[...chosen],quiet:[...prefs.quiet]}
  try{localStorage.setItem(key,JSON.stringify(session))}catch{}
  return chosen
 }
+
+export function forgetGear(){session=undefined}
 
 // A tap acts on release. A hold commits once, even on a slow frame that
 // first crosses the threshold at release. Cancel on any input context change.

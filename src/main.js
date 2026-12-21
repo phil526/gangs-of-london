@@ -2,7 +2,10 @@ import {approach,objective} from './approach.js'
 import {wardrobeRoom} from './closet.js'
 import {readLevel,rememberLevel} from './difficulty.js'
 import {touchSizes} from './touch-size.js'
-import {matchXP,clearAward} from './kill-award.js'
+import {matchXP,matchReward,clearAward} from './kill-award.js'
+import {levelReport} from './level-report.js'
+import {bindSight,sightRow} from './sight.js'
+import {careerXP,progress,resetHold,showXP} from './ranks.js'
 import {bindingPanel,controlGuide} from './bindings-ui.js'
 import {resolve,hint,padGlyph} from './bindings.js'
 import {roomUI} from './room-ui.js'
@@ -11,20 +14,20 @@ import {validCode,normalizeCode} from './peers.js'
 import {changeView,switchSide,thirdPerson,onlineInput,onlineFrame,onlineSeats,onlineLooks,endOnline} from './game.js'
 import {openDrive} from './drive.js'
 import {fitting} from './rack.js'
-import {readGear,rememberGear,rival} from './loadout.js'
+import {readGear,rememberGear,forgetGear,rival} from './loadout.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
 import {isStash,site,siteCount,bothModes,inMode} from './venues.js'
 import {pollController,padActive} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
-import {currentStyle,payMatch,cash,money,takeSupplies} from './progression.js'
+import {currentLook,payMatch,cash,money,takeSupplies,resetProgress} from './progression.js'
 import {supplyShop,suppliesButton} from './supplies.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {playMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
-import {skipFinish,applyTimeOfDay,currentMap,enableAudio,flyThrough,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,cycleSlot,kitAction,beginThrow,releaseThrow,cancelThrow,cycleThrow,stockRound,showControlsOnKit,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {bringCall,skipFinish,applyTimeOfDay,currentMap,enableAudio,flyThrough,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,cycleSlot,kitAction,beginThrow,releaseThrow,cancelThrow,cycleThrow,stockRound,showControlsOnKit,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 loadTimes(settings.timeOfDay)
 function chooseTime(map,mode){
@@ -105,7 +108,7 @@ function closeFitting(){closet?.dispose();closet=null}
 function panel(name,title,body,close=true){
  closeFitting()
  // Ease the results in once, straight after the match.
- const reveal=['ending','finale'].includes(state)&&(name==='over'||name==='round')
+ const reveal=['ending','finale','report'].includes(state)&&['over','round','report'].includes(name)
  home.inert=true;scoreboard(false);state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
  dialog.classList.toggle('reveal',reveal)
  dialog.innerHTML=(close?'<button aria-label="Close" id="close">✕</button>':'')+'<h2>'+title+'</h2>'+body
@@ -163,7 +166,7 @@ function showStock(counter){
 }
 function openDressing(crew,exit,next=null){
  panel('locker','','')
- closet=wardrobeRoom(dialog,exit,updateCash,padActive,crew,next)
+ closet=wardrobeRoom(dialog,exit,updateCash,padActive,crew,next,next?null:other=>openDressing(other,exit))
 }
 // Spend match cash on extra grenades before a round. Opens from Loadout and from
 // the screen between rounds, and goes back to whichever one it came from.
@@ -193,7 +196,7 @@ function showControls(xbox){
    '<p>MULTIPLAYER · Choose Host Match and your faction, check your loadout and share the room code. A different rival is picked automatically. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
    '<p>OPEN WORLD · Stop and use the vehicle button to get out. Approach a green e-bike or orange scooter and use the same button to ride. On foot or riding, use Snatch near a gold phone or a red rider carrying one. Keep the phone for 8 seconds to bank £75. Rival riders can take it back.</p>'+
    '<p>Tap crouch to duck. Hold for half a second to lie flat, then release and move to crawl. Tap once to come up to a crouch and again to stand. In matches, jump to get straight up. Tap crouch while sprinting to slide. Keep moving forward to sprint out of the slide, or let go of movement to stay low.</p>'+
-   '<p>Choose a faction, check your outfit and continue to your loadout. Free Play opens the full selection. Career uses gear collected at Bossman’s. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. Use H or click the right stick to choose Easy, Normal, Hard or Very Hard bots. The host picks for the whole room. C or LS switches equipment access. G or View opens the grenade shop. Enter or A starts the match.</p><p>Carry any two guns, one melee item and one grenade type. Tap the weapon switch button to swap guns. Hold it for your melee slot, which takes your faction’s melee weapon, the stun gun or the Taser. Tap throw for a short lob, or hold and release to throw further. Each life gives you two frags or one of the chosen tactical grenades. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>GRENADE SHOP · Before a round, buy up to three extra of each type with match cash. A frag is £100, a stun or flash £75, smoke £50 and tear gas £125. A flash grenade blinds and deafens rivals in sight for two seconds. A stun grenade slows them and scrambles their controls for two. The Taser is a one-hit KO that takes five seconds to recharge. Tear gas clouds the view and deals light damage while inside. Extras last for that round and do not come back when you respawn. Press 4 or hold D-pad right to change grenade type.</p><p>Ping with D-pad up, middle click or Z. A small orange triangle marks an exposed rival detected by radar, hit by your crew or pinged by you. Gunfire alone gives nothing away. Aim at the ground to mark a spot.</p><p>KILLSTREAK CALLS · Five KOs in one life earn your crew’s call. Press E, LB / L1 or tap the panel under the map. Police, Old Boys and Spice Boys call a helicopter searchlight. Roadmen, Travellers and E Block send two bulldogs. Triads, The Turks, Tech Bros and Punks jam the rival map. An unused call survives a KO. Only one runs per side.</p><p>A white skull marks where a teammate went down until they return.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>After a round use G or LB for the shop and J or View for extra grenades. Back returns to the results without advancing. Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>Team Deathmatch starts at first to 30 points. On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Each elimination counts once in both Points and Kills.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring three times within the same four minutes. Your whole crew shares the total. After the first two extractions, the next bag appears at the starting point. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
+   '<p>Choose a faction, check your outfit and continue to your loadout. Finish KOs to earn XP. Every 5,000 XP is a level, and every five levels unlock a gun, most with a grenade. A KO pays 50 XP. A headshot or an assist adds 12.5. Your level, unlocks and next target show after each match. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. Use H or click the right stick to choose Easy, Normal, Hard or Very Hard bots. The host picks for the whole room. Go up from Primary, or down from Throwable, for your killstreak call. G or View opens the grenade shop. Enter or A starts the match.</p><p>Carry any two guns, one melee item and one grenade type. Tap the weapon switch button to swap guns. Hold it for your melee slot, which takes your faction’s melee weapon, the stun gun or the Taser. Tap throw for a short lob, or hold and release to throw further. The Thames shotgun holds seven shells and fades past nine metres. The Dual Uzi fires from each hand in turn. Each life gives you two frags or one of the chosen tactical grenades. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>GRENADE SHOP · Before a round, buy up to three extra of each type with match cash. A frag is £100, a stun or flash £75, smoke £50 and tear gas £125. A flash grenade blinds and deafens rivals in sight for two seconds. A stun grenade slows them and scrambles their controls for two. The Taser is a one-hit KO that takes five seconds to recharge. Tear gas clouds the view and deals light damage while inside. Extras last for that round and do not come back when you respawn. Press 4 or hold D-pad right to change grenade type.</p><p>Ping with D-pad up, middle click or Z. A small orange triangle marks an exposed rival detected by radar, hit by your crew or pinged by you. Gunfire alone gives nothing away. Aim at the ground to mark a spot.</p><p>KILLSTREAK CALLS · Five KOs in one life earn your crew’s call. Press E, LB / L1 or tap the panel under the map. Police, Old Boys and Spice Boys call a helicopter searchlight. Roadmen and Travellers send two bulldogs. E Block send two riders on a motorcycle. Triads, The Turks, Tech Bros and Punks jam the rival map. Choose None in the loadout to play without one. An unused call survives a KO. Only one runs per side.</p><p>A white skull marks where a teammate went down until they return.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>After a round use G or LB for the shop and J or View for extra grenades. Back returns to the results without advancing. Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>Team Deathmatch starts at first to 30 points. On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Each elimination counts once in both Points and Kills.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring three times within the same four minutes. Your whole crew shares the total. After the first two extractions, the next bag appears at the starting point. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
  dialog.className='controls'
  const guide=$('guideBody')
  function edit(mode,action){
@@ -240,6 +243,7 @@ function options(returning){
    ${touch?sizing:''}
    <div class="mixSliders">${sliders}</div>
    <div>
+   ${sightRow}
    <label class="row">Dialogue captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
    <label class="row">Light flicker<input type="checkbox" id="flicker" ${settings.flicker?'checked':''}></label>
@@ -250,9 +254,12 @@ function options(returning){
    </div>
    </div>
    ${touch?'':sizing}
+   ${previous==='home'?accountRow():''}
    <button id="remap" class="back">REMAP CONTROLS</button>
    <button id="effects" class="back"></button><button class="back">DONE</button>`)
  $('remap').onclick=()=>remap()
+ bindSight($('sightPick'),beep)
+ if($('resetAccount'))$('resetAccount').onclick=askReset
  const map=$('timeMap')
  map.selectedIndex=previous==='paused'?currentMap():venue
  const selectTime=bindTimeOfDay($('timeOfDay'),mode=>chooseTime(map.selectedIndex,mode))
@@ -274,6 +281,44 @@ function options(returning){
  dialog.scrollTop=0
  dialog.querySelectorAll('.mixSliders input').forEach(el=>el.oninput=()=>{settings[el.id]=+el.value;syncAudio();el.nextElementSibling.value=el.value+'%';soundIcon()})
  dialog.querySelector('.back:last-child').onclick=back
+}
+function accountRow(){
+ const {level,xp}=progress(careerXP())
+ return '<section id="account"><div><small>LEVEL</small><b>'+level+'</b></div><div><small>CAREER XP</small><b>'+showXP(xp)+'</b></div><div><small>CASH</small><b>'+money(cash())+'</b></div><button id="resetAccount">RESET PROGRESS</button></section>'
+}
+// Wiping the career takes a fresh two-second hold on this screen.
+const wipe=resetHold()
+let wipeKey=null,wipePad=false
+function askReset(){
+ wipeKey=null
+ panel('reset','RESET PROGRESS?','<p>This clears your XP, levels, unlocked guns and grenades, cash, orders and extra grenades. It cannot be undone.</p><p>You start again with the SW9, pistol and frag. Your clothes, cars, controls and settings stay.</p><button class="cta" id="resetHold"><i></i><span></span></button><button class="back" id="resetCancel">CANCEL</button>',false)
+ const hold=$('resetHold')
+ hold.onpointerdown=e=>{if(!e.button){hold.setPointerCapture(e.pointerId);wipeKey='pointer'}}
+ hold.onpointerup=hold.onpointercancel=hold.onlostpointercapture=()=>{if(wipeKey==='pointer')wipeKey=null}
+ hold.onpointermove=e=>{
+   const r=hold.getBoundingClientRect()
+   if(wipeKey==='pointer'&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))wipeKey=null
+ }
+ hold.oncontextmenu=e=>e.preventDefault()
+ $('resetCancel').onclick=()=>{wipe.cancel();options(true)}
+ $('resetCancel').focus({preventScroll:true})
+ wipe.open();wipeTick(performance.now())
+}
+function wipeTick(t){
+ if(!$('resetHold'))return
+ const {state:step,fill}=wipe.sample(t,wipePad?'pad':wipeKey,!document.hidden&&document.hasFocus())
+ if(step==='closed'){options(true);return}
+ $('resetHold').firstElementChild.style.width=100*fill+'%'
+ const label=step==='release'?'LET GO FIRST':(padActive?'HOLD '+padGlyph('X'):touch?'HOLD':'HOLD R')+'   ·   2 SECONDS'
+ if($('resetHold').lastElementChild.textContent!==label)$('resetHold').lastElementChild.textContent=label
+ if(step!=='commit')return
+ wipe.cancel();wipeKey=null
+ const done=resetProgress()
+ if(done)forgetGear()
+ updateCash();beep()
+ panel('resetDone',done?'PROGRESS RESET':'NOT RESET','<p>'+(done?'You are back at level 0 with the SW9, pistol and frag.':'This browser could not save the change, so nothing was cleared.')+'</p><button class="cta" id="resetDone">DONE</button>',false)
+ $('resetDone').onclick=()=>options(true)
+ $('resetDone').focus({preventScroll:true})
 }
 let draft=null,controlDraft=null,selectedGear,guestCountdown
 function clearDraft(){
@@ -311,6 +356,7 @@ function deploy(){
  if(state!=='loadout'&&state!=='supplies'||!draft)return
  const {pair,map,times,defend:role,rules,prefs,guest}=draft
  selectedGear=rememberGear(prefs)
+ bringCall(!prefs.quiet.includes(pair[0]))
  clearDraft()
  if(guest){begin(pair);return}
  venue=map;defend=role
@@ -484,7 +530,7 @@ function begin(i,continuing=false,showBrief=false){
  start(i,venue,defend,venuesList[venue],roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null,selectedGear)
  if(room){
    dialog.querySelector('p').textContent='WAITING FOR PLAYERS…'
-   room.ready(currentStyle().equipped)
+   room.ready(currentLook(i[0]))
    return
  }
  stockRound(takeSupplies())
@@ -493,7 +539,8 @@ function begin(i,continuing=false,showBrief=false){
 }
 function pause(){
  stopAudio();resetKeys();document.exitPointerLock?.()
- panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="cameraMode"></button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="cameraMode"></button>'+sightRow+'<button class="back" id="quit">LEAVE MATCH</button>',false)
+ bindSight($('sightPick'),beep)
  if(room){
    $('continue').insertAdjacentHTML('beforebegin','<p class="gold">The match keeps running.'+(roomInfo.hosting?' Leaving closes the room for everyone.':'')+'</p>')
    if(roomInfo.hosting)$('quit').textContent='CLOSE ROOM'
@@ -547,11 +594,19 @@ function finish(scores,tags,deaths,stash,bestStreak=0,show=null,series=null){
    roundResults()
    return
  }
- lastMatch={show,scores,tags,deaths,stash,bestStreak,series,payout:paid}
+ lastMatch={show,scores,tags,deaths,stash,bestStreak,series,payout:paid,reward:matchReward()}
  if(show)watchFinale()
- else results()
+ else afterFinale()
  // A result belongs to the completed match, even if the film is skipped.
  playMusic(scores[0]===scores[1]?null:scores[0]>scores[1]?'victory':'defeat')
+}
+function afterFinale(){
+ const {reward}=lastMatch
+ if(!reward){results();return}
+ lastMatch.reward=null
+ clearAward()
+ panel('report','','',false)
+ levelReport(dialog,reward,{still:matchMedia('(prefers-reduced-motion: reduce)').matches,beep,done:results})
 }
 function watchFinale(){
  dismiss();state='finale'
@@ -559,7 +614,7 @@ function watchFinale(){
  last=performance.now()
 }
 function advance(skipAll=false){
- if(state==='finale'&&lastMatch.show.advance(skipAll))results()
+ if(state==='finale'&&lastMatch.show.advance(skipAll))afterFinale()
 }
 $('advance').onclick=()=>advance()
 $('closing').onclick=()=>{if(state==='ending')skipFinish()}
@@ -675,12 +730,18 @@ document.onkeydown=e=>{
    return
  }
  // A key still held from the match must not press a results button.
- if((state==='over'||state==='round')&&e.repeat&&['Space','Enter','NumpadEnter'].includes(e.code)){e.preventDefault();return}
+ if(['over','round','report'].includes(state)&&e.repeat&&['Space','Enter','NumpadEnter'].includes(e.code)){e.preventDefault();return}
  if((state==='over'||state==='round')&&['KeyG','KeyJ'].includes(e.code)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
    e.preventDefault();if(!e.repeat)$(e.code==='KeyG'?'openShop':'supplies')?.click();return
  }
+ if(state==='report'&&e.code==='Escape'){e.preventDefault();if(!e.repeat)$('reportDone')?.click();return}
+ if(state==='reset'){
+   if(e.code==='KeyR'){e.preventDefault();wipeKey='KeyR';return}
+   if(e.code==='Escape'){e.preventDefault();$('resetCancel').click();return}
+ }
+ if(state==='resetDone'&&e.code==='Escape'){e.preventDefault();$('resetDone').click();return}
  if(state==='loadout'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyC:10,KeyH:11}
+   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyH:11}
    const direction=e.code.startsWith('Arrow')?e.code:''
    if(direction||Object.hasOwn(hot,e.code)){
      e.preventDefault()
@@ -712,6 +773,7 @@ document.onkeydown=e=>{
  }
 }
 document.onkeyup=e=>{
+ if(e.code==='KeyR'&&wipeKey==='KeyR')wipeKey=null
  if(drive)drive.key(e,false)
  else if(state==='playing')gameplay(resolve('match',e.code),false)
 }
@@ -802,7 +864,7 @@ const padActions={pause,resume,back,flyover:()=>intro?.advance(),locker:(...args
  if(edges&(1<<9))editor.cancel()
  else if(edges)editor.capture('pad',31-Math.clz32(edges&-edges))
  return true
-},shop:openShop,advance,finish:skipFinish,drive:(...a)=>drive?.controller(...a),disconnect:()=>drive?.disconnect()}
+},shop:openShop,advance,finish:skipFinish,drive:(...a)=>drive?.controller(...a),disconnect:()=>drive?.disconnect(),wipe:held=>{wipePad=held},cancelWipe:()=>$('resetCancel')?.click()}
 let last=0
 function frame(t){
  requestAnimationFrame(frame);pollController(state,t,padActions)
@@ -811,7 +873,8 @@ function frame(t){
  else if(state==='playing')tick(dt)
  else if(state==='ending')tick(dt)
  else if(onlineLive&&!intro){resetKeys();tick(dt)}
- else if(state==='finale'){if(lastMatch.show.draw(dt))results()}
+ else if(state==='finale'){if(lastMatch.show.draw(dt))afterFinale()}
+ else if(state==='reset')wipeTick(t)
  else if(!home.hidden)animate(t)
  last=t
 }

@@ -67,7 +67,7 @@ test('reject malformed, duplicate, over-budget and previous-life moves',()=>{
    bad[1]=value
    host.receive(5,{...rec,moves:[bad]})
  }
- host.receive(5,{...rec,moves:[row(15)]})
+ host.receive(5,{...rec,moves:[row(17)]})
  step()
  assert.equal(actors[5].x,0)
  host.receive(5,rec);host.receive(5,rec)

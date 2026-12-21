@@ -1,31 +1,28 @@
 import {levels,level} from './difficulty.js'
 import {kit,signatures,MELEE,GRENADE} from './kit.js'
+import {image} from './kit-photo.js'
+import {careerXP,progress,required,showXP} from './ranks.js'
+import {crewCall} from './support.js'
 import {factions} from './factions.js'
 import {isStash,site} from './venues.js'
-import {count,groups,eligible,options,GUN_ROWS,THROW_ROW} from './loadout.js'
+import {count,family,groups,eligible,options,GUN_ROWS,THROW_ROW,STREAK_ROW} from './loadout.js'
 import {money,cash,supplied} from './progression.js'
 import {hint,physical,padGlyph,buttonNames} from './bindings.js'
 
 const labels=['PRIMARY','SECONDARY','MELEE','THROWABLE']
-const type=['Assault rifle','Sidearm','Pump action','Long range','Signature melee','Disorient','Explosive','Concealment','Contact stun','Ranged stun','Compact automatic','Double barrel','Single bolt','Lingering gas','Dazzle']
+const type=['Assault rifle','Sidearm','Lever action','Long range','Signature melee','Disorient','Explosive','Concealment','Contact stun','Ranged stun','Compact automatic','Double barrel','Single bolt','Lingering gas','Dazzle','Compact automatic','One in each hand']
 const padKey=id=>buttonNames[physical('match',id)]
 const glyph=(key,pad)=>'<kbd><span>'+key+'</span><span data-glyph="'+pad+'">'+padGlyph(pad)+'</span></kbd>'
 const $=id=>document.getElementById(id)
 const mod=(n,m)=>(n%m+m)%m
-function image(id){
- if(id===13||id===14){
-   const mark=id===13?'gas':'flash'
-   return '<i aria-hidden="true" class="kitPhoto utility '+mark+'" style="background-position:'+(id===13?'66.667%':'0%')+' 0%"></i>'
- }
- const common=id>=5&&id<=9
- const i=common?id-5:id>9?id-5:id
- return '<i aria-hidden="true" class="kitPhoto'+(common?' utility':'')+'" style="background-position:'+((i%4)*100/3)+'% '+(i>3?100:0)+'%"></i>'
-}
+const callText={0:'A police helicopter tracks and dazzles rivals for 15 s.',1:'Two bulldogs hunt rivals for 15 s.',6:'Two riders hunt rivals for 10 s. The bike has 450 HP.',8:'Jams the rival map for 6 s and rings their phones for 10.'}
+const callIcon={0:'M4 8h30M19 8v5M8 14h17q9 0 11 8-4 5-14 5H13Q7 27 7 20H0M26 14v7h9M12 32h18',1:'M4 12l6-5 4 5h13l7 6-3 5h-5v7M12 21v9M22 22v8M14 12l-1 9 9 2',6:'M8 30a6 6 0 1 0 .1 0M32 30a6 6 0 1 0 .1 0M8 24l7-10h9l8 10M15 14l6 10h-9M24 14l3-5h5',8:'M12 3h16v32H12ZM18 31h4M5 12q-3 7 0 14M35 12q3 7 0 14'}
 export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,supplies){
  const {pair,prefs,guest}=draft
  const [own,rival]=pair.map(i=>factions[i])
- const itemName=id=>id===null?'EMPTY':id===MELEE?signatures[pair[0]].name:id===GRENADE?'FRAG':kit[id].name.replace(' GRENADE','')
- const patch=()=>prefs.career?prefs.owned:prefs.play
+ const itemName=id=>id===MELEE?signatures[pair[0]].name:id===GRENADE?'FRAG':kit[id].name.replace(' GRENADE','')
+ const patch=()=>prefs.kit
+ const call=crewCall(pair[0]),xp=careerXP(),rank=progress(xp)
  // Both gun rows list the same guns, so the second row has its own attribute.
  const tiles=groups.map((ids,row)=>'<section class="rackRow" aria-label="'+labels[row]+'">'+
    '<div class="rackTitle"><b>0'+(row+1)+'</b>'+labels[row]+'<span></span></div>'+
@@ -46,7 +43,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
     </div>
     <button id="phase" ${guest?'disabled':''}>${guest?'':glyph('T','Y')}<span>Night</span></button>
     <button id="mapRules" ${guest?'hidden':''}>${glyph('F','X')} Map &amp; rules</button>
-    <button id="gearMode">${glyph('C','LS')} <span></span></button>
+    <div id="rankChip"><small>LEVEL</small><strong>${rank.level}</strong><span><i style="width:${100*rank.fraction}%"></i></span><b>${showXP(xp)} XP</b></div>
   </div>
   <div class="rackBody">
    <div class="rackChoices">${tiles}</div>
@@ -56,7 +53,10 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
       <div id="kitHero"></div>
       <div id="itemInfo" aria-live="polite" aria-atomic="true"></div>
     </div>
-    <button id="supplies">${glyph('G','View')} <span>Grenade shop</span><strong>${money(cash())}</strong></button>
+    <div id="streakRow" role="group" aria-label="Killstreak"><button id="prevCall" aria-label="Previous killstreak">‹</button>
+     <svg viewBox="0 0 40 38" aria-hidden="true"><path/></svg><div><small><b>05</b> KILLSTREAK<span>5 KOs IN ONE LIFE</span></small><strong></strong><p></p></div>
+     <button id="nextCall" aria-label="Next killstreak">›</button></div>
+   <button id="supplies">${glyph('G','View')} <span>Grenade shop</span><strong>${money(cash())}</strong></button>
     <button id="deploy">${glyph('ENTER','A')} <span>${label}</span><b>›</b></button>
    </aside>
   </div>
@@ -68,17 +68,24 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  </div>`
  const rows=[...dialog.querySelectorAll('.rackRow')],cards=[...dialog.querySelectorAll('.rackCards button')]
  const idOf=card=>Number(card.dataset.item??card.dataset.secondary)
+ const lockText=id=>required(id)===null?'BOSSMAN’S  /  '+money(kit[id].price):'UNLOCKS AT LEVEL '+required(id)
+ function streak(){
+   const off=prefs.quiet.includes(pair[0]),box=$('streakRow')
+   box.classList.toggle('emphasis',draft.row===STREAK_ROW)
+   box.querySelector('strong').textContent=off?'NONE':call.name
+   box.querySelector('p').textContent=off?'Play without a killstreak call.':callText[call.kind]
+   box.querySelector('path').setAttribute('d',off?'M8 8 32 32M32 8 8 32':callIcon[call.kind])
+ }
+ function changeCall(){
+   const at=prefs.quiet.indexOf(pair[0])
+   if(at<0)prefs.quiet.push(pair[0])
+   else prefs.quiet.splice(at,1)
+   draft.row=STREAK_ROW;beep();refresh()
+ }
  function inspect(id,row){
-   if(id===null){
-     dialog.querySelector('.rackLegend').innerHTML='<span>'+labels[row]+'</span><b>EMPTY</b>'
-     delete $('kitHero').dataset.slot
-     $('kitHero').innerHTML=''
-     $('itemInfo').innerHTML='<small>Career</small><strong>NO SECOND GUN</strong><span>COLLECT ONE AT BOSSMAN’S</span>'
-     return
-   }
    const weapon=kit[id],extra=supplied(id)
-   const isLocked=!eligible(id,prefs.career)
-   const status=isLocked?'BOSSMAN’S  /  '+money(weapon.price):patch()[row]===id?'EQUIPPED':'PREVIEW'
+   const isLocked=!eligible(id)
+   const status=isLocked?lockText(id):patch()[row]===id?'EQUIPPED':'PREVIEW'
    dialog.querySelector('.rackLegend').innerHTML='<span>'+labels[row]+'</span><b>'+status+'</b>'
    if($('kitHero').dataset.slot!==String(id)){
      $('kitHero').dataset.slot=id
@@ -88,21 +95,20 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    $('itemInfo').innerHTML='<small>'+type[id]+'</small><strong>'+itemName(id)+'</strong><span>'+info+'</span>'
  }
  function refresh(){
-   $('gearMode').querySelector(':scope > span').textContent=prefs.career?'Career':'Free play'
-   $('gearMode').title=prefs.career?'Use only gear collected at Bossman’s':'Use any weapon for this match'
-   $('gearMode').setAttribute('aria-label','Equipment access · '+$('gearMode').title)
+   streak()
    rows.forEach((section,n)=>{
      section.classList.toggle('emphasis',n===draft.row)
      section.querySelector('.rackTitle span').textContent=itemName(patch()[n])
    })
    for(const card of cards){
-     const id=idOf(card),row=Number(card.dataset.row),locked=!eligible(id,prefs.career)
+     const id=idOf(card),row=Number(card.dataset.row),locked=!eligible(id)
      card.setAttribute('aria-disabled',locked)
      card.setAttribute('aria-pressed',patch()[row]===id)
-     card.querySelector('small').textContent=locked?money(kit[id].price):row===THROW_ROW?'×'+count(id)+(supplied(id)?' +'+supplied(id):''):''
-     card.title=locked?'Collect at Bossman’s':type[id]
+     card.querySelector('small').textContent=locked?required(id)===null?money(kit[id].price):'LV '+required(id):row===THROW_ROW?'×'+count(id)+(supplied(id)?' +'+supplied(id):''):''
+     card.title=locked?required(id)===null?'Collect at Bossman’s':'Unlocks at level '+required(id):type[id]
    }
-   inspect(patch()[draft.row],draft.row)
+   const row=Math.min(draft.row,THROW_ROW)
+   inspect(patch()[row],row)
  }
  function location(){
    const {map,defend}=draft
@@ -116,14 +122,11 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    dialog.querySelector('.rackMap img').src=$('stop'+site(map)+source).src
  }
  function pick(id,row){
-   if(!eligible(id,prefs.career)){inspect(id,row);return}
+   if(!eligible(id)){inspect(id,row);return}
    const gear=patch()
    draft.row=row
    // One of each gun. Choosing the other slot's gun trades the pair.
-   if(row<GUN_ROWS&&gear[1-row]===id){
-     if(gear[row]===null){refresh();return}
-     gear[1-row]=gear[row]
-   }
+   if(row<GUN_ROWS&&family(gear[1-row])===family(id))gear[1-row]=gear[row]
    gear[row]=id
    beep();refresh()
  }
@@ -135,7 +138,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    const id=idOf(card),row=Number(card.dataset.row)
    card.onclick=()=>pick(id,row)
    card.onpointerenter=e=>{if(e.pointerType==='mouse')inspect(id,row)}
-   card.onpointerleave=()=>inspect(patch()[draft.row],draft.row)
+   card.onpointerleave=()=>{const row=Math.min(draft.row,THROW_ROW);inspect(patch()[row],row)}
    card.onfocus=()=>inspect(id,row)
  }
  function difficulty(){
@@ -158,7 +161,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    time.choose(place,mode==='random'?'night':'random')
    location();beep()
  }
- $('gearMode').onclick=()=>{prefs.career=!prefs.career;refresh();beep()}
+ $('prevCall').onclick=$('nextCall').onclick=changeCall
  $('rackBack').onclick=back
  $('mapRules').onclick=advance
  $('deploy').onclick=depart
@@ -168,7 +171,6 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  return (dir,hit)=>{
    if(hit(1))return back()
    if(hit(0)||hit(9))return depart()
-   if(hit(10))return $('gearMode').click()
    if(hit(8))return supplies()
    if(!guest){
      if(hit(11))return $('botLevel').click()
@@ -177,12 +179,13 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
      if(hit(4)||hit(5))return shift(hit(4)?-1:1)
    }
    if(dir==='ArrowUp'||dir==='ArrowDown'){
-     draft.row=mod(draft.row+(dir==='ArrowUp'?-1:1),groups.length)
+     draft.row=mod(draft.row+(dir==='ArrowUp'?-1:1),STREAK_ROW+1)
      refresh();beep()
    }
    if(dir==='ArrowLeft'||dir==='ArrowRight'){
+     if(draft.row===STREAK_ROW)return changeCall()
      const {row}=draft,gear=patch()
-     const ids=options(row,prefs.career).filter(id=>row>=GUN_ROWS||id!==gear[1-row])
+     const ids=options(row).filter(id=>row>=GUN_ROWS||family(id)!==family(gear[1-row]))
      const index=ids.indexOf(gear[row])
      if(ids.length)pick(ids[mod(index+(dir==='ArrowLeft'?-1:1),ids.length)],row)
    }

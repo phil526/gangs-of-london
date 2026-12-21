@@ -52,8 +52,8 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #board b{display:block;font:1.85em/1 D}#board small{font-size:.69em;letter-spacing:.1em}
 #health,#ammo{position:absolute;bottom:5%;left:3%}#ammo{right:3%;left:auto;text-align:right}#hud strong{font:3em/1 D}
 #reticle,#hit,#msg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
-#reticle.zoom:after{display:none}#reticle{background:white;width:4px;height:4px;border-radius:100%;box-shadow:0 0 2px black}
-#reticle:after,#hit:after{content:"";position:absolute;inset:-13px;filter:drop-shadow(0 1px 1px #000);background:linear-gradient(currentColor,currentColor) center/2px 100% no-repeat,linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;mask:radial-gradient(circle,transparent 7px,black 8px)}
+#reticle{background:white;width:4px;height:4px;border-radius:100%;box-shadow:0 0 2px black}
+#hit:after{content:"";position:absolute;inset:-13px;filter:drop-shadow(0 1px 1px #000);background:linear-gradient(currentColor,currentColor) center/2px 100% no-repeat,linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;mask:radial-gradient(circle,transparent 7px,black 8px)}
 #hit{transform:rotate(45deg);color:var(--y)}
 #msg{top:34%;font:italic 2em D;text-align:center}#feed{position:absolute;right:2%;top:3%;font-size:.85em;text-align:right}#feed div{padding:.35em .75em;margin-bottom:4px;background:#071226bb}
 #pause{position:absolute;pointer-events:auto;right:2%;top:19%}
@@ -153,8 +153,12 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #ticks{margin:.49em 0 .25em auto;background:#ffffff42;width:10em;height:.58em;transform:skew(-12deg);mask:repeating-linear-gradient(90deg,black 0 calc(var(--unit) * .72),transparent calc(var(--unit) * .72) var(--unit))}
 #ticks i{display:block;height:100%;background:#fff}
 #model{padding:.15em 0;font-size:.8em}
-#reticle.zoom{background:#ff4740!important;box-shadow:0 0 3px #ff493f}
-#reticle.zoom:after{display:block;inset:-1.05em;background:none;mask:none;border:2px solid #ff4942;border-radius:50%;filter:drop-shadow(0 0 2px #e03b34a0)}
+/* Red Circle opens to 1.4% of the height at the hip and 2.3% on aim. Lined Target
+   closes from 9% to 4.3%. The mark stays centred on the shot either way. */
+#reticle:after{content:"";position:absolute}
+body[data-sight=red_circle] #reticle{background:#ff4740;box-shadow:0 0 3px #ff493f}
+body[data-sight=red_circle] #reticle:after{inset:calc(2px - 1.4vh - .9vh*var(--aim,0));border:2px solid #ff4942;border-radius:50%;filter:drop-shadow(0 0 2px #e03b34a0) drop-shadow(0 0 1px #000a)}
+body[data-sight=lined_target] #reticle:after{--tick:max(7px,.98vh);inset:calc(2px - 9vh + 4.7vh*var(--aim,0) - var(--tick)/2);background:linear-gradient(#fff,#fff) 50% 0/2px var(--tick),linear-gradient(#fff,#fff) 50% 100%/2px var(--tick),linear-gradient(#fff,#fff) 0 50%/var(--tick) 2px,linear-gradient(#fff,#fff) 100% 50%/var(--tick) 2px;background-repeat:no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
 #feed{top:2%;font-size:.8em}
 #feed div{border-radius:5px;background:linear-gradient(90deg,#101428b8,#151629e6);border-right:2px solid #ffffff72}
 #msg{font:italic 1.5em D;top:29%;white-space:pre;letter-spacing:.045em}
@@ -241,7 +245,6 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #hud #board{font-size:.89em;opacity:.88}
 #hud #board div,#hud #ammo{background:#071414c9;border-radius:4px}
 #hud #ammo{border:1px solid #99e9df69;padding:.57em .86em;font-size:.9em;color:#d7ece7}
-#hud #reticle:not(.zoom):after{opacity:.53;inset:-9px}
 #hud #msg{font-style:normal;top:35%;color:#fff3e1}
 #hud.out #reticle,#hud.out #hit{visibility:hidden}
 /* Wind-up for a held throw. Sits clear of the reticle and the hit marker. */
@@ -539,6 +542,19 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 #eveningPreview,#nightPreview{position:absolute;inset:0;background-size:cover;background-position:center}
 #eveningPreview{clip-path:polygon(38% 0,100% 0,100% 100%,28% 100%)}
 #nightPreview{clip-path:polygon(72% 0,100% 0,100% 100%,62% 100%)}
+.sightRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:15px}
+.sightRow>div{display:flex;gap:6px}
+.sightRow button{min-height:42px;padding:3px 11px 3px 5px;gap:4px;border:1px solid #c5dbff40;border-radius:4px;background:#0b1626;font:13px/1.1 B;color:#c9d6e4}
+.sightRow button[aria-pressed=true]{border-color:var(--y);color:#fff;box-shadow:inset 0 0 0 1px var(--y)}
+.sightRow button svg{width:30px;height:30px;stroke-width:initial;fill:none}
+#dialog #account{grid-column:1/-1;display:grid;grid-template-columns:.5fr 1fr 1fr 1.5fr;align-items:center;gap:8px 12px;margin-top:12px;padding:11px 13px;background:#080f1c99;border-left:3px solid var(--y)}
+#account small{display:block;font:11px B;color:#bbc6d7;letter-spacing:.08em}
+#account b{font:22px/1.15 D}
+@media(max-width:520px){#dialog #account{grid-template-columns:.6fr 1fr 1fr}#account button{grid-column:1/-1}}
+#account button{min-height:40px;border:1px solid #ff8d7a80;color:#ffb3a5;font:15px B;border-radius:3px}
+#account button:hover{background:#5d231f66}
+#dialog #resetHold{position:relative;isolation:isolate;background:#6b2521;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#resetHold i{position:absolute;inset:0 auto 0 0;width:0;background:#e34b3c;z-index:-1}
 .timeSettings{border-top:1px solid #fff2;padding-top:10px;font-size:14px}
 .timeSettings>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:8px}
 #timeMap{cursor:pointer;min-width:0;max-width:64%;color:white;font:16px D;letter-spacing:.04em;padding:6px 9px;border:1px solid #ffffff42;background:#203553}
@@ -712,6 +728,52 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  .gamepad .transit #view{min-height:12dvh}
  .gamepad .transit .stepper button{height:27px}
  .gamepad .transit #scoring{min-height:25px}
+}
+/* The XP report between the replay and the results. */
+#dialog.levelReport{width:min(94vw,960px);display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,1.6vh,16px);padding:clamp(14px,2.6vw,34px);font:clamp(12px,min(1.5vw,2.2vh),17px)/1.3 B}
+.levelReport header,.levelTrack,.levelReport footer{grid-column:1/-1}
+.levelReport header{display:flex;align-items:center;gap:.9em}
+.levelReport header svg{height:3.6em;fill:none;stroke:var(--y);stroke-width:3}
+.levelReport h2{margin:0;color:var(--y);font-size:clamp(30px,5.4vh,54px)}
+.levelReport header p{margin:0 0 0 auto;color:var(--y);font-size:1.1em}
+.levelReport header strong{font:2.6em/1 D;margin-right:.15em}
+.levelReport section{background:#122a45c9;border:1px solid #9ccaff30;padding:.9em 1.1em;min-width:0}
+.levelTrack>div:not(.levelBar){display:flex;justify-content:space-between;gap:1em;color:#b9cbdc}
+.levelTrack b{font:1.35em/1 D;color:#fff}
+#reportLevel{color:#60f3d2;font-size:1.9em}
+#reportGain{color:var(--y)}
+.levelBar{height:1.5em;margin:.55em 0;background:#0a1626;border:1px solid #9ccaff50;position:relative}
+.levelBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fb59d,#60f3d2)}
+.levelBar:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#0a1626 0 10%)}
+.levelReport h3{margin:0 0 .5em;padding:0 0 .4em;border-bottom:1px solid #9ccaff30;font:1.3em/1 D;display:flex;justify-content:space-between;transform:none}
+.levelReport h3 span{color:#60f3d2}
+.levelSplit dl{display:grid;grid-template-columns:1fr auto;gap:.42em 1em;margin:0}
+.levelSplit dd{margin:0;text-align:right}
+.levelSplit dt:last-of-type,.levelSplit dd:last-of-type{color:var(--y);border-top:1px solid #9ccaff30;padding-top:.42em}
+.levelNext>div{display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:.8em}
+.levelNext .kitPhoto{width:100%;height:auto}
+.levelNext p{margin:.3em 0}
+.levelNext small{color:#60f3d2;display:block}
+.levelNext strong{display:block;color:#fff;font:1.6em/1.05 D}
+.levelNext>p{text-align:right;color:#b9cbdc}
+.levelNext>p b{font:1.35em/1 D;color:var(--y)}
+.levelReport footer{position:static;display:flex;align-items:center;justify-content:space-between;gap:1em}
+#reportNew{white-space:pre-line;color:var(--y);font:1.05em/1.3 B}
+.levelReport .cta{width:min(46%,300px);height:clamp(44px,7.4vh,64px)}
+@media(max-width:620px){
+ #dialog.levelReport{grid-template-columns:1fr}
+ .levelTrack>div:not(.levelBar){flex-wrap:wrap;gap:.2em 1em}
+ .levelReport header strong{font-size:2em}
+ .levelReport footer{flex-direction:column;align-items:stretch}
+ .levelReport .cta{width:100%}
+}
+@media(max-height:480px){
+ #dialog.levelReport{gap:6px;padding:10px 18px;font-size:clamp(9.5px,2.75vh,13px);line-height:1.15}
+ .levelReport section{padding:.5em .8em}
+ .levelReport header svg{height:2.4em}
+ .levelReport h2{font-size:24px}
+ .levelBar{height:1em;margin:.35em 0}
+ .levelNext .kitPhoto{width:80%}
 }
 /* Broadcast overlay. Name plates follow the projected feet of the cast. */
 #finale{--unit:min(1vh, .68vw);letter-spacing:.1em;font:clamp(11px,calc(1.68 * var(--unit)),23px) B;overflow:hidden;background:radial-gradient(ellipse 82% 85% at 50% 44%,transparent 44%,#0106148a),linear-gradient(0deg,#040b18 0%,transparent 21%);text-shadow:0 .16em .6em #070c17}
@@ -1180,7 +1242,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.56.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.57.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <div id="tacticalHaze" hidden aria-hidden="true"></div>

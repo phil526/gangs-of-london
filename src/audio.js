@@ -1,6 +1,7 @@
 import {factions,teamSize} from './factions.js'
 import {spot,answer,label} from './crew-talk.js'
-import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
+import {SHOTGUN,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI} from './kit.js'
+import {leverCues,pairCues} from './load-cues.js'
 import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,site} from './venues.js'
 import {venueBed,distantTraffic,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
 import {alarmClip,alarmMixer} from './car-alarm.js'
@@ -415,6 +416,8 @@ function stockCue(slot,loading=false){
 // The recordings include the muzzle transient. Play a single direct
 // take plus one early reflection, independent of the input/aim clock.
 const takes=['','B','C','B','','C','','B','C','','C','B'],counters=new Map()
+// Both Uzis share the Skorpion's recordings, tuned a little lower.
+const voiced={[UZI]:SKORPION,[DUAL_UZI]:SKORPION},tuned={[UZI]:.93,[DUAL_UZI]:.965}
 const reportLevel={0:1,1:.97,2:.925,3:.93,10:.93,11:.85,12:.79}
 const colour=[1.03,1.085,.94,.99,.96,1.045,.94,1.069,.98,1.04]
 const sat=t=>Math.max(0,Math.min(1,t))
@@ -425,13 +428,15 @@ function take(slot,remote=false){
  const name=key+takes[n]
  return buffers.has(name)?name:key
 }
-function field(actor,slot,d,pan,blocked){
+function field(actor,weapon,d,pan,blocked){
+ const slot=voiced[weapon]??weapon
+ if(weapon===DUAL_UZI)pan+=.24*(actor.hand||0)/(1+d*.1)
  const local=actor===listener,remote=!local,room=venue===2?'tile':venue===WESTFIELD?'deck':
    venue===0||venue===3||venue===4?'arcade':'street'
  const distant=d>=14||blocked
  const dry=distant&&buffers.has('distant'+slot)?'distant'+slot:take(slot,remote)
  const tone=colour[actor.faction]||1
- const pitch=1+.42*(tone*(.948+.105*Math.random())-1)
+ const pitch=(tuned[weapon]||1)*(1+.42*(tone*(.948+.105*Math.random())-1))
  const gain=(local?.49:.323*sat((144-d)/30)/(1+d*.076))*(blocked?.57:1)*reportLevel[slot]
  const filter=d>30?1/((1-sat((d-30)/16))/18000+sat((d-30)/16)*(1+.09*d)/14000):d?17500:0
  const source=sound(dry,gain,pitch,pan,fx,false,filter)
@@ -458,13 +463,13 @@ export function fireSound(a,slot=0,blocked=false){
  const close=a===listener,d=dist(a,listener)
  const pan=close?0:bearing(a)*.88
  if(d>=144)return true
- if(reportLevel[slot]&&buffers.has('kit'+slot))return field(a,slot,d,pan,blocked&&!close)
+ if(reportLevel[voiced[slot]??slot]&&buffers.has('kit'+(voiced[slot]??slot)))return field(a,slot,d,pan,blocked&&!close)
  // Short fallback until the selected recording decodes.
  const variation=([1.03,1.13,.92,.99,.96,1.06,.94,1.09,1.02,1.12][a.faction]??1)*(.948+Math.random()*.105)
  const pitch=([1,1.27,.71,.85][slot]??1)*variation
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
- const key=stockCue(slot)||(slot===1?'snap':slot>=2||heavy?'crack':'snap')
+ const key=stockCue(voiced[slot]??slot)||(slot===1?'snap':slot>=2||heavy?'crack':'snap')
  const v=volume*(key==='crack'?.69:slot===SAWN_OFF?.84:1)
  if(slot===2)sound('snap',.26,.86)
  if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
@@ -522,12 +527,17 @@ export function footsteps(run,crawling=false){
    deck?.input||fx,false,venue===HYDE_PARK?3400:0)
 }
 export function cancelReload(){
- if(reload)for(const node of reload)if(active.has(node))release(node,.03)
+ if(reload)for(const node of reload)if(node&&active.has(node))release(node,.03)
  reload=null
 }
 export function reloadSound(speed=1,slot=0){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  cancelReload()
+ const own=loadCue(slot,1.36/speed)
+ if(own){
+   reload=[sound(own,.62)]
+   return !!reload[0]
+ }
  const buffer=buffers.get('kit-load')
  const key=buffer?null:stockCue(slot,true)
  const base=buffer?null:key?sound(key,.39,speed):sound('reload',.39,.89*speed)
@@ -537,6 +547,26 @@ export function reloadSound(speed=1,slot=0){
  if(load&&slot===CROSSBOW)load.level.setTargetAtTime(.36,ac.currentTime,.104)
  reload=[base,load]
  return !!(base||load)
+}
+// The Thames and the pair of Uzis reload to their own recordings. Lay each cue
+// at its place in the animation, in one buffer, so a swap or a pause cuts it all.
+function loadCue(slot,seconds){
+ const key='load'+slot
+ if(buffers.has(key))return key
+ const parts=slot===SHOTGUN?leverCues.map((at,i)=>['lever'+i,at,0]):
+   slot===DUAL_UZI?pairCues.flatMap((row,i)=>row.map((at,n)=>['paired'+i,at,n?.5:-.5])):[]
+ if(!parts.length||!parts.every(([name])=>buffers.has(name)))return
+ const rate=buffers.get(parts[0][0]).sampleRate
+ const mix=ac.createBuffer(2,Math.ceil(rate*(seconds+.5)),rate)
+ for(const [name,at,pan] of parts){
+   const from=buffers.get(name).getChannelData(0),first=Math.round(at*seconds*rate)
+   for(const side of [0,1]){
+     const to=mix.getChannelData(side),gain=side?.75+pan*.5:.75-pan*.5
+     for(let i=0;i<from.length&&first+i<to.length;i++)to[first+i]+=from[i]*gain
+   }
+ }
+ buffers.set(key,mix)
+ return key
 }
 // A short band of moving air under each swing, routed via the effects slider.
 export function swish(team,at){

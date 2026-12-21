@@ -1,13 +1,15 @@
 import {sleeve as jacket} from './sidearm.js'
 import {detail,flare,souvenir,lacquer} from './finish.js'
 import {factions} from './factions.js'
+import {gunPaint} from './steel.js'
 import * as T from 'three'
 import {group,pi,box,cyl,round,orb,batch,shadow,paint} from './world.js'
 const ink=0x111723,navy=0x202d42,dark=0x0c1220,black=0x050811,hi=0xe4fa22,silver=0xafbed0,gold=0xffb610
 export {character} from './cast.js'
 export function viewModel(team){
  const root=group(),weapon=group();root.add(weapon)
- const [color,edge,trim]=factions[team].paint
+ // The gun is black steel. The sleeve and cuffs keep the crew's colours.
+ const [color,edge,trim]=gunPaint,[crew,crewEdge,crewTrim]=factions[team].paint
  const block=(x,y,z,w,h,d,c,r=.01)=>round(weapon,x,y,z,w,h,d,c,r)
  block(0,-.144,-.01,.152,.16,.7,color,.026)
  block(0,-.154,.339,.139,.15,.196,trim,.024)
@@ -54,18 +56,18 @@ export function viewModel(team){
  }
  round(hand,-.174,-.213,-.347,.014,.08,.09,0x303749,.005)
  const sleeve=group()
- const cloth=team===8?0x9ebed6:team===6?color:team>=2?trim:team?ink:navy
+ const cloth=team===8?0x9ebed6:team===6?crew:team>=2?crewTrim:team?ink:navy
  for(let i=0;i<12;i++){
  let w=.187+i*.005+Math.sin(i*5)*.012
  cyl(sleeve,0,-i*.029,0,w,.053,w,i<2?ink:cloth).rotation.z=.1*Math.sin(i*4)
  }
  cyl(sleeve,0,-.235,0,.221,.35,.223,cloth)
- for(let j of [-1,1])cyl(sleeve,0,-.113+.018*j,0,.224,.018,.22,team===0?hi:edge)
+ for(let j of [-1,1])cyl(sleeve,0,-.113+.018*j,0,.224,.018,.22,team===0?hi:crewEdge)
  cyl(sleeve,0,-.06,0,.219,.041,.216,dark)
- if(team===6)for(const x of [-.021,.021])round(sleeve,x,-.275,.115,.024,.253,.007,edge,.002)
+ if(team===6)for(const x of [-.021,.021])round(sleeve,x,-.275,.115,.024,.253,.007,crewEdge,.002)
  if(team===8){
    cyl(sleeve,0,-.057,0,.228,.076,.228,0xe5f5ff)
-   for(const x of [-.024,.024])orb(sleeve,x,-.057,.113,.019,.019,.012,color)
+   for(const x of [-.024,.024])orb(sleeve,x,-.057,.113,.019,.019,.012,crew)
  }
  if(team===9){
    cyl(sleeve,0,-.055,0,.228,.079,.228,ink)
@@ -76,31 +78,31 @@ export function viewModel(team){
  }
  if(team===7){
    cyl(sleeve,0,-.048,0,.225,.059,.224,0xffebca)
-   for(const x of [-.027,.027])orb(sleeve,x,-.049,.108,.021,.021,.012,edge)
+   for(const x of [-.027,.027])orb(sleeve,x,-.049,.108,.021,.021,.012,crewEdge)
  }
  if(team===4)for(let j=0;j<5;j++)cyl(sleeve,0,-.02-j*.014,0,.225,.014,.225,j%2?0xcabda8:0xf4ead8).rotation.z=.05*Math.sin(j)
  if(team===5)for(let j=0;j<19;j++){
    const a=j*pi/10
-   const link=box(sleeve,.113*Math.sin(a),-.054,.113*Math.cos(a),1,1,1,edge,new T.TorusGeometry(.021,.005,5,10))
+   const link=box(sleeve,.113*Math.sin(a),-.054,.113*Math.cos(a),1,1,1,crewEdge,new T.TorusGeometry(.021,.005,5,10))
    link.rotation.set(j%2?.85:.1,a,0,'YXZ')
  }
  // Tailored cuffs, ribbing and a working match timer on the wrist.
  for(let i=0;i<9;i++){
   const a=i*pi/14
-  box(sleeve,-.113*Math.sin(a),-.238,.114*Math.cos(a),.004,.141,.004,trim)
+  box(sleeve,-.113*Math.sin(a),-.238,.114*Math.cos(a),.004,.141,.004,crewTrim)
  }
  for(let i=0;i<3;i++)cyl(sleeve,0,-.161-i*.045,0,.232,.015,.232,cloth).rotation.z=Math.sin(i)*.084
  for(let j=0;j<12;j++){
    const a=j*pi/14
    for(let i=0;i<6;i++){
-     box(sleeve,-.116*Math.sin(a),-.184-i*.029,.116*Math.cos(a),.004,.013,.005,team===0?0x506378:trim)
+     box(sleeve,-.116*Math.sin(a),-.184-i*.029,.116*Math.cos(a),.004,.013,.005,team===0?0x506378:crewTrim)
    }
  }
  const watch=group()
  watch.position.set(-.054,-.063,.095)
  watch.rotation.set(.04,-.41,-.053)
  round(watch,0,0,0,.105,.082,.033,black,.012)
- round(watch,0,0,.016,.094,.072,.012,team===0?silver:edge,.007)
+ round(watch,0,0,.016,.094,.072,.012,team===0?silver:crewEdge,.007)
  round(watch,0,0,.023,.09,.067,.008,black,.006)
  cyl(watch,.054,.013,.004,.019,.011,.019,silver).rotation.z=pi/2
  sleeve.add(watch)
@@ -120,10 +122,8 @@ export function viewModel(team){
    tx.needsUpdate=true
  }
  sleeve.position.set(-.132,-.232,-.311);sleeve.rotation.set(-.89,-.15,-.334);hand.add(sleeve)
- if(team===1){
-   lacquer(sleeve,.13)
-   sleeve.userData.wardrobe=new T.Color(cloth).toArray()
- }
+ lacquer(sleeve,.13)
+ sleeve.userData.wardrobe=new T.Color(cloth).toArray()
  lacquer(hand,.13)
  orb(weapon,.085,-.308,.131,.202,.226,.278,ink)
  block(0,-.177,.434,.135,.118,.16,ink)
@@ -132,7 +132,7 @@ export function viewModel(team){
  weapon.add(hand)
  // Give both arms continuous fabric down past the edge of the screen.
  const fabric=new T.Color(cloth).lerp(new T.Color(0x859aba),.46)
- const left=jacket(hand,-1,fabric,edge),right=jacket(weapon,1,fabric,edge)
+ const left=jacket(hand,-1,fabric,crewEdge),right=jacket(weapon,1,fabric,crewEdge)
  left.position.set(-.216,-.407,-.13)
  right.position.set(.115,-.361,.202)
  const charm=souvenir()

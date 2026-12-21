@@ -94,7 +94,7 @@ window.castState=()=>({crew:player.faction,wear:player.wear,top:gun.clothing,sid
   await unlock(2,3,350,'Royal')
   await unlock(3,2,350,'Red')
   assert.equal((await profile()).cash,2100)
-  const fitted=[4,2,3,154,73,41,2,208,82,76,356,91,82]
+  const fitted=[4,2,3,154,73,41,2,208,82,76,356,91,82,0]
   await click('fcZoom')
   await check('complete')
   assert.deepEqual((await profile()).style.equipped,fitted)
