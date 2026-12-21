@@ -26,7 +26,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  // Both gun rows list the same guns, so the second row has its own attribute.
  const tiles=groups.map((ids,row)=>'<section class="rackRow" aria-label="'+labels[row]+'">'+
    '<div class="rackTitle"><b>0'+(row+1)+'</b>'+labels[row]+'<span></span></div>'+
-   '<div class="rackCards">'+ids.map(id=>'<button data-row="'+row+'" data-'+(row===1?'secondary':'item')+'="'+id+'">'+image(id)+'<span>'+itemName(id)+'</span><small></small></button>').join('')+'</div></section>').join('')
+   '<div class="rackCards">'+ids.map(id=>'<button data-row="'+row+'" data-'+(row===1?'secondary':'item')+'="'+id+'">'+image(id,pair[0])+'<span>'+itemName(id)+'</span><small></small></button>').join('')+'</div></section>').join('')
  dialog.className='loadout'
  dialog.innerHTML=`<div class="fitting" data-crew="${pair[0]}">
   <header class="rackHead"><h2>LOADOUT</h2>
@@ -89,7 +89,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    dialog.querySelector('.rackLegend').innerHTML='<span>'+labels[row]+'</span><b>'+status+'</b>'
    if($('kitHero').dataset.slot!==String(id)){
      $('kitHero').dataset.slot=id
-     $('kitHero').innerHTML=image(id)
+     $('kitHero').innerHTML=image(id,pair[0])
    }
    const info=weapon.throwable?count(id)+' PER LIFE'+(extra?'   ·   +'+extra+' NEXT ROUND':''):weapon.gadget?weapon.delay+' S RECHARGE':id===MELEE?'CLOSE RANGE':weapon.capacity+' MAG   ·   '+weapon.load.toFixed(2)+' S RELOAD'
    $('itemInfo').innerHTML='<small>'+type[id]+'</small><strong>'+itemName(id)+'</strong><span>'+info+'</span>'

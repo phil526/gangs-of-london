@@ -1,15 +1,10 @@
-// Pictures of the equipment. Every crew shares the gun sheet, five to a row.
-import {SW9,PISTOL,SHOTGUN,SNIPER,MELEE,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI,TEAR_GAS,FLASH_GRENADE} from './kit.js'
+// Pictures of the equipment, five to a row. Every crew shares both sheets.
+import {SW9,PISTOL,SHOTGUN,SNIPER,MELEE,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN,TASER} from './kit.js'
 export const gunSheet=[SW9,PISTOL,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI]
-export function image(id){
- const n=gunSheet.indexOf(id)
- if(n>=0)return '<i aria-hidden="true" class="kitPhoto gun" style="background-position:'+n%5*25+'% '+(n>4?100:0)+'%"></i>'
- // Each crew's sheet holds its melee item first in the second row.
- if(id===MELEE)return '<i aria-hidden="true" class="kitPhoto" style="background-position:0% 100%"></i>'
- if(id===TEAR_GAS||id===FLASH_GRENADE){
-   const gas=id===TEAR_GAS
-   return '<i aria-hidden="true" class="kitPhoto utility '+(gas?'gas':'flash')+'" style="background-position:'+(gas?'66.667%':'0%')+' 0%"></i>'
- }
- const i=id-5
- return '<i aria-hidden="true" class="kitPhoto utility" style="background-position:'+i%4*100/3+'% '+(i>3?100:0)+'%"></i>'
+// The ten crews' melee weapons follow these, in faction order.
+export const gearSheet=[STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN,TASER]
+export function image(id,crew=0){
+ const gun=gunSheet.indexOf(id)
+ const [sheet,n,rows]=gun>=0?['gun',gun,2]:['gear',id===MELEE?gearSheet.length+crew:gearSheet.indexOf(id),4]
+ return '<i aria-hidden="true" class="kitPhoto '+sheet+'" style="background-position:'+n%5*25+'% '+(100*Math.floor(n/5)/(rows-1)).toFixed(3)+'%"></i>'
 }

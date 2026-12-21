@@ -1,6 +1,10 @@
-# The Dons of London 1.57.0
+# The Dons of London 1.57.1
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.57.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.57.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.57.1
+
+**The menus show the new grenades and melee weapons.** The loadout, Bossman’s and the grenade shop now use the desktop game’s pictures of the frag, stun, smoke, tear gas and flash grenades, the stun gun, the Taser and all ten crew melee weapons. They share one sheet, `generated_images/gear.webp`. The older per-crew sheets are no longer embedded, so the page is about 1.4 MB smaller.
 
 ## In 1.57.0
 
@@ -29,7 +33,7 @@ Free Play and Career are now one mode with one saved loadout. Locked items can b
 - **Killstreak** row in the loadout: your crew’s call or None, saved for each crew.
 - **Reset progress** in Settings from the title screen. It needs a fresh two-second hold and clears XP, cash, unlocks, orders and grenades. Clothes, cars and settings stay.
 
-Private matches need everyone on 1.57.0, so refresh the page before joining. As before, each browser keeps its own save, so a host cannot verify a guest’s level.
+Private matches need everyone on 1.57.0 or later, so refresh the page before joining. As before, each browser keeps its own save, so a host cannot verify a guest’s level.
 
 ## In 1.56.0
 
@@ -933,7 +937,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 279 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 279 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

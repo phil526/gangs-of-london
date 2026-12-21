@@ -4,6 +4,7 @@ import {kit,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE} from './k
 import {cash,money,supplied,supplyCap,supplyPrice,buySupply,unlocked} from './progression.js'
 import {required} from './ranks.js'
 import {saveNote} from './armoury.js'
+import {image} from './kit-photo.js'
 
 const effects={
  [GRENADE]:'Area damage',
@@ -33,7 +34,7 @@ export function supplyShop(dialog,{onPurchase,done}){
    <div class="terms">On top of your free grenades<br>Up to <b>${supplyCap}</b> of each type</div></div>
    <div class="stock">${offers.map(slot=>`<article class="throwable">
      <div class="illustration">
-       <svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="${kit[slot].icon}"/></svg>
+       ${image(slot)}
        <b>${money(supplyPrice(slot))} EACH</b>
      </div>
      <div class="offer">
@@ -54,7 +55,7 @@ export function supplyShop(dialog,{onPurchase,done}){
      const slot=Number(button.dataset.supply),held=supplied(slot),price=supplyPrice(slot),locked=!unlocked(slot)
      const card=button.closest('article')
      card.querySelector('small').textContent=locked?'LOCKED':held+' OF '+supplyCap+' EXTRA'
-     card.querySelector('i').style.width=100*held/supplyCap+'%'
+     card.querySelector('.funding i').style.width=100*held/supplyCap+'%'
      button.dataset.held=held
      button.disabled=locked||held>=supplyCap||cash()<price
      button.textContent=locked?'LEVEL '+required(slot):held>=supplyCap?'FULL':cash()<price?money(price-cash())+' SHORT':'BUY 1 · '+money(price)

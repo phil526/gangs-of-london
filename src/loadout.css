@@ -67,14 +67,12 @@
 .rackCards button:hover,.emphasis .rackCards button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
 .rackCards button span{font:1.05em/1 D;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis}
 .rackCards button small{position:absolute;top:.45em;right:.45em;font:.86em B;color:#f1d89a}
-.kitPhoto{display:block;height:100%;max-width:100%;aspect-ratio:2.125;background-image:var(--sheet);background-size:400% 200%;background-repeat:no-repeat;justify-self:center;filter:drop-shadow(.1em .25em .17em #0306159c);pointer-events:none}
-.kitPhoto.utility{background-image:var(--utility)}
+.kitPhoto{display:block;height:100%;max-width:100%;aspect-ratio:2.125;background-repeat:no-repeat;justify-self:center;filter:drop-shadow(.1em .25em .17em #0306159c);pointer-events:none}
+.kitPhoto.gear{background-image:var(--gear);background-size:500% 400%}
 .kitPhoto.gun{background-image:var(--guns);background-size:500% 200%}
 .rackRow:nth-child(-n+2) .rackCards button{padding-inline:.12em}
 .rackRow:nth-child(-n+2) .rackCards button span{font-size:.92em;letter-spacing:0;text-overflow:clip}
 .rackRow:nth-child(-n+2) .rackCards button small{top:.32em;right:.32em;font-size:.76em}
-.kitPhoto.utility.gas{filter:hue-rotate(-77deg) saturate(.74)}
-.kitPhoto.utility.flash{filter:hue-rotate(200deg) saturate(.71) brightness(1.28)}
 .rackRow:nth-child(4) .rackCards{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media(max-width:700px){
  .rackRow:nth-child(4) .rackCards button{padding-inline:.1em}
@@ -140,6 +138,7 @@
  .rackRow:nth-child(-n+2) .kitPhoto{width:min(80%,9em)}
  .rackRow:nth-child(-n+2) .rackCards button span{font-size:.86em;letter-spacing:0}
  #rankChip{min-width:0;padding:0 .7em}
+ #kitHero i{width:min(80%,13.4em)}
  #streakRow{padding:.35em .2em}
  #streakRow p{min-height:0}
  .kitInspect{gap:.65em}

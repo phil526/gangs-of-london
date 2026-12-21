@@ -30,11 +30,7 @@ async function embedCrewArt(template){
 async function build(){
 let page=await embedCrewArt(file('src/index.html').toString())
 page=page.replace('@han',b64('fonts/han.woff')).replace('@display',font('barlow-condensed',900)).replace('@body',font('barlow',700))
-const sheets=Array.from({length:11},(_,i)=>{
- const image='url(data:image/webp;base64,'+b64('generated_images/loadout-'+i+'.webp')+')'
- return i===10?'.fitting{--utility:'+image+'}':'.fitting[data-crew="'+i+'"]{--sheet:'+image+'}'
-})
-sheets.push(':root{--guns:url(data:image/webp;base64,'+b64('generated_images/guns.webp')+')}')
+const sheets=['guns','gear'].map(name=>':root{--'+name+':url(data:image/webp;base64,'+b64('generated_images/'+name+'.webp')+')}')
 const loadout=file('src/loadout.css').toString().replace('@equipmentPictures',sheets.join('\n'))
 page=page.replace('/*loadout*/',()=>loadout)
 page=page.replace('/*shop*/',()=>file('src/shop.css').toString())

@@ -1,6 +1,7 @@
 import {kit,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN,TASER} from './kit.js'
 import {money,cash,owns,order,pending,collect,orderCount,completion,drawBonus,winBonus,sessionOnly} from './progression.js'
 import {reached,required} from './ranks.js'
+import {image} from './kit-photo.js'
 
 export function shopButton(afterRound=false){
  if(afterRound)return '<button class="shopLink resultShop" id="openShop" aria-keyshortcuts="G">SHOP <span>BOSSMAN’S</span><strong>'+money(cash())+'</strong> ›</button>'
@@ -34,14 +35,14 @@ const effects={
 
 // The allocation is separate from the purchase, which stays unlocked.
 function shelfCard(slot){
- const {name,capacity,icon,throwable,gadget}=kit[slot]
+ const {name,capacity,throwable,gadget}=kit[slot]
  const kind=throwable?'throwable':gadget?'electric':'standard'
  const featured=[SKORPION,SAWN_OFF,CROSSBOW].includes(slot)
  const allocation=throwable?capacity+' PER LIFE':slot===STUN_GUN?'UNLIMITED':slot===TASER?'1 CHARGE':capacity+' PER LOAD'
  return `<article class="${kind}${featured?' featured':''}">
    <div class="illustration">
      <span aria-hidden="true">${String(slot+1).padStart(2,'0')}</span>
-     <svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="${icon}"/></svg>
+     ${image(slot)}
      <b id="allocation-${slot}">${allocation}</b>
    </div>
    <div class="offer">
@@ -77,7 +78,7 @@ export function shop(dialog,atCounter,onPurchase){
      card.classList.toggle('owned',owned)
      card.classList.toggle('paid',paid)
      card.querySelector('small').textContent=owned?'ALL CREWS':paid?'PAID · READY TO COLLECT':locked?'UNLOCKS AT LEVEL '+required(i):due>0?money(due)+' TO GO':atCounter?'AVAILABLE NOW':'IN STOCK'
-     card.querySelector('i').style.width=(owned||paid?100:Math.min(100,cash()/price*100))+'%'
+     card.querySelector('.funding i').style.width=(owned||paid?100:Math.min(100,cash()/price*100))+'%'
      button.disabled=owned||locked||(paid?!atCounter:due>0)
      button.textContent=owned?'✓ OWNED':paid?(atCounter?'COLLECT':'ON ORDER'):locked?'LEVEL '+required(i):(due>0?'LOCKED':atCounter?'BUY':'ORDER')+' · '+money(price)
      button.setAttribute('aria-label',name+' '+button.textContent)
