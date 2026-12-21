@@ -29,7 +29,7 @@ window.step=n=>{
 window.beat=(dt=.05)=>{watch();for(const a of actors)if(!a.human)a.cd=99;tick(dt);return report()}
 window.fall=()=>{player.guard=0;damage(actors[5],player,100);step(1);return !!player.dead}
 window.revive=()=>{for(let i=0;player.dead&&i<1500;i++)simulate(.01);updateHud();return !player.dead}
-window.timeout=()=>{clock=.005;tick(.02)}
+window.timeout=()=>{clock=.005;tick(.02);for(let i=0;closing&&i<90;i++)tick(.02)}
 // A guest that lies about its stock must still be held to what it declared.
 window.cheat=id=>{extra[id]=3;updateHud()}
 `
@@ -270,6 +270,8 @@ async function guests(browser,html){
  assert.deepEqual(await host.evaluate(()=>launched()),[[5,0,0]])
  assert.deepEqual(await guest.evaluate(()=>launched()),[[5,0,0]])
  await host.evaluate(()=>timeout())
+ // The guest runs its own closing shot, so its clock has to move as well.
+ for(let i=0;i<60;i++){await beat(guest,.05);await guest.waitForTimeout(8)}
  await together('round')
  assert.ok(await guest.isDisabled('#nextRound'))
  await guest.click('#supplies');await guest.click(buy(6))

@@ -17,9 +17,8 @@ window.awards={
  advance(seconds){time+=seconds;updateHud()},
  heal(index){actors[index].hp=100},
  respawn(){spawn(player);player.guard=0;updateHud()},
- rush(){rush=10},
  carrier(){stash.carrier=actors[5]},
- draw(){tick(.01)}
+ draw(){tick(.01);for(let i=0;closing&&i<90;i++)tick(.02)}
 }
 `
 ;(async()=>{
@@ -64,20 +63,19 @@ window.awards={
    assert.equal(await txt('#scoreXP'),'100 XP')
    await shot('single')
    await act('advance',1.4)
-   await act('rush')
-   assert.deepEqual(await hit(7),[4,0])
+   assert.deepEqual(await hit(7),[3,0])
    assert.equal(await txt('#killXP'),'200')
-   assert.equal(await txt('#killLog>div:last-child strong'),'+2 PTS')
-   assert.match(await txt('#killLog'),/DOUBLE KILL.*RUSH HOUR/)
+   assert.equal(await txt('#killLog>div:last-child strong'),'+1 PT')
+   assert.match(await txt('#killLog'),/DOUBLE KILL/)
    await shot('double')
    await act('advance',2.3)
    assert.ok(await p.isHidden('#killAward'))
-   assert.deepEqual(await hit(8),[5,0])
+   assert.deepEqual(await hit(8),[4,0])
    assert.equal(await txt('#killLog strong'),'+1 PT')
    assert.equal(await txt('#killXP'),'100')
    assert.equal(await txt('#scoreXP'),'300 XP')
    assert.ok(await p.locator('#ribbon').evaluate(el=>el.classList.contains('milestone')))
-   console.log('Single, rapid double, Rush Hour, target cap, expiry, streak bonus and duplicate handling passed')
+   console.log('Single, rapid double, expiry, streak bonus and duplicate handling passed')
    await act('reset','stash')
    assert.equal(await txt('#scoreXP'),'0 XP')
    await act('carrier')
@@ -94,7 +92,6 @@ window.awards={
    await act('reset','kills')
    await p.emulateMedia({reducedMotion:'reduce'})
    await p.setViewportSize({width:844,height:390})
-   await act('rush')
    for(let i=5;i<10;i++)assert.deepEqual(await act('hit',0,i,100,i===5||i===9),[i-4,0])
    assert.equal(await txt('#killXP'),'550')
    assert.match(await txt('#killLog>div:last-child .precision'),/HEADSHOT\s+\+25 XP/)

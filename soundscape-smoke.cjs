@@ -52,6 +52,7 @@ window.endMusicRound=side=>{
  if(side!==null)damage(actors[side?5:0],actors[side?1:5],100)
  clock=.005
  tick(.01)
+ for(let i=0;closing&&i<90;i++)tick(.02)
 }
 window.ambient=map=>{
  beginAudio(actors,map)

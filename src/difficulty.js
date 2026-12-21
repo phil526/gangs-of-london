@@ -5,7 +5,7 @@ const skills=[
  {delay:.36,pace:1.32,repath:1.33,aim:-.17},
  {delay:0,pace:1,repath:1,aim:0},
  {delay:0,pace:.91,repath:.87,aim:.078},
- {delay:0,pace:.81,repath:.73,aim:.149}
+ {delay:0,pace:.81,repath:.73,aim:.149,tactics:true}
 ]
 export const validLevel=v=>Number.isInteger(v)&&v>=0&&v<levels.length
 export const level=v=>validLevel(v)?v:1

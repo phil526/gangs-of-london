@@ -23,13 +23,13 @@ const effects={
  [SKORPION]:'Rapid fire',
  [SAWN_OFF]:'Wide spread',
  [CROSSBOW]:'One glowing bolt',
- [STUN_GRENADE]:'Briefly freezes rivals',
+ [STUN_GRENADE]:'Scrambles rivals for 2 s',
  [GRENADE]:'Frag · area damage',
  [SMOKE_GRENADE]:'Wider screen for 7 seconds',
  [TEAR_GAS]:'Dizziness and light damage',
- [FLASH_GRENADE]:'Briefly blinds rivals',
+ [FLASH_GRENADE]:'Blinds rivals for 2 s',
  [STUN_GUN]:'Contact stun · cooldown',
- [TASER]:'Ranged stun · recharges'
+ [TASER]:'One-hit KO · recharges'
 }
 
 // The allocation is separate from the purchase, which stays unlocked.

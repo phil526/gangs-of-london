@@ -4,6 +4,7 @@ import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
 import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY} from './venues.js'
 import {venueBed,distantTraffic,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
 import {alarmClip,alarmMixer} from './car-alarm.js'
+import {renderCue} from './match-cues.js'
 
 // The same index selects both the recording and its optional caption.
 const lines=[
@@ -90,7 +91,7 @@ const renderedBeds=new Set([HYDE_PARK,WESTFIELD,GRANARY,PEMBURY])
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const caption=document.getElementById('banter')
 const buffers=new Map(),active=new Set()
-let ac,settings,master,fx,voices,bed,listener,actors,angle=0,venue,playing=false
+let ac,settings,master,fx,hearing,voices,bed,listener,actors,angle=0,venue,playing=false
 let speaking,exchange,next,unlocked,lead=0,cycles,step=0
 export function loadAudio(context,options){
  if(ac)return unlocked
@@ -100,7 +101,9 @@ export function loadAudio(context,options){
  compressor.ratio.value=5;compressor.attack.value=.003;compressor.release.value=.18
  master=ac.createGain();master.connect(compressor).connect(ac.destination)
  fx=ac.createGain();voices=ac.createGain()
- fx.connect(master);voices.connect(master)
+ // A flash dulls the effects without touching their volume setting.
+ hearing=ac.createGain();fx.connect(hearing);hearing.connect(master)
+ voices.connect(master)
  music=ac.createGain();music.connect(master)
  syncAudio()
  if(playing)prepareAmbience()
@@ -554,6 +557,7 @@ export function stopAudio(roundEnd=false){
  playing=false
  reload=null
  breath=reaction=null;exertion=nextGrunt=0
+ if(hearing){hearing.gain.cancelScheduledValues(ac.currentTime);hearing.gain.value=1}
  for(const node of active){
    if(node===tail)release(node,.95)
    else if(node===road||node===bed&&renderedBeds.has(venue))release(node,.03)
@@ -711,6 +715,52 @@ export function heartbeat(strength){
    buffers.set('pulse',pulseBuffer)
  }
  sound('pulse',.26*strength,1+strength*.13)
+}
+
+// Short objective, warning and support cues. With no position they play in
+// the centre. Otherwise they pan and fall away with distance.
+const recorded={pickup:'stash-lift',pickupRival:'stash-lift',bank:'stash-bank',bankRival:'stash-bank',
+ drop:'stash-drop',shock:'taser-impact',whine:'flash-ring',ring:'hacked-phone'}
+function cueClip(name){
+ if(recorded[name])return recorded[name]
+ const key='match-'+name
+ if(!buffers.has(key))buffers.set(key,renderCue(ac,name))
+ return key
+}
+export function matchCue(name,at=null,{level=.4,radius=12,rate=1}={}){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
+ const d=at?dist(at,listener):0,gain=level/(1+(d/radius)**1.45)
+ if(gain<.006)return true
+ return !!sound(cueClip(name),gain,rate,at?bearing(at)*.85:0,at&&deck?.input||fx,false,d>2?16000/(1+d*.06):0)
+}
+// A source that follows something in the match. It reports itself as stopped
+// after a pause or a cut, and the caller starts another. A recording that is
+// not looped can pick up again from where it had got to.
+export function cueLoop(name,{loop=true,offset=0}={}){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return null
+ const node=sound(cueClip(name),0,1,.001,fx,loop,loop?2600:12000,offset)
+ if(!node)return null
+ return {
+   get active(){return active.has(node)},
+   move(at,level,radius,open=1){
+     if(!active.has(node))return
+     const d=dist(at,listener),t=ac.currentTime
+     node.level.setTargetAtTime(level*open/(1+(d/radius)**1.45),t,.09)
+     node.pan?.setTargetAtTime(bearing(at)*.7,t,.09)
+     node.cutoff?.setTargetAtTime(600+(loop?3000:13000)*open/(1+d*.03),t,.09)
+   },
+   stop(){if(active.has(node))release(node,.3)}
+ }
+}
+// Two seconds of ringing over muffled effects, for a flash grenade only.
+export function flashRinging(){
+ if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
+ const t=ac.currentTime
+ hearing.gain.cancelScheduledValues(t)
+ hearing.gain.setTargetAtTime(.24,t,.02)
+ hearing.gain.setTargetAtTime(1,t+1.35,.28)
+ const clip=buffers.get(cueClip('whine'))
+ return !!clip&&!!playBuffer(clip,settings.effectsVolume/100,1,0,master)
 }
 
 // Keep the replay sweep and impact on the effects bus.

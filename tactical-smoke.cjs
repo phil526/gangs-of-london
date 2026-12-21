@@ -32,14 +32,14 @@ test('multiple clouds share one tick clock, recovery clears the tilt and respawn
  fx.clearEffects(a)
  assert.deepEqual([a.flashUntil,a.gasUntil,a.gasAfter],[0,0,0])
 })
-test('a distant flash has no effect, looking away attenuates it, weaker hits never shorten it',()=>{
+test('a distant flash has no effect, every hit lasts two seconds, a later one extends it',()=>{
  const a={},b={}
- assert.equal(fx.flashHit(a,0,fx.FLASH_RANGE,1),false)
- fx.flashHit(a,0,2,1);fx.flashHit(b,0,2,-1)
- assert.ok(b.flashUntil>0&&a.flashUntil>b.flashUntil)
+ assert.equal(fx.flashHit(a,0,fx.FLASH_RANGE+.01),false)
+ fx.flashHit(a,0,2);fx.flashHit(b,0,11.7)
+ assert.deepEqual([a.flashUntil,b.flashUntil],[2,2])
+ fx.flashHit(a,.05,3)
+ assert.equal(a.flashUntil,2.05)
  const end=a.flashUntil
- fx.flashHit(a,.05,3,-1)
- assert.equal(a.flashUntil,end)
  const props={},layer={style:{setProperty:(k,v)=>props[k]=+v}}
  fx.overlay(layer,a,.1,false)
  const light=props['--burst']

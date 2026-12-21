@@ -43,6 +43,8 @@ window.step=(dt,action)=>{
  tick(dt)
  return world()
 }
+// The closing shot runs on each browser after the last packet.
+setInterval(()=>{if(closing)tick(.05)},20)
 `
 
 async function bundle(){

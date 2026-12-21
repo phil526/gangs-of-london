@@ -155,7 +155,7 @@ window.sim=()=>{
      damage(killer,player,100)
      for(let i=0;i<450;i++){
        simulate(.01)
-       if(i===49||i===449){
+       if(i===69||i===449){
          updateHud()
          check(!$('killcam').hidden&&$('killerName').textContent===names[1][4],'kill cam')
          if(i===449){

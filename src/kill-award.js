@@ -74,7 +74,7 @@ export function awardKill(time,kills,points,killsMode,carrier,revenge,headshot=f
    tag.textContent='HEADSHOT  +'+perHead+' XP'
    row.append(tag)
  }
- const detail=[carrier?'CARRIER DOWN':'',revenge?'REVENGE':'',points===2?'RUSH HOUR':''].filter(Boolean)
+ const detail=[carrier?'CARRIER DOWN':'',revenge?'REVENGE':''].filter(Boolean)
  if(detail.length)row.querySelector('small').textContent=detail.join('  /  ')
  else row.querySelector('small').remove()
  log.append(row)

@@ -1,0 +1,140 @@
+// A host and a guest on opposite sides exchange the real packets for faction
+// calls, Taser KOs, teammate markers and the closing shot. No server is used.
+const {chromium}=require('playwright'),fs=require('node:fs'),esbuild=require('esbuild'),assert=require('node:assert/strict')
+const fixture=`
+window.cues=[]
+let sent=[]
+const ends=[],paid=[]
+const room={input:data=>sent.push(['input',data]),frame:(data,ended)=>sent.push(['frame',data,ended])}
+window.net={
+ load(hosting,pair){
+   init((...a)=>ends.push(a),(...a)=>paid.push(a));ends.length=paid.length=0
+   start(hosting?pair:[...pair].reverse(),1,false,'',{rounds:1,target:30,kills:false,bots:1},false,{room,hosting,seat:hosting?0:5,seats:[0,5],time:'night'})
+   sent=[];cues.length=0
+   for(const a of actors){a.guard=0;a.cd=999}
+ },
+ // Seats are shared between both browsers, so 0 is the host and 5 the guest.
+ step(inbox=[],count=1,dt=.05){
+   for(const [kind,data,ended] of inbox)if(kind==='input')onlineInput(5,data)
+   else if(onlineFrame(data,ended)&&ended)tick(0)
+   for(let i=0;i<count;i++){for(const a of actors)if(!a.human)a.cd=999;tick(dt)}
+   const out=sent;sent=[]
+   return out
+ },
+ ko(from,to,extra){const a=sync.world[from],b=sync.world[to];if(b.dead)spawn(b);b.guard=0;b.hp=100;damage(a,b,100,undefined,undefined,false,0,!!extra)},
+ put(id,x,z){const a=sync.world[id];a.x=x;a.z=z;a.y=ground(z);a.guard=0;a.route=null;a.char.a.position.set(x,a.y,z)},
+ press(){keys.answer=true},
+ taser(){const [me]=actors;me.shotSlot=9;me.shotAt=time;sync.event(1,0,9,yaw,-.05,0);gadgets.activate(9,actors,yaw,-.05,time,me)},
+ aim(id){const a=sync.world[id];yaw=Math.atan2(player.x-a.x,player.z-a.z);pitch=0},
+ clear(){support.clear()},
+ end(score){scores=score},
+ skip(){return skipFinish()},
+ see(){
+   const mine=support.sides[0],theirs=support.sides[1]
+   return {progress:support.progress(player),ready:support.ready(player),
+     mine:mine&&{kind:mine.kind,live:mine.live,age:mine.age,caller:mine.caller.netId},theirs:theirs&&{kind:theirs.kind,live:theirs.live,age:theirs.age,caller:theirs.caller.netId},
+     dogs:support.hounds.map(d=>[d.x,d.z,d.hp,d.mode,d.team]),jammed:support.jammed(0),
+     spots:actors.filter(a=>a.team===1).map(a=>{const p=support.spot(a);return p&&[p.x,p.z]}),
+     skulls:fallen.size,scores,streak:player.stats.streak,kills:player.stats.kills,hp:actors.map(a=>[a.netId,a.hp]),
+     flash:player.flashUntil>time,glare:!!player.glare,panel:$('support').hidden?'':$('support').textContent,
+     closing:!!closing,title:$('closingTitle').textContent,ends:ends.length,paid:paid.map(p=>p[0]),cues:[...cues],arcs:actors.filter(a=>a.shockUntil>time).map(a=>a.netId),dead:actors.filter(a=>a.dead).map(a=>a.netId)}
+ },
+ forget(){cues.length=0}
+}
+`
+;(async()=>{
+ const js=(await esbuild.build({entryPoints:['src/game.js'],bundle:true,write:false,plugins:[{
+   name:'online-support-test',setup(build){
+     build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
+     build.onLoad({filter:/[\\/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
+       .replace('radius=12,rate=1}={}){\n','radius=12,rate=1}={}){\n window.cues.push(name)\n')
+       .replace('export function flashRinging(){\n',"export function flashRinging(){\n window.cues.push('whine')\n")
+       .replace('offset=0}={}){\n',"offset=0}={}){\n if(name==='ring')window.cues.push(name)\n")}))
+   }
+ }]})).outputFiles[0].text
+ const html=fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
+ try{
+   const errors=[]
+   const [host,guest]=await Promise.all([0,1].map(async()=>{
+     const page=await (await browser.newContext({viewport:{width:520,height:300}})).newPage()
+     page.setDefaultTimeout(120000)
+     page.on('pageerror',e=>errors.push(e.message))
+     await page.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:html}))
+     await page.goto('http://localhost:3000/index.html')
+     await page.evaluate(()=>{document.getElementById('home').hidden=true;document.getElementById('hud').hidden=false})
+     return page
+   }))
+   let toHost=[],toGuest=[]
+   const run=(page,name,...args)=>page.evaluate(([name,args])=>net[name](...args),[name,args])
+   async function sync(steps=1,count=2,dt){
+     for(let i=0;i<steps;i++){
+       const [a,b]=await Promise.all([run(host,'step',toHost,count,dt),run(guest,'step',toGuest,count,dt)])
+       toGuest=a;toHost=b
+     }
+   }
+   async function match(pair){
+     toHost=[];toGuest=[]
+     await Promise.all([run(host,'load',true,pair),run(guest,'load',false,pair)])
+     await run(host,'put',0,0,30);await run(host,'put',5,0,-30)
+     await sync(3)
+   }
+   const see=async()=>Promise.all([run(host,'see'),run(guest,'see')])
+
+   // The guest earns, sees and spends a charge the host keeps.
+   await match([5,1])
+   for(let i=0;i<5;i++)await run(host,'ko',5,i)
+   await sync(3)
+   let [h,g]=await see()
+   assert.equal(g.progress,5);assert.ok(g.ready);assert.ok(g.cues.includes('ready'));assert.match(g.panel,/OFF THE LEAD.*CALL/)
+   assert.match(h.panel,/EYE IN THE SKY0 \/ 5/,'the other side has nothing yet')
+   await run(host,'ko',0,5);await sync(2);[,g]=await see();assert.ok(g.ready,'charge kept after a KO')
+   await sync(26,4);[,g]=await see();assert.ok(!g.dead.includes(5),'guest back in')
+   await run(host,'put',5,0,-30);await run(host,'put',0,0,0)
+   await sync(2);await run(guest,'press');await sync(5)
+   ;[h,g]=await see()
+   assert.deepEqual([h.theirs?.kind,h.theirs?.caller,g.mine?.kind,g.mine?.caller],[1,5,1,5])
+   await sync(11);[h,g]=await see()
+   assert.ok(h.theirs.live&&g.mine.live&&!g.ready&&g.progress===0,'one charge spent on the host')
+   assert.equal(h.dogs.length,2);assert.equal(g.dogs.length,2)
+   assert.ok(g.dogs.every((d,i)=>d[4]===0&&h.dogs[i][4]===1&&Math.hypot(d[0]-h.dogs[i][0],d[1]-h.dogs[i][1])<1.6),'dogs follow the host')
+   assert.equal(g.cues.filter(c=>c==='phone').length,1,'one phone call')
+   await run(host,'ko',5,1,true);await sync(3);[h,g]=await see()
+   assert.equal(g.progress,0);assert.equal(g.kills,6);assert.equal(g.streak,0,'support KO never builds a streak')
+   await run(host,'clear');await sync(3);[,g]=await see();assert.ok(!g.mine&&!g.dogs.length)
+   console.log('Guest streak, kept charge, one call, mirrored dogs and support KO passed')
+
+   // Dead Signal from the host jams the guest, with frozen markers for the host.
+   await match([8,0])
+   for(let i=5;i<10;i++)await run(host,'ko',0,i)
+   await sync(26,4);await run(guest,'forget')
+   await run(host,'put',0,0,34);await run(host,'put',5,3,-40);await sync(2);await run(host,'press');await sync(13)
+   ;[h,g]=await see()
+   assert.ok(h.mine.live&&g.theirs.live&&g.jammed&&!h.jammed,'jam')
+   assert.ok(h.spots.some(Boolean),'snapshot');assert.ok(g.cues.includes('ring')&&g.cues.includes('jam'),'phones ring for the guest')
+   await run(host,'ko',0,6);await run(host,'ko',0,7);await sync(3);[h,g]=await see()
+   assert.equal(g.skulls,2,'guest sees both teammates while jammed');assert.equal(h.skulls,0)
+   await sync(26,4);[,g]=await see();assert.equal(g.skulls,0,'marks end with each respawn')
+   await run(host,'clear');await sync(2)
+
+   // A guest Police call and a Taser KO, both confirmed by the host.
+   for(let i=0;i<5;i++)await run(host,'ko',5,i)
+   await sync(26,4);await run(guest,'press');await sync(14);[h,g]=await see()
+   assert.ok(g.mine?.kind===0&&g.mine.live&&h.theirs.live,'guest helicopter')
+   await run(host,'clear');await run(host,'put',0,0,20);await run(host,'put',5,0,28);await run(host,'put',1,9,40);await sync(3)
+   const before=(await see())[0].scores[0]
+   await run(host,'aim',5);await run(host,'taser');await sync(2);[h,g]=await see()
+   assert.equal(h.scores[0],before+1);assert.equal(g.scores[1],before+1);assert.ok(g.dead.includes(5)&&g.cues.includes('shock'),'taser on the guest')
+   console.log('Jam, frozen snapshots, ringing phones, guest skulls, helicopter and Taser passed')
+
+   // Each browser holds, settles and pays once from the final packet.
+   await run(host,'end',[30,12]);await sync(3,1);[h,g]=await see()
+   assert.ok(h.closing&&g.closing);assert.deepEqual([h.title,g.title],['VICTORY','DEFEAT'])
+   assert.deepEqual([h.paid,g.paid],[[[30,12]],[[12,30]]])
+   await sync(3,3);assert.equal(await run(guest,'skip'),true);await sync(1);[h,g]=await see()
+   assert.equal(g.ends,1);assert.equal(h.ends,0,'a guest skip is local')
+   await sync(6,4);[h,g]=await see();assert.deepEqual([h.ends,g.ends,h.paid.length,g.paid.length],[1,1,1,1])
+   assert.deepEqual(errors,[])
+   console.log('Closing shot, private skip and one settlement on each browser passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

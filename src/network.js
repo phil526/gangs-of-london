@@ -119,7 +119,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    $('scoreType').hidden=$('scoring').disabled=stash
    $('scoring').textContent=options.kills?'KILLS':'POINTS'
    $('scoring').title='Switch to '+(options.kills?'points':'kills')
-   $('scoreNote').textContent=options.kills?'No Rush Hour':'Rush Hour ×2'
+   $('scoreNote').textContent='One for each KO'
    for(const i of [0,1]){
      const end=i?-1:0
      roundButtons[i].disabled=options.rounds===rounds.at(end)

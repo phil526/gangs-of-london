@@ -85,7 +85,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
  pad.position.set(base.x,0,base.z)
  const state={raid,base,home,carrier:null,age:0,origin:null,drop:null,remaining:0,delivered:0,winner:null,step,goal,display,radar,snapshot,restore}
  const point=()=>state.carrier||state.drop||home
- const pickupMessage=a=>announce(a===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH')
+ const pickupMessage=a=>announce(a===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH','pickup',a)
  // A pickup is animated from home or from the last drop. Recompute the
  // ground and slope here so the bag follows the correct deck and ramp.
  const location=p=>p&&[p.x,p.z,+!!p.upper,p.angle]
@@ -117,13 +117,13 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
      origin:origin?unpack(origin):resting})
    if(banked)credit()
    else if(carrier&&carrier!==previous)pickupMessage(carrier)
-   else if(drop&&!wasDropped)announce('STASH DROPPED')
-   else if(!drop&&!carrier&&(wasDropped||previous))announce('STASH RETURNED')
+   else if(drop&&!wasDropped)announce('STASH DROPPED','drop',state.drop)
+   else if(!drop&&!carrier&&(wasDropped||previous))announce('STASH RETURNED','return',home)
    return true
  }
  function credit(){
    const progress=state.delivered+' / '+extractionTarget
-   announce((raid?'RIVALS BANKED IT':'STASH BANKED')+'   ·   '+progress)
+   announce((raid?'RIVALS BANKED IT':'STASH BANKED')+'   ·   '+progress,'bank',base)
  }
  function step(dt,clock){
    if(state.winner!==null)return
@@ -133,12 +133,12 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
      const a=state.carrier
      state.drop={...dropped(park&&a.fort?fortDrop(a):a),upper:a.upper,angle:a.char.a.rotation.y}
      state.carrier=null;state.remaining=12
-     announce('STASH DROPPED')
+     announce('STASH DROPPED','drop',state.drop)
    }
    if(state.drop){
      state.remaining-=dt
      if(state.remaining<=0||actors.some(a=>a.team!==raid&&!a.dead&&inReach(a,state.drop))){
-       state.drop=null;state.remaining=0;announce('STASH RETURNED')
+       state.drop=null;state.remaining=0;announce('STASH RETURNED','return',home)
      }
    }
    if(!state.carrier){

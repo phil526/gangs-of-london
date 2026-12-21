@@ -1,6 +1,30 @@
-# The Dons of London 1.53.1
+# The Dons of London 1.54.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.53.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.54.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.54.0
+
+**Match endings.** You get a warning at one minute, a second by second count from ten, and a call when either side is close to winning. The deciding moment holds for a second and a half with the result and final score before the podium or round board. Press A, B, Space, Enter or Escape, click or tap to skip it. Skipping never changes the score or your pay.
+
+**Teammate skulls.** A white skull marks where each teammate went down, with the distance and a pointer at the edge of the screen. It stays there and on the map until that teammate is back. Your own KO flashes red and fades to grey until Kill Cam starts.
+
+**Killstreak calls replace Rush Hour.** Five KOs in one life earn every crew one call. Press **E** or **LB / L1**, or tap the panel under the map. A KO clears a part-built streak but not a call you have earned. Only one call runs per side, and a refused press costs nothing. KOs made by a call do not build the next one.
+
+| Crew | Call | Effect |
+| --- | --- | --- |
+| Police, Old Boys, Spice Boys | Eye in the Sky | A helicopter circles for 15 seconds. Its searchlight blinds rivals for two seconds and shows anyone in the open on your map. Roofs, cover and smoke block it. |
+| Roadmen, Travellers, E Block | Off the Lead | Two bulldogs hunt separate rivals for 15 seconds. They crouch before each jump and can be shot, stunned or dodged. |
+| Tech Bros, Triads, The Turks, Punks | Dead Signal | Jams the rival map for six seconds and shows you two still pictures of where they are. Their phones ring for ten seconds. |
+
+The Rush Hour phone and its double points are gone. Every elimination now scores one in both Points and Kills.
+
+**Stash Run** has separate sounds for a pickup, a delivery and a dropped bag, and tells attackers to bring it home and defenders to intercept near the exit. [Pickup](audio/stash-lift.mp3), [drop](audio/stash-drop.mp3), [delivery](audio/stash-bank.mp3), [Taser](audio/taser-impact.mp3), [flash ringing](audio/flash-ring.mp3) and [hacked phone](audio/hacked-phone.mp3) are new recordings. The other new cues are synthesised in the browser.
+
+**Taser, flash and stun.** The Taser is a one-hit KO. The stun gun and stun grenade never are. A flash grenade blinds rivals in sight within about 12 metres for two seconds, with ringing ears. A stun leaves you able to move, with scrambled controls, for two seconds.
+
+**Very Hard bots** swap between shotgun, SW9 and sniper by range, throw frags when no teammate is near the landing point and use their faction's call. Easy, Normal and Hard are unchanged.
+
+Run `node round-flow-smoke.cjs`, `node match-ending-smoke.cjs` and `node support-online-smoke.cjs` with Playwright to check all of this in single player, through the real menus and controls, and between a host and a guest. Set `PART` to one name, such as `streaks`, to run part of the first.
 
 ## In 1.53.1
 
@@ -73,7 +97,7 @@ Choose **Play Now** and pick your faction. A rival is drawn from the other nine.
 | Ping | Middle click or Z | D-pad up | D-pad up |
 | Change view | Q | D-pad down | D-pad down |
 | Change shoulder in third person | H | Tap D-pad right | Tap D-pad right |
-| Answer Rush Hour | E | LB | L1 |
+| Killstreak call when ready | E | LB | L1 |
 
 Hold the swap button for about a third of a second to bring out your melee item. Tap again to restore the last gun. Each grenade press throws one of your selected type and automatically brings your previous weapon back. Use the icons on touchscreens, and hold a grenade icon to throw further.
 
@@ -159,7 +183,7 @@ In **Open World**, open the route map to meet Milan in Moorgate or Kerem on Char
 
 Each confirmed opponent kill earns **100 XP**. A gold counter and a small skull appear just above and to the right of your crosshair. Score again within 2.2 seconds and the counter adds the new XP to the previous award. Up to three lines show recent kills, including double and triple kills.
 
-In Team Deathmatch, each line shows the amount added to your team's score. Rush Hour can award two points, up to the round target. In Kills mode each elimination counts once. In Stash Run you earn XP and see **Carrier Down** for stopping the carrier. Only the objective decides that round.
+In Team Deathmatch, each line shows the amount added to your team's score. Each elimination counts once. In Stash Run you earn XP and see **Carrier Down** for stopping the carrier. Only the objective decides that round.
 
 Open the scoreboard with **Tab**, **Xbox View** or a tap on the score to check match and career XP. Match XP carries across rounds and appears in the results. Career XP stays in this browser, or lasts for the session if saving is unavailable. XP is separate from cash and streak payouts. Open World has no match scoring.
 
@@ -206,7 +230,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 249 current recordings play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 255 current recordings play offline.
 
 ## Inside London in 1.42
 
@@ -374,13 +398,13 @@ Order grenade upgrades and two electric items from **Bossman’s Off Licence**. 
 
 | Category | Item | Price | Match effect |
 | --- | --- | ---: | --- |
-| Throwable | Stun grenade | £400 | Temporarily freezes nearby rivals. Stars mark affected characters. |
+| Throwable | Stun grenade | £400 | Slows nearby rivals and scrambles their controls for two seconds. Stars mark affected characters. |
 | Throwable | Frag grenade | £600 | Deals area damage to rivals. Walls block the effect. |
 | Throwable | Smoke grenade | £350 | Blocks sight for seven seconds with a 15% wider radius. |
 | Throwable | Tear gas | £550 | Briefly disorients exposed rivals and inflicts two damage per tick. Overlapping clouds share one tick timer. |
-| Throwable | Flash grenade | £450 | Briefly obscures vision. Turning away reduces the effect. |
+| Throwable | Flash grenade | £450 | Blinds rivals in sight for two seconds, with ringing ears. |
 | Melee | Stun gun | £850 | A short-range electric stun with a 2.6-second recharge. |
-| Melee | Taser | £1,000 | A longer-range stun with a five-second recharge. |
+| Melee | Taser | £1,000 | A longer-range one-hit KO with a five-second recharge. |
 
 Only the selected grenade and any extras you bought for the round appear in your kit. A crossed-out icon means the item is spent or recharging. Both electric items recharge while you carry other equipment.
 
@@ -474,7 +498,7 @@ All districts open at night by default. Existing choices that differ from the or
 From Loadout, choose **Map & rules** to set the rules below the destination photo on the Tube map. The default is one four-minute round with a 30-point target.
 
 - **Rounds** offers a single round or a best of 3, 5, 7 or 9. A draw uses a round and awards neither crew a win. The match ends when one side is out of reach or the last round ends. The crew with more round wins takes the match. Equal wins give a draw.
-- **First to** sets a Team Deathmatch target of 5, 10, 15, 20, 25, 30, 40, 50, 75 or 100. Tap **Points** to switch to **Kills**. Kills counts one for every opposing death. Points allows the Rush Hour double bonus. If the clock expires, the higher score takes the round.
+- **First to** sets a Team Deathmatch target of 5, 10, 15, 20, 25, 30, 40, 50, 75 or 100. Tap **Points** to switch to **Kills**. Both count one for every opposing death. If the clock expires, the higher score takes the round.
 - **Grahame Rise, Hyde Park and Westfield Car Park** use the Stash Run objective. Choose Raid or Defend for the whole match and set the round count.
 - On **Xbox**, use **LB / RB** for rounds, **LT / RT** for the target, **Y** to switch scoring and **X** to switch Stash Run roles. Press **A** to apply and return to Loadout.
 
@@ -513,7 +537,7 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | X | Reload, or open Bossman’s when at the counter |
 | Y | Tap to switch primary and secondary, hold for melee |
 | RB | Tap for a short throw, or hold and release to throw further |
-| LB | Answer Rush Hour while ringing, otherwise swap weapons |
+| LB | Use a ready killstreak call, otherwise swap weapons |
 | D-pad left / right | Left swaps guns. Tap right to change shoulder in third person or swap in first person. Hold right to cycle grenade types. |
 | D-pad up | Ping a rival or a location |
 | View / Menu | Toggle scoreboard / pause and resume |
@@ -539,13 +563,13 @@ After selecting your faction, select **Trafalgar Square** on the map. The new Te
 
 Press **View** on Xbox (Back or Select on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
-In both modes, **Kill Cam** shows 4.3 seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **A** on Xbox, press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
+In both modes, **Kill Cam** starts 0.64 seconds after the KO and shows about four seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **A** on Xbox, press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
 
 ## Killstreaks in 1.20
 
 The HUD above the pulse monitor shows your current killstreak and your best streak this match. Each opponent you eliminate counts once. A death resets the current count. Both counters reset for a rematch.
 
-Finish the match to receive a single bonus based on your best streak. Three consecutive kills earn £50, five earn £100 and ten earn £200. Only the highest tier pays. Both modes use the same bonuses. In Stash Run only the objective decides the winner. In Team Deathmatch, Rush Hour doubles team points while each kill still adds one to your streak.
+Finish the match to receive a single bonus based on your best streak. Three consecutive kills earn £50, five earn £100 and ten earn £200. Only the highest tier pays. Both modes use the same bonuses. In Stash Run only the objective decides the winner.
 
 ## Match cash, the garage and Bossman’s Off Licence
 
@@ -589,7 +613,7 @@ Both roles use the same controls and equipment. Pickup, return and extraction ha
 
 By default a Team Deathmatch round ends at 30 points or after four minutes. The team with the higher score wins.
 
-Move with WASD, sprint with Shift, jump with Space, tap C to crouch or hold it to go prone, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, use JUMP or hold CROUCH to go prone, drag to look, and tap the action buttons. Landscape is recommended.
+Move with WASD, sprint with Shift, jump with Space, tap C to crouch or hold it to go prone, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Five personal kills in one life earn a killstreak call. Use it with E or tap the panel under the map. On touchscreens push the left stick to the edge to sprint, use JUMP or hold CROUCH to go prone, drag to look, and tap the action buttons. Landscape is recommended.
 
 ## Equipment
 
@@ -757,6 +781,8 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/westfield-surfaces.js adds car park materials and wear. src/timber.js supplies weathered wood for the park and estate.
 - src/stash.js handles objectives, carrier movement and markers. src/stash-bag.js builds the holdall, webbing, articulated loops and zip.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
+- src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
+- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the three killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/bot-kit.js handles Very Hard weapon choice and throws.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
@@ -796,7 +822,7 @@ Run `node detection-smoke.cjs` for contact, occlusion, expiry, saved controls an
 
 For a shorter run, `QUICK_SMOKE=1 node smoke.cjs` plays 14 Team Deathmatch fixtures covering all ten crews on both sides and all seven Team Deathmatch maps. Run `node cycle-motion-smoke.cjs` to check steering, grip, pedalling, mounting, the chase camera and phone markers.
 
-The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 630 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and Rush Hour scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
+The optional browser checks in smoke.cjs require Playwright and Chromium. Run `npm install --no-save playwright`, `npx playwright install chromium`, then `node smoke.cjs` after building. You can set CHROMIUM_PATH to use an installed browser. The checks load the HTML locally through a Playwright route, check the dimensions and shader bindings of each texture pair, render the original six districts and simulate all 630 ordered Team Deathmatch faction and map combinations, escalator crossings, all six station stairways, flash decay, steady rifle poses at rest and after sprinting or firing, hand motion, pulse response and knockdown recovery across all venues, Chinatown crossings, lanterns, slide recovery, respawning killstreak tiers, streak resets and scoring. For Grahame Rise, both roles are tested for route connectivity, six stair crossings, occlusion, pickup, drops, returns, timeouts, bot extraction and clean transitions to Team Deathmatch. For each crew, they also check pistol framing, finger movement, recoil recovery, sprinting, the SW9 reload and returning to a previously interrupted animation. They check crew items, slot switching, reload cancellation, zoom, scoring, delayed melee hits and gear on respawn. They verify that all open navigation cells connect, both ends are reachable and the original four maps have at least 20% more open cells than in 1.12. Trafalgar Square has a separate connectivity and landmark check. The tests check all ten spawn positions and names, the nine bots’ opening routes, and Kill Cam timing and scoring for the fifth opponent on the original six maps. They check the blood toggle and fade on all five Team Deathmatch maps, then check breakable scenery on each map, including pane occlusion, collision changes, debris cleanup, timed restoration and occupied spaces. They sample the transforms of every bot's joints, validate deformed clothing vertices and normals, and report cover actions and fall variations for each team.
 
 Run `node interiors-smoke.cjs` to walk through the entrances, operate the shutters with keyboard, touch and controller and check navigation on each map. Run `node night-spots-smoke.cjs` to check the three West End routes, doorways, windows, indoor cameras, activities and Star Run. Set `SNAPSHOTS` to an existing directory for rendered views.
 
@@ -840,7 +866,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node audio-smoke.cjs` with the same Playwright setup to check all 249 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node audio-smoke.cjs` with the same Playwright setup to check all 255 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

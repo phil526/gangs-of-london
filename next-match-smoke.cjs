@@ -15,6 +15,7 @@ window.expire=scored=>{
  if(scored){actors[6].guard=0;damage(actors[0],actors[6],100)}
  clock=.005
  tick(.01)
+ for(let i=0;closing&&i<90;i++)tick(.02)
 }
 `
 const main=`

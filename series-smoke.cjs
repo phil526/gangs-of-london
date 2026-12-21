@@ -4,7 +4,7 @@ const {setupMap}=require('./match-fixture.cjs')
 const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
 const fixture=`
-window.roundInfo=()=>({scores:[...scores],clock,tags,deaths,streak,call,rush,raid:stash?.raid})
+window.roundInfo=()=>({scores:[...scores],clock,tags,deaths,streak,ready:support.ready(player),raid:stash?.raid})
 window.playStep=(event,count=1)=>{
  for(const a of actors)a.cd=999
  if(event==='timeout')clock=.005
@@ -23,6 +23,7 @@ window.playStep=(event,count=1)=>{
    }
  }
  tick(.01)
+ for(let i=0;closing&&i<90;i++)tick(.02)
  return roundInfo()
 }
 `
@@ -59,9 +60,10 @@ window.playStep=(event,count=1)=>{
    const play=(...args)=>page.evaluate(args=>playStep(...args),args)
    const read=id=>page.textContent('#'+id)
    const shot=async name=>{if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/series-'+name+'.jpg',quality:93})}
-   async function map(){
+   // Old Boys check that a crew without its own call still earns one.
+   async function map(crew=0){
      await page.click('#play')
-   await setupMap(page,0,1)
+   await setupMap(page,crew,1)
      await page.locator('.stop').nth(5).click()
    }
    async function start(id){
@@ -73,7 +75,7 @@ window.playStep=(event,count=1)=>{
      assert.deepEqual(info.scores,[0,0])
      assert.equal(info.clock,240)
      assert.equal(info.streak,0)
-     assert.equal(info.rush,0)
+     assert.ok(!info.ready,'A call carried into a new round')
      assert.ok(await page.isHidden('#killcam')&&await page.isHidden('#scores'))
      return info
    }
@@ -99,7 +101,6 @@ window.playStep=(event,count=1)=>{
    await page.keyboard.press('Tab')
    const one=await play('player')
    assert.deepEqual(one.scores,[5,0])
-   assert.equal(one.call,0)
    assert.equal(await state(),'round')
    assert.ok(await page.isHidden('#scores')&&await page.isHidden('#finale'))
    assert.equal(await cash(),0)
@@ -141,7 +142,7 @@ window.playStep=(event,count=1)=>{
    assert.equal(await cash(),550)
    console.log('Best of three, 5 kills, round reset, controller, totals, rewatch and early exit passed')
 
-   await map()
+   await map(2)
    await pad(4);await pad(3)
    for(let i=0;i<4;i++)await pad(7)
    assert.equal(await read('roundCount'),'1')
@@ -149,18 +150,18 @@ window.playStep=(event,count=1)=>{
    assert.match(await read('scoring'),/POINTS/)
    await start('depart')
    assert.ok(await page.isHidden('#roundStatus'))
-   assert.ok((await play('player',6)).call>0)
+   assert.ok((await play('player',6)).ready)
    await page.keyboard.down('e')
    assert.deepEqual((await play('player',0)).scores,[6,0])
    await page.keyboard.up('e')
-   assert.deepEqual((await play('player',9)).scores,[24,0])
+   assert.deepEqual((await play('player',18)).scores,[24,0])
    assert.equal(await state(),'playing')
    assert.deepEqual((await play('player')).scores,[25,0])
    assert.equal(await state(),'finale')
    await page.keyboard.press('Escape')
    assert.equal(await cash(),1200)
    await page.click('#quit')
-   console.log('Single-round 25-point target, Rush Hour and score cap passed')
+   console.log('Single-round 25-point target, killstreak call and score cap passed')
 
    await map()
    await page.tap('#moreRounds')

@@ -44,7 +44,7 @@ function spriteTexture(star){
 export function gadgetFX(scene,settings){
  const root=new T.Group()
  root.name='Gadget effects';scene.add(root)
- const events=[],halos=new Map(),clouds=[]
+ const events=[],halos=new Map(),clouds=[],shocks=new Map()
  const dummy=new T.Object3D(),up=new T.Vector3(0,1,0),direction=new T.Vector3(),tint=new T.Color()
  const a=new T.Vector3(),b=new T.Vector3(),p=new T.Vector3()
  const batches=[]
@@ -148,6 +148,8 @@ export function gadgetFX(scene,settings){
  function stun(actor,until,slot){
    halos.set(actor,{until,color:palette[slot]??palette[5]})
  }
+ // Unlike a halo, the arcs stay on through the first part of the fall.
+ function shock(actor,until){shocks.set(actor,until)}
  function showBurst(event,t){
    const {slot,at}=event,cyan=slot===5,color=palette[slot]
    const ease=1-(1-t)**3,fade=(1-t)**2
@@ -221,6 +223,22 @@ export function gadgetFX(scene,settings){
        sprite(star,b,.225*fade,i%2?0xffe22e:color,1.42*fade,angle)
      }
    }
+   for(const [actor,until] of shocks){
+     if(until<=now){shocks.delete(actor);continue}
+     const bright=smoothstep(until-now,0,.2)*(settings.flicker?1:.45),jump=settings.flicker?Math.floor(now*26):0
+     const lean=1-smoothstep(until-now,.05,.4)
+     for(let i=0;i<6;i++){
+       const angle=turn*i/6+jump*1.7,h=.3+1.3*((i*.37+jump*.61)%1)*(1-.45*lean)
+       a.set(actor.x+.3*cos(angle),(actor.y||0)+h,actor.z+.3*sin(angle))
+       for(let j=1;j<=4;j++){
+         const swing=angle+j*.55,r=.24+.13*sin(j*5.1+jump*2.3+i)
+         b.set(actor.x+r*cos(swing),(actor.y||0)+h+.17*sin(j*3.7+jump+i*2),actor.z+r*sin(swing))
+         line(a,b,.014,0xf2fbff,1.7*bright);line(a,b,.045,0x4fb4ff,.62*bright)
+         a.copy(b)
+       }
+       if(i%2)sprite(glow,b,.42,0x6fc4ff,.7*bright)
+     }
+   }
    for(const mesh of batches){
      mesh.visible=mesh.count>0
      if(!mesh.visible)continue
@@ -228,9 +246,9 @@ export function gadgetFX(scene,settings){
    }
  }
  function clear(){
-   events.length=0;halos.clear()
+   events.length=0;halos.clear();shocks.clear()
    for(const c of clouds)c.group.visible=false
    for(const mesh of batches){mesh.count=0;mesh.visible=false}
  }
- return {root,burst,bolt,stun,update,clear}
+ return {root,burst,bolt,stun,shock,update,clear}
 }

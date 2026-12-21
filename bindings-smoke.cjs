@@ -4,7 +4,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright'),esbuild=require('esbuild')
 
 const game=`
-window.showCall=()=>{call=14;updateHud()}
+window.showCall=()=>{for(let i=0;i<5;i++)support.kill(player,actors[5],false);updateHud()}
 window.stepInput=(n=0)=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let i=0;i<n;i++)simulate(.01)
@@ -299,11 +299,11 @@ async function rebind(p){
  console.log('Remapped movement, sprint and slide returned directly to running')
 
  await p.evaluate(()=>showCall())
- assert.match(await p.textContent('#phone em'),/\[U\]/)
+ assert.match(await p.textContent('#supportPrompt'),/\[U\]/)
  await p.keyboard.press('u')
  await step(p,1)
- assert.match(await p.textContent('#phone em'),/×2/)
- console.log('Rush Hour prompt displayed and accepted the remapped Answer key')
+ assert.match(await p.textContent('#supportPrompt'),/CALLING/)
+ console.log('Killstreak call prompt displayed and accepted the remapped key')
 
  await p.keyboard.press('Escape')
  await p.click('#opts')

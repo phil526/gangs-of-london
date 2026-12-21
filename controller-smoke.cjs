@@ -7,7 +7,7 @@ window.advance=n=>{
  for(const bot of actors.slice(1))bot.cd=99
  for(let j=0;j<n;j++)simulate(.01)
  updateHud()
- return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,prone:player.prone,aim,slot,rounds,reload,rush,pin:contacts.pin?.until,dead:player.dead,run}
+ return {x:player.x,z:player.z,yaw,pitch,altitude,slide,low,prone:player.prone,aim,slot,rounds,reload,called:!!support.sides[0],pin:contacts.pin?.until,dead:player.dead,run}
 }
 window.angle=()=>{
  tick(.01)
@@ -15,7 +15,8 @@ window.angle=()=>{
    cam.position.distanceTo(follow.eye),player.char.a.rotation.y-yaw,
    player.char.a.position.toArray(),player.char.p.position.toArray()]
 }
-window.callNow=()=>{call=4}
+window.callNow=()=>{for(let i=0;i<5;i++)support.kill(player,actors[5],false)}
+window.callOff=()=>support.reset()
 window.supply=counts=>stockRound(counts)
 window.checkBadge=stage=>{
  if(stage==='restore'){window.unstage();return}
@@ -49,7 +50,7 @@ window.checkBadge=stage=>{
  return [tags.length,tags[0]?.className,tags[0]?.getBoundingClientRect().top,contacts.pin?.actor===foe]
 }
 window.counter=()=>{player.x=0;player.z=52;updateHud()}
-window.knockdown=()=>{damage(actors[5],player,100);advance(60)}
+window.knockdown=()=>{damage(actors[5],player,100);advance(70)}
 window.endRound=()=>finish([20,8],2,1,null,2)
 `
 ;(async()=>{
@@ -333,13 +334,14 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    await p.evaluate(()=>callNow())
    const marked=await send([12],[],3)
    assert.ok(marked.pin>0)
-   assert.equal(marked.rush,0)
+   assert.ok(!marked.called)
    assert.equal(marked.slot,0)
    assert.equal((await send([12],[],45)).pin,marked.pin,'Held up repeated the ping')
    await send()
    const answered=await send([4],[],3)
    assert.equal(answered.slot,0,'Answering changed guns')
-   assert.ok((await send()).rush>11)
+   assert.ok((await send()).called)
+   await p.evaluate(()=>callOff())
    await send([8]);await send([8]);await send()
    assert.ok(await p.isVisible('#scores'))
    await tap(1);assert.ok(await p.isHidden('#scores'))

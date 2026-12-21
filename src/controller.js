@@ -1,6 +1,6 @@
 import {physical,hint,identifyPad,padName,padGlyph} from './bindings.js'
 // Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
-import {changeView,switchSide,thirdPerson,keys,ringing,nearCounter,useHall,cycleSlot,press,skipReplay,kitAction,showControlsOnKit,beginThrow,releaseThrow,cancelThrow,cycleThrow} from './game.js'
+import {changeView,switchSide,thirdPerson,keys,supportReady,nearCounter,useHall,cycleSlot,press,skipReplay,kitAction,showControlsOnKit,beginThrow,releaseThrow,cancelThrow,cycleThrow} from './game.js'
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
 import {neighbour} from './network.js'
 import {swapGesture,throwGesture} from './loadout.js'
@@ -65,7 +65,7 @@ function items(state){
 }
 function guide(state){
  const help=$('padHelp')
- help.hidden=['playing','loading','finale','drive','loadout','locker','flyover'].includes(state)
+ help.hidden=['playing','ending','loading','finale','drive','loadout','locker','flyover'].includes(state)
  if(help.hidden)return
  const hints=state==='network'?[['A','Apply'],['B','Loadout']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
@@ -237,7 +237,7 @@ function play(hit,down,actions,t){
  const tap=swap.step(t,hit(3),down(3)),dpad=side.step(t,hit(15),down(15))
  if(hit(12))keys.ping=true
  if(hit(13))changeView()
- if(hit(4)&&ringing()){swap.cancel();keys.answer=true}
+ if(hit(4)&&supportReady()){swap.cancel();keys.answer=true}
  else if(hit(5)){swap.cancel();winding=true;beginThrow()}
  else if(tap==='melee'||hit(11)){swap.cancel();kitAction(5)}
  else if(dpad==='next')cycleThrow()
@@ -287,13 +287,17 @@ export function pollController(state,t,actions){
    centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
    lastScreen=state;sprinting=false;direction='';cancelHolds()
    focus(null);guide(state)
-   if(!['loading','playing','finale','drive','loadout','locker','flyover'].includes(state)){
+   if(!['loading','playing','ending','finale','drive','loadout','locker','flyover'].includes(state)){
      const list=items(state)
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
  }
  if(state==='flyover'){
    if(hit(0)||hit(9))actions.flyover()
+   return
+ }
+ if(state==='ending'){
+   if(hit(0)||hit(1))actions.finish()
    return
  }
  if(state==='finale'){

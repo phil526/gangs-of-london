@@ -3,6 +3,9 @@
 import {kit,MELEE,GRENADE} from './kit.js'
 import {matchCapacity,supplyCap,supplyTypes} from './progression.js'
 import {teamSize} from './factions.js'
+import {validSupport} from './support.js'
+// Fastest a stunned guest may still stagger, in metres per second.
+const stunnedPace=4.1
 const round=n=>Math.round(n*1000)/1000
 const maxEvents=256
 const inRange=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
@@ -41,7 +44,7 @@ const validExtra=stockRow
 export function validSnapshot(s){
  if(!s||!inRange(s.time,0,241)||!inRange(s.clock,0,240)||!validRow(s.scores,2)||
    !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
-   !validParallel(s.prone,s.people.length)||!validEffect(s.gas)||!validEffect(s.flash)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
+   !validParallel(s.prone,s.people.length)||!validEffect(s.gas)||!validEffect(s.flash)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
       !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,5)||
@@ -55,7 +58,7 @@ export function validSnapshot(s){
        if(e[3]===0)kills++
        return validRow(e,4)&&index(e[2],10)&&inRange(e[3],0,100) // hit
      case 1:return validRow(e,6)&&index(e[2],kit.length)&&Math.abs(e[4])<=1.28&&inRange(e[5],0,1) // action, aim or throw power
-     case 2:return validRow(e,9) // tracer
+     case 2:return validRow(e,9)&&index(e[8],2*kit.length) // tracer, a miss and the weapon
      default:return false
    }
  })
@@ -73,6 +76,8 @@ export function validSnapshot(s){
    if(!Array.isArray(s.killHeads)||s.killHeads.length!==kills)return false
    for(const head of s.killHeads)if(typeof head!=='boolean')return false
  }
+ if(s.killSupport!==undefined&&(!Array.isArray(s.killSupport)||s.killSupport.length!==kills||
+    !s.killSupport.every(v=>typeof v==='boolean')))return false
  if(s.killPoints===undefined)return true
  if(!Array.isArray(s.killPoints)||s.killPoints.length!==kills)return false
  for(const points of s.killPoints)if(!index(points,3))return false
@@ -85,7 +90,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
  for(const a of actors)world[a.netId]=a
  const self=world[seat]
  const guest=!hosting
- let sequence=0,pending=[],moves=[],prone=[],power=[],extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],buttons=0
+ let sequence=0,pending=[],moves=[],prone=[],power=[],extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],killSupport=[],buttons=0
  function seats(ids){
    for(const a of actors){
      a.human=ids.includes(a.netId)
@@ -109,8 +114,8 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    }
    if(hosting&&a.human&&a!==self){
      // Bought grenades last for the round. Only the free kit refills.
-     const {kills=0,rush=0,call=0,extra}=a.remote||{}
-     a.remote={queue:[],budget:.12,kills,rush,call,extra,elapsed:0,last:kit.map(()=>-Infinity),
+     const {extra}=a.remote||{}
+     a.remote={queue:[],budget:.12,extra,elapsed:0,last:kit.map(()=>-Infinity),
        spent:kit.map(()=>0),ready:kit.map(()=>0),swap:0,ack:0,queued:0}
      a.cd=0
    }
@@ -134,7 +139,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    r.queued=packet.id
    r.queue.push(packet)
  }
- function advance(a,dt,shift,action,use){
+ function advance(a,dt,shift,action,use,summon){
    const r=a.remote
    r.budget=Math.min(.5,r.budget+dt)
    // Limit catch-up after a stall. Positions, hits, pickups, and scores
@@ -173,7 +178,13 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
        if(refill>=0&&!kit[refill].gadget&&r.elapsed-r.last[refill]>=kit[refill].load-.0001)
          r.spent[refill]=0
        r.heading=yaw+Math.PI;r.pitch=pitch;r.aim=aim
-       if(a.stunned)continue
+       if(a.stunned){
+         // A stunned guest can still stagger, but not run or attack.
+         const far=Math.hypot(x,z),cap=far>stunnedPace*step?stunnedPace*step/far:1
+         shift(a,x*cap,z*cap,step)
+         a.duck=duck;a.air=air;a.prone=p.prone?.[i]??0
+         continue
+       }
        shift(a,x,z,step)
        a.duck=duck;a.air=air;a.prone=p.prone?.[i]??0
        if(shot<0||r.ready[shot]>r.elapsed+.0001||r.swap>r.elapsed+.0001)continue
@@ -192,10 +203,8 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
        action(a,shot,yaw,pitch,aim,p.power?.[i]??strength??0)
      }
      if(p.buttons&2)use(a)
-     if((p.buttons&4)&&r.call>0){r.call=0;r.rush=12}
+     if(p.buttons&4)summon?.(a)
    }
-   r.call=Math.max(0,(r.call||0)-dt)
-   r.rush=Math.max(0,(r.rush||0)-dt)
  }
  function correct(p,shift){
    const ack=p[13]
@@ -210,15 +219,15 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    if(self.upper===old.upper&&self.fort===old.fort&&Math.hypot(self.x-old.x,self.z-old.z,self.y-old.y)<.045)
      Object.assign(self,old)
  }
- function queue(e,points,headshot=false,helpers=0){
+ function queue(e,points,headshot=false,helpers=0,assisted=false){
    if(!hosting||events.length>=maxEvents)return
    events.push(e.map(round))
-   if(e[0]===0&&e[3]===0){killPoints.push(points);killHeads.push(headshot===true);killHelpers.push(helpers)}
+   if(e[0]===0&&e[3]===0){killPoints.push(points);killHeads.push(headshot===true);killHelpers.push(helpers);killSupport.push(assisted===true)}
  }
  function event(...e){queue(e)}
- function hit(killerId,victimId,hp,points,headshot,helpers=0){
+ function hit(killerId,victimId,hp,points,headshot,helpers=0,assisted=false){
    // A sliver of health must not round into a lethal hit on the guest.
-   queue([0,killerId,victimId,hp>0?Math.max(.001,hp):hp],points,headshot,helpers)
+   queue([0,killerId,victimId,hp>0?Math.max(.001,hp):hp],points,headshot,helpers,assisted)
  }
  function send(dt,state,ended){
    elapsed+=dt
@@ -235,7 +244,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
      return
    }
    if(elapsed<.05&&!ended&&!events.length)return
-   const {time,clock,scores,yaw,pitch,altitude,stash,hall,props}=state
+   const {time,clock,scores,yaw,pitch,altitude,stash,hall,props,support}=state
    const people=world.map(a=>{
      const {kills,deaths,streak,best}=a.stats
      return [a.x,a.y,a.z,a===self?yaw+Math.PI:a.char.a.rotation.y,a.duck,a===self?altitude:a.air,
@@ -251,8 +260,10 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    if(killPoints.length&&!killPoints.includes(undefined))packet.killPoints=killPoints
    if(killHeads.some(Boolean))packet.killHeads=killHeads
    if(killHelpers.some(Boolean))packet.killHelpers=killHelpers
+   if(killSupport.some(Boolean))packet.killSupport=killSupport
+   if(support)packet.support=support
    room.frame(packet,ended)
-   events=[];killPoints=[];killHeads=[];killHelpers=[];elapsed=0
+   events=[];killPoints=[];killHeads=[];killHelpers=[];killSupport=[];elapsed=0
  }
  return {world,guest,flip:seat>=teamSize,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
 }

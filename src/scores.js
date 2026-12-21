@@ -55,9 +55,12 @@ export function roundPortraits(actors){
  })
  if(opened)finishFit()
 }
-export function recordKill(killer,victim){
+export function recordKill(killer,victim,assisted=false){
  const k=killer.stats,d=victim.stats
- k.kills++;k.streak++;k.best=Math.max(k.best,k.streak)
+ k.kills++
+ // A KO by called support counts, but never builds the caller's streak.
+ if(!assisted)k.streak++
+ k.best=Math.max(k.best,k.streak)
  d.deaths++;d.streak=0
 }
 function set(el,value){

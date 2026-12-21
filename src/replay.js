@@ -7,7 +7,8 @@ import {riflePose,followWrists} from './poses.js'
 // the render clock. The terminal frame is always the exact lethal event.
 export const baseRespawn=2.6,extraReplay=2
 export const playerRespawn=baseRespawn+extraReplay
-const duration=playerRespawn-.29 // Let the initial knockdown play first.
+export const replayDelay=.64
+const duration=playerRespawn-replayDelay // The knockdown fades to grey first.
 const impact=duration-.37,lookback=impact-.12
 const interval=1/25,frames=Math.ceil(lookback/interval)+3
 const history=Array.from({length:frames},()=>({t:0,people:Array.from({length:teamSize*2},()=>({}))}))

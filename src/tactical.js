@@ -1,12 +1,14 @@
 // Effect timers use the match clock. Only the host determines exposure.
-export const SMOKE_RANGE=3*1.15, GAS_RANGE=5.65, GAS_TICK=.77, FLASH_RANGE=9
+export const SMOKE_RANGE=3*1.15, GAS_RANGE=5.65, GAS_TICK=.77, FLASH_RANGE=11.7875, STUN_RANGE=6.44
+export const FLASH_SECONDS=2, STUN_SECONDS=2
 export function clearEffects(a){
  a.flashUntil=a.gasUntil=a.gasAfter=0
+ a.glare=false
 }
 const clamp=x=>Math.min(1,Math.max(0,x))
 export function exposure(a,t){
  const gas=clamp(((a.gasUntil||0)-t)/.78)
- const flash=clamp(((a.flashUntil||0)-t)/1.36)
+ const flash=clamp(((a.flashUntil||0)-t)/.8)
  return {gas,flash}
 }
 export function spread(age,gas){
@@ -21,13 +23,12 @@ export function gasTick(owner,a,t,harm){
  a.gasAfter=t+GAS_TICK
  harm(owner,a,2)
 }
-export function flashHit(a,t,range,facing){
- if(range>=FLASH_RANGE)return false
- const front=clamp((facing+.25)/1.1)
- const decay=clamp(1-range/FLASH_RANGE)
- const hold=decay*(.35+1.92*front)
- if(hold<.09)return false
- a.flashUntil=Math.max(a.flashUntil||0,t+hold)
+// Anyone hostile and in plain view of the burst is whited out for the full
+// two seconds. The ringing belongs to a grenade, never to a searchlight.
+export function flashHit(a,t,range){
+ if(range>FLASH_RANGE)return false
+ a.flashUntil=Math.max(a.flashUntil||0,t+FLASH_SECONDS)
+ a.glare=false
  return true
 }
 // Camera motion is visual only. The user's own aim angles are never changed.

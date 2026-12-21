@@ -9,12 +9,12 @@ const triggers=[[7,'Fire'],[6,'Aim']]
 const layouts={
  match:{
    key:[...movement,['ShiftLeft','Sprint'],...jump,['KeyC','Crouch / slide / hold prone'],...fire,
-     ['KeyR','Reload'],['KeyF','Interact / shop'],['KeyE','Answer phone'],['Tab','Scoreboard'],
+     ['KeyR','Reload'],['KeyF','Interact / shop'],['KeyE','Killstreak call'],['Tab','Scoreboard'],
      ['Mouse1','Ping'],['KeyZ','Ping · alt'],['KeyQ','Camera'],['KeyH','Switch shoulder'],['KeyV','Draw melee'],['WheelUp','Swap weapons'],['WheelDown','Swap weapons · alt'],
      ['Digit1','Primary'],['Digit2','Secondary'],['Digit3','Throw / hold for distance'],['Digit4','Next grenade type'],['Digit5','Draw melee · alt']],
    pad:[...triggers,[0,'Jump / skip replay'],[1,'Crouch / slide / hold prone'],[10,'Sprint toggle'],
      [2,'Reload / interact'],[11,'Melee'],[8,'Scoreboard'],[12,'Ping'],[13,'Camera'],
-     [3,'Tap to swap / hold for melee'],[5,'Throw / hold for distance'],[4,'Swap / answer phone'],[14,'Swap · left'],[15,'Tap to switch shoulder or gun / hold for next grenade']]
+     [3,'Tap to swap / hold for melee'],[5,'Throw / hold for distance'],[4,'Swap / killstreak call'],[14,'Swap · left'],[15,'Tap to switch shoulder or gun / hold for next grenade']]
  },
  drive:{
    key:[['KeyW','Accelerate'],['KeyS','Brake / reverse'],['KeyA','Steer left'],['KeyD','Steer right'],
