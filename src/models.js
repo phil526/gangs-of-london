@@ -120,6 +120,10 @@ export function viewModel(team){
    tx.needsUpdate=true
  }
  sleeve.position.set(-.132,-.232,-.311);sleeve.rotation.set(-.89,-.15,-.334);hand.add(sleeve)
+ if(team===1){
+   lacquer(sleeve,.13)
+   sleeve.userData.wardrobe=new T.Color(cloth).toArray()
+ }
  lacquer(hand,.13)
  orb(weapon,.085,-.308,.131,.202,.226,.278,ink)
  block(0,-.177,.434,.135,.118,.16,ink)

@@ -9,6 +9,7 @@ async function lineup(page,side,opponent){
    const saved=Math.random
    try{Math.random=()=>value;button.click()}finally{Math.random=saved}
  },value)
+ await page.click('#fcGo')
  await page.waitForSelector('#deploy')
 }
 async function setupMap(page,side,opponent){

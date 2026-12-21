@@ -80,6 +80,8 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      await shot('crews-'+width)
      if(width===390)for(const [home,away] of [[7,6],[9,8],[8,9]]){
        await teams.nth(home).tap()
+       assert.ok(await p.isVisible('#dialog.locker.fixed'))
+       await p.tap('#fcGo')
        const pair=await p.locator('.crewLine span').allTextContents()
        assert.equal(pair[0],crewNames[home])
        assert.ok(crewNames.includes(pair[1])&&pair[1]!==pair[0])
@@ -134,10 +136,10 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      }))
      assert.ok(usable,'Apply must be reachable at '+width+' × '+height)
      await p.tap('#changeCrews')
-     const tiles=await p.locator('[data-item],#deploy,#mapRules,#phase,#gearMode').evaluateAll(buttons=>buttons.filter(button=>{
+     const tiles=await p.locator('[data-item],[data-secondary],#supplies,#deploy,#mapRules,#phase,#gearMode').evaluateAll(buttons=>buttons.filter(button=>{
        const {x,y,width,height}=button.getBoundingClientRect()
        return !button.contains(document.elementFromPoint(x+width/2,y+height/2))
-     }).map(b=>b.id||b.dataset.item))
+     }).map(b=>b.id||b.dataset.item||'secondary '+b.dataset.secondary))
      assert.deepEqual(tiles,[],'Kit layout at '+width+' × '+height)
      for(const item of [7,5,6]){
        const selector='[data-item="'+item+'"]'
@@ -182,10 +184,10 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      assert.ok(await p.isVisible('#nightPreview'))
      if(stash){
        await p.tap('#roles button:first-child')
-       assert.equal(await p.textContent('#target'),'GET THE STASH')
+       assert.equal(await p.textContent('#target'),'DELIVER 3 BAGS')
        const raid=await p.textContent('#detail')
        await p.tap('#roles button:nth-child(2)')
-       assert.equal(await p.textContent('#target'),'HOLD THE STASH')
+       assert.equal(await p.textContent('#target'),'STOP 3 RUNS')
        assert.notEqual(await p.textContent('#detail'),raid)
      }
    }

@@ -1,64 +1,91 @@
 // Host and peers use world seat IDs even though every renderer puts its own
 // character first. Only the host advances bots, objectives and the match clock.
-import {kit,MELEE,STUN_GRENADE,GRENADE,SMOKE_GRENADE} from './kit.js'
-import {matchCapacity} from './progression.js'
+import {kit,MELEE,GRENADE} from './kit.js'
+import {matchCapacity,supplyCap,supplyTypes} from './progression.js'
 import {teamSize} from './factions.js'
 const round=n=>Math.round(n*1000)/1000
 const maxEvents=256
 const inRange=(n,lo,hi)=>Number.isFinite(n)&&n>=lo&&n<=hi
 const index=(n,count)=>Number.isInteger(n)&&n>=0&&n<count
-const validRow=(r,length)=>Array.isArray(r)&&r.length===length&&r.every(n=>inRange(n,-1e6,1e6))
-const validMove=m=>validRow(m,10)&&inRange(m[0],0,.01001)&&Math.hypot(m[1],m[2])<=11*m[0]+.00001&&
+function dense(row,test){
+ for(const value of row)if(!test(value))return false
+ return true
+}
+const validRow=(r,length)=>Array.isArray(r)&&r.length===length&&dense(r,n=>inRange(n,-1e6,1e6))
+const validMove=m=>(validRow(m,10)||(validRow(m,11)&&kit[m[8]]?.throwable&&inRange(m[10],0,1)))&&inRange(m[0],0,.01001)&&Math.hypot(m[1],m[2])<=11*m[0]+.00001&&
   inRange(m[3],0,1)&&inRange(m[4],0,.8)&&Math.abs(m[6])<=1.28&&index(m[7],2)&&index(m[8]+1,kit.length+1)&&index(m[9]+1,kit.length+1)
 // Parallel arrays preserve the movement and actor rows for older peers.
-function validProne(values,count){
+function validParallel(values,count){
  if(values===undefined)return true
  if(!Array.isArray(values)||values.length!==count)return false
  for(const value of values)if(!inRange(value,0,1))return false
  return true
 }
-const throwables=[STUN_GRENADE,GRENADE,SMOKE_GRENADE]
+const throwables=supplyTypes
+const stockRow=v=>Array.isArray(v)&&(v.length===3||v.length===throwables.length)&&dense(v,n=>index(n,supplyCap+1))
+const expand=row=>throwables.map((_,i)=>row?.[i]??0)
 function validStock(stock){
- if(!Array.isArray(stock)||stock.length!==3)return false
- const [stun,frag,smoke]=stock
- return (frag===2||frag===3)&&[0,1,3].includes(stun)&&[0,1,3].includes(smoke)&&
-   (stun===3||smoke===3||stun+smoke===1)
+ if(!stockRow(stock))return false
+ // Old rooms advertised both the free frag and tactical capacities.
+ if(stock.length===3)return stock[1]>=2&&stock[0]!==2&&stock[2]!==2&&
+   (stock[0]||stock[2])&&!(stock[0]===1&&stock[2]===1)
+ // The loadout has one free grenade type. All other types must be paid.
+ return stock.filter(Boolean).length===1&&(stock[1]?stock[1]>=2:!stock.includes(2))
 }
+function validEffect(v){
+ if(v===undefined)return true
+ return Array.isArray(v)&&v.length===10&&dense(v,t=>inRange(t,0,246))
+}
+const validExtra=stockRow
 
 export function validSnapshot(s){
  if(!s||!inRange(s.time,0,241)||!inRange(s.clock,0,240)||!validRow(s.scores,2)||
    !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
-   !validProne(s.prone,s.people.length)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
+   !validParallel(s.prone,s.people.length)||!validEffect(s.gas)||!validEffect(s.flash)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
       !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,5)||
       !index(p[12],1e5)||!index(p[13],1e6)||!p.slice(16).every(n=>index(n,1e5)))return false
  }
  let kills=0
- const validEvents=s.events.every(e=>{
+ const validEvents=dense(s.events,e=>{
    if(!Array.isArray(e)||!index(e[1],10))return false
    switch(e[0]){
      case 0:
        if(e[3]===0)kills++
        return validRow(e,4)&&index(e[2],10)&&inRange(e[3],0,100) // hit
-     case 1:return validRow(e,6)&&index(e[2],kit.length)&&Math.abs(e[4])<=1.28 // action
+     case 1:return validRow(e,6)&&index(e[2],kit.length)&&Math.abs(e[4])<=1.28&&inRange(e[5],0,1) // action, aim or throw power
      case 2:return validRow(e,9) // tracer
      default:return false
    }
  })
- if(!validEvents||s.killPoints===undefined)return validEvents
+ if(!validEvents)return false
+ if(s.killHelpers!==undefined){
+   if(!Array.isArray(s.killHelpers)||s.killHelpers.length!==kills)return false
+   let at=0
+   for(const [kind,killer,victim,hp] of s.events)if(kind===0&&hp===0){
+     const bits=s.killHelpers[at++]
+     const side=killer<5?31:992
+     if(!index(bits,1024)||(bits&~side)||(bits&(1<<killer))||(bits&(1<<victim)))return false
+   }
+ }
+ if(s.killHeads!==undefined){
+   if(!Array.isArray(s.killHeads)||s.killHeads.length!==kills)return false
+   for(const head of s.killHeads)if(typeof head!=='boolean')return false
+ }
+ if(s.killPoints===undefined)return true
  if(!Array.isArray(s.killPoints)||s.killPoints.length!==kills)return false
  for(const points of s.killPoints)if(!index(points,3))return false
  return true
 }
 
-export function matchSync(info,actors){
+export function matchSync(info,actors,chosen=()=>GRENADE){
  const {room,hosting,seat}=info
  const world=[]
  for(const a of actors)world[a.netId]=a
  const self=world[seat]
  const guest=!hosting
- let sequence=0,pending=[],moves=[],prone=[],elapsed=0,events=[],killPoints=[],buttons=0
+ let sequence=0,pending=[],moves=[],prone=[],power=[],extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],buttons=0
  function seats(ids){
    for(const a of actors){
      a.human=ids.includes(a.netId)
@@ -78,28 +105,32 @@ export function matchSync(info,actors){
    a.prone=a.targetProne=0
    a.targetPose=null
    if(a===self){
-     pending=[];moves=[];prone=[];buttons=0
+     pending=[];moves=[];prone=[];power=[];buttons=0
    }
    if(hosting&&a.human&&a!==self){
-     const {kills=0,rush=0,call=0}=a.remote||{}
-     a.remote={queue:[],budget:.12,kills,rush,call,elapsed:0,last:kit.map(()=>-Infinity),
+     // Bought grenades last for the round. Only the free kit refills.
+     const {kills=0,rush=0,call=0,extra}=a.remote||{}
+     a.remote={queue:[],budget:.12,kills,rush,call,extra,elapsed:0,last:kit.map(()=>-Infinity),
        spent:kit.map(()=>0),ready:kit.map(()=>0),swap:0,ack:0,queued:0}
      a.cd=0
    }
  }
  // The guest predicts its own movement immediately. Retain only unacknowledged
  // steps for reconciliation against host collision and respawn decisions.
- function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill,flat=0){
+ function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill,flat=0,force=0){
    moves.push([dt,dx,dz,low,height,yaw,pitch,+!!aim,shot,refill])
    prone.push(round(flat))
+   power.push(round(force))
  }
+ function supply(counts){extra=counts.some(Boolean)?[...counts]:null}
  function button(bit){buttons|=bit}
  function receive(seat,packet){
    const a=world[seat],r=a?.remote
    if(!r||!packet||packet.life!==a.life||!index(packet.id,1e6)||packet.id<=r.queued||
      !index(packet.buttons,8)||!Array.isArray(packet.moves)||packet.moves.length>32||
-     !validProne(packet.prone,packet.moves.length)||packet.stock!==undefined&&!validStock(packet.stock)||
-     !packet.moves.every(validMove)||r.queue.length>=24)return
+     !validParallel(packet.prone,packet.moves.length)||!validParallel(packet.power,packet.moves.length)||
+     packet.extra!==undefined&&!validExtra(packet.extra)||packet.stock!==undefined&&!validStock(packet.stock)||
+     !dense(packet.moves,validMove)||r.queue.length>=24)return
    r.queued=packet.id
    r.queue.push(packet)
  }
@@ -113,6 +144,9 @@ export function matchSync(info,actors){
      const cost=p.moves.reduce((n,m)=>n+m[0],0)
      if(r.budget<cost-1e-6)break
      r.ack=p.id;r.queue.shift();r.budget-=cost
+     // Fix the bought stock on the first packet of a round. Later claims,
+     // including those after a respawn, cannot add to it.
+     r.extra??=expand(p.extra)
      if(a.dead){
        if((p.buttons&1)&&!r.skipped){r.skipped=true;a.dead=Math.max(.001,a.dead-2)}
        continue
@@ -120,15 +154,20 @@ export function matchSync(info,actors){
      // The guest owns its save. The host counts every throw. A collected
      // three-pack refills its slot once, even when announced repeatedly.
      if(p.stock){
-       if(!r.stock)r.stock=[...p.stock]
-       else throwables.forEach((slot,i)=>{
-         if(p.stock[i]===3&&r.stock[i]!==3){
+       if(!r.stock){
+         r.stock=expand(p.stock)
+         r.upgraded=r.stock.map(v=>v===3)
+         r.legacy=p.stock.length===3
+       }else if(r.legacy===(p.stock.length===3))throwables.forEach((slot,i)=>{
+         if(p.stock[i]===3&&!r.upgraded[i]){
+           if(!r.legacy)r.stock.fill(0)
            r.stock[i]=3
+           r.upgraded[i]=true
            r.spent[slot]=0
          }
        })
      }
-     for(const [i,[step,x,z,duck,air,yaw,pitch,aim,shot,refill]] of p.moves.entries()){
+     for(const [i,[step,x,z,duck,air,yaw,pitch,aim,shot,refill,strength]] of p.moves.entries()){
        r.elapsed+=step
        // Only accept a completed reload after enough input time has elapsed.
        if(refill>=0&&!kit[refill].gadget&&r.elapsed-r.last[refill]>=kit[refill].load-.0001)
@@ -140,15 +179,17 @@ export function matchSync(info,actors){
        if(shot<0||r.ready[shot]>r.elapsed+.0001||r.swap>r.elapsed+.0001)continue
        const item=kit[shot]
        if(shot!==MELEE&&(!item.gadget||item.throwable)){
-         const capacity=item.throwable&&r.stock?r.stock[shot-STUN_GRENADE]:item.capacity
-         if(r.spent[shot]>=capacity)continue
-         r.spent[shot]++
+         const type=throwables.indexOf(shot)
+         const capacity=item.throwable?(r.stock?.[type]??(shot===GRENADE?2:0)):item.capacity
+         if(r.spent[shot]<capacity)r.spent[shot]++
+         else if(item.throwable&&r.extra[type]>0)r.extra[type]--
+         else continue
        }
        r.last[shot]=r.elapsed
        r.ready[shot]=r.elapsed+item.delay
        r.swap=r.elapsed+Math.min(item.delay,.235)
        a.guard=0
-       action(a,shot,yaw,pitch,aim)
+       action(a,shot,yaw,pitch,aim,p.power?.[i]??strength??0)
      }
      if(p.buttons&2)use(a)
      if((p.buttons&4)&&r.call>0){r.call=0;r.rush=12}
@@ -169,26 +210,28 @@ export function matchSync(info,actors){
    if(self.upper===old.upper&&self.fort===old.fort&&Math.hypot(self.x-old.x,self.z-old.z,self.y-old.y)<.045)
      Object.assign(self,old)
  }
- function queue(e,points){
+ function queue(e,points,headshot=false,helpers=0){
    if(!hosting||events.length>=maxEvents)return
    events.push(e.map(round))
-   if(e[0]===0&&e[3]===0)killPoints.push(points)
+   if(e[0]===0&&e[3]===0){killPoints.push(points);killHeads.push(headshot===true);killHelpers.push(helpers)}
  }
  function event(...e){queue(e)}
- function hit(killerId,victimId,hp,points){
+ function hit(killerId,victimId,hp,points,headshot,helpers=0){
    // A sliver of health must not round into a lethal hit on the guest.
-   queue([0,killerId,victimId,hp>0?Math.max(.001,hp):hp],points)
+   queue([0,killerId,victimId,hp>0?Math.max(.001,hp):hp],points,headshot,helpers)
  }
  function send(dt,state,ended){
    elapsed+=dt
    if(guest){
      if(!buttons&&elapsed<.04&&moves.length<8&&!moves.some(m=>m[8]>=0))return
-     const rec={id:++sequence,life:self.life,moves,buttons,stock:throwables.map(matchCapacity)}
+     const rec={id:++sequence,life:self.life,moves,buttons,stock:throwables.map(i=>i===chosen()?matchCapacity(i):0)}
      if(prone.some(Boolean))rec.prone=prone
+     if(power.some(Boolean))rec.power=power
+     if(extra)rec.extra=extra
      room.input(rec)
      pending.push(rec)
      if(pending.length>60)pending.shift()
-     moves=[];prone=[];buttons=elapsed=0
+     moves=[];prone=[];power=[];buttons=elapsed=0
      return
    }
    if(elapsed<.05&&!ended&&!events.length)return
@@ -201,13 +244,17 @@ export function matchSync(info,actors){
    })
    const packet={time,clock,scores:[...scores],people,events,bag:stash?.snapshot(),hall:hall.snapshot(),props:props.snapshot()}
    if(world.some(a=>a.prone))packet.prone=world.map(a=>round(a.prone))
+   if(world.some(a=>a.gasUntil>time))packet.gas=world.map(a=>round(a.gasUntil||0))
+   if(world.some(a=>a.flashUntil>time))packet.flash=world.map(a=>round(a.flashUntil||0))
    // Keep hit rows compatible with older guests. Only attach a complete
    // list of host-confirmed point gains in lethal event order.
    if(killPoints.length&&!killPoints.includes(undefined))packet.killPoints=killPoints
+   if(killHeads.some(Boolean))packet.killHeads=killHeads
+   if(killHelpers.some(Boolean))packet.killHelpers=killHelpers
    room.frame(packet,ended)
-   events=[];killPoints=[];elapsed=0
+   events=[];killPoints=[];killHeads=[];killHelpers=[];elapsed=0
  }
- return {world,guest,flip:seat>=teamSize,life,seats,move,button,receive,advance,correct,event,hit,send}
+ return {world,guest,flip:seat>=teamSize,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
 }
 
 export function locate(a,p){

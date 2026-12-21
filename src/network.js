@@ -1,4 +1,5 @@
 import {factions,teamSize} from './factions.js'
+import {defaults} from './series.js'
 import {isStash} from './venues.js'
 import {bindTimeOfDay} from './time-menu.js'
 
@@ -58,7 +59,7 @@ const rounds=[1,3,5,7,9],targets=[5,10,15,20,25,30,40,50,75,100]
 function stepper(less,more,count,label){
  return `<div class="stepper" role="group" aria-label="${label}"><button id="${less}" aria-label="Decrease ${label}"></button><output id="${count}"></output><button id="${more}" aria-label="Increase ${label}"></button></div>`
 }
-export function network(dialog,match,names,venue,defend,beep,goBack,launch,options={rounds:1,target:20,kills:false},lighting){
+export function network(dialog,match,names,venue,defend,beep,goBack,launch,options={...defaults},lighting){
  const $=id=>dialog.querySelector('#'+id)
  const teams=match.map(i=>`<strong style="color:${factions[i].color}">${factions[i].name}</strong>`).join('<span>VS</span>')
  dialog.className='transit'
@@ -111,7 +112,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    const stash=isStash(venue)
    $('roundLabel').textContent=options.rounds===1?'ROUNDS':'BEST OF'
    $('roundCount').textContent=options.rounds
-   $('goalLabel').textContent=stash?(defend?'HOLD THE STASH':'GET THE STASH'):'FIRST TO '
+   $('goalLabel').textContent=stash?(defend?'STOP 3 RUNS':'DELIVER 3 BAGS'):'FIRST TO '
    $('pointCount').textContent=stash?'':options.target
    $('pointCount').parentElement.hidden=stash
    $('target').classList.toggle('objective',stash)

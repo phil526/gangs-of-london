@@ -15,7 +15,7 @@ window.sim=()=>{
    const begin=()=>start([0,1],venue,defend)
    begin()
    const {home,base,raid}=stash
-   check(raid===+defend&&!$('objective').hidden&&$('rule').textContent==='STASH RUN','role')
+   check(raid===+defend&&!$('objective').hidden&&$('rule').textContent==='STASH 0/3','role')
    check(actors.length===10&&actors.every(a=>!a.upper&&free(a.x,a.z)&&actors.every(b=>a===b||dist(a,b)>2)),'spawn')
    check(free(base.x,base.z)&&free(home.x,home.z,home.upper),'objective positions')
    for(const s of [-1,1])check(atShop({x:0,z:52*s})&&free(0,52*s),'shop')
@@ -68,6 +68,12 @@ window.sim=()=>{
      const back=venue===HYDE_PARK?[[0,-9],[3,-9],[3,9],[0,9],[0,43]]:
        [[0,16],[-14,16],[-14,43],[0,43]]
      back.forEach(walk)
+     for(const run of [1,2]){
+       check(stash.delivered===run&&!stash.carrier&&stash.winner===null,'banked bag '+run)
+       path.forEach(walk)
+       check(stash.carrier===player,'repeat pickup')
+       back.forEach(walk)
+     }
      check(stash.winner===0,'player extraction')
      begin()
    }
@@ -100,10 +106,20 @@ window.sim=()=>{
    stash.step(12,clock)
    check(!stash.carrier&&!stash.drop,'timed reset')
    const last=actors[raid*teamSize+2]
-   Object.assign(last,home);stash.step(.01,clock)
-   Object.assign(last,base,{upper:false,y:0});simulate(.01)
+   for(let k=0;k<3;k++){
+     Object.assign(last,home);stash.step(.01,clock)
+     Object.assign(last,base,{upper:false,y:0});simulate(.01)
+     check(stash.delivered===k+1,'banked')
+     if(k<2)check(!matchOver()&&!scores.some(Boolean)&&!stash.carrier&&!stash.drop,'early payout')
+   }
    check(matchOver()&&stash.winner===raid&&scores[raid]===1,'extraction')
-   begin();clock=.005;simulate(.01)
+   begin()
+   for(const k of [1,2]){
+     Object.assign(last,home);stash.step(.01,clock)
+     Object.assign(last,base,{upper:false,y:0});simulate(.01)
+   }
+   check(stash.delivered===2,'two carried')
+   clock=.005;simulate(.01)
    check(matchOver()&&stash.winner===1-raid&&scores[1-raid]===1,'timeout defence')
    begin()
    if(!defend){
@@ -162,8 +178,8 @@ window.sim=()=>{
      begin()
    }
    // A bot must complete the whole trip without steering or teleportation.
-   for(const a of actors)if(a.team!==raid)a.dead=150
-   for(let i=0;i<2200&&!matchOver();i++)simulate(.05)
+   for(const a of actors)if(a.team!==raid)a.dead=250
+   for(let i=0;i<4801&&!matchOver();i++)simulate(.05)
    if(!matchOver())for(const a of actors)if(a.team===raid)console.log(a.n,a.x,a.z,a.y,'route',a.route?.x,a.route?.z,a===stash.carrier)
    check(stash.winner===raid,'bot failed to extract, role '+raid)
    console.log('Map '+venue+' role '+raid+' passed, '+reached.size+' connected cells, bot capture in '+time.toFixed(1)+'s')

@@ -84,36 +84,42 @@ window.sim=quick=>{
    teammate.z=0;damage(guard,teammate,100);stash.step(.01,clock);stash.step(12,clock)
    if(stash.drop||stash.carrier)throw Error('Timed return')
    const last=actors[raid*teamSize+2]
-   Object.assign(last,home);stash.step(.01,clock)
-   Object.assign(last,base);simulate(.01)
+   for(let run=1;run<=3;run++){
+     Object.assign(last,home);stash.step(.01,clock)
+     Object.assign(last,base);simulate(.01)
+     if(stash.delivered!==run||run<3&&(matchOver()||scores.some(Boolean)||stash.carrier||stash.drop))throw Error('Partial delivery')
+   }
    if(stash.winner!==raid||scores[raid]!==1||!matchOver())throw Error('Extraction')
    start([0,1],4,defend);clock=.005;simulate(.01)
    if(stash.winner!==1-raid||scores[1-raid]!==1)throw Error('Defence on time')
    start([0,1],4,defend)
    // Unopposed runners must navigate to the bag, pick it up and return it.
-   for(const a of actors)if(a.team!==raid)a.dead=99
-   for(let n=0;n<1400&&!matchOver();n++)simulate(.05)
+   for(const a of actors)if(a.team!==raid)a.dead=250
+   for(let n=0;n<4801&&!matchOver();n++)simulate(.05)
    if(stash.winner!==raid)throw Error('Bot failed to extract '+raid)
    console.log('Stash Run '+raid+' verified, '+visited.size+' connected cells, bot capture in '+time.toFixed(1)+'s')
  }
  start([0,1],4)
- for(const a of actors.slice(1))a.dead=99
- keys.KeyW=keys.ShiftLeft=true
- for(let i=0;i<1200&&!stash.carrier;i++)simulate(.01)
+ for(const a of actors.slice(1))a.dead=250
+ for(let run=1;run<=3;run++){
+ keys.KeyS=false;keys.KeyW=keys.ShiftLeft=true
+ for(let i=0;i<2000&&!stash.carrier;i++)simulate(.01)
  updateHud()
  if(stash.carrier!==player||!$('objective').textContent.includes('EXTRACTION'))throw Error('Player pickup')
  keys.KeyW=false;keys.KeyS=true
- for(let i=0;i<1200&&!matchOver();i++)simulate(.01)
+ for(let i=0;i<2000&&stash.delivered<run;i++)simulate(.01)
+ if(stash.delivered!==run)throw Error('Failed return '+run)
+ }
  if(stash.winner!==0||!scores[0]||tags)throw Error('Round trip without tags')
  start([0,1],4);tick(.016);checkStage(4)
- if(stash.carrier||stash.drop||stash.winner!==null||clock<239||scores.some(Boolean))throw Error('Rematch did not reset')
+ if(stash.carrier||stash.drop||stash.delivered!==0||stash.winner!==null||clock<239||scores.some(Boolean))throw Error('Rematch did not reset')
  console.log('Player raid, return and rematch verified')
  if(renderer.getContext().getError()||!stashView.root.visible)throw Error('Estate rendering')
  start([0,1],3)
- if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 20'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
+ if(stash||stashView.root.visible||!$('objective').hidden||$('rule').textContent!=='FIRST TO 30'||gridWidth!==29)throw Error('Stash state leaked into team deathmatch')
  for(const venue of deathmatches){
    start([1,2],venue);checkStage(venue)
-   if(stash||$('rule').textContent!=='FIRST TO 20'||$('scene').dataset.venue!==venueKeys[venue])throw Error('Wrong match on '+venue)
+   if(stash||$('rule').textContent!=='FIRST TO 30'||$('scene').dataset.venue!==venueKeys[venue])throw Error('Wrong match on '+venue)
    const other=actors[5]
    const rim=$('bloodRim')
    if(!settings.blood||blood.visible||!rim.hidden)throw Error('Blood not reset on map '+venue)
@@ -152,10 +158,9 @@ window.sim=quick=>{
      if(i===26)keys.ShiftLeft=keys.slide=true
      if(i===27)keys.ShiftLeft=false
      if(i===52&&(low<.9||!slide))throw Error('Sprint slide')
-     if(i===165){
-       if(slide||low<.99||Math.abs(cam.fov-68)>.1)throw Error('Slide did not settle into a level crouch')
-       keys.slide=true
-     }
+     // The player released Shift on step 27 and kept moving forward.
+     if(i===165&&(slide||crouched||low>.03||!followSprint||Math.hypot(vx,vz)<7))
+       throw Error('Slide did not flow straight into a sprint')
      if(i===210&&low>.03)throw Error('Stand after slide')
      for(let a of actors)a.guard=1
      simulate(.01)
@@ -611,7 +616,7 @@ window.sim=quick=>{
  if(!gun.root.visible||gun!==models[i])throw Error('Wrong first-person colours')
  checkTeams()
  keys.fire=true
- for(let k=0;k<4800&&Math.max(...scores)<20;k++){
+ for(let k=0;k<4800&&Math.max(...scores)<30;k++){
    simulate(.05)
    for(const a of actors.slice(1)){
      const seen=actions[a.team],c=a.cover
@@ -640,7 +645,7 @@ window.sim=quick=>{
    }
  }
  updateHud()
- if(Math.max(...scores)<20&&clock>0.1)throw Error("Score limit")
+ if(Math.max(...scores)<30&&clock>0.1)throw Error("Score limit")
  fixtures++
  console.log(venue+" "+i+" "+j+" "+scores.join(" - "))
  }

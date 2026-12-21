@@ -81,7 +81,7 @@ function inkMap(s){
  }))
  return inkMaps.get(s)
 }
-export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
+export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail,suit=null){
  const profile=isLeg?leg:arm,steps=24
  const count=steps*profile.length
  const pos=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
@@ -91,8 +91,10 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const geo=new T.BufferGeometry(),ix=[],samples=[]
  const base=new T.Color(colour),trim=new T.Color(detail)
  const tattoo=faction===9&&!isLeg
- const stripe=new T.Color([0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458,0xe9f3ff,0xb3764a,0xa5bfd3,0x441c32][faction])
- const volume=isLeg?[1.035,1.066,1.025,.97,1.06,1.028,1.044,.981,.996,.961][faction]:[1,1.14,1.015,.964,1.066,1.01,1.054,.996,1,.918][faction]
+ const stripe=new T.Color(suit?suit.trim:[0xc3cdd2,0x505a67,0xf1e3cb,0xd0a868,0xefe3ce,0xe7b458,0xe9f3ff,0xb3764a,0xa5bfd3,0x441c32][faction])
+ const folds=suit?.folds??1
+ const cuff=suit?new T.Color(suit.cuff):null
+ const volume=suit?suit.volume*(isLeg?1.01:1.035):isLeg?[1.035,1.066,1.025,.97,1.06,1.028,1.044,.981,.996,.961][faction]:[1,1.14,1.015,.964,1.066,1.01,1.054,.996,1,.918][faction]
  for(let i=0;i<profile.length;i++){
    const [h,r]=profile[i]
    for(let j=0;j<steps;j++){
@@ -101,19 +103,23 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      if(i)ix.push(k-steps,l-steps,k,l-steps,l,k)
      const joint=Math.exp(-(((h-1)/.23)**2))
      const wave=Math.sin(26*h+2*x+1.8*z+s)*Math.sin(13*h+3*z)
-     const pleat=tattoo?0:(.52+joint*.5)*wave
+     const pleat=tattoo?0:(.52+joint*.5)*wave*folds
      const fold=Math.exp(-(((h-1)/.34)**2))+.78*Math.exp(-(((h-1.72)/.21)**2))
-     const seam=tattoo?0:fold*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
+     const seam=tattoo?0:fold*folds*Math.pow(Math.max(0,Math.cos(h*32+2*z+2*x*s)),3)
      const tape=x*s>.994?1:0
      const pressed=isLeg&&(faction===3||faction===7)&&Math.abs(z)>.99
-     const padding=!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
+     const padding=!suit&&!isLeg&&faction===1&&h<1.75?.045*Math.sin(21.5*h+.56*z):0
      const welt=tattoo?0:(pressed?.048:.022*tape)+padding
      const taper=isLeg?.81+.19*T.MathUtils.smoothstep(h,-.04,.21):1
-     const radius=r*volume*taper*(1+.071*pleat-.114*seam+.037*Math.cos(3*a+3*h)+.03*Math.cos(2*a+5*h)+welt)
+     const radius=r*volume*taper*(1+.071*pleat-.114*seam+(.037*Math.cos(3*a+3*h)+.03*Math.cos(2*a+5*h))*(.23+.77*folds)+welt)
      const shade=1+.18*pleat-.42*seam-.13*joint-.27*Math.pow((1-x*s)*.5,3)+welt*2
        -.34*Math.max(0,1-h*3)-.17*Math.max(0,(h-1.75)*4)
      let col=base
-     if(isLeg){
+     if(suit){
+       if(!isLeg&&h>=.93)col=cuff
+       if(h>(isLeg?1.87:1.81))col=trim
+       if(suit.id===4&&x*s>.994&&h>.08&&h<1.81)col=stripe
+     }else if(isLeg){
        if(h>1.88)col=trim
        if(faction===2&&x*s>.994&&h>.18&&h<1.85)col=new T.Color(0x405777)
        if((faction===1||faction===5)&&x*s>.994&&h>.13&&h<1.87)col=stripe
@@ -129,9 +135,9 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
      // Rest-space yarns and a signed measure along the outseam. Both stay
      // attached to the bend instead of crawling as a joint rotates.
      if(tattoo)uv.setXY(k,.5+.48*z,1-(h+.28)*.43)
-     else uv.setXY(k,(z+.44*x)*.36,h*(isLeg?1.49:1.06))
+     else uv.setXY(k,(z+.44*x)*(suit?.94:.36),h*(isLeg?1.49:1.06)*(suit?2.67:1))
      cut.setXY(k,x*s>0?z:Math.sign(z||1)*(2-Math.abs(z)),h)
-     samples.push([x*radius,z*radius*(isLeg?1.116:1.035),r*.119*Math.sin(a*2+s+h*9)*Math.sin(h*6)])
+     samples.push([x*radius,z*radius*(isLeg?1.116:1.035),r*.119*Math.sin(a*2+s+h*9)*Math.sin(h*6)*folds])
    }
  }
  geo.setIndex(ix);geo.setAttribute('position',pos);geo.setAttribute('color',rgb)
@@ -139,7 +145,8 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
  const leather=faction===7&&!isLeg,track=faction===6&&!isLeg
  const mat=new T.MeshPhongMaterial({map:tattoo?inkMap(s):weave(leather),vertexColors:true,shininess:faction===5?36:leather?34:14,specular:faction===5?0x51364e:leather?0x674139:0x191c21})
  mat.color.setScalar(tattoo?1:1.23)
- mat.customProgramCacheKey=()=>tattoo?'ink':track?'double-stripe':'tailored'
+ const sleeve=suit&&!isLeg&&s>0&&suit.id!==3
+ mat.customProgramCacheKey=()=>tattoo?'ink':track?'double-stripe':sleeve?'zip':'tailored'
  mat.onBeforeCompile=shader=>{
    if(tattoo)return
    shader.vertexShader='attribute vec2 cut; varying vec2 tailoring;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntailoring=cut;')
@@ -153,6 +160,19 @@ export function tailored(parent,top,bottom,s,isLeg,colour,faction,detail){
       float aa=clamp(.5*fwidth(tailoring.x),.005,.22);
       float tape=1.-smoothstep(.105-aa,.105+aa,abs(abs(tailoring.x)-.215));
       diffuseColor.rgb=mix(diffuseColor.rgb,whiteTape,tape*(1.-smoothstep(1.78,1.81,tailoring.y)));`)
+   }
+   if(sleeve){
+     // Bonded sleeve pocket with a stitched edge, dark zip and metal pull.
+     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 uvTape=vec2(tailoring.x,tailoring.y-.445);
+      float pocket=length(vec2(uvTape.x*.34,max(0.,abs(uvTape.y)-.205)))-.077;
+      float aaZip=clamp(.5*fwidth(pocket),.002,.045);
+      float zip=1.-smoothstep(-aaZip,aaZip,pocket);
+      vec3 tape=vec3(.018,.022,.029)+.027*(1.-smoothstep(.001,.009,abs(pocket+.016)))*vec3(1.);
+      tape*=.41+.59*smoothstep(.017,.06,abs(uvTape.x));
+      if(abs(uvTape.y+.168)<.036&&abs(uvTape.x)<.046)tape=vec3(.17,.19,.21);
+      diffuseColor.rgb=mix(diffuseColor.rgb,tape,zip);`)
    }
    shader.fragmentShader='varying vec2 tailoring;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);

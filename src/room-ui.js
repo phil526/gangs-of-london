@@ -1,3 +1,4 @@
+import {level,levels} from './difficulty.js'
 import {factions,teamSize} from './factions.js'
 import {isStash} from './venues.js'
 import {validCode,normalizeCode,alphabet} from './peers.js'
@@ -126,7 +127,7 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
    $('roomPhoto').src=$('stop'+venue+(['evening','night'].includes(time)?'-'+time:'')).src
    $('roomMap').textContent=venueName
    const rounds=rules.rounds===1?'1 ROUND':'BEST OF '+rules.rounds
-   $('roomRules').textContent=rounds+'  ·  4 MIN'+(stash?'':'  ·  FIRST TO '+rules.target+(rules.kills?' KILLS':' POINTS'))
+   $('roomRules').textContent=rounds+'  ·  4 MIN'+(stash?'  ·  3 DELIVERIES':'  ·  FIRST TO '+rules.target+(rules.kills?' KILLS':' POINTS'))+'  ·  '+levels[level(rules.bots)].toUpperCase()+' BOTS'
    $('inviteCode').textContent=code
    $('copyCode').onclick=()=>share(code,'Room code')
    $('copyInvite').onclick=()=>share(invite(code),'Invite link')

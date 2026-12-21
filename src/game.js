@@ -1,3 +1,5 @@
+import {followView} from './shoulder.js'
+import {profile,accuracy} from './difficulty.js'
 import {hint as controlHint} from './bindings.js'
 import {StanceHold} from './stance.js'
 import {matchSync,validSnapshot,locate} from './match-sync.js'
@@ -10,13 +12,14 @@ import {highlights} from './highlights.js'
 import {finale} from './finale.js'
 import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {Detection,target,radarPoint} from './detection.js'
-import {setupScores,recordKill,refreshScores,scoresOpen} from './scores.js'
-import {startAwards,awardKill,clearAward,updateAward,finishAward} from './kill-award.js'
+import {costume,jacket} from './match-dress.js'
+import {setupScores,roundPortraits,recordKill,refreshScores,scoresOpen} from './scores.js'
+import {startAwards,awardAssist,awardKill,clearAward,updateAward,finishAward} from './kill-award.js'
 import {granary,pembury} from './new-districts.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
-import {owns,matchCapacity,money,streakBonus} from './progression.js'
-import {validKit,cycle,category,rack} from './loadout.js'
+import {currentStyle,owns,matchCapacity,money,streakBonus,supplyTypes} from './progression.js'
+import {validKit,cycle,category,rack,throwPower,MELEE_ROW,THROW_ROW} from './loadout.js'
 import {hint} from './bindings.js'
 import {pistolPose,riflePose,followWrists} from './poses.js'
 import {kit,kitBar,signatures,SW9,PISTOL,SHOTGUN,SNIPER,MELEE,STUN_GRENADE,STUN_GUN,TASER,SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
@@ -24,6 +27,7 @@ import {skorpion} from './skorpion.js'
 import {sawnOff} from './sawn-off.js'
 import {crossbow} from './crossbow.js'
 import {boltFlight} from './bolt-flight.js'
+import {clearEffects,disorient,overlay as tacticalOverlay} from './tactical.js'
 import {createGadgets} from './gadgets.js'
 import {gadgetModel,gadgetPose} from './gadget-models.js'
 import {gadgetSound} from './gadget-audio.js'
@@ -35,14 +39,15 @@ import {hydePark} from './hyde-park.js'
 import {westfield} from './westfield.js'
 import {parkingEffects,carSurface} from './parking.js'
 import {DECK,isRamp,deckHeight,deckBarriers,deckStep,deckLimit,linkRamps,debrisHeight} from './decks.js'
-import {stashRound,stashVisuals} from './stash.js'
+import {matchWarnings} from './match-goals.js'
+import {extractionTarget,stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
 import {signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
 import {startFall,animateFall,resetPose,gait} from './motion.js'
-let coverWorld,film,venueName,series
+let coverWorld,film,venueName,series,skill=profile(1)
 import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
 import {optics,sunlight,districtLighting} from './light.js'
@@ -63,11 +68,14 @@ const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a
 let call=0,rush=0,steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let lastKiller=null
 const stanceHold=new StanceHold()
+const slideTime=.85,pushTime=.095
+let followSprint=false,sprintMemory=0
 let crouched=false,prone=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
 let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
 export function resetKeys(){
+ cancelThrow()
  stanceHold.clear()
  Object.keys(keys).forEach(k=>delete keys[k])
 }
@@ -113,7 +121,8 @@ function pop(vol){
  g.gain.value=vol*settings.volume*settings.effectsVolume/10000;g.gain.exponentialRampToValueAtTime(.0001,t+.18)
  s.connect(f).connect(g).connect(ac.destination);s.start();tone(165,39,.17,vol*.67)
 }
-let sync,ended=false,shot=-1
+let sync,ended=false,shot=-1,shotPower=0
+const follow=followView()
 const flights=new Map()
 export function endOnline(){
  sync=null
@@ -125,6 +134,7 @@ export function onlineSeats(seats){
  const departed=actors.filter(a=>a.human&&!seats.includes(a.netId))
  sync.seats(seats)
  for(const a of departed){
+   for(const t of actors)t.contributors?.delete(a)
    actorBadge(a)
    message(names[a.team][a.n].toUpperCase()+' LEFT   /   AI TAKES OVER',2)
    if(!sync.guest&&!a.dead&&(a.fort||a.upper&&!active)){
@@ -134,6 +144,7 @@ export function onlineSeats(seats){
    }
  }
 }
+let warnings
 let hall,radius=15,gridWidth=29,stash=null,stashView,parking
 function free(x,z,upper=false){
  if(active===WESTFIELD&&(upper?Math.abs(z)>=40:isRamp(x,z)))return false
@@ -259,8 +270,9 @@ export function init(end){
  resolveScene=optics(renderer,software)
  scene=new T.Scene();cam=new T.PerspectiveCamera(68,1,.045,180);cam.rotation.order='YXZ'
  effects=matchEffects(scene)
- bolt=boltFlight(scene,sampleHit,target=>damage(player,target,kit[CROSSBOW].points))
+ bolt=boltFlight(scene,sampleHit,(target,head)=>damage(player,target,kit[CROSSBOW].points,undefined,undefined,head))
  gadgets=createGadgets(scene,settings,{wall,eyeHeight,tone,damage,message,ended:matchOver,
+   heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
  blood=bloodEffects(scene)
  hands=new T.Scene();eye=new T.PerspectiveCamera(62,1,.02,4)
@@ -269,6 +281,11 @@ export function init(end){
 
 }
 // Build only the two selected casts on a cold start. Cache them for rematches.
+export function onlineLooks(looks){
+ if(!sync||!Array.isArray(looks))return
+ for(const a of actors)if(a!==player)costume(a,a.human?looks[a.netId]:null,scene)
+ roundPortraits(actors)
+}
 function loadRoster(team){
  if(rosters[team])return
  rosters[team]=[]
@@ -298,11 +315,13 @@ function actorBadge(a){
 const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9,9.5,9.5]
 const wingRoute=[11,9,9,12.5,16.5,14,16,14,14,16]
 function spawn(a){
- if(a===player){contacts.reset();hideContacts();keys.ping=false}
+ a.contributors=new Map()
+ if(a===player){follow.reset();contacts.reset();hideContacts();keys.ping=false}
  else contacts.forget(a)
  sync?.life(a)
  a.lastAck=0
- resetCover(a);resetPose(a)
+ resetCover(a);resetPose(a);a.spotted=null;a.readyAim=0
+ clearEffects(a)
  a.stunUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=a.prone=a.targetProne=0
  const sign=(a.team?-1:1)*(sync?.flip?-1:1)
  const lateral=a.n%2?-1:1,wing=a.n>=3
@@ -355,6 +374,7 @@ function spawn(a){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
  stanceHold.clear()
  prone=crouched=slideCrouch=keys.slide=false
+ followSprint=false;sprintMemory=0
  slide=slideLock=slidePose=low=drop=damp=0;yaw=sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
@@ -442,7 +462,14 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  endOnline()
  ended=false
  const flip=online?.seat>=teamSize
- if(!continuing){series=newSeries(rules);loadout=validKit(gear)}
+ if(!continuing){
+   series=newSeries(rules);skill=profile(series.bots);loadout=validKit(gear)
+   // A new career has no second gun. Keep that slot empty rather than lend one.
+   if(gear?.length===4&&gear[1]===null)loadout[1]=null
+ }
+ // Bought grenades last one round. stockRound() adds the next round's.
+ extra.fill(0);issued.fill(0)
+ $('hud').dataset.bots=series.bots
  series.lighting=online?.time
  setMap(map)
  parking=maps[active].stage.userData.parking
@@ -471,19 +498,23 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  if(online){
    const local=online.seat%teamSize
    ;[actors[0],actors[local]]=[actors[local],actors[0]]
-   sync=matchSync(online,actors)
+   sync=matchSync(online,actors,()=>loadout[THROW_ROW])
  }
  coverWorld.actors=actors
  player=actors[0];slot=loadout[0]
+ for(const a of actors)if(!online||a===player||!a.human)costume(a,a===player?currentStyle().equipped:null,scene)
  venueName=venueLabel
  const multi=series.rounds>1
  const status='ROUND '+(series.history.length+1)+' / '+series.rounds+'   ·   WINS '+series.wins.join(' – ')
  $('roundStatus').hidden=!multi
  $('roundStatus').textContent=multi?status:''
- const mode=isStash(active)?'STASH RUN':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
+ warnings=matchWarnings()
+ const mode=isStash(active)?'STASH RUN   ·   3 DELIVERIES':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
  setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing)
+ if(!online)roundPortraits(actors)
+ for(const a of actors)a.priorKills=a.stats.kills
  lastKiller=null
- startAwards(player.stats.kills)
+ startAwards(player.stats.kills,continuing)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
  call=rush=steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
@@ -496,7 +527,11 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  }else stash=null
  if(stashView)stashView.root.visible=!!stash
  $('objective').hidden=!stash
- $('rule').textContent=stash?'STASH RUN':series.kills?series.target+' KILLS':'FIRST TO '+series.target
+ $('board').classList.toggle('raiding',!!stash)
+ $('board').classList.toggle('seriesPlay',multi)
+ $('matchWarning').hidden=true
+ $('matchWarning').textContent=''
+ $('rule').textContent=stash?'STASH 0/3':series.kills?series.target+' KILLS':'FIRST TO '+series.target
  if(continuing)film.nextRound()
  else film=highlights(actors,hall)
  recordFrame()
@@ -510,13 +545,31 @@ export function look(dx,dy){
 }
 function message(t,d=1){$('msg').innerText=t;notice=d}
 const cached=new Map(),ammo=[],readyAt=[]
+// ammo[] holds the free grenades, which refill every life. Bought grenades sit
+// in extra[] until the round ends. issued[] keeps a spent type in the kit bar.
+const extra=kit.map(()=>0),issued=kit.map(()=>0),lifeStock=[]
 const featured={[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow}
-let loadout=validKit(),lastArm=SW9,actionStart=-Infinity,releaseRequired=false
+let loadout=validKit(),lastArm=SW9,throwType=loadout[THROW_ROW],actionStart=-Infinity,releaseRequired=false
 let returnSlot=-1,returnAt=0,tossAfter=0
 let padHints=false
 const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
-const showSlot=kitBar($('kit'),equip,matchCapacity,rack(loadout))
+const carried=()=>rack(loadout,supplyTypes.filter(i=>issued[i]))
+const stockOf=i=>kit[i].throwable?(i===loadout[THROW_ROW]?ammo[i]:0)+extra[i]:ammo[i]
+const capacityOf=i=>kit[i].throwable?lifeStock[i]:matchCapacity(i)
+function countStock(){for(const i of supplyTypes)lifeStock[i]=stockOf(i)}
+const showSlot=kitBar($('kit'),equip,capacityOf,rack(loadout),(i,phase)=>{
+ if(phase==='start')beginThrow(i)
+ else if(phase==='release')releaseThrow()
+ else cancelThrow()
+})
+// Called once as a round begins, with extras in supplyTypes order already paid for.
+export function stockRound(counts){
+ supplyTypes.forEach((i,n)=>{extra[i]=issued[i]=counts[n]||0})
+ countStock()
+ sync?.supply(counts)
+ refreshKit()
+}
 export function useHall(){
  if(sync?.guest){
    if(!hall?.near(player)||hall.powerAt!==null)return false
@@ -531,29 +584,34 @@ export function nearCounter(){return player&&!player.dead&&atShop(player)}
 export function pickup(i){
  if(!nearCounter()||!owns(i))return
  // New purchases replace only their own category in the current match.
- const row=category(i)
+ // A pistol, or a first second gun, goes in the secondary slot.
+ let row=category(i)
  if(row<0)return
+ if(row<MELEE_ROW)row=loadout.includes(i)?loadout.indexOf(i):loadout[1]===null||i===PISTOL?1:0
  loadout[row]=i
- if(!loadout.includes(lastArm))lastArm=loadout[0]
- if(!loadout.includes(returnSlot)&&returnSlot!==MELEE&&returnSlot>=0)returnSlot=loadout[0]
+ if(!loadout.slice(0,MELEE_ROW).includes(lastArm))lastArm=loadout[0]
+ if(returnSlot>=0&&!loadout.includes(returnSlot))returnSlot=loadout[0]
  if(kit[i].throwable){
    ammo[i]=matchCapacity(i)
-   if(slot===i)rounds=ammo[i]
+   throwType=i
+   countStock()
+   if(slot===i)rounds=stockOf(i)
  }else if(returnSlot>=0)returnSlot=i
  else equip(i)
  refreshKit()
  message(kit[i].name+(kit[i].throwable?' ×'+kit[i].capacity:'')+' COLLECTED',1.3)
 }
 export function refreshKit(){
- showSlot(slot,player.faction,ammo,rack(loadout))
+ showSlot(slot,player.faction,stockOf,carried())
  showControlsOnKit(padHints)
 }
 export function showControlsOnKit(gamepad){
  padHints=gamepad
- for(const i of rack(loadout)){
+ for(const i of carried()){
    const button=$('kit').children[i]
-   const code=i===loadout[0]?'Digit1':i===loadout[1]?'Digit2':i===MELEE?'KeyV':'Digit3'
-   const label=gamepad?(i===MELEE&&i!==loadout[1]?'Hold ':'')+hint('match',i===loadout[2]?5:3):hint('match',code)
+   const other=i!==throwType,melee=i===loadout[MELEE_ROW]
+   const label=kit[i].throwable?gamepad?other?'Hold '+hint('match',15):hint('match',5):hint('match',other?'Digit4':'Digit3'):
+     gamepad?(melee?'Hold ':'')+hint('match',3):hint('match',melee?'KeyV':i===loadout[0]?'Digit1':'Digit2')
    const key=button.querySelector('b')
    key.textContent=key.title=label
    key.classList.toggle('longKey',label.length>4)
@@ -580,32 +638,52 @@ function selectModel(){
    }
    gun=cached.get(key)
  }
+ if(team===1)jacket(gun,player.wear)
  gun.root.visible=true;gun.flash.visible=false
  refreshKit()
 }
 function resetKit(){
+ cancelThrow()
  lastArm=slot=loadout[0];actionStart=-Infinity;releaseRequired=false
- returnSlot=-1;returnAt=tossAfter=0;keys.toss=0
+ returnSlot=-1;returnAt=tossAfter=0
  for(let i=0;i<kit.length;i++){ammo[i]=matchCapacity(i);readyAt[i]=0}
+ throwType=loadout[THROW_ROW]
+ countStock()
  item=kit[slot];rounds=ammo[slot]
  draw=contactAt=0;swingStart=-Infinity;handSide=1
  selectModel()
 }
+function rangeIndicator(){
+ const v=keys.charge&&player&&!player.dead?throwPower(keys.charge.held):0
+ const bar=$('throwRange')
+ bar.hidden=!keys.charge||!!player?.dead
+ if(bar.hidden)return
+ const value=Math.round(v*100)
+ bar.style.setProperty('--cast',value+'%')
+ bar.setAttribute('aria-valuenow',value)
+ bar.classList.toggle('max',value===100)
+}
 export function kitAction(n){
- if(n===5)equip(MELEE)
- else if(n>=1&&n<=3)equip(loadout[n-1])
+ if(n===5)equip(loadout[MELEE_ROW])
+ else if(n===3)equip(throwType)
+ else if(n===2&&loadout[1]===null)message('NO SECOND GUN YET',1.15)
+ else if(n===1||n===2)equip(loadout[n-1])
 }
 export function equip(i){
  if(!player||player.dead||returnSlot>=0||!Number.isInteger(i)||i===slot)return
- if(i===loadout[2]){keys.toss=time+.27;return}
- if(i!==MELEE&&i!==loadout[0]&&i!==loadout[1])return
- if(i!==MELEE)lastArm=i
+ if(kit[i]?.throwable){
+   beginThrow(i);releaseThrow()
+   return
+ }
+ if(keys.charge||keys.toss)cancelThrow()
+ if(!loadout.includes(i))return
+ if(i!==loadout[MELEE_ROW])lastArm=i
  drawItem(i)
 }
 function drawItem(i,duration=.235){
  if(reload)cancelReload()
- ammo[slot]=rounds
- slot=i;item=kit[i];rounds=ammo[i]
+ if(!item.throwable)ammo[slot]=rounds
+ slot=i;item=kit[i];rounds=stockOf(i)
  draw=duration;player.cd=Math.max(draw,readyAt[i]-time)
  contactAt=reload=aim=kick=0;swingStart=-Infinity
  if(slot===MELEE||item.gadget)keys.aim=0
@@ -618,7 +696,44 @@ function drawItem(i,duration=.235){
 export function cycleSlot(){
  equip(cycle(loadout,slot,lastArm))
 }
-function throwOnce(stunned){
+// Press to wind up, release to throw. The hold runs on the match clock, so a
+// pause cannot build distance. resetKeys() drops it with every other input.
+export function beginThrow(i=throwType){
+ if(!player||player.dead||returnSlot>=0||player.stunUntil>time||scoresOpen()||keys.charge||keys.toss||!kit[i]?.throwable||!carried().includes(i))return
+ if(i!==throwType){throwType=i;refreshKit()}
+ if(stockOf(i)){
+   releaseRequired=true;keys.fireTap=0
+   keys.charge={id:i,held:0}
+ }
+ else outOf(i)
+}
+export function releaseThrow(){
+ const charge=keys.charge
+ if(!charge)return
+ delete keys.charge
+ keys.toss={id:charge.id,power:throwPower(charge.held),until:time+.27}
+}
+export function cancelThrow(){
+ delete keys.charge
+ keys.toss=0
+}
+function outOf(i){
+ const other=supplyTypes.some(j=>j!==i&&stockOf(j))
+ message(kit[i].name+(other?'  ·  EMPTY, SWITCH TYPE':i===loadout[THROW_ROW]?'  ·  REFILLS ON RESPAWN':'  ·  EMPTY'),1.15)
+}
+export function cycleThrow(){
+ if(!player||player.dead)return
+ const types=supplyTypes.filter(i=>i===throwType||stockOf(i))
+ if(types.length<2){message('NO OTHER GRENADES',1);return}
+ throwType=types[(types.indexOf(throwType)+1)%types.length]
+ if(keys.charge)keys.charge.id=throwType
+ refreshKit()
+ message(kit[throwType].name+'  ×'+stockOf(throwType),1)
+ tone(380,620,.07,.05,'triangle')
+}
+function throwOnce(dt,stunned){
+ if(stunned||scoresOpen())cancelThrow()
+ else if(keys.charge)keys.charge.held+=dt
  if(returnSlot>=0){
    keys.toss=0
    if(time>=returnAt){
@@ -629,15 +744,16 @@ function throwOnce(stunned){
    return
  }
  if(!keys.toss)return
- if(stunned||time>keys.toss){keys.toss=0;return}
+ const {id,power,until}=keys.toss
+ if(stunned||time>until){keys.toss=0;return}
  if(time<tossAfter)return
  keys.toss=keys.fireTap=0
- const id=loadout[2]
- if(!ammo[id]){message(kit[id].name+'  ·  REFILLS ON RESPAWN',1.15);return}
+ if(!stockOf(id)){outOf(id);return}
  if(time<readyAt[id])return
+ shotPower=power
  returnSlot=slot;returnAt=time+.39
  drawItem(id,0)
- shoot()
+ shoot(yaw,pitch)
 }
 export function press(){
  if(!item.gadget&&!reload&&rounds<item.capacity&&!player.dead){
@@ -656,19 +772,33 @@ export function skipReplay(){
 function recordFrame(killer,victim){
  film.record(time,stash,yaw,pitch,walk,run,pace,low,altitude,kick,killer,victim)
 }
-function damage(a,b,value,confirmed,confirmedPoints){
+// Only the authority decides a shared elimination. Send eligible seats with
+// that lethal event so a delayed guest never infers credit from local prediction.
+function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0){
  if(sync?.guest){
    if(confirmed===undefined||b.dead)return
    b.hp=confirmed
  }else{
    if(b.guard>0||b.hp<=0)return
+   const old=b.hp
    b.hp=Math.max(0,b.hp-value)
+   if(old>=100)b.contributors.clear()
+   if(!b.hp){
+     for(const [helper,stamp] of b.contributors)
+       if(helper!==a&&helper.team===a.team&&a.team!==b.team&&time-stamp<=8&&time>=stamp)
+         helpers|=1<<helper.netId
+     b.contributors.clear()
+   }else if(b.hp<old&&a.team!==b.team&&(a===player||a.human))b.contributors.set(a,time)
  }
  if(!b.hp)contacts.forget(b)
  else if(confirmed!==undefined||value>0)contacts.hit(player,a,b,time)
  const doubled=!series.kills&&(a===player?rush:a.remote?.rush)>0
  const points=stash||b.hp?0:confirmedPoints??Math.min(series.target-scores[a.team],doubled?2:1)
- if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points)
+ if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points,headshot,helpers)
+ if(!b.hp&&a!==player&&a.team===player.team&&b.team!==player.team&&(helpers&(1<<player.netId))){
+   awardAssist(time,player.stats.kills)
+   tone(523,882,.105,.09,'triangle')
+ }
  b.recover=4;b.flinch=.19
  const impactY=eyeHeight(b)-.29+.2*b.prone
  if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
@@ -710,12 +840,12 @@ function damage(a,b,value,confirmed,confirmedPoints){
    lastKiller=a
    clearAward()
    bolt.clear();cancelReload()
-   reload=contactAt=0;keys.fireTap=keys.fire=keys.aim=0;delete keys.pad
+   reload=contactAt=0;keys.fireTap=keys.fire=keys.aim=0;delete keys.pad;cancelThrow()
  }
  if(a===player){
  streak++;tags++
  if(b.team!==player.team){
-   awardKill(time,player.stats.kills,points,series.kills,stash?.carrier===b,lastKiller===b)
+   awardKill(time,player.stats.kills,points,series.kills,stash?.carrier===b,lastKiller===b,headshot)
    if(lastKiller===b)lastKiller=null
  }
  if(!stash&&!series.kills&&tags%5===0&&rush<=0){call=14;tone(550,1100,.38,.2)}
@@ -775,7 +905,7 @@ function propHit(source,eye,dx,dy,dz,limit){
 const crawlShape=[[-.71,.29,0,.26],[-.31,.29,0,.34],[.14,.31,0,.43],[.55,.19,.2,.59]]
 // Resolve one sample of an arcade attack. The first obstacle wins, including
 // destructible panels. A single swing can tag just one opponent.
-function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=player){
+function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=player,preview=false){
  const surface=parking?{}:null
  const obstruction=wall(source,dx,dz,dy,height,true,surface)
  let closest=Math.min(limit,obstruction,dy<0?-height/dy:95),victim,headshot=false
@@ -811,7 +941,7 @@ function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=pl
  }
  const prop=propHit(source,height,dx,dy,dz,closest)
  if(prop){closest=prop.distance;victim=null}
- else if(!victim&&closest===obstruction)parking?.trigger(surface.vehicle,time)
+ else if(!preview&&!victim&&closest===obstruction)parking?.trigger(surface.vehicle,time)
  return {victim,prop,closest,contact:closest<limit,headshot:!!victim&&headshot}
 }
 function trace(angle,elevation,primary,melee=false,owner=player,aiming=keys.aim||keys.pad?.aim){
@@ -846,17 +976,22 @@ function shoot(facing=yaw,elevation=pitch){
  if(item.gadget&&!rounds)return
  if(slot!==MELEE){
    shot=slot
-   sync?.event(1,player.netId,slot,facing,elevation,+!!(keys.aim||keys.pad?.aim))
+   sync?.event(1,player.netId,slot,facing,elevation,item.throwable?shotPower:+!!(keys.aim||keys.pad?.aim))
  }
  player.cd=item.delay;player.guard=0
  readyAt[slot]=time+player.cd
  tossAfter=time+Math.min(.235,item.delay)
  if(item.gadget){
    actionStart=time
-   ammo[slot]=--rounds
-   if(item.throwable)refreshKit()
+   if(item.throwable){
+     // Spend the free ones first, since those come back.
+     if(slot===loadout[THROW_ROW]&&ammo[slot])ammo[slot]--
+     else extra[slot]--
+     rounds=stockOf(slot)
+     refreshKit()
+   }else ammo[slot]=--rounds
    releaseRequired=true
-   gadgets.activate(slot,actors,yaw,pitch,time,player,sync?.guest)
+   gadgets.activate(slot,actors,yaw,pitch,time,player,sync?.guest,item.throwable?shotPower:0)
    return
  }
  if(slot===MELEE){
@@ -882,25 +1017,34 @@ function resolveAttack(owner,slot,yaw,pitch,aiming){
    // Combine the fan of game hits before scoring or triggering a fall.
    const wide=slot===SAWN_OFF,count=wide?8:6
    const hits=new Map(),spread=(aiming ? .044 : .069)*(wide?1.46:1)
-   if(centre.victim)hits.set(centre.victim,1)
+   const pellet=({victim,headshot})=>{
+     if(!victim)return
+     const group=hits.get(victim)||{total:0,heads:0}
+     group.total++
+     if(headshot)group.heads++
+     hits.set(victim,group)
+   }
+   pellet(centre)
    for(let j=0;j<count;j++){
      const a=j*2*pi/count
-     const {victim}=trace(yaw+spread*Math.cos(a),pitch+spread*Math.sin(a),false,false,owner,aiming)
-     if(victim)hits.set(victim,1+(hits.get(victim)||0))
+     pellet(trace(yaw+spread*Math.cos(a),pitch+spread*Math.sin(a),false,false,owner,aiming))
    }
-   for(const [a,count] of hits)damage(owner,a,count*kit[slot].points)
+   // Only award a headshot when most pellets that hit that player struck the head.
+   for(const [a,{total,heads}] of hits)damage(owner,a,total*kit[slot].points,undefined,undefined,heads*2>total)
  }else if(centre.victim){
    const {points,headPoints=points}=kit[slot]
-   damage(owner,centre.victim,centre.headshot?headPoints:points)
+   damage(owner,centre.victim,centre.headshot?headPoints:points,undefined,undefined,centre.headshot)
  }
 }
 // A guest sends a timed action, never a victim ID or a score. Resolve
 // the same arcade collision and effect logic used for the local player.
-function remoteAction(a,i,angle,elevation,aiming){
- sync.event(1,a.netId,i,angle,elevation,+aiming)
+// The last field of an event is the aim, or the power for a throw.
+function remoteAction(a,i,angle,elevation,aiming,power=aiming){
+ const {throwable}=kit[i]
+ sync.event(1,a.netId,i,angle,elevation,throwable?power:+aiming)
  a.pulse=1
  if(kit[i].gadget){
-   gadgets.activate(i,actors,angle,elevation,time,a,sync.guest)
+   gadgets.activate(i,actors,angle,elevation,time,a,sync.guest,throwable?power:0)
  }else if(i===MELEE){
    swish(a.faction,a)
    if(!sync.guest){
@@ -913,7 +1057,7 @@ function remoteAction(a,i,angle,elevation,aiming){
      if(!flights.has(a.netId)){
        const seat=a.netId
        const owner=()=>sync.world[seat]
-       flights.set(seat,boltFlight(scene,(...args)=>sampleHit(...args,owner()),b=>damage(owner(),b,kit[i].points)))
+       flights.set(seat,boltFlight(scene,(...args)=>sampleHit(...args,owner()),(b,head)=>damage(owner(),b,kit[i].points,undefined,undefined,head)))
      }
      flights.get(a.netId).launch(a,eyeHeight(a),angle,elevation,aiming)
    }else if(!sync.guest)resolveAttack(a,i,angle,elevation,aiming)
@@ -924,7 +1068,7 @@ function bot(a,dt){
  let target=null,d=100,visible=false
  for(let b of actors){
  if(b.dead||a.team===b.team)continue
- let r=Math.max(.01,dist(a,b)),line=sight(a,b)
+ let r=Math.max(.01,dist(a,b)),line=!(a.flashUntil>time+.14)&&sight(a,b)
  if((line&&!visible)||(line===visible&&r<d)){target=b;d=r;visible=line}}
  if(!target){
    a.cover=null;target=a.waypoint;d=Math.max(.01,dist(a,target))
@@ -946,18 +1090,23 @@ function bot(a,dt){
    target=a.waypoint
    d=Math.max(.01,dist(a,target));visible=false
  }
+ if(!visible)a.spotted=null
+ else if(a.spotted!==target){
+   a.spotted=target
+   a.readyAim=time+skill.delay
+ }
  let x=(target.x-a.x)/d,z=(target.z-a.z)/d,dx=x,dz=z
  if(!stash&&!cover&&!visible&&!a.riding){
- if(!a.route||time>a.repath||dist(a,a.route)<.26){a.route=path(a,target);a.repath=time+.47}
+ if(!a.route||time>a.repath||dist(a,a.route)<.26){a.route=path(a,target);a.repath=time+.47*skill.repath}
  let r=Math.max(.1,dist(a,a.route));dx=(a.route.x-a.x)/r;dz=(a.route.z-a.z)/r
  if(a.roaming&&time>a.limit){a.roaming=false;a.route=null}
  }else{
  let side=.74*Math.sin(time*1.41+a.n*3+a.team),fwd=d>10?1:d<4?-.49:.03
  dx=x*fwd+z*side;dz=z*fwd-x*side
- if(visible&&a.cd<=0&&d<32){
+ if(visible&&a.cd<=0&&d<32&&time>=a.readyAim){
  a.pulse=1
- a.cd=.47+rand()*.46
- let good=rand()<clamp(.89-d*.025,.18,.78)
+ a.cd=(.47+rand()*.46)*skill.pace
+ let good=rand()<accuracy(skill,clamp(.89-d*.025,.18,.78))*(a.gasUntil>time?.57:1)
  let to=new T.Vector3(target.x,eyeHeight(target)-.075,target.z)
  if(!good){to.x+=rand()*2-1;to.y+=rand()*2-1;to.z+=rand()*2-1}
  const range=Math.max(.01,dist(a,to)),ax=(to.x-a.x)/range,az=(to.z-a.z)/range
@@ -983,7 +1132,7 @@ function bot(a,dt){
  if(stash&&!cover){
    const goal=stash.goal(a)
    if(!a.route||a.repath<=time||dist(a,a.route)<.31&&dist(a,goal)>.5){
-     a.route=path(a,goal);a.repath=time+.36
+     a.route=path(a,goal);a.repath=time+.36*skill.repath
    }
    const len=dist(a,a.route)
    dx=len<.19?0:(a.route.x-a.x)/len;dz=len<.19?0:(a.route.z-a.z)/len
@@ -1093,20 +1242,20 @@ function fall(a){
  if(a.dead<.06)a.char.a.visible=false
 }
 function human(dt){
- shot=-1
+ shot=-1;shotPower=0
  let refill=-1
  const stunned=player.stunUntil>time
  const pad=stunned?null:keys.pad
  if(pad&&(pad.rx||pad.ry))look(pad.rx*1580*dt,pad.ry*1130*dt)
  if(!keys.fire&&!pad?.fire)releaseRequired=false
- throwOnce(stunned)
+ throwOnce(dt,stunned)
  for(let i=STUN_GUN;i<=TASER;i++){
    if(!ammo[i]&&time>=readyAt[i]){
      ammo[i]=1
      if(i===slot){rounds=1;gadgetSound(i,'ready',tone)}
    }
  }
- const firing=!item.throwable&&!stunned&&!releaseRequired&&(keys.fire||pad?.fire||keys.fireTap>0)
+ const firing=!keys.charge&&!keys.toss&&!item.throwable&&!stunned&&!releaseRequired&&(keys.fire||pad?.fire||keys.fireTap>0)
  if(keys.fireTap)keys.fireTap=Math.max(0,keys.fireTap-dt)
  const aiming=!item.gadget&&slot!==MELEE&&(keys.aim||pad?.aim)
  draw=Math.max(0,draw-dt)
@@ -1120,12 +1269,18 @@ function human(dt){
      if(slot!==CROSSBOW)tone(135,360,.13,.21,'triangle')
    }
  }
- const wantsSprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
+ const heldSprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
  aim+=((aiming&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
  const r=Math.hypot(x,z)
  slideLock=Math.max(0,slideLock-dt)
  const canDuck=grounded&&!keys.Space&&!player.chute&&!ladderPose(player)
+ const chain=canDuck&&z<-.22&&!firing&&!aiming&&aim<.06&&!stunned
+ followSprint=followSprint&&chain&&!crouched
+ let wantsSprint=heldSprint||followSprint
+ if(!canDuck||slide||crouched||Math.hypot(vx,vz)<4.4)sprintMemory=0
+ else if(wantsSprint)sprintMemory=.108
+ else sprintMemory=Math.max(0,sprintMemory-dt)
  if(!canDuck){
    stanceHold.clear()
    prone=crouched=slideCrouch=false
@@ -1134,9 +1289,10 @@ function human(dt){
  if(gesture==='crouch'){
    crouched=true
    const momentum=Math.hypot(vx,vz)
-   slideCrouch=!!(wantsSprint&&r>.1&&!slideLock&&momentum>4.4)
+   slideCrouch=!!((wantsSprint||sprintMemory>0)&&r>.1&&!slideLock&&momentum>4.4&&!firing&&!aiming)
+   followSprint=false;sprintMemory=0
    if(slideCrouch){
-     slide=.76;slideLock=1.35
+     slide=slideTime;slideLock=1.35
      sx=vx/momentum;sz=vz/momentum
      tone(105,32,.28,.09,'triangle')
    }
@@ -1150,10 +1306,13 @@ function human(dt){
  }
  keys.slide=false
  slide=crouched?Math.max(0,slide-dt):0
- // Sprint straight out of a slide, or stop low and sprint away later.
- // A deliberate crouch stays low even at full touch-stick deflection.
- if(slideCrouch&&!slide&&!stanceHold.active&&wantsSprint&&r>.1)crouched=slideCrouch=false
- low+=(+crouched-low)*(1-Math.exp(-dt*(crouched?21:15)))
+ // Holding forward carries a slide straight into a sprint, even when
+ // the stick button has been released. A deliberate long hold goes prone.
+ if(slideCrouch&&!slide&&!stanceHold.active&&(chain||heldSprint&&r>.1)){
+   crouched=slideCrouch=false
+   followSprint=chain;wantsSprint=heldSprint||chain
+ }
+ low+=(+crouched-low)*(1-Math.exp(-dt*(crouched?21:wantsSprint?23:15)))
  player.duck=low
  player.prone+=(+prone-player.prone)*(1-Math.exp(-dt*13))
  if(player.prone<.001)player.prone=0
@@ -1164,9 +1323,11 @@ function human(dt){
  const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))*speed/Math.max(1,r)
  const dz=(z*Math.cos(yaw)-x*Math.sin(yaw))*speed/Math.max(1,r)
  if(slide>0){
-   const drift=3.3+slide*8.6
-   vx+=(sx*drift+.16*dx-vx)*accel
-   vz+=(sz*drift+.16*dz-vz)*accel
+   const drift=8.55*(1-.813*(1-slide/slideTime)**.85)
+   const tap=chain?clamp(1-slide/pushTime,0,1):0
+   const blend=tap*tap*(3-2*tap),gain=accel+(1-accel)*blend
+   vx+=((sx*drift+.12*dx)*(1-blend)+7.85*sx*blend-vx)*gain
+   vz+=((sz*drift+.12*dz)*(1-blend)+7.85*sz*blend-vz)*gain
  }else{vx+=(dx-vx)*accel;vz+=(dz-vz)*accel}
  const ox=player.x,oz=player.z,oy=player.y,sliding=player.chute
  if(stunned)vx=vz=0
@@ -1200,7 +1361,7 @@ function human(dt){
    keys.fireTap=0
    shoot(facingShot,pitchShot)
  }
- if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,facingShot,pitchShot,aiming,shot,refill,player.prone)
+ if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,facingShot,pitchShot,aiming,shot,refill,player.prone,shotPower)
  const ease=1-Math.exp(-12*dt)
  // Record local direction for the third-person camera, including strafes.
  const facing=yaw+pi,sin=Math.sin(facing),cos=Math.cos(facing)
@@ -1240,6 +1401,7 @@ function human(dt){
    cam.position.y-=.43*lean*(1-low)
    cam.rotation.z+=.072*lean
  }
+ disorient(cam,player,time,reducedMotion?.matches||!settings.flicker)
  cam.rotation.z+=vitals.tilt*.058
  cam.rotation.x+=Math.abs(vitals.tilt)*.029+.37*vitals.sway
  cam.position.y+=vitals.sway*.61
@@ -1379,6 +1541,45 @@ function human(dt){
  gun.flash.material.rotation=time*53
 
 }
+function localView(dt){
+ const p=player
+ if(!p||p.dead||!$('killcam').hidden){
+   if(p)p.char.a.visible=false
+   follow.reset()
+   return
+ }
+ const height=eyeHeight(p)
+ const floor=maps[active].stage.userData.debrisHeight
+ p.marker.visible=false
+ p.char.a.visible=follow.frame(cam,p,dt,aim,run,wall,(x,y,z)=>
+   sampleHit(p,height,x,y,z,95,false,.008,0,p,true).closest,
+   height,eye=>floor?.(eye,eye.y)??ground(eye.z))
+ if(!p.char.a.visible)return
+ const rig=p.char,root=rig.a,body=rig.p
+ root.position.set(p.x,p.y+altitude,p.z)
+ root.rotation.set(0,yaw+pi,0)
+ const motion=Math.max(walk,.2*slidePose)
+ const carry=stash?.carrier===p?T.MathUtils.smoothstep(stash.age,0,.42):0
+ const wave=Math.sin(pace)*walk
+ body.position.set(.017*wave,.88-.41*low-.017*walk-.061*carry+.007*Math.sin(time*2.5),-.1*low)
+ body.rotation.set(.071+.156*walk+.185*run+.418*low+.094*carry,
+   -.225-.12*wave+.055*kick,clamp(-.147*p.strideX*walk-.067*tilt,-.28,.28))
+ const stride=(1.66+.58*walk+.46*run-.22*carry)*(1-.23*low-.16*Math.abs(p.strideX))
+ gait(rig,pace,motion,run,low,p.strideX,p.strideZ,stride,p.slope,p.prone)
+ rig.lod(2,0,motion,pace,clamp((.86-.51*run)*(1-.85*aim)+kick*.15,0,1),
+   pitch,kick,0,low,run,time,null,carry,p.prone)
+}
+export const thirdPerson=()=>follow.active
+export function changeView(){
+ const value=follow.toggle()
+ if(player&&!player.dead)message(value?'THIRD PERSON':'FIRST PERSON',.95)
+ return value
+}
+export function switchSide(){
+ follow.swap()
+ if(follow.active&&player&&!player.dead)message(follow.side>0?'RIGHT SHOULDER':'LEFT SHOULDER',.72)
+}
+
 const map=$('map').getContext('2d')
 function number(id,text){
  const el=$(id)
@@ -1404,7 +1605,18 @@ function updateHud(){
  }
  $('direction').hidden=hurt<=0||player.dead>0
  $('direction').style.transform='rotate('+arc+'rad)'
- number('pScore',scores[0]);number('rScore',scores[1])
+ let display=scores
+ if(stash){
+   // The small top counters show this round's KOs. The bag has its own tally.
+   display=[0,0]
+   for(const a of actors)display[a.team]+=a.stats.kills-(a.priorKills||0)
+   number('rule','STASH '+stash.delivered+'/'+extractionTarget)
+ }
+ number('pScore',display[0]);number('rScore',display[1])
+ const alert=warnings(time,clock,stash,scores,series,rush,tone)
+ number('matchWarning',alert)
+ $('matchWarning').hidden=!alert
+ $('time').classList.toggle('closing',clock<=10)
  const t=Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
  const melee=slot===MELEE
  const scoped=slot===SNIPER&&aim>.73&&!player.dead
@@ -1416,25 +1628,31 @@ function updateHud(){
  number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
  updateAward(time)
- const capacity=matchCapacity(slot)
+ const capacity=capacityOf(slot)
  const fill=charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):reload&&gun.pose?1-reload/item.load:rounds/capacity
  $('ticks').firstElementChild.style.width=100*fill+'%'
  $('ticks').firstElementChild.style.background=item.colour||(melee?'var(--accent)':rounds<=capacity*.2?'#ff715b':'white')
- for(let i=STUN_GRENADE;i<=TASER;i++){
+ for(const i of [...supplyTypes,STUN_GUN,TASER]){
    const button=$('kit').children[i]
-   button.classList.toggle('spent',loadout.includes(i)&&ammo[i]===0)
+   button.classList.toggle('spent',!button.hidden&&stockOf(i)===0)
  }
+ rangeIndicator()
+ tacticalOverlay($('tacticalHaze'),player,time,reducedMotion?.matches||!settings.flicker)
  number('streak',streak);number('bestStreak',bestStreak)
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0;$('reticle').style.color=aim>.5?'red':'white';$('reticle').style.background=aim>.5?'red':'white'
  vitals.display(player.hp,player.dead)
  $('hud').classList.toggle('out',player.dead>0)
  replayHUD(player.dead)
- if(!player.dead&&player.stunUntil>time)message('STUNNED',.12)
+ if(!player.dead){
+   if(player.stunUntil>time)message('STUNNED',.12)
+   else if(player.flashUntil>time)message('FLASHED',.12)
+   else if(player.gasUntil>time)message('TEAR GAS',.12)
+ }
  if(player.dead)message('DOWN\nBACK IN '+Math.ceil(player.dead),.15)
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
- refreshScores(actors,scores,$('time').textContent)
+ refreshScores(actors,stash?[0,1].map(side=>side===stash.raid?stash.delivered+' / '+extractionTarget:'DEF'):scores,$('time').textContent)
  shopHint(player,$('shopPrompt'),usingPad)
  hall.hint(player,$('shopPrompt'),usingPad)
  const hint=active===HYDE_PARK&&fortHint(player)
@@ -1466,7 +1684,7 @@ function hideContacts(i=0){
  for(;i<badges.length;i++)badges[i].hidden=true
 }
 function placePing(){
- const d=cam.getWorldDirection(headingRay),p=cam.position
+ const d=follow.visible?follow.forward:cam.getWorldDirection(headingRay),p=follow.visible?follow.eye:cam.position
  const a=target(player,actors,p,d,eyeHeight,sight)
  let point
  if(!a){
@@ -1500,7 +1718,7 @@ function updateContacts(){
    }
    const pin=contacts.pin
    if(pin&&!pin.actor){
-     const r=Math.max(.01,dist(player,pin)),p=cam.position
+     const r=Math.max(.01,dist(player,pin)),p=follow.visible?follow.eye:cam.position
      if(wall(player,(pin.x-player.x)/r,(pin.z-player.z)/r,(pin.y-p.y)/r,p.y)>r-.025&&
         !gadgets.blocks(player,pin,p.y,pin.y))i=badge(i,pin,true)
    }
@@ -1558,6 +1776,41 @@ function drawRadar(){
    active===PEMBURY?(Math.abs(player.z)>30?'HACKNEY':Math.abs(player.x)<10?'BALL COURT':'ESTATE WALK'):null
  map.font='bold 17px B';map.fillText(hall.inside(player)?hall.name:localArea?localArea:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
+let tourCamera
+export function flyThrough({eye:[x,z,h],target:[a,b,c],wide,roll},k,chime){
+ // A separate lens leaves the local view and network aiming rays untouched.
+ const lens=tourCamera??=new T.PerspectiveCamera(41,1,.06,212)
+ const w=innerWidth,hp=innerHeight
+ const scale=settings.quality*.01*Math.min(1.5,devicePixelRatio,Math.sqrt((software?367000:2650000)/(w*hp)))
+ if(renderer.domElement.width!==Math.floor(w*scale)||renderer.domElement.height!==Math.floor(hp*scale))renderer.setSize(w*scale,hp*scale,false)
+ lens.aspect=w/hp
+ lens.fov=360/Math.PI*Math.atan(Math.tan(wide*Math.PI/360)/Math.max(.99,Math.min(lens.aspect,1.78)))
+ lens.updateProjectionMatrix()
+ lens.position.set(x,h,z)
+ lens.lookAt(a,c,b)
+ lens.rotateZ(roll)
+ const air=maps[active].stage.userData
+ air.animate?.(k*4.65)
+ for(const o of air.fine){
+   const sphere=o.geometry.boundingSphere
+   o.visible=sphere.center.distanceTo(lens.position)<sphere.radius+24
+ }
+ // The ten roster rigs are still at their spawn markers. Keep scout shots
+ // neutral and hide LOD changes (shoes / kit) while their poses initialise.
+ const show=actors.map(p=>p.char.a.visible)
+ for(const p of actors)p.char.a.visible=false
+ try{
+   renderer.clear()
+   renderer.render(scene,lens)
+ }finally{
+   actors.forEach((p,i)=>p.char.a.visible=show[i])
+ }
+ if(chime){
+   tone(88,66,.91,.22)
+   tone(587,587,.49,.088)
+   tone(880,878,.91,.039)
+ }
+}
 export function tick(dt){
  // Only reduce resolution after sustained slow frames. Keep the HUD at native size.
  if(dt>0){
@@ -1579,6 +1832,7 @@ export function tick(dt){
  if(matchOver())break
  }
  if(sync)sync.send(dt,{time,clock,scores,yaw,pitch,altitude,stash,hall,props},matchOver())
+ localView(dt)
  parking?.update(time,settings.flicker)
  if(!matchOver())mixMatch(yaw,time,parking?.alarms,sight,$('scene').dataset.timeOfDay==='night',hall.inside(player)||active===WESTFIELD&&!player.upper)
  const environment=maps[active].stage.userData
@@ -1597,7 +1851,7 @@ export function tick(dt){
    drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null)
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
- if(!player.dead&&$('scope').hidden){renderer.clearDepth();renderer.render(hands,eye)}
+ if(!player.dead&&$('scope').hidden&&!follow.visible){renderer.clearDepth();renderer.render(hands,eye)}
  if(matchOver()){
    finishAward(time)
    effects.clear();blood.clear();gadgets.clear();bolt.clear();props.fx.reset()
@@ -1695,8 +1949,11 @@ export function onlineFrame(packet,final){
    const a=sync.world[id]
    if(kind===0){
      const [victim,hp]=data
-     const points=hp===0?packet.killPoints?.[killIndex++]:undefined
-     damage(a,sync.world[victim],0,hp,points)
+     const points=hp===0?packet.killPoints?.[killIndex]:undefined
+     const headshot=hp===0&&packet.killHeads?.[killIndex]===true
+     const helpers=hp===0?packet.killHelpers?.[killIndex]||0:0
+     if(hp===0)killIndex++
+     damage(a,sync.world[victim],0,hp,points,headshot,helpers)
    }else if(a!==player){
      if(kind===1)remoteAction(a,...data)
      else{
@@ -1728,6 +1985,8 @@ export function onlineFrame(packet,final){
      a.targetProne=packet.prone?.[a.netId]??0
    }
    a.hp=p[8];a.dead=p[9];a.guard=p[10];a.stunUntil=p[11]
+   a.flashUntil=packet.flash?.[a.netId]||0
+   a.gasUntil=packet.gas?.[a.netId]||0
    a.stats.kills=p[16];a.stats.deaths=p[17];a.stats.streak=p[18];a.stats.best=p[19]
  }
  if(stash&&!stash.restore(bag))return false

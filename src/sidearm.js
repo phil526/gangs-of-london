@@ -38,6 +38,7 @@ export function sleeve(parent,s,cloth,edge){
    [.59,.18],[.71,.185],[.87,.199],[1.1,.217],[1.42,.24],[1.7,.25]].map(([z,r])=>ring(z,r)),1)
  for(const z of [.034,.078])surface(arm,z<.05?edge:welt,[ring(z,.128),ring(z+.004,.128)],1)
  lacquer(arm,.09)
+ arm.userData.wardrobe=new T.Color(cloth).toArray()
  return arm
 }
 export function glove(parent,s,cloth,edge){

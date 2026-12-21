@@ -39,14 +39,12 @@ export function complexion(c,f){
    wash(62,-25,32,10,'#ffddba',.18,.27)
    wash(span,eye+6,44,28,'#53162a',.30)
    if(f.shades)wash(span,eye-9,49,31,'#302035',.42)
-   wash(span,eye-6,34,13,shade,.36)
+   wash(span,eye-6,33,15,shade,.11)
    wash(span,eye+12,32,8,'#381827',.40,.09)
    wash(span,eye+16,24,5,'#ffbe99',.26,.09)
    wash(span,eye-13,23,5,'#ffceac',.21)
-   line(shade,.26,1.4,span-22,eye-5,span-14,eye-24,span+18,eye-12)
    line('#59251e',.43,1.45,span-22,eye+3,span-3,eye+23,span+26,eye+6)
    if(!soft&&(id===1||t===2||moustache)){
-     for(let k=0;k<3;k++)line(shade,.32-k*.06,1.5,span+24,eye-k*3,span+32,eye-k*5,span+40,eye+2-k*7)
      line(shade,.34,1.5,7,eye+21,10,eye+31,7,eye+39)
      line(shade,.26,1.6,wide+6,-52,39,-65,41,-82)
      wash(33,-70,21,7,shade,.17,-.96)
@@ -96,17 +94,6 @@ export function complexion(c,f){
    const x=rand()*208-104,y=rand()*198-139
    c.fillStyle=j%2?'#ffdfbd16':'#61263313'
    c.fillRect(x,y,rand()*.85+.2,rand()*.94+.23)
- }
- if(t===9){
-   for(const s of [-1,1]){
-     wash(span*s,eye-1,29,11,'#321729',.38,s*.09)
-     line('#211622',.79,2.7,s*(span-17),eye-2,s*(span+4),eye-16,s*(span+27),eye+5)
-   }
-   c.save();c.translate((id%2?1:-1)*72,-29);c.rotate(.15-.22*(id%3))
-   c.fillStyle='#112136';c.globalAlpha=.83
-   c.fill(new Path2D(id%2?'M0 9 L2 2 9 2 3 -2 5 -9 0 -4 -5 -9 -3 -2 -9 2 -2 2Z':
-     'M-2 8 L6 8 0 1 5 1 -6 -12 -2 -1 -7 -1Z'))
-   c.restore()
  }
  if(beard||stubble){
    const trim=beard==='trim',full=beard==='full',shadow=t===6&&id===0

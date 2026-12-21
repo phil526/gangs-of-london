@@ -68,7 +68,7 @@ export function boltFlight(scene,sample,onHit){
      burst.position.copy(pos).addScaledVector(direction,-.095)
      burst.quaternion.copy(bolt.quaternion)
      burst.scale.setScalar(.16);ring.scale.setScalar(.52)
-     if(hit.victim)onHit(hit.victim)
+     if(hit.victim)onHit(hit.victim,hit.headshot)
    }
  }
  return {clear,launch,advance}

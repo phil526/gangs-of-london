@@ -248,3 +248,41 @@
  .shop .offer h3{font-size:17px}
  .shop .offer button{font-size:16px;scroll-margin-top:90px}
 }
+
+/* The grenade shop is one short shelf with a way back to the round. */
+#dialog.shop.supplies{
+ --art:clamp(50px,12dvh,120px);
+ width:min(820px,95vw);
+ grid-template-rows:auto auto minmax(0,1fr) auto auto auto;
+ grid-template-areas:"title cash" "awning awning" "stock stock" "status status" "save save" "done done";
+}
+.supplies .stock{--columns:3}
+.shop.supplies .throwable .illustration:before{display:none}
+.shop.supplies article:nth-child(2){--sky:#2b6480;--base:#15303f}
+.shop.supplies article:nth-child(3){--sky:#2f6d5b;--base:#143a31}
+.shop.supplies article:nth-child(4){--sky:#687634;--base:#333b19}
+.shop.supplies article:nth-child(5){--sky:#927332;--base:#4a3216}
+@media(min-width:930px){.shop.supplies .stock{--columns:5}}
+.supplies .funding i{background:#ffda59}
+#supplyDone{grid-area:done;margin-top:8px;min-height:42px}
+@media(max-width:740px) and (min-height:541px),(max-width:630px) and (orientation:portrait){
+ #dialog.shop.supplies{
+  width:97vw;
+  grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;
+  grid-template-areas:"title" "awning" "cash" "stock" "status" "save" "done";
+ }
+}
+@media(max-height:540px) and (max-width:630px) and (orientation:landscape){
+ #dialog.shop.supplies{grid-template-columns:minmax(0,1fr) auto}
+ .supplies .stock{--columns:3}
+ .supplies .wallet{margin:0 50px 0 0}
+ .supplies .terms{display:none}
+}
+@media(max-width:365px){
+ .supplies .effect{display:none}
+}
+@media(max-width:630px) and (orientation:portrait){
+ .supplies .stock{--columns:1}
+ .shop.supplies .stock article{flex-direction:row}
+ .shop.supplies .illustration{width:34%;height:auto;border-bottom:0;border-right:1px solid #e2bb73}
+}

@@ -1,3 +1,5 @@
+import {correctWear} from './clothes.js'
+import {validLevel} from './difficulty.js'
 import {venueKeys} from './venues.js'
 import {openPeers} from './peers.js'
 import {factions,teamSize} from './factions.js'
@@ -15,10 +17,11 @@ function configuration(value){
  if(!index(venue,venueKeys.length)||!Array.isArray(match)||match.length!==2||
     !match.every(n=>index(n,factions.length))||match[0]===match[1]||
     typeof defend!=='boolean'||!['day','evening','night'].includes(time)||!object(rules))return
- const {rounds,target,kills}=rules
+ const {rounds,target,kills,bots}=rules
+ if(bots!==undefined&&!validLevel(bots))return
  if(![1,3,5,7,9].includes(rounds)||![5,10,15,20,25,30,40,50,75,100].includes(target)||
     typeof kills!=='boolean')return
- return {match:[...match],venue,rules:{rounds,target,kills},time,defend}
+ return {match:[...match],venue,rules:{rounds,target,kills,...(bots==null?{}:{bots})},time,defend}
 }
 function validSeats(list,me){
  return Array.isArray(list)&&list.length<=capacity&&list.includes(0)&&list.includes(me)&&
@@ -28,11 +31,19 @@ function validSeats(list,me){
 // The room host owns the roster, round number and load barrier. Only that
 // host may send frames. Guest controls are attributed by channel, never by
 // an ID in the payload. A round number also separates back-to-back rematches.
-export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,onFrame,onSeats},transport=openPeers){
+export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,onFrame,onKickoff,onSeats},transport=openPeers){
  const hosting=code==null
  const guests=new Map()
  let settings=configuration(config),seats=[0],me=0,hostId=null
- let phase='connecting',round=0,loaded=false,timer
+ let phase='connecting',round=0,loaded=false,timer,ownLook
+ const selection=look=>correctWear(look)&&(look.slice(0,3).some(Boolean)||look[6])?look.slice():null
+ // Cosmetic choices are locked before play. The room assigns their seats.
+ function readLooks(values){
+   const result=Array(capacity).fill(null)
+   if(Array.isArray(values)&&values.length===capacity)
+     for(const id of seats)result[id]=selection(values[id])
+   return result
+ }
  // A stalled channel can close synchronously inside send(). Finish the
  // current broadcast before publishing the resulting roster change.
  const peers=transport({code:code??undefined,onOpen,onConnect,onData,
@@ -44,6 +55,9 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
  }
  function broadcast(packet){
    for(const id of guests.keys())peers.send(id,packet)
+ }
+ function kickoff(){
+   if(hosting&&phase==='playing')broadcast({type:'kickoff',round})
  }
  function close(){
    if(phase==='closed')return
@@ -122,12 +136,13 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
    onLoad(info(),continuing)
    return true
  }
- function ready(){
+ function ready(wear){
    if(phase!=='loading'||loaded)return
+   ownLook=selection(wear)
    loaded=true
    if(!hosting){
      timer=setTimeout(()=>report('The match did not start. Join a new room to try again.'),120000)
-     peers.send(hostId,{type:'ready',round})
+     peers.send(hostId,{type:'ready',round,...(ownLook?{wear:ownLook}:{})})
      return
    }
    timer=setTimeout(()=>{
@@ -143,8 +158,11 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
    for(const g of guests.values())if(!g.ready)return
    clearTimeout(timer)
    phase='playing'
-   broadcast({type:'play',round})
-   onPlay()
+   const looks=Array(capacity).fill(null)
+   looks[0]=ownLook
+   for(const g of guests.values())looks[g.seat]=g.look
+   broadcast({type:'play',round,...(looks.some(Boolean)?{looks}:{})})
+   onPlay(looks)
  }
  function seat(n){
    if(!hosting&&phase==='lobby'&&guestSeat(n)&&!seats.includes(n))peers.send(hostId,{type:'seat',seat:n})
@@ -162,6 +180,7 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
    if(!g)return
    if(p.type==='leave')return onDisconnect(id)
    if(phase==='loading'&&p.type==='ready'&&p.round===round&&!g.ready){
+     g.look=selection(p.wear)
      g.ready=true
      return checkReady()
    }
@@ -208,12 +227,13 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
    if(p.type==='play'&&phase==='loading'&&loaded){
      clearTimeout(timer)
      phase='playing'
-     onPlay()
+     onPlay(readLooks(p.looks))
    }
+   if(p.type==='kickoff'&&phase==='playing'&&p.round===round)onKickoff?.()
    if(p.type==='frame'&&phase==='playing'&&object(p.data)&&typeof p.ended==='boolean'){
      if(p.ended)phase='over'
      onFrame(p.data,p.ended)
    }
  }
- return {code:peers.code,close,seat,start,ready,input,frame}
+ return {code:peers.code,close,seat,start,ready,input,frame,kickoff}
 }

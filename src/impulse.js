@@ -1,6 +1,8 @@
 // Rotation is an offset from live input. Never add it to the saved look
 // angles, or a player turning during recovery would fight the return motion.
 // Per item: speed, climb on repeat, climb cap (degrees), side bias.
+// Match the game camera and grip together, without changing spread or recovery.
+const riseGain=1.12
 const response={
  0:[1,.220,.69,1],1:[.96,.127,.29,-.72],2:[.92,.078,.22,.62],
  3:[.94,.064,.19,-.56],10:[1.12,.147,.53,-.89],11:[.89,.112,.31,.73],
@@ -36,7 +38,7 @@ export function impulse(){
    const follow=Math.exp(-t*15)*Math.sin(26*t)
    const steady=1-.63*aim,lens=steady*(1-(id===3?.55:.22)*aim)
    const climb=drift(age)
-   const lift=control*(strength*(snap+.22*follow)+climb),rock=control*twist*follow
+   const lift=riseGain*control*(strength*(snap+.22*follow)+climb),rock=control*twist*follow
    const gain=soft?0:rad
    return {pitch:.77*gain*lens*lift,yaw:-gain*lens*(.095*rock+control*side*climb*.138),
      bank:.43*gain*steady*rock,lift:steady*lift,rock:steady*rock,snap,follow}

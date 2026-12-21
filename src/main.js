@@ -1,11 +1,14 @@
+import {approach,objective} from './approach.js'
+import {wardrobeRoom} from './closet.js'
+import {readLevel,rememberLevel} from './difficulty.js'
 import {touchSizes} from './touch-size.js'
 import {matchXP,clearAward} from './kill-award.js'
 import {bindingPanel,controlGuide} from './bindings-ui.js'
-import {resolve,hint} from './bindings.js'
+import {resolve,hint,padGlyph} from './bindings.js'
 import {roomUI} from './room-ui.js'
 import {createRoom} from './rooms.js'
 import {validCode,normalizeCode} from './peers.js'
-import {onlineInput,onlineFrame,onlineSeats,endOnline} from './game.js'
+import {changeView,switchSide,thirdPerson,onlineInput,onlineFrame,onlineSeats,onlineLooks,endOnline} from './game.js'
 import {openDrive} from './drive.js'
 import {fitting} from './rack.js'
 import {readGear,rememberGear,rival} from './loadout.js'
@@ -14,13 +17,14 @@ import {defaults,roundSummary} from './series.js'
 import {isStash} from './venues.js'
 import {pollController,padActive} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
-import {payMatch,cash,money} from './progression.js'
+import {currentStyle,payMatch,cash,money,takeSupplies} from './progression.js'
+import {supplyShop,suppliesButton} from './supplies.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
 import {playMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
-import {applyTimeOfDay,currentMap,enableAudio,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,equip,cycleSlot,kitAction,showControlsOnKit,keys,settings,setBlood,beep,resetKeys} from './game.js'
+import {applyTimeOfDay,currentMap,enableAudio,flyThrough,init,start,tick,skipReplay,look,press,nearCounter,useHall,pickup,cycleSlot,kitAction,beginThrow,releaseThrow,cancelThrow,cycleThrow,stockRound,showControlsOnKit,keys,settings,setBlood,beep,resetKeys} from './game.js'
 const $=id=>document.getElementById(id)
 loadTimes(settings.timeOfDay)
 function chooseTime(map,mode){
@@ -38,7 +42,7 @@ const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
 const tubeLabel=stationName.toUpperCase()+' TUBE'
 let venue=3,defend=false
-const matchOptions={...defaults}
+const matchOptions={...defaults,bots:readLevel()}
 const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE']
 const lettering=document.fonts.load("48px Han").catch(()=>[])
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
@@ -94,18 +98,23 @@ soundIcon()
 let saved=60
 $('sound').onclick=()=>{if(settings.volume){saved=settings.volume;settings.volume=0}else settings.volume=saved;soundIcon();beep()}
 $('screen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{panel('display','FULLSCREEN','<p>Fullscreen is unavailable in this view. Open the downloaded game in a browser window for fullscreen play.</p>')}}
+let closet
+function closeFitting(){closet?.dispose();closet=null}
 function panel(name,title,body,close=true){
+ closeFitting()
  home.inert=true;scoreboard(false);state=name;shade.hidden=false;dialog.className=name==='teams'?'wide':''
  dialog.innerHTML=(close?'<button aria-label="Close" id="close">✕</button>':'')+'<h2>'+title+'</h2>'+body
  if(name==='paused'||name==='over')addArcadeLink(dialog)
  if(close)$('close').onclick=back
 }
-function dismiss(){home.inert=false;shade.hidden=true;dialog.innerHTML=''}
+function dismiss(){closeFitting();home.inert=false;shade.hidden=true;dialog.innerHTML=''}
 function back(){
+ if(closet){closet.back();return}
  if(state==='bindings'){editor.cancel();return}
  if(state==='online'){menu();return}
  if(state==='teams'&&creating){creating=false;online.open();return}
  if(state==='network'){dress();return}
+ if(state==='supplies'){leaveSupplies();return}
  if(state==='loadout'){
    const {guest,results:ending,pair}=draft
    clearDraft()
@@ -121,6 +130,7 @@ function back(){
  if(previous==='playing')resume()
  else if(previous==='paused')pause()
  else if(previous==='over')results()
+ else if(previous==='round')roundResults()
  else menu()
 }
 function updateCash(){$('balance').textContent=money(cash())}
@@ -132,6 +142,9 @@ function openShop(){
  if(state==='playing'){
    stopAudio();resetKeys();document.exitPointerLock?.()
  }
+ showStock(counter)
+}
+function showStock(counter){
  panel('shop','BOSSMAN’S <span>OFF LICENCE</span>','')
  dialog.className='shop'
  shop(dialog,counter,i=>{
@@ -141,24 +154,41 @@ function openShop(){
      back()
    }
  })
+ $('openCloset').onclick=()=>openDressing(1,()=>showStock(counter))
+}
+function openDressing(crew,exit,next=null){
+ panel('locker','','')
+ closet=wardrobeRoom(dialog,exit,updateCash,padActive,crew,next)
+}
+// Spend match cash on extra grenades before a round. Opens from Loadout and from
+// the screen between rounds, and goes back to whichever one it came from.
+let leaveSupplies
+function openSupplies(){
+ if(!['loadout','round','over'].includes(state))return
+ beep()
+ leaveSupplies=state==='loadout'?dress:state==='round'?roundResults:results
+ panel('supplies','GRENADE <span>SHOP</span>','')
+ dialog.className='shop supplies'
+ supplyShop(dialog,{onPurchase:updateCash,done:back})
 }
 function menu(){
+ intro?.close();intro=null
  clearDraft();clearAward()
  editor=null;closeRoom()
- lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
+ lastRound=lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
 function controls(){
  previous=state
  showControls(padActive)
 }
 function showControls(xbox){
- const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / hold prone','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
+ const touchscreen=[['Move','Left stick'],['Jump','JUMP'],['Crouch / hold prone','CROUCH'],['Look','Drag screen'],['Scoreboard','Tap the score'],['Equipment','Tap a kit icon'],['Throw further','Hold a grenade icon'],['Attack','FIRE'],['Zoom','AIM'],['Reload','LOAD'],['Pause','Ⅱ']]
  panel('controls','CONTROLS',
    '<div class="guideActions"><button id="editControls" class="cta">REMAP CONTROLS</button><button id="inputType"></button></div>'+
    '<div id="guideBody" tabindex="0" aria-label="Controls and gameplay tips"><div id="mappings"></div>'+
    '<p>MULTIPLAYER · Choose Host Match and your faction, check your loadout and share the room code. A different rival is picked automatically. Join a friend’s room to choose any free seat. The host controls the next round and rematch. Menus leave the match running. On Xbox use View on the title screen to open Multiplayer.</p>'+
    '<p>OPEN WORLD · Stop and use the vehicle button to get out. Approach a green e-bike or orange scooter and use the same button to ride. On foot or riding, use Snatch near a gold phone or a red rider carrying one. Keep the phone for 8 seconds to bank £75. Rival riders can take it back.</p>'+
-   '<p>Tap crouch to duck. Hold for half a second to lie flat, then release and move to crawl. Tap once to come up to a crouch and again to stand. In matches, jump to get straight up. Tap crouch while sprinting to slide. Keep sprinting to run out of the slide, or release sprint to stay low.</p>'+
-   '<p>Choose your faction and press Start Match to use the last loadout. Free Play opens the full selection. Career uses gear collected at Bossman’s. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. C or LS switches equipment access. Enter or A starts the match.</p><p>Tap the weapon switch button to swap primary and secondary. Hold for your faction’s melee weapon. Throw uses one selected grenade and returns to your previous weapon. Each life gives you two frags, one stun or one smoke. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>Ping with D-pad up, middle click or Z. A small orange triangle marks an exposed rival detected by radar, hit by your crew or pinged by you. Gunfire alone gives nothing away. Aim at the ground to mark a spot. Answer a ringing phone with LB / L1 or E.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
+   '<p>Tap crouch to duck. Hold for half a second to lie flat, then release and move to crawl. Tap once to come up to a crouch and again to stand. In matches, jump to get straight up. Tap crouch while sprinting to slide. Keep moving forward to sprint out of the slide, or let go of movement to stay low.</p>'+
+   '<p>Choose a faction, check your outfit and continue to your loadout. Free Play opens the full selection. Career uses gear collected at Bossman’s. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. Use H or click the right stick to choose Easy, Normal, Hard or Very Hard bots. The host picks for the whole room. C or LS switches equipment access. G or View opens the grenade shop. Enter or A starts the match.</p><p>Carry any two guns, one melee item and one grenade type. Tap the weapon switch button to swap guns. Hold it for your melee slot, which takes your faction’s melee weapon, the stun gun or the Taser. Tap throw for a short lob, or hold and release to throw further. Each life gives you two frags or one of the chosen tactical grenades. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>GRENADE SHOP · Before a round, buy up to three extra of each type with match cash. A frag is £100, a stun or flash £75, smoke £50 and tear gas £125. Flash grenades dazzle enemies facing the burst. Tear gas clouds the view and deals light damage while inside. Extras last for that round and do not come back when you respawn. Press 4 or hold D-pad right to change grenade type.</p><p>Ping with D-pad up, middle click or Z. A small orange triangle marks an exposed rival detected by radar, hit by your crew or pinged by you. Gunfire alone gives nothing away. Aim at the ground to mark a spot. Answer a ringing phone with LB / L1 or E.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>After a round use G or LB for the shop and J or View for extra grenades. Back returns to the results without advancing. Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>Team Deathmatch starts at first to 30 points. On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Kills mode counts one per elimination. In Points mode, on your fifth kill, answer the Rush Hour call for 12 seconds of double points.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring three times within the same four minutes. Your whole crew shares the total. After the first two extractions, the next bag appears at the starting point. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
  dialog.className='controls'
  const guide=$('guideBody')
  function edit(mode,action){
@@ -257,34 +287,37 @@ function draftTimes(times=draft.times){
 function dress(){
  panel('loadout','','',false)
  const label=draft.guest?'READY':creating?'CREATE ROOM':'START MATCH'
- controlDraft=fitting(dialog,draft,venuesList,draftTimes(),beep,back,chooseStop,deploy,label)
+ controlDraft=fitting(dialog,draft,venuesList,draftTimes(),beep,back,chooseStop,deploy,label,openSupplies)
  if(draft.guest){
    // Pick locally while the room is loading. An idle guest can't delay the
    // host until the connection timeout. Later rounds retain this same kit.
-   const deadline=performance.now()+30000
-   const ready=$('deploy').querySelector(':scope > span')
+   // The grenade shop doesn't stop the clock, or restart it.
+   draft.deadline??=performance.now()+30000
+   clearInterval(guestCountdown)
    guestCountdown=setInterval(()=>{
-     const left=Math.ceil((deadline-performance.now())/1000)
+     const left=Math.ceil((draft.deadline-performance.now())/1000)
      if(left<=0)deploy()
-     else ready.textContent='READY  ·  '+left+' S'
+     else if(state==='supplies')$('supplyDone').textContent='DONE  ·  '+left+' S'
+     else $('deploy').querySelector(':scope > span').textContent='READY  ·  '+left+' S'
    },250)
  }
 }
 function deploy(){
- if(state!=='loadout'||!draft)return
+ if(state!=='loadout'&&state!=='supplies'||!draft)return
  const {pair,map,times,defend:role,rules,prefs,guest}=draft
  selectedGear=rememberGear(prefs)
  clearDraft()
  if(guest){begin(pair);return}
  venue=map;defend=role
  Object.assign(matchOptions,rules)
+ rememberLevel(rules.bots)
  if(times.some((mode,i)=>mode!==settings.timeOfDay[i])){
    settings.timeOfDay=times
    saveTimes(times)
  }
  if(creating)connect(undefined,matchConfig(pair,map,role))
  else if(room)room.start(matchConfig(pair,map,role))
- else begin(pair)
+ else begin(pair,false,true)
 }
 function chooseStop(){
  beep();state='network'
@@ -297,7 +330,7 @@ function chooseStop(){
 }
 function teams(side=null){
  clearDraft()
- playMusic('night-service')
+ playMusic('lobby')
  previous='home'
  const cards=factions.map(f=>'<button class="team" style="--side:'+f.color+'"><img alt=""><div>'+f.name+'</div></button>').join('')
  panel('teams','CHOOSE YOUR FACTION','<div class="gold label">'+teamSize+'V'+teamSize+'    /    RANDOM RIVAL</div><div class="teams">'+cards+'</div>')
@@ -305,7 +338,11 @@ function teams(side=null){
  const poster=getComputedStyle(home).backgroundImage.split('url("')[1].split('")')[0]
  buttons.forEach((button,i)=>{
    if(i<2)button.querySelector('img').src=poster
-   button.onclick=()=>{beep();prepare([i,rival(i,factions.length)])}
+   button.onclick=()=>{
+      beep()
+      const pair=[i,rival(i,factions.length)]
+      openDressing(i,()=>teams(i),()=>prepare(pair))
+   }
  })
  beep()
  if(side!==null)buttons[side].focus({preventScroll:true})
@@ -352,6 +389,7 @@ function connect(code,config){
    },
    onLoad(info,continuing){
      if(room!==connection)return
+     roomTour=!continuing
      if(state==='finale')lastMatch.show.advance(true)
      roomInfo=info
      venue=info.venue
@@ -361,15 +399,24 @@ function connect(code,config){
      if(!info.hosting&&!continuing)prepare(pair,venue,defend,false,info)
      else begin(pair,continuing)
    },
-   onPlay(){
+   onPlay(looks){
      if(room!==connection)return
+     onlineLooks(looks)
      onlineLive=true
-     home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+     stockRound(takeSupplies())
+     arrive(roomTour)
+   },
+   onKickoff(){
+     if(room===connection&&onlineLive&&!roomInfo.hosting)intro?.cut()
    },
    onInput(seat,packet){if(room===connection&&onlineLive)onlineInput(seat,packet)},
    onFrame(snapshot,ended){
      if(room!==connection||!onlineLive)return
-     if(onlineFrame(snapshot,ended)&&ended)tick(0)
+     if(onlineFrame(snapshot,ended)){
+       // Also accept a snapshot from an earlier host with no introduction event.
+       if(!roomInfo.hosting)intro?.cut()
+       if(ended)tick(0)
+     }
    },
    onSeats(seats){
      if(room!==connection)return
@@ -403,11 +450,28 @@ function resume(){
  $('scoreShortcut').textContent=(hint('match',8)+' · '+hint('match','Tab')).toUpperCase()
  dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
 }
-function begin(i,continuing=false){
+let intro,roomTour=false
+function arrive(showBrief){
+ const guest=room&&!roomInfo.hosting
+ const enter=()=>{
+   intro=null
+   home.hidden=true;hud.hidden=false;$('touch').hidden=!touch
+   if(room&&showBrief&&!guest)room.kickoff()
+   resume()
+ }
+ if(!showBrief){enter();return}
+ heldMouse.clear();resetKeys()
+ home.hidden=true;hud.hidden=true;$('touch').hidden=true
+ dismiss();state='flyover'
+ const rules=roomInfo?.rules||matchOptions
+ intro=approach(venue,venuesList[venue],factions[match[0]],objective(isStash(venue),defend,rules),
+   guest,flyThrough,enter,()=>padActive?padGlyph('A'):touch?'TAP':'SPACE')
+}
+function begin(i,continuing=false,showBrief=false){
  editor=null
  const connection=room
  onlineLive=false
- lastMatch=null;match=i;beep();playMusic(null);lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
+ lastRound=lastMatch=null;match=i;beep();playMusic(null);lock();panel('loading',venuesList[venue],'<p class="gold">LOADING MATCH…</p>',false)
  setTimeout(async()=>{
  if(venue===3)await lettering
  if(connection!==room||state!=='loading')return
@@ -415,39 +479,54 @@ function begin(i,continuing=false){
  start(i,venue,defend,venuesList[venue],roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null,selectedGear)
  if(room){
    dialog.querySelector('p').textContent='WAITING FOR PLAYERS…'
-   room.ready()
+   room.ready(currentStyle().equipped)
    return
  }
- home.hidden=true;hud.hidden=false;$('touch').hidden=!touch;resume()
+ stockRound(takeSupplies())
+ arrive(showBrief)
  },60)
 }
 function pause(){
  stopAudio();resetKeys();document.exitPointerLock?.()
- panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">LEAVE MATCH</button>',false)
+ panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="cameraMode"></button><button class="back" id="quit">LEAVE MATCH</button>',false)
  if(room){
    $('continue').insertAdjacentHTML('beforebegin','<p class="gold">The match keeps running.'+(roomInfo.hosting?' Leaving closes the room for everyone.':'')+'</p>')
    if(roomInfo.hosting)$('quit').textContent='CLOSE ROOM'
  }
  $('openShop').onclick=openShop
+ const camera=$('cameraMode')
+ const label=()=>{camera.textContent=thirdPerson()?'CAMERA · THIRD PERSON':'CAMERA · FIRST PERSON'}
+ camera.onclick=()=>{changeView();label()};label()
  $('continue').onclick=resume;$('quit').onclick=menu;$('keys').onclick=controls;$('opts').onclick=options
 }
 // Keep the payout separate from rendering. Returning from the shop can
 // reopen the same results many times without crediting another match.
-let lastMatch
+let lastMatch,lastRound
+function roundResults(){
+ if(!lastRound)return
+ const {title,body}=roundSummary(lastRound,match)
+ panel('round',title,body,false)
+ $('nextRound').insertAdjacentHTML('afterend',shopButton(true))
+ $('openShop').onclick=openShop
+ $('openShop').insertAdjacentHTML('afterend',suppliesButton())
+ $('supplies').onclick=openSupplies
+ if(room&&!roomInfo.hosting){
+   $('nextRound').disabled=true
+   $('nextRound').textContent='WAITING FOR HOST…'
+ }else $('nextRound').onclick=()=>room?room.start(undefined,true):begin(match,true)
+ $('quit').onclick=menu
+ const first=$('nextRound').disabled?$('openShop'):$('nextRound')
+ first.focus({preventScroll:touch})
+}
 function finish(scores,tags,deaths,stash,bestStreak=0,show=null,series=null){
  if(state!=='playing'&&!onlineLive)return
  editor=null
  onlineLive=false
  scoreboard(false);stopAudio(true);resetKeys();hud.hidden=true;drag=null
  if(series&&!series.complete){
-   playMusic('lobby')
-   const {title,body}=roundSummary(series,match)
-   panel('round',title,body,false)
-   if(room&&!roomInfo.hosting){
-     $('nextRound').disabled=true
-     $('nextRound').textContent='WAITING FOR HOST…'
-   }else $('nextRound').onclick=()=>room?room.start(undefined,true):begin(match,true)
-   $('quit').onclick=menu
+   playMusic(scores[1]>scores[0]?'defeat':'lobby')
+   lastRound=series
+   roundResults()
    document.exitPointerLock?.()
    return
  }
@@ -490,9 +569,10 @@ function results(){
      <span>NEXT MATCH<small id="newTeams">New map &amp; random rival</small></span>
    </button>
  </div>`
- const result=series?'<p class="gold">ROUND WINS   /   BEST OF '+series.rounds+'</p>':stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'</p>':''
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span><span>EXPERIENCE<strong id="matchXP">'+matchXP(tags)+'</strong></span></div>'+receipt(payout)+shopButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
+ const result=series?'<p class="gold">ROUND WINS   /   BEST OF '+series.rounds+'</p>':stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'   ·   '+stash.delivered+' / 3 DELIVERED</p>':''
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span><span>EXPERIENCE<strong id="matchXP">'+matchXP(tags)+'</strong></span></div>'+receipt(payout)+shopButton(true)+suppliesButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
  $('openShop').onclick=openShop
+ $('supplies').onclick=openSupplies
  if(show)$('watchAgain').onclick=watchFinale
  $('quit').onclick=menu
  if(room&&!roomInfo.hosting){
@@ -508,7 +588,16 @@ function results(){
  $('again').focus({preventScroll:touch})
 }
 $('shopPrompt').onclick=()=>{if(state==='playing'&&!useHall()&&nearCounter())openShop()}
-$('pause').onclick=pause;$('phone').onclick=()=>keys.answer=true
+// A second finger can suppress the synthetic click on touch screens,
+ // especially after dragging the movement stick through a rotation.
+const pauseMatch=()=>{if(state==='playing')pause()}
+$('pause').onpointerup=e=>{
+ if(e.pointerType==='mouse')return
+ const rect=$('pause').getBoundingClientRect()
+ if(e.clientX>=rect.left&&e.clientX<=rect.right&&e.clientY>=rect.top&&e.clientY<=rect.bottom)pauseMatch()
+}
+$('pause').onclick=pauseMatch
+$('phone').onclick=()=>keys.answer=true
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&state==='playing')pause()}
 window.onblur=()=>{if(state==='playing')pause();drive?.pause()}
 $('skipReplay').onclick=skipReplay
@@ -525,23 +614,42 @@ function gameplay(code,on){
  if(code==='Mouse0'){trigger(on);return}
  if(code==='Mouse2'){keys.aim=+on;return}
  // Jump and answer are consumed once by the next simulation step.
- if(!on){if(code!=='Space')keys[code]=0;return}
- if(code==='Tab'||code==='Select'){toggleScores();return}
+ if(!on){
+   if(code==='Digit3')releaseThrow()
+   if(code!=='Space')keys[code]=0
+   return
+ }
+ if(code==='Tab'||code==='Select'){cancelThrow();toggleScores();return}
  if(code==='Space'&&!$('killcam').hidden){skipReplay();return}
  if(code==='KeyZ'||code==='Mouse1'){if(!scoresOpen())keys.ping=true;return}
+ if(code==='KeyQ'){changeView();return}
+ if(code==='KeyH'){switchSide();return}
  if(code==='KeyE')keys.answer=true
  if(code==='WheelUp'||code==='WheelDown'){cycleSlot(code==='WheelUp'?-1:1);return}
  keys[code]=1
  if(code==='KeyF'&&!useHall()&&nearCounter())openShop()
- if(['Digit1','Digit2','Digit3','Digit5'].includes(code))kitAction(Number(code.at(-1)))
- if(code==='KeyV')equip(4)
+ if(['Digit1','Digit2','Digit5'].includes(code))kitAction(Number(code.at(-1)))
+ if(code==='Digit3')beginThrow()
+ if(code==='Digit4')cycleThrow()
+ if(code==='KeyV')kitAction(5)
  if(code==='KeyR')press()
  if(code==='KeyC')keys.slide=true
 }
 document.onkeydown=e=>{
+ if(intro){
+   if(!e.altKey&&!e.metaKey&&!e.ctrlKey){
+     e.preventDefault()
+     if(!e.repeat&&['Space','Enter','Escape','NumpadEnter'].includes(e.code))intro.advance()
+   }
+   return
+ }
+ if(closet?.key(e))return
  if(drive){drive.key(e,true);return}
+ if((state==='over'||state==='round')&&['KeyG','KeyJ'].includes(e.code)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+   e.preventDefault();if(!e.repeat)$(e.code==='KeyG'?'openShop':'supplies')?.click();return
+ }
  if(state==='loadout'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyC:10}
+   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyC:10,KeyH:11}
    const direction=e.code.startsWith('Arrow')?e.code:''
    if(direction||Object.hasOwn(hot,e.code)){
      e.preventDefault()
@@ -582,7 +690,10 @@ scene.addEventListener('wheel',e=>{
  if(state!=='playing'||e.ctrlKey||!e.deltaY)return
  e.preventDefault()
  if(e.timeStamp-lastScroll<105)return
- lastScroll=e.timeStamp;gameplay(resolve('match',wheelCode(e)),true)
+ lastScroll=e.timeStamp
+ const input=resolve('match',wheelCode(e))
+ gameplay(input,true)
+ if(input==='Digit3')gameplay(input,false)
 },{passive:false})
 let capturedClick=false
 window.addEventListener('mousedown',e=>{
@@ -614,6 +725,7 @@ function mouseButton(button,on){
 }
 scene.onauxclick=e=>{if(state==='playing'&&e.button===1)e.preventDefault()}
 scene.onmousedown=e=>{
+ if(intro&&e.button===0){intro.advance();e.preventDefault();return}
  if(state!=='playing'||e.sourceCapabilities?.firesTouchEvents)return
  if(!document.pointerLockElement)lock()
  e.preventDefault()
@@ -654,7 +766,7 @@ stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId)){
  keys.x=x/r;keys.y=y/r;keys.stickSprint=r>.42*b.width
  stick.firstChild.style.transform='translate('+keys.x*travel+'px,'+keys.y*travel+'px)'}}
 stick.onlostpointercapture=()=>{keys.x=keys.y=keys.stickSprint=0;stick.firstChild.style.transform=''}
-const padActions={pause,resume,back,loadout:(dir,hit)=>controlDraft(dir,hit),capture:edges=>{
+const padActions={pause,resume,back,flyover:()=>intro?.advance(),locker:(...args)=>closet?.controller(...args),loadout:(dir,hit)=>controlDraft(dir,hit),capture:edges=>{
  if(!editor?.waiting())return false
  if(edges&(1<<9))editor.cancel()
  else if(edges)editor.capture('pad',31-Math.clz32(edges&-edges))
@@ -666,7 +778,7 @@ function frame(t){
  const dt=Math.max(0,Math.min(.25,(t-last)*.001))
  if(drive)drive.frame(dt)
  else if(state==='playing')tick(dt)
- else if(onlineLive){resetKeys();tick(dt)}
+ else if(onlineLive&&!intro){resetKeys();tick(dt)}
  else if(state==='finale'){if(lastMatch.show.draw(dt))results()}
  else if(!home.hidden)animate(t)
  last=t

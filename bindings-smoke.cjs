@@ -53,6 +53,7 @@ async function match(p,touch=false,primary=0){
  const click=selector=>touch?p.tap(selector):p.click(selector)
  await click('#play')
  await click('.team:nth-child(1)')
+   await click('#fcGo')
  await click('#mapRules')
  await click('[data-stop="5"]')
  await click('#depart')
@@ -278,8 +279,9 @@ async function rebind(p){
  const remapped=await send(p,[6,5],25)
  assert.ok(remapped.rounds<armed.rounds-1&&remapped.aim>.98)
  await send(p,[],20)
- assert.equal((await send(p,[7],20)).slot,6,'The previous trigger now throws a grenade')
- assert.equal((await send(p,[7],50)).slot,0,'Return to the primary after the throw')
+ assert.equal((await send(p,[7],20)).slot,0,'The remapped throw waits for release')
+ assert.equal((await send(p,[],12)).slot,6,'Releasing the previous trigger throws a grenade')
+ assert.equal((await send(p,[],50)).slot,0,'Return to the primary after the throw')
  await send(p)
  console.log('Keyboard movement, crouch/prone and jump swaps, keyboard fire with mouse aim, Xbox action swaps and persistence passed')
 
@@ -345,7 +347,11 @@ async function sizes(p){
  const input=()=>p.evaluate(()=>stickInput())
  for(const [scale,button] of [[160,150],[80,80],[100,100]]){
    if(scale!==160){
+     // Wait for the mobile layout to settle after the preceding orientation sweep.
+     await p.waitForFunction(()=>innerWidth===1194&&innerHeight===834)
+     await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
      await p.tap('#pause')
+     assert.equal(await p.evaluate(()=>screenName()),'paused')
      await p.tap('#opts')
      if(scale===80){
        await joystick.fill('80')

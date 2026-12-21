@@ -9,7 +9,7 @@ import {kit} from './kit.js'
 import {factions} from './factions.js'
 
 const graphite=0x101528,leather=0x263449,pad=0x44536a,alloy=0x8fabc0,ivory=0xfaf5dc
-const bases=[0x0740cd,0xd4380b,0x0b926e,0xed9414,0x7136bd]
+const bases={0:0x0740cd,1:0xd4380b,2:0x0b926e,3:0xed9414,4:0x7136bd,8:0x718b34,9:0xb28421}
 const {sin,cos}=Math,{smoothstep,lerp}=T.MathUtils
 const art=new Map(),templates=new Map()
 let mist
@@ -38,7 +38,12 @@ function emblem(slot){
      const a=i*pi/2
      c.beginPath();c.arc(0,0,106,a+.072,a+1.499);c.stroke()
    }
-   if(slot===5){
+   if(slot===13){
+     c.lineWidth=13
+     for(const x of [-50,0,50]){
+       c.beginPath();c.moveTo(x,66);c.bezierCurveTo(x-53,16,x+52,-12,x,-62);c.strokeStyle=colour;c.stroke()
+     }
+   }else if(slot===5){
      star(-24,-7,63,4,.34);star(45,-38,29,4,.36);star(33,43,37,4,.36)
    }else if(slot===6){
      star(0,0,87,10,.53);c.fillStyle='#ff5213';star(0,0,60,9,.51)
@@ -125,7 +130,7 @@ export function orbModel(slot){
 
 function glove(parent,team,slot,light){
  const [cloth,edge,trim]=factions[team].paint
- const electric=slot>=8,tint=electric?bases[slot-5]:cloth
+ const electric=!kit[slot].throwable,tint=electric?bases[slot-5]:cloth
  const palm=group(),digits=[],thumb=group()
  parent.add(palm)
  // A fitted cuff connects the palm to the existing deformable crew sleeve.
@@ -214,7 +219,7 @@ export function gadgetModel(team,slot){
  const palm=glove(hand,team,slot,light)
  const flash=glow(kit[slot].colour)
  flash.visible=false;weapon.add(flash)
- const held=slot<=7?orbModel(slot):null
+ const held=kit[slot].throwable?orbModel(slot):null
  if(held)weapon.add(held)
  const rig=held?null:gauntlet(weapon,slot,light)
  const gun={root,weapon,hand,charm,flash,display(){},palm,held,rig,light}

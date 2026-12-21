@@ -1,6 +1,32 @@
-# The Dons of London 1.52.1
+# The Dons of London 1.53.0
 
-[Play on Trocadero Arcade](https://phil526.github.io/gangs-of-london/?v=1.52.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.53.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.53.0
+
+Choose your crew, try an outfit and set your loadout. The rival crew is picked at random. **First Pick** plays during selection. **Last Bus** plays after a loss. Listen to both under [Menu, lobby and match music](#menu-lobby-and-match-music).
+
+Team Deathmatch starts at **30 points** by default. Stash Run takes **three deliveries** in one four-minute round. Choose the bot difficulty from Easy to Very Hard. Watch the warnings as time runs down or either side closes in. A headshot or an assist earns a bonus on the kill confirmation.
+
+## Weapon slots and the grenade shop
+
+Carry any two guns, one melee item and one grenade type. The primary and secondary rows list the same guns. Choosing the gun from the other row trades the pair. The melee slot takes your faction’s melee weapon, the stun gun or the Taser. Kits saved with an electric item or melee weapon in a gun slot move it to the melee slot and fill the gap with an available gun. A new career has no second gun until you collect one.
+
+Tap **3**, **RB** or a grenade icon for a short throw of about 8 metres. Hold it to wind up and release to throw. A bar below the reticle fills in just over a second, for up to about 20 metres on the flat. A stun, a death, a menu or leaving the window drops the wind-up without using a grenade.
+
+The **Grenade Shop** sells extras for your next round. Press **G** in Loadout, **J** on a round or match result, or **View / Create** on a controller. It uses the cash you earn in matches.
+
+| Extra | Price each | Limit per round |
+| --- | ---: | ---: |
+| Frag | £100 | 3 |
+| Stun | £75 | 3 |
+| Smoke | £50 | 3 |
+| Tear gas | £125 | 3 |
+| Flash | £75 | 3 |
+
+Extras add to the free grenades you get every life. The free ones are used first. Extras do not refill when you respawn, and unused ones are lost when the round ends. You can bring all five types into one round. Press **4** or hold **D-pad right** to choose the next type. An order stays saved if you go back, change your gear or reload before the round starts.
+
+In a private room each player shops with their own wallet. The Ready countdown keeps running while a guest shops. The host fixes each guest’s extras at the start of the round, allows no more than three of each type and counts every throw. A wallet lives in its owner’s browser, so the host cannot check that a guest paid.
 
 ## The Dons of London and weapon audio in 1.52.1
 
@@ -18,7 +44,7 @@ Outdoor night matches have quiet distant traffic and occasional bird calls. Ente
 
 ## Faction and loadout in 1.51
 
-Choose **Play Now** and pick your faction. A rival is drawn from the other nine. Press **Start Match** to use your gear immediately. Your first match starts in Chinatown at night. Every map defaults to night unless you set a preference. **Random** rolls one time of day for the match, including respawns and later rounds.
+Choose **Play Now** and pick your faction. A rival is drawn from the other nine. Continue through the outfit shop and press **Start Match** to use your gear immediately. Your first match starts in Chinatown at night. Every map defaults to night unless you set a preference. **Random** rolls one time of day for the match, including respawns and later rounds.
 
 ![Loadout with faction equipment and a night match in Chinatown](docs/loadout-151.jpg)
 
@@ -29,19 +55,23 @@ Choose **Play Now** and pick your faction. A rival is drawn from the other nine.
 | Toggle random lighting | T | Y | Triangle |
 | Open map and rules | F | X | Square |
 | Free Play or Career | C | LS | L3 |
+| Grenade shop | G | View | Create |
 | Start with this gear | Enter | A | Cross |
 
-**Free Play** offers every primary and the pistol without a purchase. **Career** lists only collected gear as selectable. Each mode remembers its own equipment. Both keep the same wallet, shop orders and grenade upgrades. In a private room, the host sets the map and time. Guests have 30 seconds to make their own selection before their current choices are used.
+**Free Play** offers every gun and melee item without a purchase. **Career** lists only collected gear as selectable. Each mode remembers its own equipment. Both keep the same wallet, shop orders and grenade upgrades. In a private room, the host sets the map and time. Guests have 30 seconds to make their own selection before their current choices are used.
 
 | In a match | Keyboard / mouse | Xbox | PS5 |
 | --- | --- | --- | --- |
 | Primary / secondary | 1 / 2 or wheel | Tap Y | Tap Triangle |
-| Draw faction melee | V or 5 | Hold Y or click RS | Hold Triangle or click R3 |
-| Throw once | 3 | RB | R1 |
+| Draw melee item | V or 5 | Hold Y or click RS | Hold Triangle or click R3 |
+| Throw, or hold and release for distance | 3 | RB | R1 |
+| Next grenade type | 4 | Hold D-pad right | Hold D-pad right |
 | Ping | Middle click or Z | D-pad up | D-pad up |
+| Change view | Q | D-pad down | D-pad down |
+| Change shoulder in third person | H | Tap D-pad right | Tap D-pad right |
 | Answer Rush Hour | E | LB | L1 |
 
-The secondary may be a pistol or your faction’s melee item. Hold the swap button for about a third of a second to bring out melee even with a pistol equipped. With a pistol loadout, tap again to restore the last ranged weapon. Each grenade press throws one of your selected type and automatically brings your previous weapon back. Use the icons on touchscreens.
+Hold the swap button for about a third of a second to bring out your melee item. Tap again to restore the last gun. Each grenade press throws one of your selected type and automatically brings your previous weapon back. Use the icons on touchscreens, and hold a grenade icon to throw further.
 
 The seven projectile weapons have distinct kick and recovery curves. Short bursts rise gently, with less kick when aiming, crouching or prone. Returning to rest preserves your own look input. The open-world sidearm uses the same response. The operating system’s reduced motion preference suppresses the camera kick.
 
@@ -60,7 +90,7 @@ Your custom crouch binding works for both tapping and holding. The lower view, b
 | --- | --- |
 | ![Two players prone in Chinatown, with the stance and grenade counts visible](docs/prone-chinatown.jpg) | ![A player lying flat in the West End](docs/prone-west-end.jpg) |
 
-Choose **frag**, **stun** or **smoke** before deploying. Each life gives you two frags, one stun or one smoke grenade.
+Choose **frag**, **stun**, **smoke**, **tear gas** or **flash** before deploying. Each life gives you two frags or one of the other types. A permanent upgrade raises that type to three when selected.
 
 Bossman’s upgrades give three of the selected type each life. The base supply stays usable while an order awaits collection.
 
@@ -150,7 +180,7 @@ Select **Multiplayer** on the title screen, or press **View** on Xbox. Invite 1�
 
 1. Choose **Host Match** and pick your faction. Check your loadout, map and lighting. Press **Create Room**.
 2. Send friends the invite link or eight-character code. Opening the link fills in the code. Each friend presses **Join** and can select any free AI seat on either crew. On Xbox use the D-pad and A to enter the code, X to erase and Y to join.
-3. The host presses **Start Match**. Each guest may change their loadout and press **Ready**. Press Tab or View during play to see live scores.
+3. The host presses **Start Match**. Each guest may change their loadout, buy extra grenades and press **Ready**. Press Tab or View during play to see live scores.
 4. The host advances rounds and chooses **Rematch** or **Next Match** for everyone. Cash, purchases, sound and blood settings stay local to each player.
 
 | Mode | Multiplayer maps |
@@ -342,11 +372,13 @@ Order grenade upgrades and two electric items from **Bossman’s Off Licence**. 
 | --- | --- | ---: | --- |
 | Throwable | Stun grenade | £400 | Temporarily freezes nearby rivals. Stars mark affected characters. |
 | Throwable | Frag grenade | £600 | Deals area damage to rivals. Walls block the effect. |
-| Throwable | Smoke grenade | £350 | Creates a seven-second cloud that blocks bot sight and hides enemy markers. |
-| Primary | Stun gun | £850 | A short-range electric stun with a 2.6-second recharge. |
-| Primary | Taser | £1,000 | A longer-range stun with a five-second recharge. |
+| Throwable | Smoke grenade | £350 | Blocks sight for seven seconds with a 15% wider radius. |
+| Throwable | Tear gas | £550 | Briefly disorients exposed rivals and inflicts two damage per tick. Overlapping clouds share one tick timer. |
+| Throwable | Flash grenade | £450 | Briefly obscures vision. Turning away reduces the effect. |
+| Melee | Stun gun | £850 | A short-range electric stun with a 2.6-second recharge. |
+| Melee | Taser | £1,000 | A longer-range stun with a five-second recharge. |
 
-Only the selected grenade appears in your kit. A crossed-out icon means the item is spent or recharging. Both electric items recharge while you carry other equipment.
+Only the selected grenade and any extras you bought for the round appear in your kit. A crossed-out icon means the item is spent or recharging. Both electric items recharge while you carry other equipment.
 
 ## Open World · West End in 1.32
 
@@ -390,16 +422,17 @@ All ten crews use the new faces in matches and replays. Each character has a scu
 
 ## Menu, lobby and match music
 
-Click, tap or press a key to enable sound. The three new instrumentals were made with ElevenLabs Music and mixed for the game. **Settings → Music** adjusts the full soundtrack independently of voices and effects.
+Click, tap or press a key to enable audio. **Settings → Music** adjusts these ElevenLabs instrumentals independently of voices and effects.
 
 | Screen | Track | Length |
 | --- | --- | --- |
-| Main menu, crew and rival selection | [Night Service](audio/night-service.mp3) | 48-second loop |
-| Map selection, breaks between rounds | [Last Train In](audio/lobby.mp3) | 32-second loop |
+| Main menu | [Night Service](audio/night-service.mp3) | 48-second loop |
+| Character selection, pre-match outfit shop and loadout | [First Pick](audio/lobby.mp3) | 54.86-second loop |
 | Victory | [Top of the Table](audio/victory.mp3) | 18 seconds |
-| Defeat | [Long Walk Home](audio/defeat.mp3) | 18 seconds |
+| Defeat | [Last Bus](audio/defeat.mp3) | 41.14-second loop |
 
-Night Service keeps playing without a restart as you move between the main menu and character selection. Last Train In begins when you open the Tube map and fades out as the match loads. The victory and defeat tracks play once, according to your team's final result. They continue through the celebration and MVP replay into the results screen. A draw plays neither cue. Rewatching a highlight or visiting the shop keeps the current track in place.
+Both new tracks are instrumental UK grime at 140 BPM. First Pick keeps its place during setup and fades as the match loads. Last Bus starts after a loss, including a lost round before the end of a series. Other breaks between rounds use First Pick. The final result follows the series winner. A final draw stays quiet. Replays and visits to the shop keep the current track.
+
 
 ## Time of day in 1.29
 
@@ -434,7 +467,7 @@ All districts open at night by default. Existing choices that differ from the or
 
 ## Match settings and sound in 1.26
 
-From Loadout, choose **Map & rules** to set the rules below the destination photo on the Tube map. The default is one four-minute round with a 20-point target.
+From Loadout, choose **Map & rules** to set the rules below the destination photo on the Tube map. The default is one four-minute round with a 30-point target.
 
 - **Rounds** offers a single round or a best of 3, 5, 7 or 9. A draw uses a round and awards neither crew a win. The match ends when one side is out of reach or the last round ends. The crew with more round wins takes the match. Equal wins give a draw.
 - **First to** sets a Team Deathmatch target of 5, 10, 15, 20, 25, 30, 40, 50, 75 or 100. Tap **Points** to switch to **Kills**. Kills counts one for every opposing death. Points allows the Rush Hour double bonus. If the clock expires, the higher score takes the round.
@@ -470,14 +503,14 @@ Use the **D-pad** or **left stick** to navigate menus. **A** selects and **B** g
 | Xbox input | In a match |
 | --- | --- |
 | Left stick | Move. Click to toggle sprint while moving. Centring the stick stops sprinting. |
-| Right stick | Look. Click to select the crew melee slot. |
+| Right stick | Look. Click to select the melee slot. |
 | LT / RT | Aim / attack |
 | A / B | Jump or skip Kill Cam / tap to crouch, hold to go prone |
 | X | Reload, or open Bossman’s when at the counter |
 | Y | Tap to switch primary and secondary, hold for melee |
-| RB | Throw selected grenade |
+| RB | Tap for a short throw, or hold and release to throw further |
 | LB | Answer Rush Hour while ringing, otherwise swap weapons |
-| D-pad left / right | Swap weapons |
+| D-pad left / right | Left swaps guns. Tap right to change shoulder in third person or swap in first person. Hold right to cycle grenade types. |
 | D-pad up | Ping a rival or a location |
 | View / Menu | Toggle scoreboard / pause and resume |
 
@@ -540,34 +573,34 @@ The pistol now sits low near the centre of the screen. Both gloved hands rise in
 
 The new 48 × 112 metre estate draws inspiration from Grahame Park in north-west London. Two courts sit below a shopping concourse with striped market stalls and clocks. Each court has two covered stairwells and a central flight. Look for the red North Court signs and teal South Court signs. The shelters have breakable glass and the wooden benches can break and return during play.
 
-Choose both teams and the **Grahame Rise** stop, then select **Raid** or **Defend**. Try Police versus Roadmen, or play either role with any of the ten crews.
+Choose your crew and the **Grahame Rise** stop, then select **Raid** or **Defend**. Try Police versus Roadmen, or play either role with any of the ten crews.
 
-- **Raid** starts you in South Court. Follow the gold arrow to the bag in North Court. Touch it to pick it up, then follow the green arrow back to the extraction ring in South Court. One successful return wins. If a teammate carries the bag, the arrow points to them.
-- **Defend** starts you near the stash in South Court. Keep the other crew from reaching their extraction ring in North Court for four minutes. You win when the clock runs out, even if the raiders are carrying the bag.
+- **Raid** starts you in South Court. Follow the gold arrow to the bag in North Court. Touch it to pick it up, then follow the green arrow back to the extraction ring in South Court. Bring it back three times within the same four minutes to win. If a teammate carries the bag, the arrow points to them.
+- **Defend** starts you near the stash in South Court. Prevent a third delivery to the extraction ring in North Court for four minutes. You win when the clock runs out, even if the raiders are carrying the bag.
 - **Dropped stash** appears where the carrier was tagged. Any raider can pick it up. Defenders can touch it to send it back, or wait for its 12-second reset. Kills count towards personal stats. Only the objective decides the round.
 
 Both roles use the same controls and equipment. Pickup, return and extraction happen automatically. Bots pursue the same objectives as the player.
 
 ## Controls and Team Deathmatch
 
-By default a Team Deathmatch round ends at 20 points or after four minutes. The team with the higher score wins.
+By default a Team Deathmatch round ends at 30 points or after four minutes. The team with the higher score wins.
 
 Move with WASD, sprint with Shift, jump with Space, tap C to crouch or hold it to go prone, look with the mouse, fire with left click, aim with right click, reload with R and pause with P or Esc. Every five personal kills, answer the Rush Hour call with E or tap the phone to earn double points for twelve seconds. On touchscreens push the left stick to the edge to sprint, use JUMP or hold CROUCH to go prone, drag to look, and tap the action buttons. Landscape is recommended.
 
 ## Equipment
 
-Select one primary, a pistol or signature melee, and one grenade type. Use the mouse wheel to swap, or tap an icon to switch or throw. **V** draws melee. Each life starts on the primary.
+Select two guns, one melee item and one grenade type. Use the mouse wheel to swap guns, or tap an icon to switch or throw. **V** draws melee. Any gun below fits either gun slot. Each life starts on the primary.
 
 | Category | Item | In game |
 | --- | --- | --- |
-| Primary | SW9 | The original 30-round slot |
-| Secondary | Pistol | 12 rounds with a short reload |
-| Primary | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one kill. |
-| Primary | Sniper | 5 rounds, circular scope, 50 body damage or 100 head damage |
+| Gun | SW9 | The original 30-round slot |
+| Gun | Pistol | 12 rounds with a short reload |
+| Gun | Shotgun | 6 rounds and a spread indicator. Multiple hits on one rival score one kill. |
+| Gun | Sniper | 5 rounds, circular scope, 50 body damage or 100 head damage |
 | Melee | Crew melee | Unlimited uses. The bar shows when the next strike is ready. |
-| Primary | Skorpion | 24 rounds and a live meter |
-| Primary | Sawn-off | 2 rounds and an amber spread indicator |
-| Primary | Crossbow | 1 travelling bolt with an automatic reload |
+| Gun | Skorpion | 24 rounds and a live meter |
+| Gun | Sawn-off | 2 rounds and an amber spread indicator |
+| Gun | Crossbow | 1 travelling bolt with an automatic reload |
 
 Police carry a baton, Roadmen a zombie knife, Old Boys a cricket bat, Triads a folding fan and Spice Boys a gold cane. The Travellers wear red boxing gloves and E Block wear blue ones. Both alternate hands. The Turks carry an amber cane. On touchscreens FIRE changes to STRIKE and the AIM and LOAD buttons disappear when you select melee.
 
@@ -742,7 +775,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/motorcars.js and src/cockpit.js model the four cars and their interiors. src/fleet.js supplies traffic. src/motorsound.js synthesises engine, weather, siren, hand-off, door, footstep and action sounds.
 - src/car-specs.js lists the car IDs, prices and handling. src/progression.js tracks saved cash, ownership, deliveries and match payouts. src/armoury.js draws the shop and receipts. src/counter.js creates the off-licence counters and radar markers.
 - src/gadgets.js manages the five new arcade items. src/gadget-models.js draws the held items and animations. src/gadget-fx.js and src/gadget-audio.js handle visual effects and sound cues.
-- src/loadout.js defines equipment, rival selection, saved choices and tap/hold timing. src/rack.js and src/loadout.css render the setup screen. src/impulse.js handles recoil and recovery.
+- src/loadout.js defines equipment, rival selection, saved choices and tap/hold timing. src/rack.js and src/loadout.css render the setup screen. src/supplies.js renders the grenade shop and src/progression.js holds its prices, limit and saved orders. src/impulse.js handles recoil and recovery.
 - src/kit.js defines the slots and selector. src/props.js builds the extra first-person models.
 - src/skorpion.js, src/sawn-off.js and src/crossbow.js build and animate the new equipment. src/bolt-flight.js handles the travelling bolt and impact effect.
 - src/models.js builds the SW9 and the wristwatch.
@@ -755,7 +788,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - generated_images contains the generated menu artwork and faction portraits. The game generates the 3D faces directly from geometry.
 - build.cjs embeds the game, artwork, fonts and dependency licences into index.html and builds Cast.html.
 
-Run `node detection-smoke.cjs` for contact, occlusion, expiry, saved controls and ambience checks. Run `node loadout-smoke.cjs` for all 48 equipment combinations, rival draws, timing, saves, controller prompts and recoil bounds. Run `node loadout-art.cjs` with Playwright and Chrome to rebuild the included preview sheets from the game models. Set `CHROME_PATH` if needed.
+Run `node detection-smoke.cjs` for contact, occlusion, expiry, saved controls and ambience checks. Run `node loadout-smoke.cjs` for all 378 equipment combinations, older saved kits, rival draws, timing, saves, controller prompts and recoil bounds. Run `node loadout-art.cjs` with Playwright and Chrome to rebuild the included preview sheets from the game models. Set `CHROME_PATH` if needed.
 
 For a shorter run, `QUICK_SMOKE=1 node smoke.cjs` plays 14 Team Deathmatch fixtures covering all ten crews on both sides and all seven Team Deathmatch maps. Run `node cycle-motion-smoke.cjs` to check steering, grip, pedalling, mounting, the chase camera and phone markers.
 
@@ -771,7 +804,7 @@ Run `node westfield-smoke.cjs` to check individual panes, frame fragments, the c
 
 Run `node stash-maps-smoke.cjs` with the same browser setup to check the two new Stash Run locations, all four ramps, floor separation, cover, player routes, carrier motion, bag drops and returns, the defence clock, Kill Cam timing and unassisted bot extractions for both teams.
 
-Run `node garage-save-smoke.cjs` to check old saves, all car prices, duplicate purchases, shared spending, stale tabs and session-only saves. The browser checks in `drive-smoke.cjs` include previewing locked cars, confirming and cancelling purchases, switching cars from the map and restoring ownership after reload. `series-smoke.cjs` spends match payouts on the Ion S, then uses the remaining cash at Bossman’s.
+Run `node garage-save-smoke.cjs` to check old saves, all car prices, duplicate purchases, shared spending, stale tabs, session-only saves and extra grenades, including repeated presses, failed writes and single issue. Run `node supplies-smoke.cjs` with Playwright and Chromium for the grenade shop by keyboard and touch, deaths, round changes, Stash Run and a private guest. The browser checks in `drive-smoke.cjs` include previewing locked cars, confirming and cancelling purchases, switching cars from the map and restoring ownership after reload. `series-smoke.cjs` spends match payouts on the Ion S, then uses the remaining cash at Bossman’s.
 
 Run `node drive-sim-smoke.cjs` to check all four cars, road length, both crossings on foot, quays, tunnel, pedestrian bounds, traffic loops and spacing, 36 destinations, circuit and streak pay, police pursuits, resets, street boundaries, ride switching, phone ownership, rival pursuits, payouts, door travel, 384 close approaches, alternate doors, re-entry, on-foot deliveries, camera clearance, hits, crowd reactions and arrests. Run `node drive-smoke.cjs` with the browser setup above for desktop, simulated Xbox and phone checks covering all three starting locations, the full drive through the tunnel onto London Bridge, cameras, controls, route selection, free drive, delivery, on-foot movement, aim, fire, reload, police response, e-bike controls, phone snatching, wallet persistence and return to matches. Set `SNAPSHOTS` to an existing directory to save screenshots. Run `node drive-audio-smoke.cjs` to check engine output, e-bike and scooter motors, phone cues, river and tunnel ambience, mixer controls, door and seat sounds, on-foot cues, wet and dry steps, pause and shutdown.
 
@@ -785,7 +818,7 @@ Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, m
 
 Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing, crouched and prone across all ten maps, including both Westfield decks. It also checks low cover at Trafalgar Square, crawling, the prone hit area, sprinting out of a slide, holding through a slide, jumping and respawning.
 
-Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, tapping and holding Y, single-throw RB presses, crouching, going prone, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
+Run `node controller-smoke.cjs` with the same Playwright setup to exercise a simulated Xbox controller, including menu navigation, analog movement and look, dead zones, tapping and holding Y, holding and releasing RB, grenade types, the grenade shop, crouching, going prone, sliding, match actions, shop collection, replay skip, disconnect and keyboard fallback.
 
 Run `node finale-smoke.cjs` to check winner and MVP selection, motion on all five characters, a saved play across respawns, both Stash Run outcomes, draws, replay cameras, audio cues, blood settings, skipping, watching again, payouts and rematches. Set SNAPSHOTS to an existing directory for desktop and phone screenshots.
 
@@ -793,7 +826,7 @@ Run `node features-smoke.cjs` to check Police and Roadmen portrait framing, crew
 
 Run `node specials-smoke.cjs` to exercise the three new shortcuts, draw, idle, aim and reload poses, switching mid-animation, delayed impacts, cover, rematches, all ten crew finishes and portrait rendering. Set `SNAPSHOTS` to a directory to save the frames.
 
-Run `node gadget-smoke.cjs` to check all three grenade choices, both electric items, three-grenade upgrades, overlapping throws, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
+Run `node tactical-smoke.cjs` for cloud size, exposure, damage timing and reduced motion. Run `node gadget-smoke.cjs` to check all five grenade choices, both electric items, three-grenade upgrades, throw distance, interrupted wind-ups, bought extras, overlapping throws, temporary stuns, smoke clearing, area scoring, cooldowns, refills and rematches. Set `SNAPSHOTS` to an existing directory to save the rendered models and effects.
 
 Run `node armoury-smoke.cjs` with the same Chromium setup to test streak payouts, purchases, repeated visits and reloads on desktop and touch layouts. Run `node counter-smoke.cjs` for an in-match check of prepaid collection, buying at the till, automatic equipment selection and leaving early. The gameplay suite checks both shop approaches on all ten maps, starting inventory, locked slots, wheel selection, collection and spending limits before earning all three items. The audio checks start with those items already unlocked.
 
@@ -809,7 +842,7 @@ Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, cap
 
 Run `node bindings-smoke.cjs` with Chromium for direct remapping from the title and pause screens, mouse chords, quick clicks, scoped aim, Xbox triggers, keyboard and controller swaps, resets, saved controls and two-finger play. Run `node drive-bindings-smoke.cjs` to check Open World key and button changes, analog input, on-foot aim and fire, remapped riding and phone controls, saved payouts, HUD prompts and transitions.
 
-Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, prone animation, grenade limits, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all ten maps, shared scenery and the three Stash Run objectives.
+Run `node rooms-smoke.cjs` and `node match-sync-smoke.cjs` for full rooms, input validation, seat changes, movement, prone animation, grenade limits, bought extras, throw power, action timing, disconnect handling and round transitions. With the same Playwright setup, run `node world-sync-smoke.cjs` for all ten maps, shared scenery and the three Stash Run objectives.
 
 Run `node peers-smoke.cjs` to exercise ordered WebRTC delivery in two browser contexts, plus same-browser fallback. Run `node multiplayer-smoke.cjs` to play both modes in two local windows, test rewards, multiple rounds and bot takeover, and check that Open World stays offline. Set `PEERJS_CLOUD=1` on either command to use live PeerJS signalling. In the latter test this also switches the game from two local tabs to two isolated browser contexts. WebRTC tests use a loopback-only TURN fixture in `peers-relay.cjs` so they run where direct UDP is blocked. This fixture is excluded from the game build.
 

@@ -4,6 +4,14 @@ import {gadgetLayer} from './audio.js'
 // directly so pausing never leaves a delayed burst or recharge queued.
 const pitches=[659,220,440,740,554]
 export function gadgetSound(slot,event,tone,at){
+ // Use the recorded smoke hiss or stun transient under the new cues.
+ if(slot===13||slot===14){
+   if(event==='burst'){
+     if(slot===13)tone(165,82,.53,.064,'triangle')
+     else tone(1490,956,.35,.034,'sine')
+   }
+   slot=slot===13?7:5
+ }
  const note=pitches[slot-5]
  if(!note)return
  if(event!=='ready'&&gadgetLayer(slot,at,event))return

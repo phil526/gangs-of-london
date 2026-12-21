@@ -110,3 +110,61 @@ for(const blocked of ['getItem','setItem']){
  assert.equal(tab(store).ownsCar(3),false)
 }
 console.log('Session-only progress after storage read or write failure passed')
+
+// Extra grenades. Every purchase and every issue is one write to the wallet.
+{
+ const store=storage({cash:360,owned:['PISTOL']}),a=tab(store),b=tab(store)
+ assert.deepEqual([...a.supplyTypes].map(a.supplyPrice),[75,100,50,125,75])
+ assert.equal(a.buySupply(6,0),'bought')
+ assert.deepEqual(store.read(),{cash:260,owned:['PISTOL'],orders:[],cars:[],supplies:{GRENADE:1}})
+ // The other tab still shows none. Its press, or a repeat, costs nothing.
+ assert.equal(b.buySupply(6,0),'changed')
+ assert.equal(a.buySupply(6,0),'changed')
+ assert.equal(b.cash(),260)
+ assert.equal(b.buySupply(6,1),'bought')
+ assert.equal(a.buySupply(6,2),'bought')
+ assert.equal(a.buySupply(6,3),'full')
+ assert.equal(a.buySupply(5,0),'cash')
+ assert.equal(a.buySupply(7,0),'bought')
+ assert.equal(a.buySupply(7,1),'cash')
+ assert.equal(a.cash(),10)
+ for(const slot of [0,8,99,-1,'6',null])assert.equal(a.buySupply(slot,0),'changed')
+ assert.equal(a.cash(),10)
+ // Other spending and payouts leave the pending stock alone.
+ b.payDelivery(5)
+ const restored=tab(store)
+ assert.deepEqual([...restored.supplyTypes].map(restored.supplied),[0,3,1,0,0])
+ // Only one tab can take the stock into a round, and only once.
+ assert.deepEqual([...restored.takeSupplies()],[0,3,1,0,0])
+ assert.deepEqual([...a.takeSupplies()],[0,0,0,0,0])
+ assert.deepEqual([...restored.takeSupplies()],[0,0,0,0,0])
+ assert.deepEqual(store.read(),{cash:15,owned:['PISTOL'],orders:[],cars:[]})
+}
+{
+ const store=storage({cash:200}),a=tab(store)
+ assert.equal(a.buySupply(13,0),'bought')
+ assert.equal(a.buySupply(14,0),'bought')
+ assert.equal(a.cash(),0)
+ const b=tab(store)
+ assert.deepEqual([...b.takeSupplies()],[0,0,0,1,1])
+ assert.deepEqual([...a.takeSupplies()],[0,0,0,0,0])
+}
+for(const supplies of [null,[],'3',{GRENADE:4},{GRENADE:-1},{GRENADE:1.5},{GRENADE:'2'},{SNIPER:1}]){
+ const player=tab(storage({cash:5,supplies}))
+ assert.deepEqual([...player.takeSupplies()],[0,0,0,0,0])
+}
+{
+ const store=storage({cash:500}),write=store.setItem,player=tab(store)
+ assert.equal(player.buySupply(6,0),'bought')
+ // A write that fails charges nothing and issues nothing. It works again later.
+ store.setItem=()=>{throw Error('Storage full')}
+ assert.equal(player.buySupply(6,1),'unsaved')
+ assert.equal(player.buySupply(5,0),'unsaved')
+ assert.deepEqual([player.cash(),player.supplied(6),player.supplied(5),player.sessionOnly],[400,1,0,false])
+ assert.deepEqual([...player.takeSupplies()],[0,0,0,0,0])
+ store.setItem=write
+ assert.deepEqual([...player.takeSupplies()],[0,1,0,0,0])
+ assert.equal(tab(store).supplied(6),0)
+ assert.equal(tab(store).cash(),400)
+}
+console.log('Extra grenades: prices, cap, repeats, stale tabs, single issue, bad saves and failed writes passed')

@@ -121,12 +121,12 @@ window.testCrouch=()=>{
        advancePlayer(20)
        keys.slide=true
        advancePlayer(10)
-       check(slide>0&&low>.95,input+' did not slide')
+       check(slide>.63&&slide<.67&&low>.95,input+' did not slide for 850 ms')
        if(input==='fresh sprint')keys.ShiftLeft=false
        if(input==='restart movement')keys.KeyW=false
        for(let i=0;i<50&&slide>0;i++)advancePlayer(1)
        check(!slide,input+' slide did not end')
-       if(input==='fresh sprint'||input==='restart movement'){
+       if(input==='restart movement'){
          advancePlayer(10)
          check(low>.99&&run<.01,input+' left cover prematurely')
          keys.KeyW=keys.ShiftLeft=true
@@ -136,6 +136,11 @@ window.testCrouch=()=>{
        const from=player.z
        advancePlayer(15)
        check(from-player.z>2&&run>.95&&low<.02,input+' failed to regain full sprint')
+       if(input==='fresh sprint'){
+         keys.KeyW=false;advancePlayer(9)
+         keys.KeyW=true;advancePlayer(21)
+         check(run<.05,'sprint stuck after releasing forward')
+       }
      }
      // The same sprint with a long press should settle into a crawl.
      resetKeys()

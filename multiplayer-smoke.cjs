@@ -13,8 +13,8 @@ window.world=()=>({
  people:actors.map(a=>({id:a.netId,team:a.team,faction:a.faction,n:a.n,x:a.x,z:a.z,
    prone:a.prone,hp:a.hp,dead:!!a.dead,stats:{...a.stats}})).sort((a,b)=>a.id-b.id),
  kit:ammo.slice(5,8),guestSpent:sync.world[5].remote?.spent.slice(5,8),
- scores:[...scores],wins:[...series.wins],target:series.target,rounds:series.rounds,kills:series.kills,
- stash:stash&&{raid:stash.raid,base:stash.base,home:stash.home,carrier:stash.carrier?.netId,winner:stash.winner}
+ bots:series.bots,scores:[...scores],wins:[...series.wins],target:series.target,rounds:series.rounds,kills:series.kills,
+ stash:stash&&{raid:stash.raid,delivered:stash.delivered,base:stash.base,home:stash.home,carrier:stash.carrier?.netId,winner:stash.winner}
 })
 window.guestInputReady=()=>sync.world[5].remote.queue.length>0
 window.step=(dt,action)=>{
@@ -118,13 +118,19 @@ async function bundle(){
      await host.click('[data-stop="'+map+'"]')
      if(map===5){
        await host.click('#moreRounds')
-       for(let i=0;i<3;i++)await host.click('#lowerTarget')
+       for(let i=0;i<5;i++)await host.click('#lowerTarget')
        await host.click('#scoring')
      }else if(await host.textContent('#roundCount')==='3')await host.click('#fewerRounds')
      await host.click('[data-mode="evening"]')
      await host.click('#depart')
      await host.click('[data-item="0"]')
      await host.click('[data-item="5"]')
+     if(map===5){
+       assert.match(await host.innerText('#botLevel'),/NORMAL/i)
+       await host.keyboard.press('h')
+       await host.click('#botLevel')
+       assert.match(await host.innerText('#botLevel'),/VERY HARD/i)
+     }
      await host.click('#deploy')
      const code=(await host.textContent('#inviteCode')).trim()
      assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/)
@@ -149,6 +155,8 @@ async function bundle(){
      await guest.waitForSelector('#deploy')
      assert.equal(await guest.getAttribute('#phase','data-phase'),'evening')
      assert.ok(await guest.isDisabled('#phase'))
+     assert.ok(await guest.isDisabled('#botLevel'))
+     if(map===5)assert.match(await guest.innerText('#botLevel'),/VERY HARD/i)
      await guest.click('[data-item="0"]')
      await guest.click('[data-item="7"]')
      await guest.click('#deploy')
@@ -156,6 +164,8 @@ async function bundle(){
      const [a,b]=await Promise.all(both.map(world))
      assert.equal(a.seat,0)
      assert.equal(b.seat,map===5?5:2)
+     assert.equal(a.bots,b.bots)
+     if(map===5)assert.equal(b.bots,3)
      for(const w of [a,b]){
        assert.equal(w.venue,map)
        assert.equal(w.light,'evening')
@@ -207,7 +217,8 @@ async function bundle(){
    await step(guest,.01)
    assert.ok(await awardHidden(host),'The victim gets no award')
    assert.equal(await awardHidden(guest),false)
-   assert.equal(await guest.textContent('#killXP'),'100')
+   assert.equal(await guest.textContent('#killXP'),'125')
+   assert.match(await guest.textContent('#killLog .precision'),/HEADSHOT\s+\+25 XP/)
    assert.equal(await guest.locator('#killLog svg').count(),1)
    assert.match(await guest.textContent('#killLog'),/KILL/)
    await shot(guest,'award')
@@ -220,7 +231,7 @@ async function bundle(){
    await press(guest,'Tab')
    await step(guest)
    assert.match(await guest.textContent('#scoreTeams .self th'),/Big Gaz.*YOU/i)
-   assert.equal(await guest.textContent('#scoreXP'),'100 XP')
+   assert.equal(await guest.textContent('#scoreXP'),'125 XP')
    await shot(guest,'scores')
    await press(guest,'Tab')
    await checkXP(host,'0 XP')
@@ -228,18 +239,23 @@ async function bundle(){
    // trigger a second award or credit the victim sharing this browser.
    const next=await step(host)
    await guest.waitForFunction(clock=>world().clock===clock,next.clock)
-   await checkXP(guest,'100 XP')
+   await checkXP(guest,'125 XP')
    await press(guest,'p')
    await wait(guest,'paused')
    await step(host,.01,'timeout')
    await together('round')
    assert.deepEqual((await world(host)).wins,[0,1])
    assert.deepEqual((await world(guest)).wins,[1,0])
+   await guest.click('#openShop')
+   assert.ok(await guest.isVisible('#close'))
+   await host.click('#openShop')
+   await host.click('#close')
+   assert.deepEqual((await world(host)).wins,[0,1])
    await host.click('#nextRound')
    await together('playing')
    assert.deepEqual((await world(guest)).scores,[0,0])
    assert.ok(await awardHidden(guest))
-   await checkXP(guest,'100 XP')
+   await checkXP(guest,'125 XP')
    await step(host,.01,'limit')
    await together('finale')
    for(const page of both){
@@ -252,7 +268,7 @@ async function bundle(){
    assert.equal(await host.textContent('.receipt strong'),'+£300')
    assert.equal(await guest.textContent('.receipt strong'),'+£550')
    assert.deepEqual(await guest.locator('.matchStats b').allTextContents(),['6','0','5'])
-   assert.equal(await guest.textContent('#matchXP'),'600 XP')
+   assert.equal(await guest.textContent('#matchXP'),'625 XP')
    assert.equal(await host.textContent('#matchXP'),'0 XP')
    await host.click('#again')
    assert.equal(await host.getAttribute('[data-item="5"]','aria-pressed'),'true')
@@ -289,7 +305,9 @@ async function bundle(){
      if(!kills)assert.ok(await awardHidden(guest))
      if(kills<2)for(let i=0;i<4;i++)await pairedStep(.3)
    }
-   await checkXP(guest,'200 XP')
+   await checkXP(guest,'225 XP')
+   assert.match(await guest.textContent('#killLog .precision'),/HEADSHOT\s+\+25 XP/)
+   await checkXP(host,'0 XP')
    console.log('Guest sniper body and head hits, host health confirmation, scoring and XP passed')
    // Both directions must carry a held crouch and preserve the guest's
    // own loadout after a rematch, even in a shared browser context.
@@ -303,7 +321,12 @@ async function bundle(){
    }
    await shot(host,'prone')
    assert.deepEqual((await world(guest)).kit,[0,2,1])
-   await press(guest,'3')
+   await guest.keyboard.down('3')
+   const heldThrow=await pairedStep(.05)
+   assert.deepEqual((await world(guest)).kit,[0,2,1])
+   assert.deepEqual(heldThrow.guestSpent,[0,0,0])
+   assert.ok(await guest.isVisible('#throwRange'))
+   await guest.keyboard.up('3')
    const thrown=await pairedStep(.05)
    assert.deepEqual((await world(guest)).kit,[0,2,0])
    assert.deepEqual(thrown.guestSpent,[0,0,1])
@@ -328,6 +351,19 @@ async function bundle(){
    assert.match(await guest.textContent('#objective'),/GET TO EXTRACTION/)
    assert.match(await host.textContent('#objective'),/ESCORT THE CARRIER/)
    await shot(guest,'stash')
+   for(const run of [1,2]){
+     await step(host,.065,'extract')
+     await guest.waitForFunction(n=>world().stash.delivered===n,run)
+     for(const page of both){
+       const {stash,scores}=await world(page)
+       assert.equal(stash.delivered,run)
+       assert.equal(stash.winner,null)
+       assert(!stash.carrier)
+       assert.deepEqual(scores,[0,0])
+     }
+     await step(host,.065,'collect')
+     await guest.waitForFunction(()=>world().stash.carrier===2)
+   }
    await step(host,.065,'extract')
    await together('finale')
    for(const page of both){

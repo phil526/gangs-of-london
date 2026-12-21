@@ -1,13 +1,14 @@
+import {level} from './difficulty.js'
 import {factions} from './factions.js'
 
-export const defaults={rounds:1,target:20,kills:false}
+export const defaults={rounds:1,target:30,kills:false}
 
 // One series owns the rules and the round tally. A draw uses one of the
 // selected rounds. Clinch as soon as the other team can no longer catch up.
 export function newSeries(rules=defaults){
  const {rounds,target,kills}=rules
  const wins=[0,0],history=[]
- const series={rounds,target,kills,wins,history,record,complete:false}
+ const series={rounds,target,kills,bots:level(rules.bots),wins,history,record,complete:false}
  function record(scores){
    history.push([...scores])
    if(scores[0]!==scores[1])wins[Number(scores[1]>scores[0])]++

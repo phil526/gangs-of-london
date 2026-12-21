@@ -1,11 +1,17 @@
 import {physical,hint,identifyPad,padName,padGlyph} from './bindings.js'
 // Standard Gamepad API layout (Xbox One / Series over USB or Bluetooth).
-import {keys,ringing,nearCounter,useHall,cycleSlot,equip,press,skipReplay,kitAction,showControlsOnKit} from './game.js'
+import {changeView,switchSide,thirdPerson,keys,ringing,nearCounter,useHall,cycleSlot,press,skipReplay,kitAction,showControlsOnKit,beginThrow,releaseThrow,cancelThrow,cycleThrow} from './game.js'
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
 import {neighbour} from './network.js'
-import {MELEE} from './kit.js'
-import {swapGesture} from './loadout.js'
-const swap=swapGesture()
+import {swapGesture,throwGesture} from './loadout.js'
+const swap=swapGesture(),side=throwGesture()
+// A throw charged on the pad is released by the pad.
+let winding=false
+function cancelHolds(){
+ swap.cancel();side.cancel()
+ if(winding)cancelThrow()
+ winding=false
+}
 
 const $=id=>document.getElementById(id)
 let current=-1,held=0,direction='',repeatAt=0,focused=null,lastScreen='',sprinting=false,centreMenu=false
@@ -31,7 +37,7 @@ function mode(active){
  if(active===padActive)return
  padActive=active
  showControlsOnKit(active)
- swap.cancel()
+ cancelHolds()
  document.body.classList.toggle('gamepad',active)
  $('skipReplay').textContent=active?hint('match',0)+'   SKIP':'SKIP'
  $('padHelp').hidden=true
@@ -50,6 +56,7 @@ function items(state){
  if(state==='teams')return [...document.querySelectorAll('.team')]
  const list=[...$('dialog').querySelectorAll('input:not(#roomCode,[readonly]),select,button:not(:disabled):not(#close)')].filter(el=>el.getClientRects().length)
  if(!list.length&&$('close'))list.push($('close'))
+ if(state==='shop')list.sort((a,b)=>Number(a.id==='openCloset')-Number(b.id==='openCloset'))
  if(state==='over'){
    const actions=[$('again'),$('nextMatch')].filter(Boolean)
    return [...actions,...list.filter(b=>!actions.includes(b))]
@@ -58,13 +65,16 @@ function items(state){
 }
 function guide(state){
  const help=$('padHelp')
- help.hidden=['playing','loading','finale','drive','loadout'].includes(state)
+ help.hidden=['playing','loading','finale','drive','loadout','locker','flyover'].includes(state)
  if(help.hidden)return
  const hints=state==='network'?[['A','Apply'],['B','Loadout']]:state==='home'?[['A','Select'],['X','Open world'],['Y','Shop']]:[['A','Select'],['B','Back']]
  if(state==='round')hints.length=1
+ if(state==='supplies')hints[0][1]='Buy'
+ if(state==='round'||state==='over')hints.push(['LB','Shop'],['View','Grenades'])
  if(state==='home')hints.push(['View','Multiplayer'])
  if(state==='controls')hints.push(['RS','Scroll'])
  if(state==='shop'){
+   hints.push(['X','Clothing'])
    const stock=$('dialog').querySelector('.stock')
    if(stock.scrollHeight>stock.clientHeight)hints.push(['RS','Scroll'])
  }
@@ -77,6 +87,7 @@ function guide(state){
 function menu(state,dir,hit,actions){
  const root=$('dialog')
  if(state==='loading')return
+ if(state==='shop'&&hit(2)){$('openCloset')?.click();return}
  const list=items(state)
  if(!list.includes(focused))focus(list[0])
  if(hit(1)){
@@ -86,6 +97,8 @@ function menu(state,dir,hit,actions){
    else if(state!=='home')actions.back()
    return
  }
+ if((state==='round'||state==='over')&&hit(8)){$('supplies')?.click();return}
+ if((state==='round'||state==='over')&&hit(4)){$('openShop')?.click();return}
  if(state==='paused'&&hit(9)){actions.resume();return}
  if(state==='home'&&hit(2)){$('openWorld').click();return}
  if(state==='home'&&hit(3)){$('armoury').click();return}
@@ -174,7 +187,7 @@ function menu(state,dir,hit,actions){
      }
    }
    focused.click()
-   if(state==='shop'&&focused?.disabled)focus(items(state)[0])
+   if((state==='shop'||state==='supplies')&&focused?.disabled)focus(items(state)[0])
  }
 }
 function listing(n){return document.querySelector('.stop[data-stop="'+n+'"]')}
@@ -197,9 +210,9 @@ function buttonMask(pad){
 }
 function play(hit,down,actions,t){
  delete keys.pad
- if(hit(9)||hit(8)||scoresOpen()||$('hud').classList.contains('out')||hit(2)&&nearCounter())swap.cancel()
+ if(hit(9)||hit(8)||scoresOpen()||$('hud').classList.contains('out')||hit(2)&&nearCounter())cancelHolds()
  if(hit(9)){actions.pause();return}
- if(hit(8)){toggleScores();return}
+ if(hit(8)){cancelThrow();toggleScores();return}
  if(scoresOpen()){
    if(hit(1))scoreboard(false)
    return
@@ -221,12 +234,16 @@ function play(hit,down,actions,t){
  if(hit(0))keys.Space=true
  if(hit(1))keys.slide=true
  if(hit(2))press()
- const action=swap.step(t,hit(3),down(3))
+ const tap=swap.step(t,hit(3),down(3)),dpad=side.step(t,hit(15),down(15))
  if(hit(12))keys.ping=true
+ if(hit(13))changeView()
  if(hit(4)&&ringing()){swap.cancel();keys.answer=true}
- else if(hit(5)){swap.cancel();kitAction(3)}
- else if(action==='melee'||hit(11)){swap.cancel();equip(MELEE)}
- else if(action==='swap'||hit(4)||hit(14)||hit(15)){swap.cancel();cycleSlot()}
+ else if(hit(5)){swap.cancel();winding=true;beginThrow()}
+ else if(tap==='melee'||hit(11)){swap.cancel();kitAction(5)}
+ else if(dpad==='next')cycleThrow()
+ else if(dpad==='swap'&&thirdPerson()){swap.cancel();switchSide()}
+ else if(tap==='swap'||dpad==='swap'||hit(4)||hit(14)){swap.cancel();cycleSlot()}
+ if(winding&&!down(5)){winding=false;releaseThrow()}
 }
 function lost(state,actions){
  const paused=padActive&&state==='playing'
@@ -234,7 +251,9 @@ function lost(state,actions){
  if(state==='drive')actions.disconnect()
  if(paused)actions.pause()
 }
+let prevPad=0
 export function pollController(state,t,actions){
+ const elapsed=Math.min(52,Math.max(0,t-prevPad));prevPad=t
  let pads
  try{pads=globalThis.TrocaderoPad?.read()??navigator.getGamepads?.()}catch{} // Embeds can block gamepad access.
  if(current>=0&&(!pads?.[current]||pads[current].connected===false)){
@@ -257,7 +276,7 @@ export function pollController(state,t,actions){
  held=mask
  const hit=i=>!!(edges&(1<<i)),down=i=>!!(mask&(1<<i))
  const [x,y]=stick(pad.axes,0,.18),[rx,ry]=stick(pad.axes,2,.15,true)
- if(document.hidden||!document.hasFocus()){swap.cancel();return}
+ if(document.hidden||!document.hasFocus()){cancelHolds();return}
  if(edges||x||y||rx||ry)mode(true)
  if(!padActive)return
  if(state==='bindings'&&actions.capture?.(edges))return
@@ -266,12 +285,16 @@ export function pollController(state,t,actions){
  if(lastScreen!==state||state==='online'&&!focused?.isConnected){
    // Moving while pressing Menu must not move the pause selection.
    centreMenu=lastScreen==='playing'&&Math.max(Math.abs(x),Math.abs(y))>.4
-   lastScreen=state;sprinting=false;direction='';swap.cancel()
+   lastScreen=state;sprinting=false;direction='';cancelHolds()
    focus(null);guide(state)
-   if(!['loading','playing','finale','drive','loadout'].includes(state)){
+   if(!['loading','playing','finale','drive','loadout','locker','flyover'].includes(state)){
      const list=items(state)
      focus(list.includes(document.activeElement)?document.activeElement:list[0])
    }
+ }
+ if(state==='flyover'){
+   if(hit(0)||hit(9))actions.flyover()
+   return
  }
  if(state==='finale'){
    if(hit(0)||hit(1))actions.advance(hit(1))
@@ -293,6 +316,10 @@ export function pollController(state,t,actions){
  if(state==='drive'){
    const pressure=i=>Math.max(pad.buttons?.[i]?.value||0,down(i)&&!pad.buttons?.[i]?.value?1:0)
    actions.drive(move?dir:'',hit,down,x,pressure(7),pressure(6),y,rx,ry,pressure)
+   return
+ }
+ if(state==='locker'){
+   if(edges||move||Math.abs(rx)>.12)actions.locker(move?dir:'',hit,rx,elapsed)
    return
  }
  if(state==='loadout'){

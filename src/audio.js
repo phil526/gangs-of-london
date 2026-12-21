@@ -167,10 +167,10 @@ export function playMusic(key){
 function startMusic(){
  const key=selection,buffer=buffers.get(key)
  if(!buffer||track)return
- const repeat=key==='night-service'||key==='lobby'
+ const repeat=key==='night-service'||key==='lobby'||key==='defeat'
  const source=playBuffer(buffer,0,1,0,music,repeat)
  // stopAudio clears gameplay and replay effects at each cut. Keep the
- // music going through those cuts and let the final chord decay once.
+ // music going through those cuts. Only the victory cue plays once.
  active.delete(source)
  track=source
  source.level.setTargetAtTime(levels[key],ac.currentTime,repeat?.115:.015)

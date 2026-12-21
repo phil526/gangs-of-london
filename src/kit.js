@@ -1,7 +1,7 @@
 // Game slots are shared by the selector, ammo display and simulation.
 export const SW9=0,PISTOL=1,SHOTGUN=2,SNIPER=3,MELEE=4
 export const STUN_GRENADE=5,GRENADE=6,SMOKE_GRENADE=7,STUN_GUN=8,TASER=9
-export const SKORPION=10,SAWN_OFF=11,CROSSBOW=12
+export const SKORPION=10,SAWN_OFF=11,CROSSBOW=12,TEAR_GAS=13,FLASH_GRENADE=14
 const gadget={capacity:1,lift:0,zoom:0,load:1,gadget:true}
 const orb={...gadget,capacity:3,throwable:true,delay:.56}
 export const kit=[
@@ -29,7 +29,11 @@ export const kit=[
  {name:'SAWN-OFF',price:1050,colour:'#ffaf66',capacity:2,delay:.43,load:1.51,points:22,zoom:10,lift:1.69,
   icon:'M7 6H10V4H14V6H47L51 4H61L64 8H70L87 18L92 25L84 28L67 18H63L60 22H51L47 17H24L21 14H7V11H46V10H7ZM52 16L54 19H58L60 16Z'},
  {name:'CROSSBOW',price:1350,colour:'#8affdb',capacity:1,delay:.61,load:1.4,points:112,zoom:26,lift:.37,
-  icon:'M8 15L21 9V13H30L39 2H52L51 5H42L37 11H63L68 8H79L75 13H91L96 8V23L91 18H75L79 22H68L63 19H37L42 25H51L52 28H39L30 17H21V21ZM41 14V16H68V14Z'}
+  icon:'M8 15L21 9V13H30L39 2H52L51 5H42L37 11H63L68 8H79L75 13H91L96 8V23L91 18H75L79 22H68L63 19H37L42 25H51L52 28H39L30 17H21V21ZM41 14V16H68V14Z'},
+ {...orb,name:'TEAR GAS',price:550,colour:'#d0ea77',
+  icon:'M23 18Q20 10 29 10Q30 1 40 5Q48 -3 54 5Q68 0 71 11Q82 11 76 21H62L57 19L54 17H46L39 21H25ZM38 10L42 15H47L45 9ZM62 10L58 15H53L55 9ZM36 20H43V29H35L31 24ZM64 20H57V29H65L69 24ZM46 20H54V29H46Z'},
+ {...orb,name:'FLASH GRENADE',price:450,colour:'#ffe9a1',
+  icon:'M55 0L48 11H60L43 30L48 17H38L45 0ZM28 1L38 9L36 11L24 5ZM17 14H32V17H17ZM26 28L37 20L39 22L30 30ZM72 1L62 9L64 11L76 5ZM83 14H68V17H83ZM74 28L63 20L61 22L70 30Z'}
 ]
 const gloveIcon='M24 20V11Q24 1 36 1Q48 1 46 14Q52 12 48 21L45 23H26ZM27 25H44V30H27ZM76 20V11Q76 1 64 1Q52 1 54 14Q48 12 52 21L55 23H74ZM56 25H73V30H56Z'
 const caneIcon='M13 26L65 7Q73 -3 83 3Q94 14 80 21L77 16Q85 11 79 8Q74 5 68 12L15 30Z'
@@ -45,19 +49,38 @@ export const signatures=[
  {name:'LAPTOP BAG',icon:'M21 8H37V1H63V8H79V29H21ZM42 8H58V5H42ZM26 12V15H74V12ZM45 16V21H55V16Z'},
  {name:'STAGE MIC',icon:'M16 23L58 9L62 19L19 29ZM63 13Q61 1 73 1Q84 1 84 12Q84 23 73 23Q64 23 63 13Z'}
 ]
-export function kitBar(element,onPick,matchCapacity,initial){
+export function kitBar(element,onPick,capacityOf,initial,onThrow){
  const slots=kit.map(({icon},i)=>{
    const button=document.createElement('button')
    button.innerHTML='<b></b><svg viewBox="0 0 100 30" aria-hidden="true"><path fill-rule="evenodd" d="'+(icon||'')+'"/></svg>'
    if(kit[i].throwable)button.append(document.createElement('small'))
    if(kit[i].colour)button.style.setProperty('--item',kit[i].colour)
    button.onclick=()=>onPick(i)
+   if(kit[i].throwable){
+     // Hold the icon for distance. A click without a pointer, such as one from
+     // a screen reader, is a quick throw.
+     let finger=null
+     button.onpointerdown=e=>{
+       if(e.button||finger!==null)return
+       finger=e.pointerId
+       button.setPointerCapture(finger)
+       onThrow(i,'start')
+     }
+     const finish=phase=>e=>{
+       if(e.pointerId!==finger)return
+       finger=null
+       onThrow(i,phase)
+     }
+     button.onpointerup=finish('release')
+     button.onpointercancel=button.onlostpointercapture=finish('cancel')
+     button.onclick=e=>{if(!e.detail&&(e.pointerId==null||e.pointerId<0))onPick(i)}
+   }
    button.hidden=!initial.includes(i)
    button.style.order=initial.indexOf(i)
    element.append(button)
    return button
  })
- return (slot,faction,ammo,order)=>{
+ return (slot,faction,stock,order)=>{
    const special=signatures[faction],item=slot===MELEE?special:kit[slot]
    slots[MELEE].querySelector('path').setAttribute('d',special.icon)
    slots.forEach((el,i)=>{
@@ -74,14 +97,14 @@ export function kitBar(element,onPick,matchCapacity,initial){
      el.style.order=position
      el.title=label
      if(kit[i].throwable){
-       el.lastElementChild.textContent=ammo[i]
-       el.title+=' · Throw · '+ammo[i]+' left'
-       el.setAttribute('aria-disabled',ammo[i]===0)
+       el.lastElementChild.textContent=stock(i)
+       el.title+=' · Throw · '+stock(i)+' left'
+       el.setAttribute('aria-disabled',stock(i)===0)
      }
      el.setAttribute('aria-label',el.title)
    })
    document.querySelector('#stock path').setAttribute('d',item.icon)
-   const capacity=matchCapacity(slot)
+   const capacity=capacityOf(slot)
    document.getElementById('capacity').textContent=slot===MELEE||item.gadget&&!item.throwable?'':'/ '+capacity
    document.getElementById('ticks').style.setProperty('--unit',100/(capacity||1)+'%')
    document.getElementById('hud').dataset.slot=slot

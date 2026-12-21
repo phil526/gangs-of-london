@@ -90,7 +90,7 @@ export function spikes(head,id,coarse=false){
  head.add(new T.Mesh(g,material))
 }
 export function hairstyle(head,t,id,hair,glint,skin){
- const cut=t===9?{buzz:true,lift:0,fade:.75}:cuts[t]?.[id],buzz=cut?.buzz
+ const cut=t===1?{buzz:true,lift:0,fade:.62}:t===9?{buzz:true,lift:0,fade:.75}:cuts[t]?.[id],buzz=cut?.buzz
  const moore=t===0&&id===2,webb=t===0&&id===0
  const tied=moore||t===3&&(id===2||id===4)
  const capped=t===0&&!moore||t===2||t===4&&(id===1||id===4)
@@ -100,7 +100,7 @@ export function hairstyle(head,t,id,hair,glint,skin){
  const texture=cut?.wave??(buzz?0:curls?.029:tied?.003:.012)
  const silver=cut?.grey??(webb?.82:tied?0:t===2?.29:.066)
  const base=new T.Color(hair),shine=glint?new T.Color(glint):base.clone().lerp(new T.Color(0xb2a199),.075)
- const scalp=cut?.fade?new T.Color(skin):null
+ const scalp=cut?.fade?new T.Color(skin??([0xa76a4e,0xeeb293,0xa76a4e,0xdda782,0xeeb293][id])):null
  const salt=new T.Color(webb?0xa5a09d:0x70635b)
  const pos=[],col=[],uv=[],indices=[],seams=[]
  function vertex(x,y,z,c,u,v){

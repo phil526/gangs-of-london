@@ -1,3 +1,4 @@
+import {badgeFor,finishFit} from './fitting-room.js'
 import {factions,teamSize} from './factions.js'
 const $=id=>document.getElementById(id)
 const sheet=$('scores'),button=$('board')
@@ -36,6 +37,23 @@ export function setupScores(actors,venue,mode,continuing=false){
    }
    teams.append(table)
  }
+}
+// A row's image belongs to the round that produced it, even if the owner
+// visits the shop while reviewing the scores.
+export function roundPortraits(actors){
+ let opened=false
+ actors.forEach((a,i)=>{
+   const cell=rows[i].cells[0]
+   cell.querySelector('img')?.remove()
+   if(!a.wear)return
+   const face=document.createElement('img')
+   face.className='look'
+   face.alt=''
+   face.src=badgeFor(a.n,a.wear)
+   cell.prepend(face)
+   opened=true
+ })
+ if(opened)finishFit()
 }
 export function recordKill(killer,victim){
  const k=killer.stats,d=victim.stats

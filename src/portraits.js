@@ -63,6 +63,7 @@ function section(y,jaw){
  }
  return [at(1)*(1+at(4)*jaw),at(2),at(3)]
 }
+export const scalp=y=>section(Math.min(147,y),0)
 function sculpt(f){
  const {jaw,eye,span,tip,wide,low,lip,beard,moustache,soft,mouth}=f
  const power=2/.905
@@ -122,6 +123,7 @@ function headMesh(parent,f,painted){
  // Softer, warm falloff at the cheek and temple. Modulate by light already
  // reaching the surface so the rim remains subtle in evening scenes.
  const surface=new T.MeshPhongMaterial({map,specular:0x211a16,shininess:29})
+ surface.userData.portrait=true
  surface.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
      float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
@@ -158,8 +160,8 @@ function ears(parent,f){
  parent.add(new T.Mesh(g,new T.MeshPhongMaterial({vertexColors:true,shininess:19,specular:0x181416})))
 }
 
-export function portrait(head,t,id,index,hair,style){
- const mask=t===1,soft=t===0&&id===2
+export function portrait(head,t,id,index,hair,style,open=false,showEars=true){
+ const mask=t===1&&!open,soft=t===0&&id===2
  const shades=wearsShades(t,id),profile=profiles[t]?.[id]
  const beard=profile?profile.beard:(t>=4&&id!==2)||(t===2&&id===2)
  const moustache=!!beard||!!profile?.moustache||t===0&&[0,1,4].includes(id)||t===2&&id===0
@@ -191,7 +193,7 @@ export function portrait(head,t,id,index,hair,style){
    }
    if(!mask)box(scaled,0,f.lip,f.surface(0,f.lip)+1,59,6,3,0x7b4539)
  }
- if(!mask)ears(pivot,f)
+ if(!mask&&showEars)ears(pivot,f)
  if(t===3)box(head,-.122,1.58,.002,1,1,1,0xe5b459,new T.TorusGeometry(.011,.0023,5,16)).rotation.y=1.12
  head.userData.expression=expression(pivot,f)
  // Clear frames leave the eyes and lids visible.

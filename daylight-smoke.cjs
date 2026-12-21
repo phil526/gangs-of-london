@@ -114,7 +114,7 @@ window.districtFrame=([x,y,z,tx,ty,tz],reset,index=0)=>{
    await p.evaluate(()=>Promise.all([document.fonts.load('48px Han'),document.fonts.load('40px D')]))
    for(const [map,view] of views.entries()){
      await p.click('#play')
-     await p.locator('.team').nth(0).click();await p.click('#mapRules')
+     await p.locator('.team').nth(0).click();await p.click('#fcGo');await p.click('#mapRules')
      await p.locator('.stop').nth(map).click()
      assert.equal(await selected(),saved[map])
      await choose('day')

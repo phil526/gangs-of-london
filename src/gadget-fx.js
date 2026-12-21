@@ -1,9 +1,11 @@
 import * as T from 'three'
+import {TEAR_GAS,FLASH_GRENADE,SMOKE_GRENADE} from './kit.js'
+import {GAS_RANGE,SMOKE_RANGE} from './tactical.js'
 import {paint} from './world.js'
 
 const {sin,cos,PI}=Math,turn=2*PI
 const {clamp,smoothstep}=T.MathUtils
-const palette={5:0x2ceeff,6:0xff7021,8:0xffc11d,9:0xae53ff}
+const palette={5:0x2ceeff,6:0xff7021,8:0xffc11d,9:0xae53ff,[FLASH_GRENADE]:0xfff2c5}
 
 // Transparent sprites are sorted by depth by Three, so the smoke can overlap
 // scenery and other puffs as the camera moves around or through a cloud.
@@ -96,7 +98,7 @@ export function gadgetFX(scene,settings){
    ring(color,power)
    band(color,power*.19)
  }
- function cloud(at,now){
+ function cloud(at,now,gas){
    let cloud=clouds.find(c=>!c.group.visible||c.born+7<=now)
    if(!cloud){
      const group=new T.Group()
@@ -111,28 +113,31 @@ export function gadgetFX(scene,settings){
      }
      cloud={group,born:0};clouds.push(cloud)
    }
+   cloud.gas=gas
+   cloud.group.children.forEach((p,i)=>p.material.color.setHex(gas?(i<8?0xc5c97d:i%2?0x89965f:0xe1dc97):(i<8?0xc1e3d9:i%2?0x8dadac:0xdeefe6)))
    cloud.group.position.copy(at);cloud.group.visible=true;cloud.born=now
  }
- function updateCloud({group,born},now){
+ function updateCloud({group,born,gas},now){
    if(!group.visible)return
    const age=now-born
    if(age>=7){group.visible=false;return}
    const opacity=smoothstep(age,0,.3)*(1-smoothstep(age,6,7))
-   const spread=.12+.88*smoothstep(age,0,.55)
+   const spread=.12+.88*smoothstep(age,0,gas?.83:.55)
+   const scale=(gas?GAS_RANGE:SMOKE_RANGE)/3
    for(let i=0;i<group.children.length;i++){
      const puff=group.children[i],outer=i>=8
      const angle=i*2.39996+age*(outer?.106:-.183)
-     const radius=spread*(outer?1.65+.39*sin(i*73+age*.32):.71)
+     const radius=scale*spread*(outer?1.65+.39*sin(i*73+age*.32):.71)
      const lift=(i%4)*.39+.33*sin(age*1.47+i*3.35)
      puff.position.set(cos(angle)*radius,spread*(.61+lift),sin(angle)*radius)
-     puff.scale.setScalar((outer?2.98:4.65)*spread*(1+.17*sin(i+age*1.14)))
-     puff.material.opacity=opacity*(outer?.68:.87)
+     puff.scale.setScalar((outer?2.98:4.65)*spread*(gas?1.36:scale)*(1+.17*sin(i+age*1.14)))
+     puff.material.opacity=opacity*(outer?.68:.87)*(gas?.49:1)
      puff.material.rotation=i*1.41+age*(i%2?-.17:.14)
    }
  }
  function burst(slot,at,now){
-   if(slot===7){cloud(at,now);return}
-   events.push({slot,at:at.clone(),born:now,life:slot===5?.78:1.13})
+   if(slot===SMOKE_GRENADE||slot===TEAR_GAS){cloud(at,now,slot===TEAR_GAS);return}
+   events.push({slot,at:at.clone(),born:now,life:slot===FLASH_GRENADE?.46:slot===5?.78:1.13})
  }
  function bolt(slot,from,to,now){
    const axis=to.clone().sub(from).normalize()
@@ -148,6 +153,12 @@ export function gadgetFX(scene,settings){
    const ease=1-(1-t)**3,fade=(1-t)**2
    const intensity=settings.flicker?1:.43
    p.copy(at);p.y+=.14+.32*ease
+   if(slot===FLASH_GRENADE){
+     sprite(glow,p,2.5+6*ease,color,1.4*fade*intensity)
+     sprite(star,p,2.6+3*ease,0xfffaf2,fade*intensity,.06)
+     wave(p,.14+4*ease,.11,color,fade*.78*intensity)
+     return
+   }
    sprite(glow,p,1.1+4.8*ease,color,1.6*fade*intensity)
    sprite(star,p,.9+2.5*ease,cyan?0xd6ffff:0xffebb7,fade*intensity,1.7*t)
    wave(p,.18+3*ease,.05,color,fade*1.36*intensity)

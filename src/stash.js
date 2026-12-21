@@ -6,6 +6,7 @@ import {estateHeight} from './estate.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
 import {DECK,isRamp,rampGuide,markRamps,deckHeight} from './decks.js'
 
+export const extractionTarget=3
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 const gold='#ffd15a',mint='#5affcf'
 export function stashVisuals(scene){
@@ -82,7 +83,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
  }
  const resting=dropped(home)
  pad.position.set(base.x,0,base.z)
- const state={raid,base,home,carrier:null,age:0,origin:null,drop:null,remaining:0,winner:null,step,goal,display,radar,snapshot,restore}
+ const state={raid,base,home,carrier:null,age:0,origin:null,drop:null,remaining:0,delivered:0,winner:null,step,goal,display,radar,snapshot,restore}
  const point=()=>state.carrier||state.drop||home
  const pickupMessage=a=>announce(a===actors[0]?'YOU HAVE THE STASH':raid?'STASH TAKEN':'YOUR CREW HAS THE STASH')
  // A pickup is animated from home or from the last drop. Recompute the
@@ -90,7 +91,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
  const location=p=>p&&[p.x,p.z,+!!p.upper,p.angle]
  function snapshot(){
    const {carrier,age,remaining,drop,origin,winner}=state
-   return [carrier?.netId??null,age,remaining,location(drop),origin===resting?null:location(origin),swap(winner)]
+   return [carrier?.netId??null,age,remaining,location(drop),origin===resting?null:location(origin),swap(winner),state.delivered]
  }
  function valid(p){
    return p===null||Array.isArray(p)&&p.length===4&&p.every(Number.isFinite)&&
@@ -101,19 +102,28 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
    return {...dropped({x,z,upper,angle}),upper}
  }
  function restore(data){
-   if(!Array.isArray(data)||data.length!==6)return false
-   const [id,age,remaining,drop,origin,winner]=data
+   if(!Array.isArray(data)||data.length!==7)return false
+   const [id,age,remaining,drop,origin,winner,delivered]=data
+   // Progress belongs to the host and can only increase until a new round starts.
+   if(!Number.isInteger(delivered)||delivered<state.delivered||delivered>extractionTarget||
+      (delivered===extractionTarget)!==(swap(winner)===raid)||
+      (delivered===extractionTarget&&id===null))return false
    const carrier=id===null?null:raiders.find(a=>a.netId===id)
    if(id!==null&&(!Number.isInteger(id)||!carrier||drop!==null)||
       !Number.isFinite(age)||age<0||age>241||!Number.isFinite(remaining)||remaining<0||remaining>12||
       !valid(drop)||!valid(origin)||!!drop!==(remaining>0)||![null,0,1].includes(winner))return false
-   const previous=state.carrier,wasDropped=!!state.drop
-   Object.assign(state,{carrier,age,remaining,drop:drop&&unpack(drop),winner:swap(winner),
+   const previous=state.carrier,wasDropped=!!state.drop,banked=delivered>state.delivered
+   Object.assign(state,{carrier,age,remaining,delivered,drop:drop&&unpack(drop),winner:swap(winner),
      origin:origin?unpack(origin):resting})
-   if(carrier&&carrier!==previous)pickupMessage(carrier)
+   if(banked)credit()
+   else if(carrier&&carrier!==previous)pickupMessage(carrier)
    else if(drop&&!wasDropped)announce('STASH DROPPED')
    else if(!drop&&!carrier&&(wasDropped||previous))announce('STASH RETURNED')
    return true
+ }
+ function credit(){
+   const progress=state.delivered+' / '+extractionTarget
+   announce((raid?'RIVALS BANKED IT':'STASH BANKED')+'   ·   '+progress)
  }
  function step(dt,clock){
    if(state.winner!==null)return
@@ -140,7 +150,19 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
        pickupMessage(next)
      }
    }
-   if(state.carrier&&(!parking||!state.carrier.upper)&&distance(state.carrier,base)<=2.45)state.winner=raid
+   if(state.carrier&&(!parking||!state.carrier.upper)&&distance(state.carrier,base)<=2.45){
+     state.delivered++
+     if(state.delivered===extractionTarget){
+       // Preserve the deciding delivery for the highlight and the result.
+       state.winner=raid
+     }else{
+       // Leave every runner and timer untouched. A fresh bag starts at home.
+       state.carrier=state.drop=state.origin=null
+       state.age=state.remaining=0
+       for(const a of actors)a.route=null
+     }
+     credit()
+   }
  }
  // Split runners between approaches, then fan out around the carrier.
  function goal(a){

@@ -1,3 +1,5 @@
+import {correctWear,tone,expanded} from './clothes.js'
+import {cutFor,outer,lows,covering,fittedCap,raisedHood} from './fleece.js'
 import {portrait,wearsShades} from './portraits.js'
 import {hairstyle,spikes} from './hair.js'
 import {eyewear} from './eyewear.js'
@@ -116,11 +118,19 @@ function crewAccessories(h,t,id){
    else box(h,0,1.592,.137,1,1,1,silver,new T.TorusGeometry(.009,.0022,6,16))
  }
 }
-export function headgear(h,t,id,near=true){
+export function headgear(h,t,id,near=true,wear=null){
  const style=looks[t-4]?.[id]
  const face=complexions[t][id]
  const hair=style?style.hair:t===3&&id===1?0x595854:t===3&&id===3?0x58372b:[0x403022,0x191716,0x796b59,0x14151a][face]
- if(portrait(h,t,id,face,hair,style))eyewear(h,t,id)
+ const custom=t===1&&wear&&(wear[0]||wear[2]||wear[6])
+ const hooded=custom&&!wear[6]&&[0,3,4].includes(wear[0])
+ const open=custom&&wear[2]!==3
+ if(portrait(h,t,id,face,hair,style,!!open,!wear||wear[2]<2))eyewear(h,t,id)
+ if(custom){
+   if(!hooded&&!wear[6]&&wear[2]<2)hairstyle(h,t,id,hair)
+   covering(h,wear,near,[0xeeb293,0xa76a4e,0xdda782,0xe6ac86][face])
+   if(!hooded)return
+ }
  if(t!==1)hairstyle(h,t,id,hair,style?.glint,style?.skin)
  if(style)return crewAccessories(h,t,id)
  if(t===0){
@@ -154,35 +164,15 @@ export function headgear(h,t,id,near=true){
    }
    for(let s of [-1,1])orb(h,s*.109,1.702,.077,.017,.017,.015,gold)
  }else if(t===1){
-   // Open front to the double-layer hood, with a fitted face covering.
-   const hood=form(h,ink,[[1.404,.168,.146,-.038],[1.495,.159,.156,-.035],[1.584,.156,.174,-.021],[1.668,.155,.182,-.016],[1.762,.14,.174,-.016],[1.806,.097,.113,-.019],[1.826,0,0]],24,.97)
-   let indices=Array.from(hood.geometry.index.array)
-   hood.geometry.setIndex(indices.filter((v,k)=>{let f=Math.floor(k/6),j=f%24;return !(Math.floor(f/24)<4&&(j<4||j>19))}))
-   hood.material=new T.MeshPhongMaterial({map:weave(),color:[ink,0x474d55,0x181a20,0x303d56,0x515763][id],side:T.DoubleSide,shininess:16})
-   hood.material.color.multiplyScalar(1.21)
-   for(let s of [-1,1]){
-    seam(h,[s*.124,1.49,.058],[s*.125,1.757,.078],.026,navy)
-    orb(h,s*.096,1.649,.056,.063,.21,.11,black)
-   }
-   orb(h,0,1.749,.048,.228,.114,.19,black)
-   form(h,black,[[1.46,.086,.117,.006],[1.54,.111,.121,.018],[1.604,.116,.148,.013],[1.639,.114,.14,.004]],24,.91)
-   if(near)for(let s of [-1,1]){
-     if(id===2){
-       orb(h,s*.182,1.645,0,.009,.068,.075,ink)
-       orb(h,s*.187,1.645,0,.006,.037,.042,gold)
+   raisedHood(h,wear,near,[ink,0x474d55,0x181a20,0x303d56,0x515763][id])
+   if(!custom){
+     covering(h,[0,0,0],near)
+     if(id===1||id===3)fittedCap(h,near,0x252d39,true)
+     if(id===2)for(const s of [-1,1]){
+       orb(h,.153*s,1.645,0,.046,.123,.126,0x303946)
+       orb(h,.169*s,1.645,0,.025,.085,.091,gold)
      }
-     for(let j=0;j<12;j++)seam(h,[s*.128,1.505+j*.019,.091],[s*.128,1.513+j*.019,.091],.0023,0x9298a3)
-     seam(h,[s*.071,1.636,.132],[s*.082,1.562,.113],.004,0x313645)
    }
-   if(id===1||id===3){
-     orb(h,0,1.742,.112,.261,.024,.233,0x141c29).rotation.x=.079
-     orb(h,0,1.774,.022,.27,.114,.277,0x252d39)
-   }
-   if(id===2)for(const s of [-1,1]){
-     orb(h,.153*s,1.645,0,.046,.123,.126,0x303946)
-     orb(h,.169*s,1.645,0,.025,.085,.091,gold)
-   }
-   for(let i=0;i<3;i++)band(h,1.56+i*.018,.114,.137,.004,0x212331,.011)
  }else if(t===2){
    const tweed=[0x725744,0x292a2b,0x9e7451,0x495049,0x6e3c31][id]
    orb(h,0,1.717,.116,.235,.016,.185,0x382d25).rotation.x=.102
@@ -478,20 +468,21 @@ function coat(p,t,id,near){
 const maroon=0x831e37
 // Split at the elbows. Both wrists follow a shared animated grip, with a
 // separate two-bone solve on each side of the jacket.
-function upperRig(t,id,near,base){
+function upperRig(t,id,near,base,cut){
  const rig=group(),grip=group(),chains=[]
  const [paint,edge,trim]=factions[t].paint
  const style=looks[t-4]?.[id]
- const c=t===9?style.skin:style?.shirt??style?.jacket??[navy,[0x222633,0x474d55,0x181a20,0x303d56,0x515763][id],[maroon,0x552034,0x9c2945,0x682134,0x78293f][id],[0x06654c,0x004434,0x17705f,0x124039,0x167354][id]][t]
+ const c=cut?cut.yoke:t===9?style.skin:style?.shirt??style?.jacket??[navy,[0x222633,0x474d55,0x181a20,0x303d56,0x515763][id],[maroon,0x552034,0x9c2945,0x682134,0x78293f][id],[0x06654c,0x004434,0x17705f,0x124039,0x167354][id]][t]
  const accent=[lemon,silver,cream,gold,silver,gold,0xeff7ff,0xb3764a,0xf1f6ff,ink][t]
  const skin=[]
  const A=new T.Vector3(),B=new T.Vector3(),E=new T.Vector3(),D=new T.Vector3(),pole=new T.Vector3()
  function segment(lower,s){
-   let part=group(),r=(lower?.078:.092)*(t===9?.91:1)
+   let part=group(),r=(lower?.078:.092)*(cut?.volume??(t===9?.91:1))
+   const sleeve=lower&&cut?cut.cuff:c
    if(!near){
-     form(part,c,[[0,r*.93,r],[.16,r,r],[.29,r*.78,r*.78]],9,.93)
-     box(part,0,0,0,r*1.82,r*1.75,r*1.85,c,distantSphere)
-     if(lower||t===0||t===2)band(part,lower?.264:.127,lower?.066:r,lower?.066:r,lower?.023:.026,accent)
+     form(part,sleeve,[[0,r*.93,r],[.16,r,r],[.29,r*.78,r*.78]],9,.93)
+     box(part,0,0,0,r*1.82,r*1.75,r*1.85,sleeve,distantSphere)
+     if(lower||t===0||t===2)band(part,lower?.264:.127,lower?.066:r,lower?.066:r,lower?.023:.026,cut?.hem??accent)
      if(t===6)for(const z of [-.019,.019])box(part,s*r*.91,.137,z,.016,.272,.018,accent).rotation.z=s*.045
      if(t===9)band(part,.159,r*1.015,r*1.015,lower?.022:.052,0x3c2c39)
    }else if(lower&&t===8&&s<0){
@@ -521,7 +512,7 @@ function upperRig(t,id,near,base){
    const palm=group()
    const upper=segment(false,s),lower=segment(true,s)
    rig.add(palm);chains.push({s,wrist,palm,upper,lower})
-   if(near)skin.push(tailored(rig,upper,lower,s,false,c,t,t===3||t===4?cream:t===7?0x36141c:t===8?0xf5f9ff:ink))
+   if(near)skin.push(tailored(rig,upper,lower,s,false,c,t,cut?cut.hem:t===3||t===4?cream:t===7?0x36141c:t===8?0xf5f9ff:ink,cut))
    box(palm,0,-.002,-.008,.098,.112,.111,t===4?cream:ink,near?sphere:distantSphere)
    if(near&&t===4)for(let j=0;j<5;j++)cyl(palm,0,-.035+j*.017,-.006,.105,.016,.112,j%2?0xd9cdb7:cream).rotation.x=.15
    if(near&&t===5)for(let j=0;j<3;j++)orb(palm,s*.048,.02-j*.02,-.012,.01,.016,.017,gold)
@@ -692,7 +683,7 @@ function clothLighting(group,t,id){
     shader.fragmentShader='uniform sampler2D woven; varying vec3 pattern;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      float angle=max(0.,1.-abs(dot(normalize(vViewPosition),normal)));
      vec2 warp=vec2(pattern.x+.63*pattern.z,pattern.y-.48*pattern.z);
-     float thread=texture2D(woven,warp*4.45).r;
+     float thread=texture2D(woven,warp*9.45).r;
      float crease=pow(abs(sin(pattern.y*34.+2.9*sin(pattern.z*14.)+1.85*sin(pattern.x*24.))),11.);
 
      ${satin?`
@@ -715,15 +706,18 @@ function neckTone(t,id){
  if(t===1)return black
  return looks[t-4]?.[id].skin??[0xeeb293,0xa76a4e,0xdda782,0xe6ac86][complexions[t][id]]
 }
-function upper(t,id,near,profile){
+function upper(t,id,near,profile,wear){
+ const cut=cutFor(wear),custom=t===1&&wear&&(wear[0]||wear[2]||wear[6])
+ const throat=t===1&&custom&&wear[2]<2?[0xeeb293,0xa76a4e,0xdda782,0xe6ac86][complexions[t][id]]:neckTone(t,id)
  const p=group(),head=group()
  if(!near){
    const style=looks[t-4]?.[id]
    const orb=(p,x,y,z,w,h,d,c)=>box(p,x,y,z,w,h,d,c,distantSphere)
    const c=style?.jacket??[lemon,0x161d28,maroon,0x075740][t]
-   form(p,c,[[.879,.208,.151],[1.12,.19,.133],[1.36,.236,.147],[1.47,.089,.09]],10)
-   form(p,neckTone(t,id),[[1.42,.094,.092],[1.553,.082,.09]],10)
-   band(p,1.01,.212,.155,.058,t===0?silver:ink)
+   if(cut)outer(p,cut,false)
+   else form(p,c,[[.879,.208,.151],[1.12,.19,.133],[1.36,.236,.147],[1.47,.089,.09]],10)
+   form(p,throat,[[1.42,.094,.092],[1.553,.082,.09]],10)
+   if(!cut)band(p,1.01,.212,.155,.058,t===0?silver:ink)
    if(!t)box(p,0,1.237,0,.292,.089,.303,navy)
    if(t===2)for(let j=0;j<3;j++)band(p,1.419+j*.044,.159,.139,.045,j===1?cream:maroon)
    if(t===3)box(p,0,1.336,.14,.105,.204,.013,cream)
@@ -751,12 +745,15 @@ function upper(t,id,near,profile){
    }
    const shades=wearsShades(t,id)
    const hair=style?.hair??(t===2?0x604a37:!t&&id===2?0x403022:ink)
-   if(t!==1)profile(head)
-   form(head,t===9?new T.Color(hair).lerp(new T.Color(style.skin),.52).getHex():hair,[[1.651,.112,.127,-.006],[1.744,.126,.135,-.004],[1.808,.083,.1],[1.83,0,0]],12,.92,
+   if(t!==1||custom)profile(head)
+   if(custom)covering(head,wear,false)
+   if(!custom||wear[2]<2&&!wear[6])form(head,t===9?new T.Color(hair).lerp(new T.Color(style.skin),.52).getHex():hair,[[1.651,.112,.127,-.006],[1.744,.126,.135,-.004],[1.808,.083,.1],[1.83,0,0]],12,.92,
      (v,a,k)=>{if(!k)v[1]+=.074*Math.cos(a)})
    if(!t&&id!==2)band(head,1.739,.137,.145,.026,cream)
    if(!t&&id!==2||t===2)orb(head,0,1.713,.125,.241,.024,.189,ink)
-   if(t===1){
+   if(custom&&!wear[6]&&[0,3,4].includes(wear[0])){
+     raisedHood(head,wear,false,ink)
+   }else if(t===1&&!custom){
      form(head,ink,[[1.427,.153,.149,-.028],[1.685,.157,.177,-.011],[1.802,.112,.139],[1.829,0,0]],12)
      box(head,0,1.66,.158,.128,.026,.012,0x865139)
    }
@@ -771,27 +768,32 @@ function upper(t,id,near,profile){
    }
    if(t===2)box(p,.054,1.308,-.15,.078,.296,.037,maroon)
    if(t===3)orb(p,0,1.298,-.145,.148,.152,.015,gold)
+ }else if(cut){
+   outer(p,cut)
+   form(p,throat,[[1.412,.093,.085],[1.536,.08,.082],[1.58,.086,.087]],28,.957)
  }else{
    coat(p,t,id,near)
    waist(p,t,id)
  }
  batch(p)
- if(near){headgear(head,t,id,near);clothLighting(p,t,id)}
+ if(near){headgear(head,t,id,near,wear);clothLighting(p,t,id)}
  batch(head)
  if(near)for(const m of head.children)if(m.material?.vertexColors){
    m.material=new T.MeshPhongMaterial({vertexColors:true,shininess:27,specular:0x252020})
  }
  const neck=group();head.position.y=-1.493;neck.add(head);p.add(neck)
  neck.scale.set(1.047,1,1.046);neck.position.set(0,1.502,.023)
- const {animate:pose,grip,skin}=upperRig(t,id,near,p)
- const fabric=near?accessory(p,t,id):null
+ const {animate:pose,grip,skin}=upperRig(t,id,near,p,cut)
+ const fabric=near&&!cut?accessory(p,t,id):null
  return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression,profile:head.userData.profile}
 }
-export function character(t,n){
+export function character(t,n,appearance=null){
+ const wear=t===1&&correctWear(appearance)?expanded(appearance):null
+ const cut=cutFor(wear)
  const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[],details=[],soles=[]
  const shade=shadow(a,0,0,1.31,1.09)
  const contact=[shadow(a,0,0,.88,.74),shadow(a,0,0,.72,.61)]
- const id=n,hi=upper(t,id,true),lo=upper(t,id,false,hi.profile)
+ const id=n,hi=upper(t,id,true,null,wear),lo=upper(t,id,false,hi.profile,wear)
  // Reuse the distant head mesh at medium range. The jacket silhouette
  // and continuous elbows remain sharp after individual eyelashes disappear.
  const profile=lo.neck.clone()
@@ -799,24 +801,26 @@ export function character(t,n){
  const loose=hi.grip.clone(),smudge=shadow(a,0,0,.49,.88)
  a.add(loose)
  loose.visible=smudge.visible=false
- const trousers=[navy,0x151a25,0x293d55,0x0a362c,0x354254,0x211b33,0x101c32,0x242326,0x315576,0x211e26][t]
+ const trousers=cut?.legs??[navy,0x151a25,0x293d55,0x0a362c,0x354254,0x211b33,0x101c32,0x242326,0x315576,0x211e26][t]
  for(let s of [-1,1]){
    const leg=group(),knee=group(),shoe=group()
    leg.position.set(s*.101,.909,0);knee.position.y=-.428;shoe.position.y=-.401
-   const cloth=tailored(a,leg,knee,s,true,trousers,t,t===1?0x2c3345:trousers)
+   const cloth=tailored(a,leg,knee,s,true,trousers,t,cut?cut.legs:t===1?0x2c3345:trousers,cut)
    hi.skin.push(cloth);fine.push(cloth.mesh)
-   trouserTrim(leg,knee,s,t,id)
-   if(t===1&&s===-1){
+   if(!cut)trouserTrim(leg,knee,s,t,id)
+   if(t===1&&!cut&&s===-1){
      seam(leg,[s*.091,-.27,.044],[s*.103,-.052,.059],.009,0x495463)
      const logo=new T.Shape();logo.moveTo(-.05,.011);logo.quadraticCurveTo(-.062,-.068,.054,.026);logo.quadraticCurveTo(-.042,-.024,-.05,.011)
      let m=new T.Mesh(new T.ShapeGeometry(logo),new T.MeshBasicMaterial({color:cream}));m.position.set(0,-.177,.121);leg.add(m)
    }
-   trainer(shoe,s,t);shoe.scale.set(1.071,1.03,1.061)
-   batch(leg);batch(knee);batch(shoe);clothLighting(knee);clothLighting(leg);clothLighting(shoe)
+   if(wear?.[1])lows(shoe,s,wear)
+   else trainer(shoe,s,t)
+   shoe.scale.set(1.071,1.03,1.061)
+   batch(leg);batch(knee);batch(shoe);clothLighting(knee);clothLighting(leg);if(!wear?.[1])clothLighting(shoe)
    details.push(...leg.children,...knee.children,...shoe.children)
    coarse.push(form(leg,trousers,[[-.456,.082,.089],[-.1,.112,.119],[.035,.096,.097]],8),
     form(knee,trousers,[[-.39,.061,.071],[-.11,.081,.09], [.04,.08,.08]],8))
-   soles.push(form(shoe,t===1||t===2||t===5||t===6||t===8?cream:t===4?0x674329:ink,
+   soles.push(form(shoe,wear?.[1]===2?tone(wear.slice(3)):t===1||t===2||t===5||t===6||t===8?cream:t===4?0x674329:ink,
      [[-.083,0,0],[-.081,.067,.137,.05],[-.018,.069,.147,.05],[.026,.064,.102,.025],[.06,.043,.066],[.06,0,0]],8,.67))
    a.add(leg);leg.add(knee);knee.add(shoe)
    legs.push(leg);knees.push(knee);feet.push(shoe)
@@ -869,11 +873,14 @@ export function character(t,n){
  }
  lod(4)
  const shadowPose=actorShadow(a)
- function project(...args){
+ function dress(){
    if(hi.p.visible)for(const panel of hi.skin)panel.update()
+ }
+ function project(...args){
+   dress()
    shadowPose(...args)
  }
  // The Roadmen's cross-body pouch props the torso slightly higher.
  const belly=t===1?.253:.196
- return {a,p,legs,knees,feet,lod,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
+ return {a,p,legs,knees,feet,lod,dress,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
 }

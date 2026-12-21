@@ -20,7 +20,7 @@ function rightHand(p,colour,edge){
  const arm=group();arm.position.set(.086,-.299,.156);arm.rotation.set(-.84,.41,.39)
  for(let i=0;i<8;i++)cyl(arm,0,-.054*i,0,.177+i*.017,.084,.184+i*.015,i<2?ink:colour)
  for(let j=0;j<2;j++)cyl(arm,0,-.071-j*.035,0,.222,.014,.217,edge)
- lacquer(arm,.22);p.add(arm)
+ lacquer(arm,.22);arm.userData.wardrobe=new T.Color(colour).toArray();p.add(arm)
 }
 function shotgun(p,c,edge,trim){
  for(const s of sides){

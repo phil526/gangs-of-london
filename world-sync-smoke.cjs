@@ -86,7 +86,7 @@ const script=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    for(const {s,players,messages,flip} of clients){
      check(s.carrier===players.find(a=>a.netId===runner.netId),'carrier')
      check(messages.length===1&&messages[0]===(raid===flip?'YOU HAVE THE STASH':'STASH TAKEN'),'pickup call')
-     check(!s.restore([91,0,0,null,null,null])&&!s.restore([null,0,1,[null,2,0,0],null,null])&&s.carrier,'invalid stash')
+     check(!s.restore([91,0,0,null,null,null,0])&&!s.restore([null,0,1,[null,2,0,0],null,null,0])&&s.carrier,'invalid stash')
    }
    Object.assign(runner,{dead:1,x:14,z:29})
    sync()
@@ -96,8 +96,18 @@ const script=esbuild.buildSync({stdin:{resolveDir:__dirname,contents:`
    }
    host.step(12,100);sync()
    for(const {s,messages} of clients)check(!s.drop&&messages.at(-1)==='STASH RETURNED','return')
-   Object.assign(runner,host.home,{dead:0});sync()
-   Object.assign(runner,host.base,{upper:false,y:0});sync()
+   for(let k=1;k<=3;k++){
+     Object.assign(runner,host.home,{dead:0});sync()
+     const before=host.snapshot()
+     Object.assign(runner,host.base,{upper:false,y:0});sync()
+     for(const {s,messages} of clients){
+       check(s.delivered===k,'guest tally '+k)
+       if(k!==3)check(!s.carrier&&!s.drop&&s.winner===null,'guest bag reset')
+       const count=messages.length
+       check(!s.restore(before)&&!s.restore([...before.slice(0,6),4])&&!s.restore([...before.slice(0,6),1.5]),'out-of-date or invalid tally')
+       check(s.restore(host.snapshot())&&messages.length===count,'duplicate snapshot')
+     }
+   }
    for(const {s,flip} of clients)check(s.winner===(flip^raid),'extraction winner')
  }
 `},bundle:true,write:false}).outputFiles[0].text

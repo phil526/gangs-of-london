@@ -67,7 +67,7 @@ test('reject malformed, duplicate, over-budget and previous-life moves',()=>{
    bad[1]=value
    host.receive(5,{...rec,moves:[bad]})
  }
- host.receive(5,{...rec,moves:[row(13)]})
+ host.receive(5,{...rec,moves:[row(15)]})
  step()
  assert.equal(actors[5].x,0)
  host.receive(5,rec);host.receive(5,rec)
@@ -98,7 +98,7 @@ test('prone follows each movement step and resets on standing, respawn and bot t
  guest.send(.04)
  const packet=inputs[0]
  assert.deepEqual(packet.prone,[.15,.5,.875,1])
- assert.deepEqual(packet.stock,[1,2,0])
+ assert.deepEqual(packet.stock,[0,2,0,0,0])
  for(const bad of [1,[],[.1],[-1,0,0,0],[1.1,0,0,0],[0,0,,0],[0,0,null,0]])
    host.receive(5,{...packet,prone:bad})
  assert.equal(actors[5].remote.queue.length,0)
@@ -153,20 +153,124 @@ test('guest throwable choices, limits, collected upgrades and respawn stock',()=
  for(const slot of [5,5,7,6,6,6])attempt(slot,stun)
  assert.deepEqual(actions.slice(6).map(([,slot])=>slot),[5,6,6])
 })
+test('only the chosen slot is free, paid gas, flash and frag each spend once',()=>{
+ const {host,actors,step,actions,frame}=simulation()
+ const a=actors[4],stock=[0,0,1,0,0],extra=[0,1,0,1,1]
+ let id=0
+ function send(shot=-1,data={stock,extra}){
+   host.receive(4,{id:++id,life:a.life,moves:[row(shot)],buttons:0,...data});step()
+ }
+ for(const bad of [[1,2,0,0,0],[0,0,0,0,0],[0,0,0,2,0],[0,1,0,0,0],[0,0,0,1,,],[0,0,0,,1]]){
+   send(6,{stock:bad})
+ }
+ for(const bad of [[0,0,0,,0],[0,0,0,4,0],[0,0,0,NaN,0]])send(6,{stock,extra:bad})
+ assert.equal(a.x,0)
+ const attempt=i=>{send(i);for(let j=0;j<65;j++)send()}
+ for(const i of [7,6,6,13,13,14,14,5,7])attempt(i)
+ assert.deepEqual(actions.map(e=>e[1]),[7,6,13,14])
+ host.life(a)
+ for(const i of [7,6,13,14])attempt(i)
+ assert.deepEqual(actions.map(e=>e[1]),[7,6,13,14,7])
+ a.flashUntil=1.34;a.gasUntil=3.1
+ const snap=frame()
+ assert.ok(validSnapshot(snap))
+ assert.equal(snap.gas[4],3.1);assert.equal(snap.flash[4],1.34)
+ for(const bad of [null,[],Array(10),Array(10).fill(-1),Array(10).fill(250),Array(10).fill(Infinity)]){
+   assert.ok(!validSnapshot({...snap,gas:bad}))
+   assert.ok(!validSnapshot({...snap,flash:bad}))
+ }
+})
+test('missing stock only supplies the starter frag pair',()=>{
+ const {host,actors,step,actions}=simulation()
+ let id=0
+ function send(shot=-1){
+   host.receive(4,{id:++id,life:actors[4].life,moves:[row(shot)],buttons:0})
+   step()
+ }
+ for(const i of [13,14,5,7,6,6,6]){send(i);for(let j=0;j<60;j++)send()}
+ assert.deepEqual(actions.map(e=>e[1]),[6,6])
+})
+test('bought grenades are fixed for the round, spent after free ones and never refilled',()=>{
+ const {host,actors,step,actions}=simulation()
+ const a=actors[4]
+ let id=0
+ function move(shot,extra){
+   host.receive(4,{id:++id,life:a.life,moves:[row(shot)],buttons:0,stock:[0,2,1],...(extra!==undefined&&{extra})})
+   step()
+ }
+ function attempt(shots,extra){
+   const from=actions.length
+   for(const shot of shots){
+     move(shot,extra)
+     for(let i=0;i<56;i++)move(-1,extra)
+   }
+   return actions.slice(from).map(([,slot])=>slot)
+ }
+ for(const bad of [null,{},[],[1,2],[0,0,0,0],[4,0,0],[-1,0,0],[.5,0,0],['1',0,0]])move(6,bad)
+ assert.equal(a.x,0)
+ // Two free frags and a free smoke, plus a bought stun and frag.
+ assert.deepEqual(attempt([6,6,6,6,5,5,7,7],[1,1,0]),[6,6,6,5,7])
+ // Later claims in the same round add nothing, before or after a death.
+ assert.deepEqual(attempt([5,6,7],[3,3,3]),[])
+ host.life(a)
+ assert.deepEqual(attempt([6,6,6,5,7,7],[3,3,3]),[6,6,7])
+ // One stock covers the whole round, so an unused extra outlives a death.
+ const next=simulation(),b=next.actors[4]
+ let n=0
+ const send=(shot,extra)=>{next.host.receive(4,{id:++n,life:b.life,moves:[row(shot)],buttons:0,stock:[0,2,1],extra});next.step()}
+ send(-1,[0,0,2])
+ next.host.life(b)
+ for(const shot of [7,7,7,7]){send(shot,[0,0,2]);for(let i=0;i<56;i++)send(-1,[0,0,2])}
+ assert.deepEqual(next.actions.map(([,slot])=>slot),[7,7,7])
+})
+test('throw power and bought stock travel with the moves they belong to',()=>{
+ const {host,actors,frame}=simulation()
+ const team=roster(),inputs=[]
+ const guest=matchSync({room:{input:p=>inputs.push(p)},seats,seat:5,hosting:false},team)
+ team.forEach(guest.life)
+ guest.supply([0,1,0])
+ guest.move(...row())
+ guest.move(...row(6),0,.62)
+ guest.send(.04)
+ const [packet]=inputs
+ assert.deepEqual([packet.power,packet.extra],[[0,.62],[0,1,0]])
+ for(const power of [1,[],[0],[-.1,0],[0,1.1],[0,,],[0,null],[0,NaN]])host.receive(5,{...packet,power})
+ assert.equal(actors[5].remote.queue.length,0)
+ host.receive(5,packet)
+ const throws=[]
+ host.advance(actors[5],.04,shift,(a,slot,yaw,pitch,aim,power)=>throws.push([slot,power]),()=>{})
+ assert.deepEqual(throws,[[6,.62]])
+ host.event(1,5,6,0,0,.62)
+ const snapshot=frame()
+ assert.ok(validSnapshot(snapshot))
+ for(const power of [-.1,1.1,NaN,null])assert.ok(!validSnapshot({...snapshot,events:[[1,5,6,0,0,power]]}))
+ // An ordinary packet stays as small as before.
+ guest.supply([0,0,0])
+ guest.move(...row(6))
+ guest.send(.04)
+ assert.ok(!('power' in inputs[1])&&!('extra' in inputs[1]))
+})
 test('only confirmed lethal hits carry the host point gain, in order, with legacy hit rows',()=>{
  const {host,frame}=simulation()
  host.hit(0,7,0,2)
  host.hit(5,1,28)
  host.event(1,5,0,0,0,0)
- host.hit(5,1,0,1)
+ host.hit(5,1,0,1,true)
  host.hit(3,8,0,0)
  const packet=frame()
  assert.deepEqual(packet.events,[[0,0,7,0],[0,5,1,28],[1,5,0,0,0,0],[0,5,1,0],[0,3,8,0]])
  assert.deepEqual(packet.killPoints,[2,1,0])
+ assert.deepEqual(packet.killHeads,[false,true,false])
+ for(const killHeads of [null,'010',false,[],[true,false],[true,false,null],[true,,false],[true,0,true],[false,false,false,true]]){
+   assert.ok(!validSnapshot({...packet,killHeads}))
+   assert.ok(!validSnapshot({...packet,killPoints:undefined,killHeads}))
+ }
  assert.ok(validSnapshot(packet))
  for(const killPoints of [null,'210',[],[2,1],[2,1,0,0],[2,1,-1],[2,1,3],[2,1,.5],[2,1,'0'],[2,,0]]){
    assert.ok(!validSnapshot({...packet,killPoints}))
  }
+ delete packet.killHeads
+ assert.ok(validSnapshot(packet))
  delete packet.killPoints
  assert.ok(validSnapshot(packet),'older host without point gains')
  host.hit(1,8,.0001)
@@ -174,7 +278,19 @@ test('only confirmed lethal hits carry the host point gain, in order, with legac
  assert.ok(validSnapshot(partial))
  assert.ok(partial.events[0][3]>0)
  assert.ok(!('killPoints' in partial))
+ assert.ok(!('killHeads' in partial))
  assert.ok(!validSnapshot({...partial,killPoints:[0]}))
+})
+test('only contributing allies receive assist credit, bound to the lethal event',()=>{
+ const {host,frame}=simulation()
+ host.hit(1,9,80)
+ host.hit(0,9,0,1,false,2)
+ host.hit(9,0,0,1,true,(1<<5)|(1<<7))
+ const p=frame()
+ assert.deepEqual(p.killHelpers,[2,160])
+ assert.ok(validSnapshot(p))
+ for(const killHelpers of [null,'2,160',false,[2],[],[2,160,0],[2,160.1],[1,160],[32,160],[512,160],[2,-1],[2,1024],[2,,],[2,2]])assert.ok(!validSnapshot({...p,killHelpers}))
+ assert.ok(!('killHelpers' in frame()))
 })
 test('event cap discards hit and points together and does not leak into the next frame',()=>{
  const {host,frame}=simulation()
@@ -191,7 +307,7 @@ test('delays between actions, early reload, throwable stock, replay skip and res
  const {host,actors,step,actions}=simulation()
  let id=0
  const send=(shot=-1,refill=-1,buttons=0)=>{
-   host.receive(4,{id:++id,life:actors[4].life,moves:[row(shot,refill)],buttons})
+   host.receive(4,{id:++id,life:actors[4].life,moves:[row(shot,refill)],buttons,stock:[3,0,0,0,0]})
    step()
  }
  const wait=n=>{for(let j=0;j<n;j++)send()}

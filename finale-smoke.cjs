@@ -10,6 +10,12 @@ window.round=(mode)=>{
  const human=mode==='player',loss=mode==='loss',star=human?player:actors[loss||estate?9:3]
  const victim=loss?player:actors[human?7:6]
  for(const a of actors)a.cd=999
+ if(mode==='extract')for(let k=1;k<=2;k++){
+   stash.carrier=star
+   Object.assign(star,stash.base)
+   stash.step(.01,clock)
+   if(stash.delivered!==k||matchOver())throw Error('Premature win')
+ }
  for(let i=0;i<315;i++){
    if(mode==='extract'){
      stash.carrier=star
@@ -43,8 +49,8 @@ window.round=(mode)=>{
      // Keep this streak highlight through the MVP's death and a later winner.
      damage(actors[9],player,100)
      for(let i=0;i<550;i++)simulate(.01)
-     scores[0]=19;damage(actors[1],actors[8],100)
-   }else scores[star.team]=20
+     scores[0]=series.target-1;damage(actors[1],actors[8],100)
+   }else scores[star.team]=series.target
  }
  tick(0.01)
  return scores

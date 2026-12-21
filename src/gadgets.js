@@ -1,12 +1,13 @@
 import * as T from 'three'
-import {kit,STUN_GRENADE,GRENADE,SMOKE_GRENADE,STUN_GUN} from './kit.js'
+import {kit,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN} from './kit.js'
+import {spread,gasTick,flashHit,FLASH_RANGE} from './tactical.js'
 import {orbModel} from './gadget-models.js'
 import {gadgetFX} from './gadget-fx.js'
 import {gadgetSound} from './gadget-audio.js'
 
 // These effects live on the match clock. Pausing, skipping a replay and
 // changing districts cannot leave a timer running on the next level.
-export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended}){
+export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended,heading=a=>a.char?.a.rotation.y||0}){
  const fx=gadgetFX(scene,settings)
  const airborne=[],clouds=[],pool=new Map()
  // Only return a model to the pool once its own animation is finished.
@@ -23,7 +24,8 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    if(!clouds.length)return false
    const x=b.x-a.x,y=other-eye,z=b.z-a.z
    const length=x*x+y*y+z*z||1
-   for(const {at,radius} of clouds){
+   for(const {at,radius,gas} of clouds){
+     if(gas)continue
      const dx=at.x-a.x,dy=at.y+1.2-eye,dz=at.z-a.z
      const u=T.MathUtils.clamp((dx*x+dy*y+dz*z)/length,0,1)
      if((dx-u*x)**2+(dy-u*y)**2+(dz-u*z)**2<radius**2)return true
@@ -36,7 +38,8 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    a.route=null
    fx.stun(a,a.stunUntil,slot)
  }
- function launch(slot,p,yaw,pitch,now,visual){
+ // Power runs from 0, the usual lob, to 1 for a full-strength throw.
+ function launch(slot,p,yaw,pitch,now,visual,power){
    if(!pool.has(slot))pool.set(slot,[])
    let mesh=pool.get(slot).pop()
    if(!mesh){
@@ -45,15 +48,16 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    }
    mesh.visible=false
    mesh.position.set(p.x,eyeHeight(p)-.12,p.z)
-   const speed=14*Math.cos(pitch)
-   airborne.push({slot,mesh,owner:p,visual,launch:now+.09,dx:-Math.sin(yaw),dz:-Math.cos(yaw),speed,rise:3+12*Math.sin(pitch)})
-   gadgetSound(slot,'launch',tone)
+   const speed=(14+10*power)*Math.cos(pitch)
+   airborne.push({slot,mesh,owner:p,visual,launch:now+.09,limit:1.8+.6*power,dx:-Math.sin(yaw),dz:-Math.cos(yaw),speed,
+     rise:3+3.5*power+12*Math.sin(pitch)})
+   gadgetSound(slot,'launch',tone,p)
  }
  function burst(slot,at,now,actors,player,visual){
    fx.burst(slot,at,now)
    gadgetSound(slot,'burst',tone,at)
-   if(slot===SMOKE_GRENADE){
-     clouds.push({at,radius:0,start:now})
+   if(slot===SMOKE_GRENADE||slot===TEAR_GAS){
+     clouds.push({at,radius:0,start:now,gas:slot===TEAR_GAS,owner:player,visual})
      return
    }
    if(visual)return
@@ -62,17 +66,30 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      if(a.team===player.team||a.dead||a.guard>0||ended())continue
      const x=a.x-at.x,z=a.z-at.z,y=eyeHeight(a)-.55+.42*(a.prone||0)-at.y
      const d=Math.hypot(x,z)||.001,range=Math.hypot(d,y)
-     if(range>(slot===GRENADE?4.8:5.6)||wall(at,x/d,z/d,y/d,at.y)<d)continue
-     if(slot===GRENADE)damage(player,a,Math.round(112-27*Math.max(0,range-1.65)))
+     if(range>(slot===GRENADE?4.8:slot===FLASH_GRENADE?FLASH_RANGE:5.6)||wall(at,x/d,z/d,y/d,at.y)<d)continue
+     if(slot===FLASH_GRENADE){
+       const angle=heading(a)
+       const facing=-(Math.sin(angle)*x+Math.cos(angle)*z)/d
+       if(flashHit(a,now,range,facing))caught++
+     }else if(slot===GRENADE)damage(player,a,Math.round(112-27*Math.max(0,range-1.65)))
      else{stun(a,now,2.45,STUN_GRENADE);caught++}
    }
-   if(caught&&player===actors[0]&&!player.dead)message(caught===1?'RIVAL STUNNED':caught+' RIVALS STUNNED')
+   if(caught&&player===actors[0]&&!player.dead)message((caught===1?'RIVAL':caught+' RIVALS')+(slot===FLASH_GRENADE?' FLASHED':' STUNNED'))
  }
  function advance(now,dt,actors){
    for(let i=clouds.length-1;i>=0;i--){
      const cloud=clouds[i],age=now-cloud.start
-     if(age>=7)clouds.splice(i,1)
-     else cloud.radius=3*Math.min(1,age/.3,7-age)
+     if(age>=7){clouds.splice(i,1);continue}
+     const {at,gas,owner,visual}=cloud
+     cloud.radius=spread(age,gas)
+     if(!gas||visual)continue
+     for(const a of actors){
+       if(a.team===owner.team||a.dead||a.guard>0||ended())continue
+       const x=a.x-at.x,z=a.z-at.z,d=Math.hypot(x,z)||.001
+       const rise=eyeHeight(a)-.55+.42*(a.prone||0)-at.y
+       if(d>cloud.radius||Math.abs(rise)>2.7||wall(at,x/d,z/d,rise/d,at.y)<d)continue
+       gasTick(owner,a,now,damage)
+     }
    }
    for(let i=airborne.length-1;i>=0;i--){
      const orb=airborne[i],{mesh,dx,dz,speed}=orb
@@ -84,7 +101,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      orb.rise-=19*dt
      mesh.rotation.x+=8*dt;mesh.rotation.z+=3.5*dt
      const bottom=floor(p)+.13
-     if(p.y<=bottom||move<step||now-orb.launch>1.8){
+     if(p.y<=bottom||move<step||now-orb.launch>orb.limit){
        p.y=Math.max(p.y,bottom)
        recycle(orb)
        airborne.splice(i,1)
@@ -108,14 +125,14 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    const start=new T.Vector3(player.x+dx*.5-dz*.17,eye-.16+dy*.5,player.z+dz*.5+dx*.17)
    const end=new T.Vector3(player.x+dx*range,eye+dy*range,player.z+dz*range)
    fx.bolt(slot,start,end,now)
-   gadgetSound(slot,'pulse',tone)
+   gadgetSound(slot,'pulse',tone,player)
    if(target&&!visual){
      stun(target,now,nearby?2.15:1.75,slot)
      if(player===actors[0])message('RIVAL STUNNED',.8)
    }
  }
- function activate(slot,actors,yaw,pitch,now,owner=actors[0],visual=false){
-   if(kit[slot].throwable)launch(slot,owner,yaw,pitch,now,visual)
+ function activate(slot,actors,yaw,pitch,now,owner=actors[0],visual=false,power=0){
+   if(kit[slot].throwable)launch(slot,owner,yaw,pitch,now,visual,power)
    else pulse(slot,actors,yaw,pitch,now,owner,visual)
  }
  return {clear,advance,blocks,activate,update:now=>fx.update(now)}

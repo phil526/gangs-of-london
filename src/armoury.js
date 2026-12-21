@@ -1,7 +1,8 @@
-import {kit,PISTOL,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,STUN_GRENADE,GRENADE,SMOKE_GRENADE,STUN_GUN,TASER} from './kit.js'
+import {kit,PISTOL,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,CROSSBOW,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN,TASER} from './kit.js'
 import {money,cash,owns,order,pending,collect,orderCount,completion,drawBonus,winBonus,sessionOnly} from './progression.js'
 
-export function shopButton(){
+export function shopButton(afterRound=false){
+ if(afterRound)return '<button class="shopLink resultShop" id="openShop" aria-keyshortcuts="G">SHOP <span>BOSSMAN’S</span><strong>'+money(cash())+'</strong> ›</button>'
  return '<button class="shopLink" id="openShop">BOSSMAN’S · '+(orderCount()?'PICKUP':'SHOP')+' <strong>'+money(cash())+'</strong> ›</button>'
 }
 
@@ -24,7 +25,9 @@ const effects={
  [CROSSBOW]:'One glowing bolt',
  [STUN_GRENADE]:'Briefly freezes rivals',
  [GRENADE]:'Frag · area damage',
- [SMOKE_GRENADE]:'Hides you from bots',
+ [SMOKE_GRENADE]:'Wider screen for 7 seconds',
+ [TEAR_GAS]:'Dizziness and light damage',
+ [FLASH_GRENADE]:'Briefly blinds rivals',
  [STUN_GUN]:'Contact stun · cooldown',
  [TASER]:'Ranged stun · recharges'
 }
@@ -57,6 +60,7 @@ export function shop(dialog,atCounter,onPurchase){
  dialog.insertAdjacentHTML('beforeend',`
    <div class="striped"></div>
    <div class="wallet"><div><small>AVAILABLE CASH</small><strong id="funds"></strong></div>
+   <button id="openCloset">ROADMEN &nbsp; / &nbsp; CLOTHING</button>
    <div class="terms">Finish a match <b>${money(completion)}</b><br>Win <b>+${money(winBonus)}</b> &nbsp; Draw <b>+${money(drawBonus)}</b></div></div>
    <div class="stock" role="region" aria-label="Shop stock" tabindex="0">${offers.map(shelfCard).join('')}</div>
    <div id="shopStatus" role="status"></div><div id="saveNote"></div>`)

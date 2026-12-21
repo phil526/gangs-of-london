@@ -98,7 +98,7 @@ async function checkDraw(page){
        map,teams:[...Array(5).fill(side),...Array(5).fill(rival)],raid,
        clock:240,scores:[0,0],wins:[0,0],rounds:3,target:15,kills:true,played:0,clean:true
      })
-     assert.equal(await page.textContent('#rule'),raid===null?'15 KILLS':'STASH RUN')
+     assert.equal(await page.textContent('#rule'),raid===null?'15 KILLS':'STASH 0/3')
      assert.ok(await page.isVisible('#hud')&&await page.isHidden('#scores')&&await page.isHidden('#killcam'))
    }
    async function finish(rounds,scored=false){
@@ -128,7 +128,7 @@ async function checkDraw(page){
    await setupMap(page,0,1)
    await page.click('[data-stop="5"]')
    await page.click('#moreRounds')
-   await page.click('#lowerTarget')
+   for(let i=0;i<3;i++)await page.click('#lowerTarget')
    await page.click('#scoring')
    await launch(page)
    await fresh(5,0,1)

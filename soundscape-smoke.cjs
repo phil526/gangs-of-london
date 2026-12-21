@@ -144,19 +144,20 @@ window.dialogue=async()=>{
    await hear(theme)
    const menus=await count(theme)
    await click('close');await click('play')
-   await score(theme)
+   await score('lobby')
    assert.equal(await count(theme),menus)
-   assert.equal(await count('lobby'),0)
-   await page.locator('.team').nth(0).click()
+   assert.equal(await count('lobby'),1)
+   await page.locator('.team').nth(0).click();await click('fcGo')
    await score('lobby')
    assert.ok(await page.evaluate(()=>looping('lobby')))
    const lobbyStarts=await count('lobby')
    await click('rackBack')
-   await score(theme)
+   await score('lobby')
+   assert.equal(await count('lobby'),lobbyStarts)
    await click('close');await score(theme)
-   await click('play');await score(theme)
+   await click('play');await score('lobby')
    assert.equal(await count(theme),menus+1)
-   await page.locator('.team').nth(0).click()
+   await page.locator('.team').nth(0).click();await click('fcGo')
    await click('mapRules')
    await page.locator('.stop').nth(1).click()
    await score('lobby')
@@ -169,7 +170,7 @@ window.dialogue=async()=>{
    await page.keyboard.press('p');await click('opts')
    await slider('effectsVolume',85)
    await page.click('#dialog button.back:last-child');await click('continue')
-   console.log('Continuous title and crew theme, map lobby, master, music and effects controls passed')
+   console.log('Title and continuous faction, loadout and map music, master, music and effects controls passed')
    const held=page.keyboard
    await held.down('Shift');await step(1);await held.up('Shift')
    await held.down('w');await step(.8)
@@ -232,12 +233,11 @@ window.dialogue=async()=>{
    await held.press('p');await click('quit');await score(theme)
    console.log('All ten districts, dialogue timing and return to menu passed')
 
-   // A series plays one result track. The lobby returns between rounds,
-   // even after a loss, and neither the effects slider nor skipping the
-   // film should change which music is playing.
+   // Each defeat gets the new beat even before the series is decided.
+   // Skipping the finale and opening the store keep the same track.
    await click('settings');await slider('effectsVolume',0);await click('close')
-   await click('play');await score(theme)
-   await page.locator('.team').nth(0).click();await click('mapRules')
+   await click('play');await score('lobby')
+   await page.locator('.team').nth(0).click();await click('fcGo');await click('mapRules')
    await click('moreRounds')
    const play=async id=>{
      await click(id)
@@ -249,8 +249,8 @@ window.dialogue=async()=>{
    const starts=()=>page.evaluate(()=>[count('victory'),count('defeat')])
    await play('depart')
    for(const side of [1,0]){
-     await end(side);await score('lobby')
-     assert.deepEqual(await starts(),[0,0])
+     await end(side);await score(side?'defeat':'lobby')
+     assert.deepEqual(await starts(),[0,1])
      await play('nextRound')
    }
    await end(0)
@@ -262,22 +262,22 @@ window.dialogue=async()=>{
    assert.equal(await page.textContent('#dialog h2'),'VICTORY')
    await click('openShop');await click('close')
    await click('watchAgain');await held.press('Escape')
-   assert.deepEqual(await starts(),[1,0])
+   assert.deepEqual(await starts(),[1,1])
    await play('again')
-   await end(1);await score('lobby')
+   await end(1);await score('defeat')
    await play('nextRound');await end(1)
    await score('defeat')
    await held.press('Escape');await score('defeat')
    assert.equal(await page.textContent('#dialog h2'),'DEFEAT')
-   assert.deepEqual(await starts(),[1,1])
-   assert.ok(await page.evaluate(()=>!looping('victory')&&!looping('defeat')))
+   assert.deepEqual(await starts(),[1,3])
+   assert.ok(await page.evaluate(()=>!looping('victory')&&looping('defeat')))
    await play('again')
    for(let i=0;i<3;i++){
      await end(null)
      if(i<2){await score('lobby');await play('nextRound')}
    }
    assert.equal(await page.textContent('#dialog h2'),'DRAW')
-   assert.deepEqual(await starts(),[1,1])
+   assert.deepEqual(await starts(),[1,3])
    await click('quit');await score(theme)
    assert.deepEqual(errors,[])
    console.log('Round lobby, win, loss, draw, podium, replay, results, shop and rematch music passed')

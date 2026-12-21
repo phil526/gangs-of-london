@@ -161,6 +161,11 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #ribbon{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);padding:.44em 1.2em;letter-spacing:.075em;background:linear-gradient(90deg,transparent,#07132adb 14% 86%,transparent);font-size:.9em;color:#ffdc6c}
 #ribbon:empty{display:none}
 /* Confirmed eliminations. Leave the reticle clear even at peak scale. */
+#assistAward{pointer-events:none;position:absolute;top:35%;left:52%;z-index:2;padding:.4em .68em;color:#a5ffdb;letter-spacing:.065em;background:linear-gradient(90deg,#081d2ad9,#0a1b2b88);border-left:3px solid #82eac5;font:clamp(14px,min(1.2vw,2vh),24px)/1 D;text-shadow:0 1px 3px #000;white-space:nowrap;animation:awardIn .17s ease-out}
+#assistAward.ending{top:15%;animation:lastAward 1.65s forwards}
+#hud:is([hidden],.replaying)~#assistAward:not(.ending){display:none}
+@media(max-width:680px),(orientation:portrait){#assistAward{left:45%;top:20%}}
+@media(prefers-reduced-motion:reduce){#assistAward:not(.ending){animation:none}}
 #killAward{pointer-events:none;position:absolute;top:44%;left:calc(50% + max(8.6vw,7em));font:clamp(13px,min(1.12vw,2.05vh),25px)/1 D;color:#fffbe2;letter-spacing:.055em;text-shadow:0 1px 2px #110d08,0 0 4px #130b00,0 0 10px #201403ad;white-space:nowrap}
 #hud:is([hidden],.replaying,.out)~#killAward:not(.ending){display:none}
 #awardTotal{position:absolute;right:calc(100% + .85em);top:-.13em;display:flex;gap:.3em;align-items:baseline;color:#ffe283;font-size:1.56em;letter-spacing:.012em;text-shadow:0 1px 2px #412300,0 0 .18em #623508,0 0 .36em #ffba3999}
@@ -174,6 +179,9 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #killLog>div:not(:last-child) small{display:none}
 #killLog svg{width:1.22em;height:1.32em;fill:currentColor;stroke:none;filter:drop-shadow(0 1px 1px #160f04) drop-shadow(0 0 .17em #ffc25299);animation:skullPop .25s ease-out}
 #killLog b,#killLog strong{font-weight:normal}
+#killLog .precision{grid-column:2/-1;grid-row:2;letter-spacing:.075em;font-size:.93em;color:#ffe283}
+#killLog>div:not(:last-child) .precision{display:none}
+#killLog:has(.precision) small{max-width:16em;white-space:normal;line-height:1.1}
 #killLog strong{color:#ffe183;margin-left:.12em}
 #killLog small{grid-column:2/-1;font-size:.87em;letter-spacing:.08em;animation:awardIn .22s .18s both}
 #killAward.ending{top:21%;left:52%;animation:lastAward 1.65s forwards}
@@ -245,6 +253,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 #hud #reticle:not(.zoom):after{opacity:.53;inset:-9px}
 #hud #msg{font-style:normal;top:35%;color:#fff3e1}
 #hud.out #reticle,#hud.out #hit{visibility:hidden}
+/* Wind-up for a held throw. Sits clear of the reticle and the hit marker. */
 @media(max-width:600px){#hud #health{font-size:9px}#hud #map{width:17vw}}
 @media(max-height:460px){#hud #health{width:155px}#hud #ammo{font-size:8px}}
 #kit{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
@@ -788,6 +797,14 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  #finalScore,#filmVenue{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){#finale:before{animation:none}}
+#matchWarning{position:absolute;left:50%;top:calc(100% + 5px);transform:translateX(-50%);font:clamp(11px,1.03vw,20px)/1.2 B;letter-spacing:.055em;background:#071421ed;border-left:3px solid #f5cb67;border-radius:3px;padding:.44em .82em;color:#ffe094;white-space:nowrap;text-align:center;max-width:96vw}
+#board.raiding #matchWarning{top:calc(100% + 3.4em)}
+#board.seriesPlay #matchWarning{margin-top:1.8em}
+#hud:has(#board.seriesPlay) #objective{margin-top:1.45em}
+#board #time.closing{color:#ff8c72}
+#board.raiding div:not(:nth-child(2)) b:after{content:' KO';font-size:.45em;letter-spacing:.04em;vertical-align:middle;color:#ffffffac}
+@media(max-height:520px){#board.raiding #matchWarning{top:calc(100% + 2.8em)}#matchWarning{font-size:10px}}
+@media(max-width:520px){#matchWarning{font-size:9px;white-space:normal;width:max-content}}
 #roundStatus{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);font:clamp(9px,.85vw,15px) B;white-space:nowrap;background:#071414df;border-bottom:2px solid var(--accent);padding:.3em 1em;letter-spacing:.08em;color:var(--y)}
 .roundTable{margin:1.5em 0}
 .roundTable div{display:grid;grid-template-columns:1.65fr 1fr .6fr;align-items:center;font-size:11px;letter-spacing:.07em;text-align:center;gap:3px}
@@ -1084,9 +1101,30 @@ body:has(.bindings.listening) #padHelp{display:none}
  #dialog:has(#remap) .back{margin-top:5px}
  #dialog:has(#remap) h2{margin-bottom:5px}
 }
+#tacticalHaze{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#tacticalHaze:before,#tacticalHaze:after{content:"";position:absolute;inset:0;transition:opacity 85ms linear}
+#tacticalHaze:before{background:radial-gradient(ellipse at center,transparent 22%,#b6ba75a0 65%,#646d31);opacity:var(--fog)}
+#tacticalHaze:after{background:radial-gradient(ellipse,#fff9db,#f6e8c8 44%,#e2dde1);opacity:var(--burst)}
+#hud #throwRange{position:absolute;z-index:6;left:50%;top:57%;transform:translateX(-50%);width:clamp(140px,23vmin,265px);
+ background:#061221ed;box-shadow:0 .3em 1em #0003;border:1px solid #95b3d447;border-radius:4px;padding:.65em .9em;
+ color:white;text-align:center;text-shadow:none;pointer-events:none;font:clamp(8px,1.37vmin,15px)/1.1 B;letter-spacing:.1em}
+#throwRange b{font:1.38em/1 D;letter-spacing:.04em}
+#throwRange span{font-size:.93em;color:#dbe7ee}
+#throwRange i{display:block;height:.55em;border-radius:1px;margin:.45em 0;background:linear-gradient(90deg,#ffcb42 0 max(.15em,var(--cast)),#394556 0)}
+#throwRange.max i{background:#60f3d2}
+#openShop.resultShop{color:var(--y);font:clamp(19px,2.2vmin,26px)/1 D;letter-spacing:.04em;height:clamp(40px,6.4dvh,57px)}
+#openShop.resultShop span{color:#acbacd;font:clamp(11px,1.54vmin,14px)/1 B}
 </style></head>
 <body>
 <canvas id="scene" class="full"></canvas>
+<div class="full" id="approach" hidden>
+ <header><span id="flyCrew"></span><button id="flySkip" aria-label="Skip flyover"></button></header>
+ <section>
+  <aside><div role="status"><div id="flyMode"></div><strong id="flyArea"></strong><div id="flyTask"></div></div>
+   <time>04:00<span>MATCH TIME</span></time></aside>
+  <footer><i></i></footer>
+ </section>
+</div>
 <div id="audioUnlock" role="status" hidden>Click or press a key for sound</div>
 <div id="padHelp" hidden></div>
 <section class="full" id="home">
@@ -1098,9 +1136,10 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.52.1</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.53.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
+<div id="tacticalHaze" hidden aria-hidden="true"></div>
 <div id="contacts" aria-hidden="true"></div>
 <canvas class="full" id="injury" width="800" height="450" aria-hidden="true"></canvas>
 <canvas class="full" id="bloodRim" width="960" height="540" aria-hidden="true" hidden></canvas>
@@ -1113,7 +1152,10 @@ body:has(.bindings.listening) #padHelp{display:none}
 <div id="fortHint" hidden></div>
 <button id="shopPrompt" hidden></button>
 <div id="kit" role="group" aria-label="Equipment"></div>
-<canvas id="map" width="300" height="300"></canvas><div id="board" role="button" tabindex="0" aria-controls="scores" aria-label="Scoreboard" title="Scoreboard · Tab / Select"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small id="rule">FIRST TO 20</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div><span id="roundStatus" hidden></span></div>
+<div id="throwRange" role="meter" aria-label="Throw distance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+  <b>THROW DISTANCE</b><i></i><span>RELEASE TO THROW</span>
+</div>
+<canvas id="map" width="300" height="300"></canvas><div id="board" role="button" tabindex="0" aria-controls="scores" aria-label="Scoreboard" title="Scoreboard · Tab / Select"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small id="rule">FIRST TO 30</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div><span id="roundStatus" hidden></span><span id="matchWarning" role="status" hidden></span></div>
 <div id="banter" hidden><b></b><span></span></div><div id="feed"></div><div id="health"><span id="stance" hidden>CROUCHED</span><div class="streakPanel"><span>KILLSTREAK</span><b id="streak">0</b><span>BEST</span><b id="bestStreak">0</b></div>
 <canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small id="capacity"></small></div><div id="ticks"><i></i></div><span id="model"></span></div>
 <button id="phone" hidden><small>SW9 &nbsp; / &nbsp; INCOMING CALL</small><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><path d="M16 31l7 6 8-16 3 19 8-12 6 4"/></svg><b>RUSH HOUR</b><span>DOUBLE POINTS<br>12 SECONDS</span><em>ANSWER &nbsp; [E]</em></button>
@@ -1138,6 +1180,7 @@ body:has(.bindings.listening) #padHelp{display:none}
  </div>
  <button id="advance"></button><i id="filmBar"></i>
 </section>
+<div id="assistAward" role="status" aria-live="polite" hidden></div>
 <div id="killAward" role="status" aria-atomic="true" hidden>
  <div id="awardTotal"><span id="killXP"></span><small>XP</small></div>
  <div id="killLog"></div>

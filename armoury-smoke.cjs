@@ -4,6 +4,7 @@ const {chromium}=require('playwright'),esbuild=require('esbuild')
 const extras=[
  [10,'SKORPION',900],[11,'SAWN-OFF',1050],[12,'CROSSBOW',1350],
  [5,'STUN GRENADE',400],[6,'GRENADE',600],[7,'SMOKE GRENADE',350],
+ [13,'TEAR GAS',550],[14,'FLASH GRENADE',450],
  [8,'STUN GUN',850],[9,'TASER',1000]
 ]
 const money=n=>'£'+n.toLocaleString('en-GB')
@@ -50,7 +51,7 @@ const money=n=>'£'+n.toLocaleString('en-GB')
      await page.evaluate(()=>complete([20,16]))
      assert.equal(await read('.receipt strong'),'+£450')
      await capture('victory')
-     assert.match(await read('#openShop'),/^BOSSMAN’S · SHOP/)
+     assert.match(await read('#openShop'),/^SHOP BOSSMAN’S£450/)
      await click('#openShop')
      assert.equal(await read('#funds'),'£450')
      for(const [i,,price] of extras){
@@ -111,9 +112,9 @@ const money=n=>'£'+n.toLocaleString('en-GB')
      for(const [i,name,price] of extras){
        const buy='[data-buy="'+i+'"]'
        assert.equal(await page.getAttribute(buy,'aria-label'),name+' ORDER · '+money(price))
-       if(name.endsWith('GRENADE'))assert.equal(await read('#allocation-'+i),'3 PER LIFE')
+       if(name.endsWith('GRENADE')||name==='TEAR GAS')assert.equal(await read('#allocation-'+i),'3 PER LIFE')
        await click(buy)
-       if(name.endsWith('GRENADE'))assert.ok((await read('#shopStatus')).startsWith(name+' ×3 paid for.'))
+       if(name.endsWith('GRENADE')||name==='TEAR GAS')assert.ok((await read('#shopStatus')).startsWith(name+' ×3 paid for.'))
        balance-=price
        assert.equal(await read('#funds'),money(balance))
        assert.ok(await page.isDisabled(buy))

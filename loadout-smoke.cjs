@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 ;(async()=>{
  const storage=new Map()
  globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}
- const {groups,validKit,readGear,rememberGear,cycle,rack,rival,swapGesture}=await import('./src/loadout.js')
+ const {groups,validKit,readGear,rememberGear,cycle,rack,rival,swapGesture,throwGesture,throwPower}=await import('./src/loadout.js')
  const {kit}=await import('./src/kit.js')
  const {identifyPad,hint,entries}=await import('./src/bindings.js')
  for(const [pad,expected] of [['DualSense Wireless Controller',['△','R1','○','□']],['Xbox Wireless Controller',['Y','RB','B','X']]]){
@@ -15,20 +15,34 @@ const assert=require('node:assert/strict')
  const {loadTimes,saveTimes}=await import('./src/time-menu.js')
  const {defaults}=await import('./src/daylight.js')
  assert.equal(new Set(groups.flat()).size,kit.length)
- assert.deepEqual(validKit([4,10,3]),[0,1,6])
- assert.deepEqual(validKit([2,1,7],true),[0,4,7])
- assert.deepEqual(validKit([2,1,7]),[2,1,7])
- for(const a of groups[0])for(const b of groups[1])for(const c of groups[2]){
-   const gear=[a,b,c]
+ // Kits saved before the melee slot held [primary, secondary, throwable].
+ for(const [saved,expected] of [
+   [[2,1,7],[2,1,4,7]],[[2,4,5],[2,1,4,5]],[[1,4,6],[1,0,4,6]],
+   [[8,1,7],[0,1,8,7]],[[9,4,6],[0,1,9,6]],[[4,10,3],[0,10,4,6]]
+ ])assert.deepEqual(validKit(saved),expected,'Saved kit '+saved)
+ for(const [gear,expected] of [
+   [[0,0,4,6],[0,1,4,6]],[[1,1,8,5],[1,0,8,5]],[[8,9,0,6],[0,1,8,6]],[[2,1,4,99],[2,1,4,6]],
+   [null,[0,1,4,6]],['0146',[0,1,4,6]],[[],[0,1,4,6]]
+ ])assert.deepEqual(validKit(gear),expected)
+ // A new career owns the SW9 and melee only. Never lend it anything locked.
+ for(const gear of [[2,1,7],[8,1,7],[2,1,9,7],[0,null,4,7]])assert.deepEqual(validKit(gear,true),[0,null,4,7])
+ assert.equal(cycle([0,null,4,6],0,0),4)
+ assert.equal(cycle([0,null,4,6],4,0),0)
+ assert.deepEqual(rack([0,null,4,6]),[0,4,6])
+ let combinations=0
+ for(const a of groups[0])for(const b of groups[1])for(const m of groups[2])for(const c of groups[3]){
+   if(a===b)continue
+   const gear=[a,b,m,c]
+   combinations++
    assert.deepEqual(validKit(gear),gear)
    assert.equal(cycle(gear,a,a),b)
-   assert.equal(cycle(gear,b,a),a)
-   assert.equal(cycle(gear,4,b),b===4?a:b)
-   const order=rack(gear)
-   assert.equal(order.length,b===4?3:4)
-   assert.equal(order.at(-1),c)
-   assert.ok(order.includes(4))
+   assert.equal(cycle(gear,b,b),a)
+   assert.equal(cycle(gear,m,a),a)
+   assert.equal(cycle(gear,m,b),b)
+   assert.deepEqual(rack(gear),gear)
+   assert.deepEqual(rack(gear,[5,6,7]),[a,b,m,c,...[5,6,7].filter(i=>i!==c)])
  }
+ assert.equal(combinations,630)
  for(let team=0;team<10;team++){
    const results=Array.from({length:9},(_,i)=>rival(team,10,()=>(i+.5)/9))
    assert.equal(new Set(results).size,9)
@@ -44,15 +58,25 @@ const assert=require('node:assert/strict')
  assert.equal(pad.step(3070,false,false),'melee')
  pad.step(4000,true,true);pad.cancel()
  assert.equal(pad.step(4010,false,false),undefined)
+ const side=throwGesture()
+ side.step(0,true,true)
+ assert.equal(side.step(200,false,false),'swap')
+ side.step(500,true,true)
+ assert.equal(side.step(859,false,true),undefined)
+ assert.equal(side.step(860,false,true),'next')
+ assert.equal(side.step(900,false,false),undefined)
+ // A tap keeps the original lob. Power rises to full and stays there.
+ assert.deepEqual([0,.1,.15,1.05,9].map(throwPower),[0,0,0,1,1])
+ assert.ok(Math.abs(throwPower(.6)-.5)<1e-9)
  const wallet='gangs-of-london.armoury.v1'
  assert.equal(storage.has(wallet),false)
  let prefs=readGear()
- assert.deepEqual(prefs.play,[0,1,6])
- prefs.play=[11,1,7];rememberGear(prefs)
+ assert.deepEqual([prefs.play,prefs.owned],[[0,1,4,6],[0,null,4,6]])
+ prefs.play=[11,2,9,7];rememberGear(prefs)
  prefs=readGear()
- prefs.career=true;prefs.owned=[0,4,5]
- assert.deepEqual(rememberGear(prefs),[0,4,5])
- assert.deepEqual(readGear().play,[11,1,7])
+ prefs.career=true;prefs.owned=[0,null,4,5]
+ assert.deepEqual(rememberGear(prefs),[0,null,4,5])
+ assert.deepEqual([readGear().play,readGear().owned],[[11,2,9,7],[0,null,4,5]])
  assert.ok(readGear().career)
  assert.equal(storage.has(wallet),false)
  const times=Array(10).fill('night')
@@ -63,7 +87,7 @@ const assert=require('node:assert/strict')
  times[0]='day';saveTimes(times)
  const again=[...defaults];loadTimes(again)
  assert.deepEqual(again,times)
- console.log('48 combinations, 90 rivals, tap/hold, independent modes, wallet and time migration passed')
+ console.log(combinations+' combinations, old kits, 90 rivals, tap/hold, independent modes, wallet and time migration passed')
 
  // Measure actual game angles, including full automatic bursts and the
  // interval just before a subsequent shot. Frame count must not affect them.
