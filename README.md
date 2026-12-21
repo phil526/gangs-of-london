@@ -1,6 +1,10 @@
-# The Dons of London 1.54.1
+# The Dons of London 1.54.2
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.54.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.54.2) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.54.2
+
+**Off the Lead** now has its own recordings. The call plays the handler’s [whistle](audio/dog-call.mp3), then the dogs are [let loose](audio/dog-loose.mp3) as the caller’s gang shouts one of its own lines. Each dog has its own bark, [one](audio/dog-bark0.mp3) and [two](audio/dog-bark1.mp3), and barks faster near a rival. A [snarl](audio/dog-snarl.mp3) warns of a jump and there is a new [bite](audio/dog-bite.mp3). Roadmen, Travellers and E Block all have them, in solo and private matches. **Team voices** and **Effects** in Settings control them.
 
 ## In 1.54.1
 
@@ -242,7 +246,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 255 current recordings play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 261 current recordings play offline.
 
 ## Inside London in 1.42
 
@@ -878,7 +882,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node audio-smoke.cjs` with the same Playwright setup to check all 255 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 261 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

@@ -275,6 +275,7 @@ window.flow={
    place(shooter,0,10);Object.assign(dog,{x:0,z:14,y:ground(14),speed:0})
    const shot=sampleHit(shooter,eyeHeight(shooter),0,(dog.y+.45-eyeHeight(shooter))/4,1,40,false,0,Infinity,shooter)
    check(shot.victim===dog,'dog not hit');damage(shooter,dog,40);check(dog.hp===39,'dog health');damage(shooter,dog,40)
+   check(heard('dogCall')&&heard('loose')&&heard('growl')&&heard('bite')&&heard('bark0')+heard('bark1')>0,'dog recordings '+window.cues)
    tick(.01);check(!support.hounds.includes(dog)&&heard('yelp')===1,'dog repelled')
    gadgets.activate(9,actors,0,0,time,shooter)
    damage(shooter,side.dogs[1],100);tick(.02);check(!support.sides[0],'call ends with both dogs')

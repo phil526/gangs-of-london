@@ -5,12 +5,17 @@ const {sin,cos,hypot,atan2,min,max,PI}=Math
 export const callKills=5,flashSeconds=2
 export const calls={
  0:{name:'EYE IN THE SKY',cue:'radio',delay:1,length:15},
- 1:{name:'OFF THE LEAD',cue:'phone',delay:1.06,length:15},
+ 1:{name:'OFF THE LEAD',cue:'dogCall',delay:1.06,length:15},
  8:{name:'DEAD SIGNAL',cue:'phone',delay:.96,length:10}
 }
 // Police, Roadmen and Tech Bros own a call each. The other crews borrow one.
 const crewCalls=[0,1,0,8,1,0,1,8,8,8]
 export const callOf=a=>crewCalls[a.faction]
+// What each dog crew shouts as they let go, from their own recorded lines:
+// "Go on then, you melt!", "Go on then, let's see the fancy footwork!" and
+// "Next time, bring the first team!"
+const sendOff={1:4,4:0,6:4}
+const barkRange=9,barkGap=1.76
 export const jamSeconds=6,snapSeconds=2.82,secondSnap=3.15
 export const dogHealth=79,dogBite=28
 export const beamRadius=2.5
@@ -42,7 +47,7 @@ export function validSupport(v){
 
 // game supplies: actors(), player(), time(), indoors(), sheltered(a), glazed(),
 // daylight(), tactics(), reduced(), wall, sky (a wall that knows the roofs), sight, smoke, eyeHeight, shift, path, ground, place, damage, message,
-// cue(name,at,options), loop(name).
+// cue(name,at,options), loop(name), shout(a,line).
 export function createSupport(scene,game){
  const fx=supportFX(scene)
  let people=new Map(),sides=[null,null],guest=false,flip=false,rotor=null
@@ -105,7 +110,7 @@ export function createSupport(scene,game){
  function dialling(side){
    const {cue}=calls[side.kind],a=side.caller
    if(a===game.player())game.message(cue==='radio'?'CALLING IT IN…':'ON THE PHONE…',calls[side.kind].delay)
-   game.cue(cue,a===game.player()?null:a,{level:.42,radius:6})
+   game.cue(cue,a===game.player()?null:a,{level:side.kind===1?.65:.42,radius:6})
  }
  function announce(side){
    const own=mine(side),{name}=calls[side.kind]
@@ -134,7 +139,11 @@ export function createSupport(scene,game){
      side.marks=[];side.taken=0
      side.phones=new Map(rivals(a.team).filter(b=>!b.dead).map(b=>[b,{human:!!b.human}]))
    }
-   if(side.kind===1)game.cue('bark',a===game.player()?null:a,{level:.5,radius:10})
+   if(side.kind===1){
+     // The shout lowers the other effects, so let the dogs out a little louder.
+     game.cue('loose',a===game.player()?null:a,{level:.85,radius:12})
+     game.shout?.(a,sendOff[a.faction])
+   }
    side.ping=0
    announce(side)
  }
@@ -218,7 +227,7 @@ export function createSupport(scene,game){
      // One bite at most, only at the landing and never through a wall.
      const victim=foes.filter(a=>a.guard<=0&&flat(a,dog)<=biteReach&&Math.abs((a.y||0)+(a.air||0)-dog.y)<1.1&&game.sight(dog,a))
        .sort((a,b)=>flat(a,dog)-flat(b,dog))[0]
-     game.cue('bite',dog,{level:.5,radius:7})
+     game.cue('bite',dog,{level:.6,radius:8,rate:.97})
      if(victim)game.damage(dog.side.caller,victim,dogBite)
      return
    }
@@ -241,7 +250,7 @@ export function createSupport(scene,game){
    }
    if(d<3.7&&dog.clock>.3&&Math.abs((target.y||0)-dog.y)<1.1&&game.sight(dog,target)){
      dog.mode='wind';dog.clock=0
-     game.cue('growl',dog,{level:.5,radius:8})
+     snarl(dog)
      return
    }
    if(!dog.route||now>=dog.repath||flat(dog,dog.route)<.4){dog.route=game.path(dog,target);dog.repath=now+.32}
@@ -258,6 +267,17 @@ export function createSupport(scene,game){
  function turn(dog,to,dt,rate){
    const gap=to-dog.heading
    dog.heading+=atan2(sin(gap),cos(gap))*(1-Math.exp(-rate*dt))
+ }
+ const snarl=dog=>game.cue('growl',dog,{level:.6,radius:9,rate:dog.index?1.05:.94})
+ // The two dogs have their own barks. They bark faster close to a rival. Each
+ // browser works this out from the dogs it can see, so nothing extra is sent.
+ function bark(dog,age){
+   if(dog.mode!=='run'||dog.stunUntil>game.time())return
+   dog.barked??=dog.index*.8-.36
+   const near=rivals(dog.team).some(a=>!a.dead&&flat(a,dog)<barkRange)
+   if(age-dog.barked<(near?barkGap:barkGap*2))return
+   dog.barked=age
+   game.cue(dog.index?'bark1':'bark0',dog,{level:.6,radius:11,rate:dog.index?1.044:.976})
  }
  // Shots, blades, blasts and stuns all send a dog packing.
  function hurt(dog,value){
@@ -311,9 +331,9 @@ export function createSupport(scene,game){
      }
      else if(side.kind===8)dead(side)
      else if(!guest){
-       for(const dog of side.dogs)if(dog.hp>0)dogStep(dog,dt)
+       for(const dog of side.dogs)if(dog.hp>0){dogStep(dog,dt);bark(dog,side.age)}
        if(side.dogs.every(d=>d.hp<=0))finish(team)
-     }else for(const dog of side.dogs)if(dog.hp>0)glide(dog,dt)
+     }else for(const dog of side.dogs)if(dog.hp>0){glide(dog,dt);bark(dog,side.age)}
    }
    hounds.length=0
    for(const side of sides)if(side?.dogs)hounds.push(...side.dogs.filter(d=>d.hp>0))
@@ -466,8 +486,8 @@ export function createSupport(scene,game){
          stunUntil:0,phase:i*2,speed:0}
        const next=['run','wind','leap','rest'][mode]
        if(dog.mode!==next){
-         if(next==='wind')game.cue('growl',dog,{level:.5,radius:8})
-         else if(dog.mode==='leap'&&next==='rest')game.cue('bite',dog,{level:.5,radius:7})
+         if(next==='wind')snarl(dog)
+         else if(dog.mode==='leap'&&next==='rest')game.cue('bite',dog,{level:.6,radius:8,rate:.97})
        }
        Object.assign(dog,{nx:x,ny:y,nz:z,nh:heading,hp,mode:next,clock,upper:!!upper})
      })

@@ -665,6 +665,20 @@ function crewLine(cue,reply){
  })
  return true
 }
+// One of a crew's own lines, as the dogs are let go. It takes over from any
+// banter, and the usual conversation waits a while afterwards.
+export function gangLine(a,index){
+ if(!ac||!playing||!settings.voices&&!settings.captions)return false
+ const f=a.faction,own=a===listener,key='v'+f+index
+ if(!buffers.has(key))return false
+ const last=speaking
+ speaking=exchange=null
+ if(last)release(last,.05)
+ const node=sound(key,level[f]*(own?.9:.7+.26/(1+dist(a,listener)*.06)),1,own?0:bearing(a)*.55,voices)
+ if(cycles?.[f]){cycles[f]=Object.assign(cycles[f].filter(i=>i!==index),{last:index})}
+ speak(node,f,lines[f][index],null,()=>{lead=1-a.team;next=Math.max(next,ac.currentTime+14)})
+ return true
+}
 function endExchange(team,local=false){
  exchange=null;lead=team
  // Give a live sighting the next dialogue slot, never an extra one.
@@ -720,7 +734,8 @@ export function heartbeat(strength){
 // Short objective, warning and support cues. With no position they play in
 // the centre. Otherwise they pan and fall away with distance.
 const recorded={pickup:'stash-lift',pickupRival:'stash-lift',bank:'stash-bank',bankRival:'stash-bank',
- drop:'stash-drop',shock:'taser-impact',whine:'flash-ring',ring:'hacked-phone'}
+ drop:'stash-drop',shock:'taser-impact',whine:'flash-ring',ring:'hacked-phone',
+ dogCall:'dog-call',loose:'dog-loose',bark0:'dog-bark0',bark1:'dog-bark1',growl:'dog-snarl',bite:'dog-bite'}
 function cueClip(name){
  if(recorded[name])return recorded[name]
  const key='match-'+name

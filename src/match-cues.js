@@ -1,12 +1,12 @@
 // Original synthesised cues for warnings, results and faction streaks. The bag,
-// Taser, flash and phone recordings are in the audio folder.
+// Taser, flash, phone and dog recordings are in the audio folder.
 // Each one is rendered once into a small buffer, so a pause or a cut can stop
 // it with every other effect and no timers are left behind.
 const rate=24000
 const lengths={returned:.4,
  minute:.52,final:.62,approach:.42,approachRival:.46,point:.94,pointRival:.98,
  win:1.3,lose:1.4,draw:1.1,ready:.6,denied:.3,radio:1,phone:1.06,jam:.86,sweep:.34,
- rotor:1,bark:.34,growl:.5,yelp:.38,bite:.24,static:2}
+ rotor:1,yelp:.38,static:2}
 export const cueNames=Object.keys(lengths)
 export function renderCue(ac,name){
  const seconds=lengths[name]
@@ -65,10 +65,7 @@ export function renderCue(ac,name){
      // Twelve even chops, so the end meets the start when it loops.
      for(let i=0;i<12;i++){layer(i/12,.082,460,130,.95,true,.017);layer(i/12,.078,72,50,.44,false,.013)}
      break
-   case 'bark':for(const [at,level] of [[0,.72],[.165,.6]]){layer(at,.13,410,190,level,false,.007);layer(at,.12,1650,520,level*1.5,true,.006)}break
-   case 'growl':for(let i=0;i<14;i++){layer(i*.034,.031,126,92,.5,false,.007);layer(i*.034,.03,900,420,.5,true,.008)}break
    case 'yelp':layer(0,.17,880,1390,.46,false,.012,1);layer(.17,.19,1180,560,.36,false,.006);break
-   case 'bite':layer(0,.07,3800,700,1.1,true,.001);layer(.03,.18,230,90,.6);break
    case 'static':for(let i=0;i<46;i++)layer(i*.0425,.05,1300+Math.random()*4700,700,.25+.5*Math.random(),true,.002);break
  }
  for(let i=0;i<wave.length;i++)wave[i]=Math.tanh(1.15*wave[i])

@@ -47,7 +47,7 @@ import {DECK,isRamp,deckHeight,deckBarriers,deckStep,deckLimit,linkRamps,debrisH
 import {matchWarnings} from './match-goals.js'
 import {extractionTarget,stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
-import {matchCue,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
+import {matchCue,gangLine,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {shotReplay,recordShot,resetShots} from './shot-replay.js'
 import {breakables} from './breakables.js'
@@ -291,7 +291,7 @@ export function init(end,decided){
    indoors:()=>active===2,glazed:()=>active===0,sheltered,sky:skyWall,daylight:()=>$('scene').dataset.timeOfDay!=='night',decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
    reduced:()=>!!reducedMotion?.matches||!settings.flicker,wall,sight,smoke:(...a)=>gadgets.blocks(...a),eyeHeight,shift,path,
    ground:p=>maps[active].stage.userData.debrisHeight?.(p,99)??ground(p.z),heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
-   place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,
+   place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,
    damage:(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true)})
  blood=bloodEffects(scene)
  hands=new T.Scene();mobile=callPhone(hands);eye=new T.PerspectiveCamera(62,1,.02,4)
