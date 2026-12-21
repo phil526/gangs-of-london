@@ -1,5 +1,6 @@
 // Host and peers use world seat IDs even though every renderer puts its own
 // character first. Only the host advances bots, objectives and the match clock.
+import {extraReplay,playerRespawn} from './replay.js'
 import {kit,MELEE,GRENADE} from './kit.js'
 import {matchCapacity,supplyCap,supplyTypes} from './progression.js'
 import {teamSize} from './factions.js'
@@ -47,7 +48,7 @@ export function validSnapshot(s){
    !validParallel(s.prone,s.people.length)||!validEffect(s.gas)||!validEffect(s.flash)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
-      !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,5)||
+      !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn)||
       !index(p[12],1e5)||!index(p[13],1e6)||!p.slice(16).every(n=>index(n,1e5)))return false
  }
  let kills=0
@@ -153,7 +154,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
      // including those after a respawn, cannot add to it.
      r.extra??=expand(p.extra)
      if(a.dead){
-       if((p.buttons&1)&&!r.skipped){r.skipped=true;a.dead=Math.max(.001,a.dead-2)}
+       if((p.buttons&1)&&!r.skipped){r.skipped=true;a.dead=Math.max(.001,a.dead-extraReplay)}
        continue
      }
      // The guest owns its save. The host counts every throw. A collected

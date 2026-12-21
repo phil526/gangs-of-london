@@ -153,12 +153,12 @@ window.sim=()=>{
      for(let i=0;i<24;i++)simulate(.05)
      check(stash.carrier===player,'carrier before replay')
      damage(killer,player,100)
-     for(let i=0;i<450;i++){
+     for(let i=0;i<650;i++){
        simulate(.01)
-       if(i===69||i===449){
+       if(i===269||i===649){
          updateHud()
          check(!$('killcam').hidden&&$('killerName').textContent===names[1][4],'kill cam')
-         if(i===449){
+         if(i===649){
            // Inspect the historical pose at render time, before live play resumes.
            let seen=false
            const inspect={clear(){},clearDepth(){},render(world){

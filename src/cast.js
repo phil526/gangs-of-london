@@ -10,6 +10,7 @@ import * as T from 'three'
 import {box,round,cyl,sign,group,pi,shadow} from './world.js'
 import {stitchMeshes as batch,weave} from './textiles.js'
 import {factions} from './factions.js'
+import {handset} from './cycle-kit.js'
 const ink=0x111721,black=0x060910,navy=0x212c3e,silver=0xb7c6ca,lemon=0xd9f228,gold=0xe5b459,cream=0xfff1d8
 const detailSphere=new T.SphereGeometry(.5,9,6)
 const sphere=new T.SphereGeometry(.5,18,12)
@@ -622,6 +623,7 @@ function upperRig(t,id,near,base,cut){
      const {s,wrist,palm,upper,lower}=chain
      palm.visible=!pose?.clap
      if(chain.open)chain.open.visible=!palm.visible
+     if(chain.mobile)chain.mobile.visible=false
      if(pose?.hands){
        const hand=pose.hands[s>0?1:0]
        const glove=palm.visible?palm:(chain.open??=openGlove(s))
@@ -658,6 +660,20 @@ function upperRig(t,id,near,base,cut){
        palm.rotation.z+=(.82-palm.rotation.z)*brace
      }
      pole.set(s*(.53+.19*Math.cos(phase)*motion+.89*fall),-1+.53*fall,-.45-.48*run)
+     // The free hand lifts a mobile to the ear. The other keeps the weapon.
+     if(s<0){
+       const talk=pose?.phone||0
+       if(chain.mobile)chain.mobile.visible=talk>.05
+       if(talk){
+         if(!chain.mobile){chain.mobile=handset();chain.mobile.scale.setScalar(1.15);rig.add(chain.mobile)}
+         B.lerp(loose.set(-.15,1.56,.075),talk)
+         palm.position.copy(B)
+         palm.rotation.x+=(-.5-palm.rotation.x)*talk;palm.rotation.y+=(.5-palm.rotation.y)*talk;palm.rotation.z+=(.2-palm.rotation.z)*talk
+         pole.lerp(loose.set(-1.1,-.75,.15),talk)
+         chain.mobile.position.copy(B).add(loose.set(.022,.052,-.004))
+         chain.mobile.rotation.set(-.32,1.42,.1)
+       }
+     }
      if(prone)pole.lerp(loose.set(s*(1.07+s*.25*pull),-.38,.48-s*.15*pull),prone*(1-fall))
      if(pose?.x===s&&fall>.7)pole.x=-s*.24
      elbow(upper,lower)
@@ -868,6 +884,7 @@ export function character(t,n,appearance=null){
      active.neck.rotation.x+=pose.nod
      active.neck.rotation.z+=pose.tilt
    }
+   if(pose?.phone)active.neck.rotation.z+=.13*pose.phone
    if(near&&!portrait)profile.quaternion.copy(hi.neck.quaternion)
    belt.position.copy(p.position);belt.position.y-=.009;belt.rotation.copy(p.rotation);belt.rotation.y*=.55
  }

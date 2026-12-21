@@ -330,6 +330,14 @@ export function arcade(scene){
  })
  batch(proxy)
  batch(root,true)
+ // Clear glass while a helicopter is up: draw the roof first and let anything
+ // above it show through. The ribs and shops still cover it.
+ const panes=[]
+ root.traverse(o=>{if(o.material===roof)panes.push(o)})
+ scene.userData.openRoof=open=>{
+   roof.depthWrite=!open
+   for(const o of panes)o.renderOrder=open?-10:0
+ }
  leafCutouts(root)
  // Soft occlusion at the base of displays and along the gallery edges.
  for(const mesh of root.children){

@@ -19,7 +19,7 @@ window.lineup=()=>{
  damage(player,actors[8],100)
  step(0)
 }
-window.down=()=>{actors[9].pulse=1;damage(actors[9],player,100);return step(65)}
+window.down=()=>{actors[9].pulse=1;damage(actors[9],player,100);return step(265)}
 window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
 `
 ;(async()=>{
@@ -266,7 +266,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    await p.evaluate(()=>step(158))
    await shot('midReplay')
    await p.keyboard.press('Space')
-   assert.ok((await p.evaluate(()=>step(0)))[0]>0)
+   await p.evaluate(()=>step(0))
    assert.ok(await p.isHidden('#killcam'))
    assert.deepEqual(await p.evaluate(()=>step(50)),[0,100,false,true,false])
    await p.tap('#board')

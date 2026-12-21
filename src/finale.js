@@ -6,7 +6,7 @@ import {stopAudio,finaleCue} from './audio.js'
 const $=id=>document.getElementById(id)
 const celebrationSeconds=5.8
 
-export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,settings,software,resolveScene,blood,venueLabel}){
+export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,settings,software,resolveScene,blood,fire,venueLabel}){
  if(!clip)return null
  const root=$('finale')
  const {star,winner}=clip,crew=factions[star.faction]
@@ -28,7 +28,7 @@ export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,se
    $('finalScore').lastElementChild.textContent=clip.scores.join(' – ')
    $('moment').textContent=clip.label
    $('filmVenue').textContent=venueLabel
-   sequence=team?podium(clip,venue,scene):highlightCamera(clip,actors,stage,scene,wall,stashView,venue===1||venue>=4,settings.blood?blood:null)
+   sequence=team?podium(clip,venue,scene):highlightCamera(clip,actors,stage,scene,wall,stashView,venue===1||venue>=4,settings.blood?blood:null,fire)
    draw(0)
    if(!team)finaleCue('replay')
  }

@@ -197,7 +197,7 @@ window.dialogue=async()=>{
    await page.evaluate(()=>{takeHit(100);takeHit(100)})
    assert.equal(await reactions(),hits+2);assert.equal(await count('down'),1)
    await hear('hurt',false);await hear('hurt-alt',false);await hear('down')
-   assert.deepEqual(await step(5),[100,0])
+   assert.deepEqual(await step(7),[100,0])
    await hear('down',false);await hear('pant',false)
    console.log('Damage cooldown, lethal reaction and respawn passed')
    const beds=['arcade','street','tube','chinatown','street','street','hyde-park','westfield','granary','pembury']

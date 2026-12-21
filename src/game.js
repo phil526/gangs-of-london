@@ -2,6 +2,7 @@ import {followView} from './shoulder.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
 import {createSupport,calls} from './support.js'
+import {callPhone} from './call-phone.js'
 import {botWeapon,botThrow,rearm} from './bot-kit.js'
 import {profile,accuracy} from './difficulty.js'
 import {hint as controlHint} from './bindings.js'
@@ -48,6 +49,7 @@ import {extractionTarget,stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
 import {matchCue,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
+import {shotReplay,recordShot,resetShots} from './shot-replay.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
 import {startFall,animateFall,resetPose,gait} from './motion.js'
@@ -128,7 +130,7 @@ function pop(vol){
 let sync,ended=false,shot=-1,shotPower=0
 // closing runs the hold after the deciding event. settled stays set until the
 // next round starts, so one result can never be recorded or paid twice.
-let closing=null,settled=false,settle,support,fallen,grade,flashSeen=0,stunSeen=0
+let mobile,closing=null,settled=false,settle,support,fallen,grade,flashSeen=0,stunSeen=0
 const follow=followView()
 const flights=new Map()
 export function endOnline(){
@@ -280,18 +282,19 @@ export function init(end,decided){
  resolveScene=optics(renderer,software)
  scene=new T.Scene();cam=new T.PerspectiveCamera(68,1,.045,180);cam.rotation.order='YXZ'
  effects=matchEffects(scene)
- bolt=boltFlight(scene,sampleHit,(target,head)=>damage(player,target,kit[CROSSBOW].points,undefined,undefined,head))
+ gunfire=shotReplay(scene,effects.textures,effects.lights,settings)
+ bolt=boltFlight(scene,sampleHit,(target,head)=>{boltShot(player,target);damage(player,target,kit[CROSSBOW].points,undefined,undefined,head)})
  gadgets=createGadgets(scene,settings,{wall,eyeHeight,tone,damage,message,ended:matchOver,crowd,
    heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
  support=createSupport(scene,{actors:()=>actors,player:()=>player,time:()=>time,
-   indoors:()=>active===0||active===2,decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
+   indoors:()=>active===2,glazed:()=>active===0,sheltered,sky:skyWall,daylight:()=>$('scene').dataset.timeOfDay!=='night',decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
    reduced:()=>!!reducedMotion?.matches||!settings.flicker,wall,sight,smoke:(...a)=>gadgets.blocks(...a),eyeHeight,shift,path,
    ground:p=>maps[active].stage.userData.debrisHeight?.(p,99)??ground(p.z),heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,
    damage:(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true)})
  blood=bloodEffects(scene)
- hands=new T.Scene();eye=new T.PerspectiveCamera(62,1,.02,4)
+ hands=new T.Scene();mobile=callPhone(hands);eye=new T.PerspectiveCamera(62,1,.02,4)
  let light=new T.DirectionalLight(0xffedd5,2.24);light.position.set(-2,3,1)
  hands.add(new T.HemisphereLight(0xf5faff,0xafbad6,1.55),light)
 
@@ -496,7 +499,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  parking=maps[active].stage.userData.parking
  parking?.reset()
  props.reset();hall.reset();navigation()
- effects.clear();blood.clear();gadgets.clear();bolt.clear();support.reset(online&&!online.hosting,flip)
+ effects.clear();blood.clear();gadgets.clear();bolt.clear();resetShots();support.reset(online&&!online.hosting,flip)
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
@@ -922,14 +925,36 @@ function shock(a){
  gadgets.shock(a,a.shockUntil)
  matchCue('shock',a===player?null:a,{level:.75,radius:9})
 }
+// Roofs that only matter from above: the covered sides of Crown Arcade and
+// everyone on the lower level at Westfield.
+function sheltered(a){
+ return active===2||active===0&&Math.abs(a.x)>7.3||active===WESTFIELD&&!a.upper
+}
+function skyWall(from,dx,dz,dy,y,shot){
+ const reach=wall(from,dx,dz,dy,y,shot)
+ if(active||dy>=0)return reach
+ const t=(4.85-y)/dy
+ return t>0&&Math.abs(from.x+dx*t)>7.3?Math.min(reach,t):reach
+}
+// Everyone else sees the caller put a phone to their ear.
+function phonePose(a){
+ const amount=a.prone>.3?0:support?.phone(a)?.amount||0
+ return amount?{phone:amount}:null
+}
 function answer(){
  if(keys.answer)callSupport()
  keys.answer=false
 }
 const tracer=new T.BoxGeometry(.013,.013,1),glow=new T.MeshBasicMaterial({color:0xffec82})
+let gunfire
 function trail(from,to){
  let m=new T.Mesh(tracer,glow);m.position.copy(from).lerp(to,.5);m.scale.z=from.distanceTo(to);m.lookAt(to)
  scene.add(m);bursts.push({m,t:time+.065})
+}
+// Replays draw a crossbow bolt from the hit back to the hand that sent it.
+function boltShot(a,b){
+ const from=new T.Vector3(a.x,eyeHeight(a)-.14,a.z),to=new T.Vector3(b.x,eyeHeight(b)-.3,b.z),travel=from.distanceTo(to)/110
+ recordShot(a,from,to,time-travel,{flash:false,travel})
 }
 function propHit(source,eye,dx,dy,dz,limit){
  if(sync?.guest)return null
@@ -1014,6 +1039,7 @@ function trace(angle,elevation,primary,melee=false,owner=player,aiming=keys.aim|
  if(!melee&&!prop&&!victim){
    maps[active].stage.userData.damage.hit(new T.Vector3(owner.x,height,owner.z),to,time,primary)
  }
+ if(!melee&&closest>.4)recordShot(owner,from,to,time,{flash:primary,strike:!victim&&primary&&closest<42,lead:.5})
  if(!melee&&closest>1.3)trail(from.lerp(to,.38),to)
  return result
 }
@@ -1112,7 +1138,7 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
      if(!flights.has(a.netId)){
        const seat=a.netId
        const owner=()=>sync.world[seat]
-       flights.set(seat,boltFlight(scene,(...args)=>sampleHit(...args,owner()),(b,head)=>damage(owner(),b,kit[i].points,undefined,undefined,head)))
+       flights.set(seat,boltFlight(scene,(...args)=>sampleHit(...args,owner()),(b,head)=>{boltShot(owner(),b);damage(owner(),b,kit[i].points,undefined,undefined,head)}))
      }
      flights.get(a.netId).launch(a,eyeHeight(a),angle,elevation,aiming)
    }else if(!sync.guest)resolveAttack(a,i,angle,elevation,aiming)
@@ -1188,6 +1214,7 @@ function bot(a,dt){
    effects.strike(origin,to,time)
    if(!prop)maps[active].stage.userData.damage.hit(new T.Vector3(a.x,eyeHeight(a),a.z),to,time)
  }
+ recordShot(a,origin,to,time,{strike:!good&&(!!prop||limit<=range+6)})
  trail(origin,to)
  if(!fireSound(a,arm?.slot??0,blockedReport(a)))pop(.115/(1+dist(a,player)*.11))
  a.shotSlot=arm?.slot??0
@@ -1290,7 +1317,7 @@ function animateActor(a,dt,heading,watching,vertical){
  }
  a.slope=footSlope(a)
  gait(a.char,a.phase,power,sprint,crouch,a.strideX,a.strideZ,stride,a.slope,a.prone)
- a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,null,weight,a.prone)
+ a.char.lod(range,clamp(delta*.4,-.48,.48),power,a.phase,a.focus,a.look,a.pulse,0,crouch,sprint,time,phonePose(a),weight,a.prone)
 }
 // Gradient at the actor, including the parking ramps and raised walkway.
 function footSlope(a){
@@ -1620,6 +1647,12 @@ function human(dt){
    gun.root.rotation.x-=.31*reach
    gun.root.rotation.z+=.084*reach*Math.cos(7*pi*player.y/fortHeight)
  }
+ // The weapon drops aside for the phone. Aiming or firing brings it back.
+ const dialling=mobile.update(support.phone(player),player.faction,cam.aspect,reducedMotion?.matches)*(1-aim)*(1-Math.min(1,kick*2))
+ if(dialling){
+   gun.root.position.y-=.2*dialling;gun.root.position.x+=.1*dialling
+   gun.root.rotation.x-=.34*dialling;gun.root.rotation.z-=.3*dialling
+ }
  if(!item.gadget)gun.flash.visible=slot!==CROSSBOW&&kick>.61
  gun.flash.material.rotation=time*53
 
@@ -1652,7 +1685,7 @@ function poseSelf(){
  const stride=(1.66+.58*walk+.46*run-.22*carry)*(1-.23*low-.16*Math.abs(p.strideX))
  gait(rig,pace,motion,run,low,p.strideX,p.strideZ,stride,p.slope,p.prone)
  rig.lod(2,0,motion,pace,clamp((.86-.51*run)*(1-.85*aim)+kick*.15,0,1),
-   pitch,kick,0,low,run,time,null,carry,p.prone)
+   pitch,kick,0,low,run,time,phonePose(p),carry,p.prone)
 }
 export const thirdPerson=()=>follow.active
 export function changeView(){
@@ -1966,6 +1999,7 @@ export function tick(dt){
  effects.update(time)
  gadgets.update(time)
  support.update(time)
+ environment.openRoof?.(support.sides.some(s=>s?.kind===0&&s.live))
  if(settings.blood)blood.update(time)
  for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active>=ESTATE,a.dead,a.upper,environment.shadowTime)
  for(const o of environment.fine){
@@ -1979,7 +2013,7 @@ export function tick(dt){
    stashView.carry(player.char,{phase:pace,motion:walk},time,stash.age,stash.origin)
  }
  if(!$('killcam').hidden){
-   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null)
+   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null,gunfire)
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden&&!follow.visible&&!closing?.shot){renderer.clearDepth();renderer.render(hands,eye)}
@@ -1997,7 +2031,7 @@ export function tick(dt){
    const multi=series.rounds>1
    const result=multi?series.wins:scores
    const show=finale(film.select(result,stash),{renderer,scene,actors,stage:maps[active].stage,
-     venue:active,wall,stashView:stash?stashView:null,settings,software,resolveScene,blood,venueLabel:venueName})
+     venue:active,wall,stashView:stash?stashView:null,settings,software,resolveScene,blood,fire:gunfire,venueLabel:venueName})
    const totals=player.stats
    finish(result,totals.kills,totals.deaths,stash,totals.best,show,multi?series:null)
  }
@@ -2160,6 +2194,7 @@ export function onlineFrame(packet,final){
          effects.strike(from,to,time)
          maps[active].stage.userData.damage.hit(from,to,time)
        }
+       recordShot(a,from,to,time,{strike:data[6]%2===1,lead:a.human?.5:0})
        trail(from,to)
      }
    }

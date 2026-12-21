@@ -1,6 +1,18 @@
-# The Dons of London 1.54.0
+# The Dons of London 1.54.1
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.54.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.54.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.54.1
+
+The grey screen after a KO now holds for two more seconds before Kill Cam. The replay is the same length, so a full wait is 6.6 seconds. Skipping Kill Cam puts you straight back in.
+
+Every killstreak call now starts on a mobile. The caller lifts it in the free hand, dials and puts it away as the call lands. Everyone else sees it held to the caller’s ear. Aiming or firing brings the weapon straight back up.
+
+The helicopter flies in ahead of the caller, lower, larger and with a stronger searchlight, by day and by night. It now covers Crown Arcade through the glass roof. The covered shop sides there and the lower level at Westfield get the radar sweep instead. The Tube is underground, so its call stays on radar only.
+
+Kill Cam and the match highlight now replay the gunfight. Bullets, muzzle flash, gun smoke, impact sparks, grenade blasts and smoke clouds appear where and when they happened. The flash is timed from each shot, so a knife no longer sets it off.
+
+Private matches need everyone on 1.54.1, so refresh the page before joining.
 
 ## In 1.54.0
 
@@ -563,7 +575,7 @@ After selecting your faction, select **Trafalgar Square** on the map. The new Te
 
 Press **View** on Xbox (Back or Select on some controllers), press **Tab** or tap the score at the top to open the scoreboard. Press the same button again or tap the overlay to close it. Both teams’ scores and the clock stay live. The ten player rows show kills, deaths, current streak and best streak. A hollow dot means that player is waiting to respawn. Team totals follow the rules of the mode, so they can differ from the sum of individual kills.
 
-In both modes, **Kill Cam** starts 0.64 seconds after the KO and shows about four seconds from the opponent’s viewpoint, with their name and crew visible throughout. The brief knockdown and replay together last 4.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **A** on Xbox, press **Space** or tap **Skip** to dismiss it. Skipping removes the extra two seconds. You return immediately if the original 2.6-second wait has already passed.
+In both modes, **Kill Cam** starts 2.64 seconds after the KO and shows about four seconds from the opponent’s viewpoint, with their name and crew visible throughout. The knockdown and replay together last 6.6 seconds. It reconstructs the action from recorded character positions. Scenery and ambient sound continue live. Press **A** on Xbox, press **Space** or tap **Skip** to dismiss it. Skipping returns you immediately.
 
 ## Killstreaks in 1.20
 
@@ -754,7 +766,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/square.js builds Trafalgar Square and animates the fountains.
 - src/new-districts.js builds Granary Square and Pembury Estate, including the animated fountains, boats and playground.
 - src/street-rides.js manages ride selection, phone ownership, rival riders and rewards. src/drive-cycles.js, src/cycle-kit.js and src/ride-pose.js handle bike and scooter models, rider poses, the camera and street markers.
-- src/replay.js stores a short history in memory and renders Kill Cam.
+- src/replay.js stores a short history in memory and renders Kill Cam. src/shot-replay.js keeps the last few seconds of shots and grenades and redraws them in Kill Cam and the match highlight.
 - src/highlights.js selects the winning play and animates the replay camera. src/finale.js handles transitions between the celebration, replay and results.
 - src/podium.js stages the crew against the district backdrop. src/emotes.js animates their victory poses.
 - src/scores.js tracks the ten players and displays live scores.
@@ -782,7 +794,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/stash.js handles objectives, carrier movement and markers. src/stash-bag.js builds the holdall, webbing, articulated loops and zip.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
-- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the three killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/bot-kit.js handles Very Hard weapon choice and throws.
+- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the three killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
@@ -844,7 +856,7 @@ Run `node faces-smoke.cjs` to check all 50 portraits, blinking, gaze, celebratio
 
 Run `node daylight-smoke.cjs` to compare rendered frames for all 30 combinations, check existing and new saved preferences, test all Random outcomes across rounds and verify that changes from pause preserve the clock, scores and broken glass. Set `SNAPSHOTS` to an existing directory to save the views used on the stop cards.
 
-Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all ten maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
+Run `node scenery-smoke.cjs` to check lighting, the reduced motion preference, marks on all ten maps, breakable glazing and ceramics, occupied spaces and restoration. Run `node replay-shots-smoke.cjs` for the bullets, flashes, smoke and grenades shown in replays. Run `node replay-blood-smoke.cjs` for Kill Cam timing, blood settings, short lives and cleanup on skip or respawn. Both accept SNAPSHOTS set to an existing directory.
 
 Run `node crouch-smoke.cjs` to check sight lines and incoming damage while standing, crouched and prone across all ten maps, including both Westfield decks. It also checks low cover at Trafalgar Square, crawling, the prone hit area, sprinting out of a slide, holding through a slide, jumping and respawning.
 

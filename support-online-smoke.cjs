@@ -89,7 +89,7 @@ window.net={
    assert.equal(g.progress,5);assert.ok(g.ready);assert.ok(g.cues.includes('ready'));assert.match(g.panel,/OFF THE LEAD.*CALL/)
    assert.match(h.panel,/EYE IN THE SKY0 \/ 5/,'the other side has nothing yet')
    await run(host,'ko',0,5);await sync(2);[,g]=await see();assert.ok(g.ready,'charge kept after a KO')
-   await sync(26,4);[,g]=await see();assert.ok(!g.dead.includes(5),'guest back in')
+   await sync(36,4);[,g]=await see();assert.ok(!g.dead.includes(5),'guest back in')
    await run(host,'put',5,0,-30);await run(host,'put',0,0,0)
    await sync(2);await run(guest,'press');await sync(5)
    ;[h,g]=await see()
@@ -107,19 +107,19 @@ window.net={
    // Dead Signal from the host jams the guest, with frozen markers for the host.
    await match([8,0])
    for(let i=5;i<10;i++)await run(host,'ko',0,i)
-   await sync(26,4);await run(guest,'forget')
+   await sync(36,4);await run(guest,'forget')
    await run(host,'put',0,0,34);await run(host,'put',5,3,-40);await sync(2);await run(host,'press');await sync(13)
    ;[h,g]=await see()
    assert.ok(h.mine.live&&g.theirs.live&&g.jammed&&!h.jammed,'jam')
    assert.ok(h.spots.some(Boolean),'snapshot');assert.ok(g.cues.includes('ring')&&g.cues.includes('jam'),'phones ring for the guest')
    await run(host,'ko',0,6);await run(host,'ko',0,7);await sync(3);[h,g]=await see()
    assert.equal(g.skulls,2,'guest sees both teammates while jammed');assert.equal(h.skulls,0)
-   await sync(26,4);[,g]=await see();assert.equal(g.skulls,0,'marks end with each respawn')
+   await sync(36,4);[,g]=await see();assert.equal(g.skulls,0,'marks end with each respawn')
    await run(host,'clear');await sync(2)
 
    // A guest Police call and a Taser KO, both confirmed by the host.
    for(let i=0;i<5;i++)await run(host,'ko',5,i)
-   await sync(26,4);await run(guest,'press');await sync(14);[h,g]=await see()
+   await sync(36,4);await run(guest,'press');await sync(14);[h,g]=await see()
    assert.ok(g.mine?.kind===0&&g.mine.live&&h.theirs.live,'guest helicopter')
    await run(host,'clear');await run(host,'put',0,0,20);await run(host,'put',5,0,28);await run(host,'put',1,9,40);await sync(3)
    const before=(await see())[0].scores[0]

@@ -4,6 +4,7 @@ import {spread,gasTick,flashHit,FLASH_RANGE,STUN_RANGE,STUN_SECONDS} from './tac
 import {orbModel} from './gadget-models.js'
 import {gadgetFX} from './gadget-fx.js'
 import {gadgetSound} from './gadget-audio.js'
+import {recordBurst} from './shot-replay.js'
 
 // These effects live on the match clock. Pausing, skipping a replay and
 // changing districts cannot leave a timer running on the next level.
@@ -57,7 +58,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    gadgetSound(slot,'launch',tone,p)
  }
  function burst(slot,at,now,actors,player,visual){
-   fx.burst(slot,at,now)
+   fx.burst(slot,at,now);recordBurst(slot,null,at,now)
    gadgetSound(slot,'burst',tone,at)
    if(slot===SMOKE_GRENADE||slot===TEAR_GAS){
      clouds.push({at,radius:0,start:now,gas:slot===TEAR_GAS,owner:player,visual})
@@ -126,7 +127,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    }
    const start=new T.Vector3(player.x+dx*.5-dz*.17,eye-.16+dy*.5,player.z+dz*.5+dx*.17)
    const end=new T.Vector3(player.x+dx*range,eye+dy*range,player.z+dz*range)
-   fx.bolt(slot,start,end,now)
+   fx.bolt(slot,start,end,now);recordBurst(slot,start,end,now)
    gadgetSound(slot,'pulse',tone,player)
    if(!target||visual)return
    // The Taser finishes the job. The stun gun and stun grenade never do.

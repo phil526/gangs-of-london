@@ -15,7 +15,8 @@ export const jamSeconds=6,snapSeconds=2.82,secondSnap=3.15
 export const dogHealth=79,dogBite=28
 export const beamRadius=2.5
 const windUp=.42,leapTime=.4,restTime=.75,dogSpeed=6.3,biteReach=1.15
-const airHeight=16,orbit=9.5,spotSpeed=5.2
+const airHeight=14,orbit=11,spotSpeed=5.2,arrival=1.7
+const ease=(x,a,b)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 const flat=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const round=n=>Math.round(n*1000)/1000
 const finite=(row,length)=>Array.isArray(row)&&row.length===length&&row.every(n=>Number.isFinite(n)&&Math.abs(n)<1e4)
@@ -39,8 +40,8 @@ export function validSupport(v){
    Array.isArray(v.sides)&&v.sides.length===2&&v.sides.every(validSide)
 }
 
-// game supplies: actors(), player(), time(), indoors(), tactics(), reduced(),
-// wall, sight, smoke, eyeHeight, shift, path, ground, place, damage, message,
+// game supplies: actors(), player(), time(), indoors(), sheltered(a), glazed(),
+// daylight(), tactics(), reduced(), wall, sky (a wall that knows the roofs), sight, smoke, eyeHeight, shift, path, ground, place, damage, message,
 // cue(name,at,options), loop(name).
 export function createSupport(scene,game){
  const fx=supportFX(scene)
@@ -108,7 +109,8 @@ export function createSupport(scene,game){
  }
  function announce(side){
    const own=mine(side),{name}=calls[side.kind]
-   game.message(own?name:side.kind===0?'RIVAL HELICOPTER\nGET UNDER COVER':side.kind===1?'RIVAL DOGS LOOSE':'SIGNAL JAMMED',1.7)
+   const below=side.kind===0&&game.indoors()
+   game.message(own?name+(below?'\nUNDERGROUND · RADAR ONLY':side.kind===0&&game.sheltered(game.player())?'\nOVERHEAD':''):below?'RIVAL RADAR SWEEP':side.kind===0?'RIVAL HELICOPTER\nGET UNDER COVER':side.kind===1?'RIVAL DOGS LOOSE':'SIGNAL JAMMED',1.7)
    if(side.kind===8)game.cue('jam',null,{level:own?.24:.42})
  }
  function golive(side){
@@ -118,8 +120,11 @@ export function createSupport(scene,game){
      const rec=record(a)
      rec.progress=0
    }
-   if(side.kind===0)Object.assign(side,{x:a.x,z:a.z,angle:atan2(a.z,a.x)+2,seen:new Map(),marks:[],inside:new Set(),scan:0,sweep:0})
-   else if(side.kind===1&&!guest)side.dogs=[-1,1].map((s,i)=>{
+   if(side.kind===0){
+     // Come in ahead of the caller, a little to one side, so it can be seen.
+     const h=game.heading(a),dx=sin(h),dz=cos(h)
+     Object.assign(side,{x:min(9,max(-9,a.x+dx*13)),z:min(44,max(-44,a.z+dz*13)),angle:atan2(dz,dx)-.3,seen:new Map(),marks:[],inside:new Set(),scan:0,sweep:0})
+   }else if(side.kind===1&&!guest)side.dogs=[-1,1].map((s,i)=>{
      const at=game.place(a,s*.8)
      return {dog:true,index:i,side,team:a.team,...at,upper:!!at.upper,fort:false,chute:0,riding:false,human:false,air:0,duck:0,prone:0,slope:0,
        char:{height:.88},hp:dogHealth,dead:0,guard:0,stunUntil:0,heading:game.heading(a),mode:'run',clock:0,route:null,repath:0,
@@ -142,29 +147,29 @@ export function createSupport(scene,game){
  // Police. The light starts at the helicopter and stops at the first surface.
  function aircraft(side){
    // Stay over the street, clear of the taller buildings on each side.
-   return {x:min(12,max(-12,side.x*.7+orbit*cos(side.angle))),z:min(46,max(-46,side.z+orbit*sin(side.angle))),y:airHeight,upper:true}
+   // It swoops in from farther out along the same line over the first moments.
+   const late=1-ease(side.age,0,arrival),c=cos(side.angle),s=sin(side.angle),width=game.glazed()?5:12
+   return {x:min(width,max(-width,side.x*.7+orbit*c))+late*24*c,z:min(46,max(-46,side.z+orbit*s))+late*24*s,y:airHeight+(game.glazed()?1.6:0)+late*6,upper:true}
  }
  function clearAir(from,a){
    const r=max(.01,flat(from,a)),y=game.eyeHeight(a)-.25
-   return !game.smoke(from,a,from.y,y)&&game.wall(from,(a.x-from.x)/r,(a.z-from.z)/r,(y-from.y)/r,from.y,true)>r-.04
+   return !game.smoke(from,a,from.y,y)&&game.sky(from,(a.x-from.x)/r,(a.z-from.z)/r,(y-from.y)/r,from.y,true)>r-.04
  }
  function beam(side){
    const from=aircraft(side),r=max(.01,flat(from,side))
    const dx=(side.x-from.x)/r,dz=(side.z-from.z)/r,dy=(game.ground(side)-from.y)/r
-   const reach=min(r,game.wall(from,dx,dz,dy,from.y,true))
+   const reach=min(r,game.sky(from,dx,dz,dy,from.y,true))
    return {from,x:from.x+dx*reach,z:from.z+dz*reach,y:from.y+dy*reach}
  }
  function police(side,dt){
    const now=game.time(),foes=rivals(side.caller.team).filter(a=>!a.dead)
    side.angle+=dt*.42
-   if(game.indoors()){
-     // No line from the sky under a roof. Keep the regular radar sweep.
-     if(side.age>=side.sweep){
-       side.sweep+=3
-       side.marks=foes.map(a=>({a,x:a.x,z:a.z,until:now+1.5}))
-     }
-     return
+   // No line from the sky under a roof. Keep the regular radar sweep there.
+   if(side.age>=side.sweep){
+     side.sweep+=3
+     side.marks=foes.filter(game.sheltered).map(a=>({a,x:a.x,z:a.z,until:now+1.5}))
    }
+   if(game.indoors())return
    const from=aircraft(side)
    if(side.age>=side.scan){
      side.scan+=.2
@@ -358,9 +363,9 @@ export function createSupport(scene,game){
    const reduced=game.reduced(),shown=[]
    for(const side of sides){
      if(!side?.live)continue
-     if(side.kind===0&&!game.indoors())shown.push({...beam(side),ally:mine(side),angle:side.angle,radius:beamRadius})
+     if(side.kind===0&&!game.indoors())shown.push({...beam(side),ally:mine(side),angle:side.angle,radius:beamRadius,late:1-ease(side.age,0,arrival)})
    }
-   fx.update(now,shown,hounds,game.player().team,reduced)
+   fx.update(now,shown,hounds,game.player().team,reduced,game.daylight())
    sound()
  }
 
@@ -379,6 +384,13 @@ export function createSupport(scene,game){
    let best=limit,pick=null
    for(const dog of hounds)if(dog.team!==a.team&&flat(a,dog)<best&&Math.abs((a.y||0)-dog.y)<1.6){best=flat(a,dog);pick=dog}
    return pick
+ }
+ // The mobile comes up as soon as the call starts and is away when it lands.
+ function phone(a){
+   const side=sides[a.team]
+   if(!side||side.live||side.caller!==a||a.dead)return null
+   const {delay,name}=calls[side.kind]
+   return {amount:ease(side.age,0,.2)*(1-ease(side.age,delay-.17,delay)),age:side.age,kind:side.kind,name}
  }
  function status(a){
    const side=sides[a.team],own=eligible(a)
@@ -461,6 +473,6 @@ export function createSupport(scene,game){
      })
    })
  }
- return {reset,clear,kill,call,step,update,spot,jammed,threat,status,ready,eligible,hurt,hounds,
+ return {reset,clear,kill,call,step,update,spot,jammed,threat,status,phone,ready,eligible,hurt,hounds,
    snapshot:snapshotState,restore,get sides(){return sides},progress:a=>record(a).progress}
 }

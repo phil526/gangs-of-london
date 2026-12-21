@@ -108,7 +108,7 @@ export function matchEffects(scene){
    for(const q of flecks)q.end=-1
    trail.count=0;lights.burst.w=lights.impact.w=0
  }
- return {flash,strike,advance,update,clear,lights}
+ return {flash,strike,advance,update,clear,lights,textures:{vapour,bloom}}
 }
 
 // The time series is sampled at a fixed rate, independent of frame rate.

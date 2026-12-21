@@ -1,14 +1,16 @@
 import * as T from 'three'
+import {retime,shotsSince} from './shot-replay.js'
 import {factions,teamSize} from './factions.js'
 import {gait,sampleJoints,poseJoints,animateFall,playerFall} from './motion.js'
 import {riflePose,followWrists} from './poses.js'
 
 // A bounded history of the last life. Sample on the simulation clock, not
 // the render clock. The terminal frame is always the exact lethal event.
-export const baseRespawn=2.6,extraReplay=2
-export const playerRespawn=baseRespawn+extraReplay
-export const replayDelay=.64
-const duration=playerRespawn-replayDelay // The knockdown fades to grey first.
+// The knockdown holds in grey for replayDelay, then the replay runs. Skipping
+// takes off extraReplay, which brings the player straight back.
+export const baseRespawn=2.6,playerRespawn=6.6,replayDelay=2.64
+export const extraReplay=playerRespawn-baseRespawn
+const duration=playerRespawn-replayDelay
 const impact=duration-.37,lookback=impact-.12
 const interval=1/25,frames=Math.ceil(lookback/interval)+3
 const history=Array.from({length:frames},()=>({t:0,people:Array.from({length:teamSize*2},()=>({}))}))
@@ -21,10 +23,12 @@ const hits=[]
 let reaction
 
 export function resetReplay(){
- count=head=next=hits.length=0;killer=-1;reaction=null
+ count=head=next=hits.length=0;killer=-1;reaction=gunfire=null
  $('hud').classList.remove('replaying')
  $('killcam').hidden=true
 }
+// Rebuilt from the shot log when Kill Cam starts, on the replay's own clock.
+let gunfire=null
 // Save only confirmed damage. A muzzle flash alone can also be a miss.
 export function recordReplayHit(source,victim,height,t){
  if(hits.length===32)hits.shift()
@@ -61,6 +65,7 @@ export function capture(actors,t,eye,yaw,pitch,walk,run,pace,low,altitude,shot,s
    if(hit.source!==source||hit.t<start)hits.splice(i,1)
    else hit.at=end===start?impact:impact*(hit.t-start)/(end-start)
  }
+ gunfire=retime(shotsSince(start),t=>t<start?t-start:end===start?impact:impact*(t-start)/(end-start))
  const crew=factions[source.faction]
  $('killerName').textContent=crew.names[source.n]
  $('killerCrew').textContent=crew.name
@@ -111,7 +116,7 @@ export function posePlayer(a,body,left,right,f,fall,now,outside,shadowTime,sourc
 
 // Only the render pass sees historical positions. The round, scores and
 // respawn clock keep running and no second damage event is generated.
-export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside,blood,stashView=null){
+export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,outside,blood,stashView=null,fire=null){
  const elapsed=duration-actors[0].dead
  const now=mix(start,end,Math.min(1,elapsed/impact))
  let i=0
@@ -157,12 +162,16 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
      }
    }
    blood?.replay(hits,elapsed)
+   if(gunfire)fire?.draw(gunfire,elapsed,camera,actors[killer])
    // Only rewind the visual shutter. Navigation continues on the live clock.
    stage.userData.hall?.animate(now+Math.max(0,elapsed-impact))
    renderer.clear();renderer.render(scene,camera)
    // Opponents carry the standard model in their own crew colours.
    if(live)live.visible=false
-   const pulse=elapsed>=impact?Math.exp(-17*(elapsed-impact)):from.kick
+   // The pose samples are too far apart to catch every shot. Time the kick
+   // and the flash from the shots themselves, so a knife never flashes.
+   const age=gunfire&&fire?fire.since(gunfire,actors[killer],elapsed):Infinity
+   const pulse=Math.max(Math.exp(-17*age),elapsed<impact?from.kick:0)
    const fit=Math.min(1,aspect*1.17)
    gun.root.visible=true
    gun.root.scale.setScalar(fit)
@@ -170,11 +179,11 @@ export function drawReplay(renderer,scene,stage,hands,eye,actors,models,aspect,o
    gun.root.rotation.set(.079+.082*pulse,.285,-.045)
    gun.weapon.scale.setScalar(1)
    riflePose(gun,0,1,0,0,0,0);followWrists(gun)
-   gun.flash.visible=pulse>.65&&elapsed<impact+.1
-   gun.flash.material.rotation=now*43
+   gun.flash.visible=age<.07
+   gun.flash.material.rotation=(elapsed-age)*43
    renderer.clearDepth();renderer.render(hands,eye)
  }finally{
-   blood?.clearReplay()
+   blood?.clearReplay();fire?.clear()
    gun.root.visible=false;gun.flash.visible=false
    if(live)live.visible=true
    for(const [a,position,rotation,marker,joints] of saved){

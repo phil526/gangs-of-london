@@ -318,7 +318,7 @@ test('delays between actions, early reload, throwable stock, replay skip and res
  wait(30)
  for(let i=0;i<4;i++){send(5);wait(56)}
  assert.equal(actions.length,6)
- actors[4].dead=4.6
+ actors[4].dead=6.6
  send(-1,-1,1);send(-1,-1,1)
  assert.ok(Math.abs(actors[4].dead-2.6)<.001)
  host.life(actors[4]);actors[4].dead=0

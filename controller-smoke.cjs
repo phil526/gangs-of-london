@@ -50,7 +50,7 @@ window.checkBadge=stage=>{
  return [tags.length,tags[0]?.className,tags[0]?.getBoundingClientRect().top,contacts.pin?.actor===foe]
 }
 window.counter=()=>{player.x=0;player.z=52;updateHud()}
-window.knockdown=()=>{damage(actors[5],player,100);advance(70)}
+window.knockdown=()=>{damage(actors[5],player,100);advance(270)}
 window.endRound=()=>finish([20,8],2,1,null,2)
 `
 ;(async()=>{

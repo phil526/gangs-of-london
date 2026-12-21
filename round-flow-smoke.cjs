@@ -194,6 +194,46 @@ window.flow={
      this['run'+faction](side)
    }
  },
+ // The phone comes up before every call lands, and the helicopter that
+ // follows is somewhere the caller can see it without looking up.
+ calls(){
+   const rig=()=>hands.children.filter(o=>o.isGroup&&o.visible&&o!==gun.root).length
+   for(let faction=0;faction<10;faction++){
+     begin([faction,faction===5?4:5],1);park();calm();tick(.02)
+     const idle=rig(),rest=gun.root.position.y
+     for(let i=0;i<5;i++)ko(player,actors[5+i])
+     support.call(player);for(let i=0;i<9;i++){calm();tick(.05)}
+     check(support.phone(player)?.amount>.99&&rig()===idle+1,'phone for crew '+faction)
+     check(gun.root.position.y<rest-.12,'weapon stayed up for crew '+faction)
+     check(phonePose(player).phone>.99,'phone to the ear')
+     elapse(.75);check(support.sides[0].live&&!support.phone(player)&&rig()===idle,'phone put away by crew '+faction)
+   }
+   begin([1,5],1);park();calm();for(let i=0;i<5;i++)ko(actors[1],actors[5+i])
+   support.call(actors[1]);elapse(.45);check(phonePose(actors[1]).phone>.99&&!support.phone(player),'teammate on the phone')
+   for(let i=0;i<5;i++)ko(actors[5],actors[i])
+   begin([1,5],1);park();calm();for(let i=0;i<5;i++)ko(player,actors[5+i])
+   support.call(player);elapse(.4);ko(actors[5],player);tick(.05)
+   check(!support.sides[0]&&!support.phone(player)&&support.ready(player),'cut off call')
+   const at=new T.Vector3()
+   for(const map of [0,1,2,3,4,5,6,7,8,9]){
+     begin([0,1],map);calm();for(let i=0;i<5;i++)ko(player,actors[5+i])
+     actors.forEach(wake);support.call(player);let seen=false
+     for(let i=0;i<80;i++){
+       player.guard=9;calm();tick(.05)
+       const craft=scene.getObjectByName('Faction support').children[0]
+       if(!support.sides[0]?.live||!craft?.visible)continue
+       cam.updateMatrixWorld();at.copy(craft.position).project(cam)
+       seen||=Math.abs(at.x)<.95&&Math.abs(at.y)<.95&&at.z<1
+     }
+     check(seen===(map!==2),'helicopter in view on map '+map+' '+seen)
+     check(!!support.sides[0].marks.length||map!==2,'underground radar')
+   }
+   // Crown Arcade: open to the sky in the middle, covered along the sides.
+   begin([0,1],0);for(let i=0;i<5;i++)ko(player,actors[5+i]);actors.forEach(wake);support.call(player);elapse(1.2)
+   const side=support.sides[0],foe=actors[5];for(const a of actors.slice(6))place(a,0,-50)
+   const air=(x,z)=>{place(foe,x,z);side.x=x;side.z=z;side.seen.clear();side.scan=side.age;foe.avx=foe.avz=0;tick(.01);return side.seen.has(foe)}
+   side.age=3;check([[0,14],[0,18],[2,22],[-2,26]].some(p=>air(...p)),'nave');check(!air(11,14)&&!air(-11,22),'covered side')
+ },
  run0(side){
    check(!side.dogs,'police');const foe=actors[5]
    for(const a of actors.slice(6))place(a,12,-50)
@@ -336,15 +376,15 @@ function killerDeath(skip){
  const plain=getComputedStyle($('scene')).filter
  player.guard=0;damage(actors[5],player,100);tick(.02)
  check(!$('deathFlash').hidden,'red impact')
- for(let i=0;i<20;i++)tick(.02)
+ for(let i=0;i<120;i++)tick(.02)
  check($('killcam').hidden&&$('scene').style.filter.includes('saturate(0)')&&$('deathFlash').hidden,'grey hold '+$('scene').style.filter)
  check(getComputedStyle($('scene')).filter!==plain,'grade')
  for(let i=0;i<14;i++)tick(.02)
  check(!$('killcam').hidden&&!$('scene').style.filter,'colour at the cut')
  if(skip){
-   skipReplay();keys.Space=true;let t=.7;while(player.dead&&t<6){tick(.02);t+=.02}
-   check(t<=2.75&&!player.air&&!altitude,'skip respawn '+t+' '+altitude);tick(.02);check(!altitude,'skip jumped')
- }else{let t=.7;while(player.dead&&t<6){tick(.02);t+=.02}check(near(t,4.6,.1),'full respawn '+t)}
+   skipReplay();keys.Space=true;let t=2.7;while(player.dead&&t<9){tick(.02);t+=.02}
+   check(t<=2.8&&!player.air&&!altitude,'skip respawn '+t+' '+altitude);tick(.02);check(!altitude,'skip jumped')
+ }else{let t=2.7;while(player.dead&&t<9){tick(.02);t+=.02}check(near(t,6.6,.1),'full respawn '+t)}
  check(!$('scene').style.filter,'colour after respawn')
 }
 `
@@ -362,7 +402,7 @@ function killerDeath(skip){
      })
    }
  }]})).outputFiles[0].text
- const parts=(process.env.PART||'endings,clock,stash,deaths,streaks,weapons,bots').split(',')
+ const parts=(process.env.PART||'endings,clock,stash,deaths,streaks,weapons,bots,calls').split(',')
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
  try{
    const html=fs.readFileSync('index.html','utf8').split('<script>')[0]+'<script>'+js+'</script>'

@@ -191,7 +191,7 @@ window.fortTest={
    await platform(-4.4)
    const drop=await page.evaluate(()=>fortTest.drop())
    check(Math.abs(drop.x-19.96)<.15&&Math.abs(drop.z+4.4)<.15,'Recovery near ladder',drop)
-   const respawn=await advance(500)
+   const respawn=await advance(700)
    check(!respawn.dead&&!respawn.fort&&respawn.y===0&&respawn.z>40,'Ground respawn',respawn)
    assert.equal(await prompt(),'')
    assert.deepEqual(errors,[])

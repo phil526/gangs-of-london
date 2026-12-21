@@ -2,6 +2,7 @@ import * as T from 'three'
 import {posePlayer,baseRespawn} from './replay.js'
 import {animateFall,playerFall,resetPose,sampleJoints,poseJoints} from './motion.js'
 import {factions} from './factions.js'
+import {shotsSince} from './shot-replay.js'
 
 // Keep the last few seconds and at most one highlight per player. Clips
 // reference immutable samples, so simultaneous plays share the same history.
@@ -30,12 +31,12 @@ export function highlights(actors,hall){
    recent.push(snap);next=t+1/30
    while(recent.length>1&&recent[1].t<t-lead)recent.shift()
    if(!killer)return
-   if(stash&&victim.team!==stash.raid)defence.set(victim,recent.slice())
+   if(stash&&victim.team!==stash.raid)defence.set(victim,{frames:recent.slice(),effects:shotsSince(recent[0].t)})
    const stop=stash?.carrier===victim
    if(stop)stops.set(killer,(stops.get(killer)||0)+1)
    const streak=killer.stats.streak,prev=plays.get(killer)
    if(prev&&(prev.stop!==stop?prev.stop:prev.streak>streak))return
-   plays.set(killer,{stop,streak,frames:recent.slice(),victim:actors.indexOf(victim),
+   plays.set(killer,{stop,streak,frames:recent.slice(),effects:shotsSince(recent[0].t),victim:actors.indexOf(victim),
      fall:victim.fallPose?{...victim.fallPose}:null})
  }
  // Match highlights survive a round change. Never join the two clocks.
@@ -43,7 +44,7 @@ export function highlights(actors,hall){
  function objective(stash){
    if(!stash||stash.winner!==stash.raid)return
    const carrier=stash.carrier
-   extractions.set(carrier,{count:(extractions.get(carrier)?.count||0)+1,frames:recent.slice()})
+   extractions.set(carrier,{count:(extractions.get(carrier)?.count||0)+1,frames:recent.slice(),effects:shotsSince(recent[0].t)})
  }
  function select(scores,stash){
    const winner=scores[0]===scores[1]?null:Number(scores[1]>scores[0])
@@ -56,7 +57,7 @@ export function highlights(actors,hall){
    const mvp=actors.indexOf(star)
    const play=extracted?extractions.get(star):plays.get(star)
    if(winner===null&&!play)return null
-   const {frames,victim=-1,fall}=play||{frames:star.dead&&defence.get(star)||recent.slice()}
+   const {frames,effects,victim=-1,fall}=play||star.dead&&defence.get(star)||{frames:recent.slice(),effects:shotsSince(recent[0].t)}
    // Never interpolate a teleport from the previous life.
    const last=frames.at(-1)
    let first=frames.length-1
@@ -64,7 +65,7 @@ export function highlights(actors,hall){
    const start=Math.max(last.t-lead,frames[first].t)
    const label=extracted?'STASH EXTRACTED':play?.stop?'CARRIER STOPPED':
      play?'ELIMINATED '+nameOf(actors[victim]):'STASH DEFENDED'
-   return {scores,winner,star,mvp,frames,start,end:last.t,victim,fall,label,side}
+   return {scores,winner,star,mvp,frames,effects,start,end:last.t,victim,fall,label,side}
  }
  return {record,select,nextRound,objective,due:t=>t>=next}
 }
@@ -110,8 +111,8 @@ function track(subject,other,aspect,t,wall,reverse){
 
 // Use the existing district and cached cast after play has stopped. Only
 // model transforms are animated here. No AI, scoring or combat is run.
-export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,blood){
- const {frames,mvp,victim,fall,start,end}=clip
+export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,blood,fire){
+ const {frames,effects,mvp,victim,fall,start,end}=clip
  // The winning play can come from a previous round, with its own switch
  // time. Use that shutter for the camera boom as well as the drawing.
  const {hall}=stage.userData,{powerAt}=frames.at(-1)
@@ -125,7 +126,7 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
  }
  return {
    close(){
-     blood?.clear()
+     blood?.clear();fire?.clear()
      for(const a of actors)a.char.a.visible=false
      for(const o of visible)o.visible=true
    },
@@ -173,6 +174,8 @@ export function highlightCamera(clip,actors,stage,scene,wall,stashView,outside,b
      if(hall)hall.gate.gone=hall.open(t+after,powerAt)
      try{track(reverse?target:star,reverse?star:target,aspect,elapsed,wall,reverse)}
      finally{if(hall)hall.gate.gone=live}
+     // Half speed, like everything else in the shot.
+     fire?.draw(effects,t+after,camera)
      if(stashView){
        const b=bodies[left.carrier],bag=stashView.bag
        bag.visible=!!b

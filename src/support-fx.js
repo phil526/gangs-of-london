@@ -3,11 +3,12 @@
 import * as T from 'three'
 import {box,orb,cyl,group} from './world.js'
 const {sin,cos,PI,max,min}=Math
-const navy=0x16243f,panel=0xe9eef5,dark=0x0d131d,fawn=0xb98352,cream=0xe9d6bd,muzzle=0x2b2322
+const navy=0x27447d,panel=0xe9eef5,dark=0x0d131d,fawn=0xb98352,cream=0xe9d6bd,muzzle=0x2b2322
 export function supportFX(scene){
  const root=group()
  root.name='Faction support';scene.add(root)
  const craft=[],pack=[],puffs=[]
+ const plateA=new T.MeshBasicMaterial({color:0xe9c93c}),plateB=new T.MeshBasicMaterial({color:0x2b66dd})
  function helicopter(){
    const g=group(),body=group(),blades=group(),tail=group()
    g.add(body)
@@ -31,6 +32,10 @@ export function supportFX(scene){
    const cone=new T.Mesh(new T.CylinderGeometry(.06,1,1,28,1,true),ray)
    const pool=new T.Mesh(new T.CircleGeometry(1,40).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xf6f8ff,transparent:true,opacity:.34,depthWrite:false,blending:T.AdditiveBlending,fog:false}))
    const rim=new T.Mesh(new T.RingGeometry(.93,1,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,depthWrite:false,blending:T.AdditiveBlending,fog:false}))
+   // Navigation lights and a lit underside keep it readable against the sky.
+   for(const [x,c] of [[-.78,0xff4038],[.78,0x46ff8e]])body.add(Object.assign(new T.Mesh(strobe.geometry,new T.MeshBasicMaterial({color:c}))).translateX(x))
+   for(const s of [-1,1])for(let i=0;i<6;i++)box(body,s*.775,.05,-.42+i*.19,.02,.22,.19,i%2?0xffe04a:0x2f74ff).material=i%2?plateA:plateB
+   g.scale.setScalar(1.3)
    root.add(g,cone,pool,rim)
    return {g,body,blades,tail,strobe,cone,pool,rim}
  }
@@ -60,8 +65,13 @@ export function supportFX(scene){
    return {g,body,head,legs,collar,phase:0}
  }
  function hideCraft(c){for(const o of [c.g,c.cone,c.pool,c.rim])o.visible=false}
+ // Added light vanishes on a bright street, so daytime uses a pale solid beam.
+ function blend(c,day){
+   const mode=day?T.NormalBlending:T.AdditiveBlending
+   for(const o of [c.cone,c.pool,c.rim])if(o.material.blending!==mode){o.material.blending=mode;o.material.needsUpdate=true}
+ }
  const down=new T.Vector3(0,-1,0),from=new T.Vector3(),to=new T.Vector3(),axis=new T.Vector3()
- function update(now,beams,dogs,team,reduced){
+ function update(now,beams,dogs,team,reduced,day=false){
    while(craft.length<beams.length)craft.push(helicopter())
    craft.forEach((c,i)=>{
      const b=beams[i]
@@ -69,7 +79,7 @@ export function supportFX(scene){
      for(const o of [c.g,c.cone,c.pool,c.rim])o.visible=true
      c.g.position.set(b.from.x,b.from.y+.75+.12*sin(now*1.7),b.from.z)
      c.g.rotation.y=-b.angle
-     c.body.rotation.z=.12;c.body.rotation.x=.05
+     c.body.rotation.z=.12;c.body.rotation.x=.05+.2*(b.late||0)
      c.blades.rotation.y=now*(reduced?6:31);c.tail.rotation.x=now*27
      c.strobe.visible=reduced||now%1<.12
      from.set(b.from.x,b.from.y,b.from.z);to.set(b.x,b.y,b.z)
@@ -78,9 +88,10 @@ export function supportFX(scene){
      c.cone.position.copy(from).lerp(to,.5)
      c.cone.quaternion.setFromUnitVectors(down,axis.multiplyScalar(1/length))
      c.cone.scale.set(b.radius,length,b.radius)
-     c.cone.material.opacity=reduced?.05:.085
+     blend(c,day)
+     c.cone.material.opacity=(reduced?.6:1)*(day?.36:.17)
      c.pool.position.set(b.x,b.y+.045,b.z);c.pool.scale.setScalar(b.radius)
-     c.pool.material.opacity=reduced?.16:.34
+     c.pool.material.opacity=(reduced?.5:1)*(day?.62:.42)
      c.rim.position.copy(c.pool.position);c.rim.position.y+=.01;c.rim.scale.setScalar(b.radius)
      c.rim.material.color.setHex(b.ally?0xa5f5ff:0xffc2ad)
    })
