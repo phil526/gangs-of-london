@@ -665,7 +665,7 @@ function crewLine(cue,reply){
  })
  return true
 }
-// One of a crew's own lines, as the dogs are let go. It takes over from any
+// One of a crew's own lines, as its dogs or its bike arrive. It takes over from any
 // banter, and the usual conversation waits a while afterwards.
 export function gangLine(a,index){
  if(!ac||!playing||!settings.voices&&!settings.captions)return false
@@ -735,7 +735,8 @@ export function heartbeat(strength){
 // the centre. Otherwise they pan and fall away with distance.
 const recorded={pickup:'stash-lift',pickupRival:'stash-lift',bank:'stash-bank',bankRival:'stash-bank',
  drop:'stash-drop',shock:'taser-impact',whine:'flash-ring',ring:'hacked-phone',
- dogCall:'dog-call',loose:'dog-loose',bark0:'dog-bark0',bark1:'dog-bark1',growl:'dog-snarl',bite:'dog-bite'}
+ dogCall:'dog-call',loose:'dog-loose',bark0:'dog-bark0',bark1:'dog-bark1',growl:'dog-snarl',bite:'dog-bite',
+ dispatch:'two-up-dispatch',bikeStart:'two-up-ignition',engine:'two-up-twin',bikeTyre:'two-up-tyre',bikeClank:'two-up-clank',bikeCut:'two-up-cut'}
 function cueClip(name){
  if(recorded[name])return recorded[name]
  const key='match-'+name
@@ -757,10 +758,11 @@ export function cueLoop(name,{loop=true,offset=0}={}){
  if(!node)return null
  return {
    get active(){return active.has(node)},
-   move(at,level,radius,open=1){
+   move(at,level,radius,open=1,rate=0){
      if(!active.has(node))return
      const d=dist(at,listener),t=ac.currentTime
      node.level.setTargetAtTime(level*open/(1+(d/radius)**1.45),t,.09)
+     if(rate)node.playbackRate.setTargetAtTime(rate,t,.08)
      node.pan?.setTargetAtTime(bearing(at)*.7,t,.09)
      node.cutoff?.setTargetAtTime(600+(loop?3000:13000)*open/(1+d*.03),t,.09)
    },

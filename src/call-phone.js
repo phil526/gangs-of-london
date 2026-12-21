@@ -7,7 +7,7 @@ import {sleeve} from './sidearm.js'
 import {factions} from './factions.js'
 const {smoothstep}=T.MathUtils
 const ink=0x141a27,pad=0x39465c,black=0x05070d
-const contacts={0:'AIR SUPPORT',1:'THE KENNELS',8:'THE HACKER'}
+const contacts={0:'AIR SUPPORT',1:'THE KENNELS',6:'THE GARAGE',8:'THE HACKER'}
 export function callPhone(hands){
  const rigs=new Map()
  let shown=null
@@ -56,7 +56,8 @@ export function callPhone(hands){
      c.beginPath();c.arc(mid,170,64+i*18,0,7);c.stroke()
    }
    c.fillStyle=rig.edge;c.beginPath();c.arc(mid,170,54,0,7);c.fill()
-   c.fillStyle='#0b1020';c.font='bold 58px sans-serif';c.fillText(contacts[kind][kind?4:0],mid,191)
+   if(kind===6)motorbike(c,mid,170)
+   else{c.fillStyle='#0b1020';c.font='bold 58px sans-serif';c.fillText(contacts[kind][kind?4:0],mid,191)}
    c.fillStyle='#ffffff';c.font='bold 31px sans-serif';c.fillText(contacts[kind],mid+20,300,142)
    c.fillStyle='#b9c8df';c.font='bold 20px sans-serif';c.fillText(name,mid+20,334,134)
    c.fillStyle=stage?'#ff4b4b':'#35e07c';c.beginPath();c.arc(mid,428,43,0,7);c.fill()
@@ -64,6 +65,13 @@ export function callPhone(hands){
    c.strokeStyle='#ffffff';c.lineWidth=12;c.lineCap='round'
    c.beginPath();c.arc(12,-12,28,1.75,2.96);c.stroke();c.restore()
    rig.face.needsUpdate=true
+ }
+ // A blue bike instead of an initial, for Two Up.
+ function motorbike(c,x,y){
+   c.save();c.translate(x,y+6);c.strokeStyle='#1c43c4';c.fillStyle='#1c43c4';c.lineWidth=6;c.lineCap=c.lineJoin='round'
+   for(const s of [-1,1]){c.beginPath();c.arc(s*25,10,13,0,7);c.stroke()}
+   c.beginPath();c.moveTo(-25,10);c.lineTo(-9,-8);c.lineTo(12,-8);c.lineTo(25,10);c.moveTo(12,-8);c.lineTo(7,-24);c.lineTo(17,-26);c.stroke()
+   c.beginPath();c.moveTo(-27,-12);c.lineTo(10,-15);c.lineTo(6,2);c.lineTo(-8,4);c.closePath();c.fill();c.restore()
  }
  // call: {amount 0 to 1, age, kind, name} from the match clock, or null.
  function update(call,team,aspect,reduced){

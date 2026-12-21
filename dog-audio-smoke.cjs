@@ -65,7 +65,6 @@ window.release=(faction,rival,side=0,{voices=100,captions=true}={})=>{
    }
    check(await page.evaluate(()=>release(1,0)),'Roadmen','v14','Go on then, you melt!')
    check(await page.evaluate(()=>release(4,0)),'Travellers','v40','fancy footwork!')
-   check(await page.evaluate(()=>release(6,0)),'E Block','v64','bring the first team!')
    check(await page.evaluate(()=>release(0,1,1)),'Rival Roadmen','v14','Go on then, you melt!')
    // Voices off, captions off: the dogs still bark and nobody speaks.
    const quiet=await page.evaluate(()=>release(1,0,0,{voices:0,captions:false}))

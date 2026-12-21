@@ -71,6 +71,8 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      const x=a.x-at.x,z=a.z-at.z,y=eyeHeight(a)-.55+.42*(a.prone||0)-at.y
      const d=Math.hypot(x,z)||.001,range=Math.hypot(d,y)
      if(range>(slot===GRENADE?4.8:slot===FLASH_GRENADE?FLASH_RANGE:STUN_RANGE)||wall(at,x/d,z/d,y/d,at.y)<d)continue
+     // Only a blast hurts a motorcycle. The riders have closed helmets.
+     if(a.bike&&slot!==GRENADE)continue
      if(a.dog&&slot!==GRENADE)damage(player,a,a.hp)
      else if(slot===FLASH_GRENADE){
        if(flashHit(a,now,range))caught++
@@ -131,6 +133,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    gadgetSound(slot,'pulse',tone,player)
    if(!target||visual)return
    // The Taser finishes the job. The stun gun and stun grenade never do.
+   if(target.bike){damage(player,target,nearby?20:100);return}
    if(!nearby||target.dog){damage(player,target,Math.max(100,target.hp));return}
    stun(target,now,STUN_SECONDS,slot)
    if(player===actors[0])message('RIVAL STUNNED',.8)

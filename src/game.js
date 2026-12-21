@@ -2,6 +2,7 @@ import {followView} from './shoulder.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
 import {createSupport,calls} from './support.js'
+import {bikeHit,shotDamage} from './two-up.js'
 import {callPhone} from './call-phone.js'
 import {botWeapon,botThrow,rearm} from './bot-kit.js'
 import {profile,accuracy} from './difficulty.js'
@@ -175,7 +176,7 @@ function shift(a,dx,dz,dt=0){
  if(active===2||active===ESTATE)a.y=ground(a.z)
 }
 function eyeHeight(a){
- if(a.dog)return (a.y??0)+.62
+ if(a.dog)return (a.y??0)+(a.bike?1.15:.62)
  // Bot visibility, impact checks and the player's view share this height.
  return 1.59+(a.y??0)+(a===player?altitude-low*.77:a.human?a.air-.77*a.duck:-.565*(a.duck||0))-.46*(a.prone||0)
 }
@@ -291,7 +292,8 @@ export function init(end,decided){
    indoors:()=>active===2,glazed:()=>active===0,sheltered,sky:skyWall,daylight:()=>$('scene').dataset.timeOfDay!=='night',decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
    reduced:()=>!!reducedMotion?.matches||!settings.flicker,wall,sight,smoke:(...a)=>gadgets.blocks(...a),eyeHeight,shift,path,
    ground:p=>maps[active].stage.userData.debrisHeight?.(p,99)??ground(p.z),heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
-   place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,
+   place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,free,clear:clearWalk,shot:bikeShot,
+   floor:p=>active===WESTFIELD?p.upper?deckHeight(p.x,p.z):0:ground(p.z),
    damage:(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true)})
  blood=bloodEffects(scene)
  hands=new T.Scene();mobile=callPhone(hands);eye=new T.PerspectiveCamera(62,1,.02,4)
@@ -910,6 +912,24 @@ function callSupport(){
 }
 export const supportReady=()=>!!player&&!player.dead&&support.ready(player)
 function crowd(){return support?.hounds.length?[...actors,...support.hounds]:actors}
+// The passenger's Uzi. A guest draws the same shot, and only the host's counts.
+function bikeShot(b,victim,from,to,hit){
+ const start=new T.Vector3(from.x,from.y,from.z),end=new T.Vector3(to.x,to.y,to.z)
+ let struck=false
+ if(!hit){
+   // A miss carries on past the target to the first wall.
+   const r=Math.max(.01,dist(from,to)),dx=(to.x-from.x)/r,dz=(to.z-from.z)/r,dy=(to.y-from.y)/r
+   const solid=wall(from,dx,dz,dy,from.y,true),reach=Math.min(solid,r+9)
+   end.set(from.x+dx*reach,from.y+dy*reach,from.z+dz*reach);struck=solid<=r+9
+ }
+ effects.flash(start,end,time,false)
+ if(struck){effects.strike(start,end,time);maps[active].stage.userData.damage.hit(start,end,time)}
+ recordShot(b,start,end,time,{strike:struck})
+ trail(start,end)
+ const gun={x:b.x,y:b.y,z:b.z,faction:6}
+ fireSound(gun,SKORPION,blockedReport(gun))
+ if(hit&&!sync?.guest)damage(b.owner,victim,shotDamage,undefined,undefined,false,0,true)
+}
 // Beside the caller, on the same floor and never inside a wall.
 function dogStart(a,side){
  const angle=a===player?yaw+pi:a.char.a.rotation.y,upper=active===WESTFIELD&&!!a.upper
@@ -989,6 +1009,11 @@ function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=pl
  let closest=Math.min(limit,obstruction,dy<0?-height/dy:95),victim,headshot=false
  for(const a of crowd()){
    if(a.team===owner.team||a.dead)continue
+   if(a.bike){
+     const d=bikeHit(a,source,height,dx,dy,dz,melee?Math.min(closest,limit):closest,accuracy)
+     if(d!==null){closest=d;victim=a;headshot=false}
+     continue
+   }
    const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z
    const base=height-a.y-(a===player?altitude:a.air)
    if(a.prone){
@@ -1708,15 +1733,34 @@ function supportPanel(usingPad){
  const live=s.active,left=live?Math.ceil(live.left):0
  const touch=!usingPad&&matchMedia('(pointer:coarse)').matches
  const prompt=s.calling?'CALLING…':s.ready?(live?'READY WHEN THIS ENDS':touch?'TAP TO CALL':'CALL   ['+controlHint('match',usingPad?4:'KeyE')+']'):live&&s.own&&live.name!==s.name?live.name:''
- const next=[s.name,s.progress,s.ready,s.own,left,prompt].join('|')
+ const health=live?.health??null
+ const next=[s.name,s.progress,s.ready,s.own,left,prompt,health].join('|')
  if(next===panelState)return
  panelState=next
  box.classList.toggle('ready',s.ready&&!s.calling);box.classList.toggle('live',!!live);box.classList.toggle('crew',!s.own)
  number('supportName',s.name)
  number('supportCount',live&&!s.ready?left+'s':s.progress+' / 5')
  number('supportPrompt',prompt)
+ $('supportBike').hidden=health===null
+ if(health!==null)$('supportBike').firstElementChild.style.width=health*100+'%'
  ;[...$('supportSteps').children].forEach((el,i)=>el.classList.toggle('on',i<s.progress))
  box.setAttribute('aria-label',s.name+', '+(s.ready?'ready to call':s.progress+' of 5')+(live?', '+left+' seconds left':''))
+}
+// Shown for as long as the other side's bike is out.
+let rivalState=''
+function rivalPanel(){
+ const ride=support.rivalBike(player),next=ride?Math.ceil(ride.left)+'|'+ride.health:''
+ if(next===rivalState)return
+ rivalState=next;$('rivalBike').hidden=!ride
+ if(!ride)return
+ number('rivalTime',Math.ceil(ride.left)+'s')
+ $('rivalHealth').hidden=ride.health===null
+ if(ride.health!==null)$('rivalHealth').firstElementChild.style.width=ride.health*100+'%'
+}
+function bikeMark(b,colour){
+ map.save();map.translate(b.x,b.z);map.rotate(-b.heading)
+ map.fillStyle=map.shadowColor=colour;map.shadowBlur=8
+ map.beginPath();map.moveTo(0,1.7);map.lineTo(.95,-1.2);map.lineTo(0,-.6);map.lineTo(-.95,-1.2);map.fill();map.restore()
 }
 const map=$('map').getContext('2d')
 function number(id,text){
@@ -1761,7 +1805,7 @@ function updateHud(){
  number('model',item.gadget?item.name:reload?'RELOADING…':melee?signatures[player.faction].name:item.name+'  /  '+factions[player.faction].finish)
  if(ribbonTime<=0)$('ribbon').textContent=''
  if(!closing)updateAward(time)
- supportPanel(usingPad)
+ supportPanel(usingPad);rivalPanel()
  const capacity=capacityOf(slot)
  const fill=charging?1-left/item.delay:melee?clamp(1-player.cd/item.delay,0,1):reload&&gun.pose?1-reload/item.load:rounds/capacity
  $('ticks').firstElementChild.style.width=100*fill+'%'
@@ -1899,6 +1943,9 @@ function drawRadar(){
    map.fillStyle=map.shadowColor=ally?teamColor[a.team]:'#ff8918'
    map.shadowBlur=8;map.beginPath();map.arc(pos.x,pos.z,.83,0,pi*2);map.fill()
  }
+ for(const b of support.hounds)if(b.bike&&b.team===player.team&&(active!==WESTFIELD||b.upper===!!player.upper))bikeMark(b,teamColor[b.team])
+ const seen=support.rivalBike(player)?.bike
+ if(seen)bikeMark(seen,'#ff8918')
  if(contacts.pin){
    const mark=radarPoint(player,contacts.pin,137/radarScale())
    map.strokeStyle=map.shadowColor=contacts.pin.actor?'#ff8d26':'#ffe064'

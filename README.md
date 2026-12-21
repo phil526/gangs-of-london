@@ -1,10 +1,18 @@
-# The Dons of London 1.54.2
+# The Dons of London 1.55.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.54.2) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.55.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.55.0
+
+**E Block has its own killstreak call, Two Up.** Five KOs in one life bring in a cobalt motorcycle with two riders in black helmets for ten seconds. The driver finds a clear lane and brakes near rivals. The passenger turns, raises an Uzi and fires short bursts, then they move again. The bike and both riders share 450 health, shown under the countdown. Rivals see **ENEMY BIKE** with the time left, and its health when it is close and in view.
+
+Bullets, blades and blasts damage it. Flash and stun effects do not. KOs count for the caller but never towards the next call. If there is no safe space for a bike, the call is kept. E Block no longer borrows the dogs. Very Hard bots call it too, and half of a crew will shoot back at it. The six sounds include [the engine](audio/two-up-twin.mp3) and [its arrival](audio/two-up-ignition.mp3).
+
+Private matches need everyone on 1.55.0, so refresh the page before joining.
 
 ## In 1.54.2
 
-**Off the Lead** now has its own recordings. The call plays the handler’s [whistle](audio/dog-call.mp3), then the dogs are [let loose](audio/dog-loose.mp3) as the caller’s gang shouts one of its own lines. Each dog has its own bark, [one](audio/dog-bark0.mp3) and [two](audio/dog-bark1.mp3), and barks faster near a rival. A [snarl](audio/dog-snarl.mp3) warns of a jump and there is a new [bite](audio/dog-bite.mp3). Roadmen, Travellers and E Block all have them, in solo and private matches. **Team voices** and **Effects** in Settings control them.
+**Off the Lead** now has its own recordings. The call plays the handler’s [whistle](audio/dog-call.mp3), then the dogs are [let loose](audio/dog-loose.mp3) as the caller’s gang shouts one of its own lines. Each dog has its own bark, [one](audio/dog-bark0.mp3) and [two](audio/dog-bark1.mp3), and barks faster near a rival. A [snarl](audio/dog-snarl.mp3) warns of a jump and there is a new [bite](audio/dog-bite.mp3). Roadmen and Travellers have them, in solo and private matches. **Team voices** and **Effects** in Settings control them.
 
 ## In 1.54.1
 
@@ -29,7 +37,7 @@ Private matches need everyone on 1.54.1, so refresh the page before joining.
 | Crew | Call | Effect |
 | --- | --- | --- |
 | Police, Old Boys, Spice Boys | Eye in the Sky | A helicopter circles for 15 seconds. Its searchlight blinds rivals for two seconds and shows anyone in the open on your map. Roofs, cover and smoke block it. |
-| Roadmen, Travellers, E Block | Off the Lead | Two bulldogs hunt separate rivals for 15 seconds. They crouch before each jump and can be shot, stunned or dodged. |
+| Roadmen, Travellers | Off the Lead | Two bulldogs hunt separate rivals for 15 seconds. They crouch before each jump and can be shot, stunned or dodged. |
 | Tech Bros, Triads, The Turks, Punks | Dead Signal | Jams the rival map for six seconds and shows you two still pictures of where they are. Their phones ring for ten seconds. |
 
 The Rush Hour phone and its double points are gone. Every elimination now scores one in both Points and Kills.
@@ -246,7 +254,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 261 current recordings play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 267 current recordings play offline.
 
 ## Inside London in 1.42
 
@@ -798,7 +806,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/stash.js handles objectives, carrier movement and markers. src/stash-bag.js builds the holdall, webbing, articulated loops and zip.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
-- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the three killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
+- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the four killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.
@@ -882,7 +890,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 261 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node two-up-smoke.cjs` for E Block’s bike on all ten maps, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 267 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

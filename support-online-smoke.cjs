@@ -25,6 +25,7 @@ window.net={
  put(id,x,z){const a=sync.world[id];a.x=x;a.z=z;a.y=ground(z);a.guard=0;a.route=null;a.char.a.position.set(x,a.y,z)},
  press(){keys.answer=true},
  taser(){const [me]=actors;me.shotSlot=9;me.shotAt=time;sync.event(1,0,9,yaw,-.05,0);gadgets.activate(9,actors,yaw,-.05,time,me)},
+ hitBike(id,value){damage(sync.world[id],support.hounds.find(b=>b.bike),value)},
  aim(id){const a=sync.world[id];yaw=Math.atan2(player.x-a.x,player.z-a.z);pitch=0},
  clear(){support.clear()},
  end(score){scores=score},
@@ -33,6 +34,7 @@ window.net={
    const mine=support.sides[0],theirs=support.sides[1]
    return {progress:support.progress(player),ready:support.ready(player),
      mine:mine&&{kind:mine.kind,live:mine.live,age:mine.age,caller:mine.caller.netId},theirs:theirs&&{kind:theirs.kind,live:theirs.live,age:theirs.age,caller:theirs.caller.netId},
+     bike:support.hounds.filter(d=>d.bike).map(b=>[b.x,b.z,b.hp,b.shots,b.team])[0],rival:$('rivalBike').hidden?'':$('rivalBike').textContent,
      dogs:support.hounds.map(d=>[d.x,d.z,d.hp,d.mode,d.team]),jammed:support.jammed(0),
      spots:actors.filter(a=>a.team===1).map(a=>{const p=support.spot(a);return p&&[p.x,p.z]}),
      skulls:fallen.size,scores,streak:player.stats.streak,kills:player.stats.kills,hp:actors.map(a=>[a.netId,a.hp]),
@@ -127,6 +129,27 @@ window.net={
    await run(host,'aim',5);await run(host,'taser');await sync(2);[h,g]=await see()
    assert.equal(h.scores[0],before+1);assert.equal(g.scores[1],before+1);assert.ok(g.dead.includes(5)&&g.cues.includes('shock'),'taser on the guest')
    console.log('Jam, frozen snapshots, ringing phones, guest skulls, helicopter and Taser passed')
+
+   // The guest's own Two Up: one bike on both screens, its shots and its end.
+   await match([1,6])
+   for(let i=0;i<5;i++)await run(host,'ko',5,i)
+   await sync(36,4);await run(host,'put',5,0,-20);await run(host,'put',0,0,4);await sync(2);await run(guest,'forget');await run(guest,'press');await sync(12)
+   ;[h,g]=await see()
+   assert.ok(g.mine?.kind===6&&g.mine.live&&h.theirs.live&&h.bike&&g.bike,'bike on both '+JSON.stringify([g.mine,h.theirs]))
+   assert.ok(h.bike[4]===1&&g.bike[4]===0&&Math.hypot(h.bike[0]-g.bike[0],h.bike[1]-g.bike[1])<2.2,'bike follows the host')
+   assert.match(h.rival,/ENEMY BIKE/);assert.equal(g.rival,'');assert.match(g.panel,/TWO UP/)
+   for(let i=0;i<34&&!(await run(guest,'see')).bike?.[3];i++)await sync(1)
+   await sync(6);[h,g]=await see()
+   assert.ok(g.bike[3]>0&&Math.abs(g.bike[3]-h.bike[3])<=3,'guest sees the shots '+g.bike+' / '+h.bike)
+   assert.equal(g.cues.filter(c=>c==='dispatch').length,1);assert.equal(g.cues.filter(c=>c==='bikeStart').length,1)
+   await run(guest,'hitBike',0,60);await sync(2);[h,g]=await see();assert.equal(g.bike[2],450,'a guest cannot decide damage')
+   await run(host,'hitBike',0,60);await sync(3);[h,g]=await see()
+   assert.equal(h.bike[2],390);assert.equal(g.bike[2],390);assert.ok(g.cues.includes('bikeClank'))
+   await run(host,'hitBike',0,400);await sync(3);[h,g]=await see()
+   assert.ok(!h.bike&&!g.bike&&!g.mine,'wrecked on both');assert.equal(g.cues.filter(c=>c==='bikeCut').length,1);assert.equal(h.rival,'')
+   assert.equal(g.progress,0)
+   console.log('Guest bike, mirrored shots, host damage and wreck passed')
+   await match([8,0])
 
    // Each browser holds, settles and pays once from the final packet.
    await run(host,'end',[30,12]);await sync(3,1);[h,g]=await see()

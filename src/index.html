@@ -1114,12 +1114,19 @@ body:has(.bindings.listening) #padHelp{display:none}
 #supportSteps .on{background:#ff9a4b}
 #supportPrompt{grid-column:1/-1;color:#8dffd9;font-size:1.02em}
 #supportPrompt:empty{display:none}
+#supportBike,#rivalHealth{grid-column:1/-1;height:.52em;background:#ffffff26;border-radius:1px;overflow:hidden}
+#supportBike i,#rivalHealth i{display:block;height:100%;background:#7da3ff}
+#hud #rivalBike{position:absolute;left:1.5%;top:calc(2.1% + min(11.7vw,19vh) + .7em);margin-top:7.6em;width:clamp(132px,14.2vw,248px);display:grid;grid-template-columns:1fr auto;gap:.42em .6em;padding:.52em .72em .6em;color:#fff;background:#260d10d9;border:1px solid #ffffff24;border-left:3px solid #ff5a4d;border-radius:3px;font:clamp(9px,.82vw,15px)/1 B;letter-spacing:.05em}
+#rivalBike b{font:1.3em/1 D;letter-spacing:.02em}
+#rivalTime{color:#ffd45e;font:1.12em/1 D}
+#rivalHealth i{background:#ff6a5c}
+#hud #rivalBike[hidden],#supportBike[hidden],#rivalHealth[hidden]{display:none}
 #support.ready{border-left-color:#52f0bf;background:#062a26e8}
 #support.ready #supportSteps .on{background:#52f0bf;box-shadow:0 0 7px #52f0bf88}
 #support.live{border-left-color:#ffd45e}
 #support.crew #supportSteps{display:none}
-@media(max-width:600px){#hud #support{top:calc(2.1% + 17vw + .7em)}}
-@media(max-aspect-ratio:1/1){#hud #support{top:calc(11% + max(17vw,min(11.7vw,19vh)) + .7em)}}
+@media(max-width:600px){#hud #support,#hud #rivalBike{top:calc(2.1% + 17vw + .7em)}}
+@media(max-aspect-ratio:1/1){#hud #support,#hud #rivalBike{top:calc(11% + max(17vw,min(11.7vw,19vh)) + .7em)}}
 #hud.out #support #supportPrompt{visibility:hidden}
 #fallen{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #fallen i{position:absolute;left:50%;top:50%;width:42px;height:46px;font-style:normal;text-align:center}
@@ -1169,7 +1176,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.54.2</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.55.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <div id="tacticalHaze" hidden aria-hidden="true"></div>
@@ -1194,7 +1201,8 @@ body:has(.bindings.listening) #padHelp{display:none}
 <canvas id="map" width="300" height="300"></canvas><div id="board" role="button" tabindex="0" aria-controls="scores" aria-label="Scoreboard" title="Scoreboard · Tab / Select"><div style="color:var(--blue)"><small>POLICE</small><b id="pScore"></b></div><div><b id="time"></b><small id="rule">FIRST TO 30</small></div><div style="color:var(--red)"><small>ROADMEN</small><b id="rScore"></b></div><span id="roundStatus" hidden></span><span id="matchWarning" role="status" hidden></span></div>
 <div id="banter" hidden><b></b><span></span></div><div id="feed"></div><div id="health"><span id="stance" hidden>CROUCHED</span><div class="streakPanel"><span>KILLSTREAK</span><b id="streak">0</b><span>BEST</span><b id="bestStreak">0</b></div>
 <canvas id="pulse" width="540" height="136" aria-label="Health and pulse"></canvas></div><div id="ammo"><div id="stock"><svg viewBox="0 0 100 30" style="width:5.4em;height:2.1em;fill:currentColor;stroke:none"><path d="M1 12H9V9H39V6H43V9H50V2H61V9H64V7H68V9H75L97 13V23L78 17H67L64 27H57L59 18H48L45 28L37 26L40 17H10V15H1ZM53 4V8H58V4Z" fill-rule="evenodd"/></svg><strong id="rounds"></strong><small id="capacity"></small></div><div id="ticks"><i></i></div><span id="model"></span></div>
-<button id="support" hidden><b id="supportName"></b><span id="supportCount"></span><span id="supportSteps"><i></i><i></i><i></i><i></i><i></i></span><span id="supportPrompt"></span></button>
+<button id="support" hidden><b id="supportName"></b><span id="supportCount"></span><span id="supportSteps"><i></i><i></i><i></i><i></i><i></i></span><span id="supportBike" hidden><i></i></span><span id="supportPrompt"></span></button>
+<div id="rivalBike" hidden><b>ENEMY BIKE</b><span id="rivalTime"></span><span id="rivalHealth" hidden><i></i></span></div>
 <div id="closing" role="status" hidden><strong id="closingTitle"></strong><span id="closingScore"></span><small id="closingSkip">SKIP</small></div>
 <div id="direction" hidden></div><div id="ribbon"></div><div id="reticle"></div><div id="hit" hidden></div><div id="msg"></div><button id="pause" aria-label="Pause" class="square"><svg viewBox="0 0 24 24" style="stroke-width:4"><path d="M8 5V19M16 5V19"/></svg></button>
 <div id="touch" hidden><button id="slide" aria-label="Crouch or hold to go prone" aria-pressed="false">CROUCH</button><button id="jump">JUMP</button><div id="stick"><i></i></div><button id="fire">FIRE</button><button id="aim">AIM</button><button id="reload">LOAD</button></div>

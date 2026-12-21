@@ -161,9 +161,9 @@ window.flow={
    ko(actors[5],actors[3]);begin([1,8],1);check(!fallen.size,'rematch kept a mark')
  },
  streaks(){
-   // Every crew earns and places one of the three calls. The old phone is gone.
+   // Every crew earns and places one of the four calls. The old phone is gone.
    check(!document.getElementById('phone'),'rush hour phone')
-   for(const [faction,name] of ['EYE IN THE SKY','OFF THE LEAD','EYE IN THE SKY','DEAD SIGNAL','OFF THE LEAD','EYE IN THE SKY','OFF THE LEAD','DEAD SIGNAL','DEAD SIGNAL','DEAD SIGNAL'].entries()){
+   for(const [faction,name] of ['EYE IN THE SKY','OFF THE LEAD','EYE IN THE SKY','DEAD SIGNAL','OFF THE LEAD','EYE IN THE SKY','TWO UP','DEAD SIGNAL','DEAD SIGNAL','DEAD SIGNAL'].entries()){
      begin([faction,faction===5?4:5],1);park();calm()
      for(let i=0;i<5;i++)ko(player,actors[5+i])
      tick(.01);check(scores[0]===5&&support.ready(player)&&$('supportName').textContent===name,'call for crew '+faction)
