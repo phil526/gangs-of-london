@@ -1,10 +1,14 @@
-# The Dons of London 1.53.0
+# The Dons of London 1.53.1
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.53.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.53.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.53.1
+
+**Blackfriars**, a bass, brass and grime instrumental, replaces First Pick on faction select, the outfit shop and the loadout screen.
 
 ## In 1.53.0
 
-Choose your crew, try an outfit and set your loadout. The rival crew is picked at random. **First Pick** plays during selection. **Last Bus** plays after a loss. Listen to both under [Menu, lobby and match music](#menu-lobby-and-match-music).
+Choose your crew, try an outfit and set your loadout. The rival crew is picked at random. **Blackfriars** plays during selection. **Last Bus** plays after a loss. Listen to both under [Menu, lobby and match music](#menu-lobby-and-match-music).
 
 Team Deathmatch starts at **30 points** by default. Stash Run takes **three deliveries** in one four-minute round. Choose the bot difficulty from Easy to Very Hard. Watch the warnings as time runs down or either side closes in. A headshot or an assist earns a bonus on the kill confirmation.
 
@@ -427,11 +431,11 @@ Click, tap or press a key to enable audio. **Settings → Music** adjusts these 
 | Screen | Track | Length |
 | --- | --- | --- |
 | Main menu | [Night Service](audio/night-service.mp3) | 48-second loop |
-| Character selection, pre-match outfit shop and loadout | [First Pick](audio/lobby.mp3) | 54.86-second loop |
+| Character selection, pre-match outfit shop and loadout | [Blackfriars](audio/lobby.mp3) | 54.86-second loop |
 | Victory | [Top of the Table](audio/victory.mp3) | 18 seconds |
 | Defeat | [Last Bus](audio/defeat.mp3) | 41.14-second loop |
 
-Both new tracks are instrumental UK grime at 140 BPM. First Pick keeps its place during setup and fades as the match loads. Last Bus starts after a loss, including a lost round before the end of a series. Other breaks between rounds use First Pick. The final result follows the series winner. A final draw stays quiet. Replays and visits to the shop keep the current track.
+Blackfriars and Last Bus are instrumental UK grime at 140 BPM. Blackfriars keeps its place during setup and fades as the match loads. Last Bus starts after a loss, including a lost round before the end of a series. Other breaks between rounds use Blackfriars. The final result follows the series winner. A final draw stays quiet. Replays and visits to the shop keep the current track.
 
 
 ## Time of day in 1.29
