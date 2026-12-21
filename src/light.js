@@ -2,7 +2,7 @@ import {streetLights} from './streetlights.js'
 import {addRelief,reflectiveFloor} from './materials.js'
 import {shadowDrift} from './sky.js'
 import {contacts,contactUV,wearMap,finishGLSL} from './surfaces.js'
-import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY} from './venues.js'
+import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO} from './venues.js'
 import {DECK,isRamp} from './decks.js'
 import {bindTraffic,deckWear,westfieldRelief} from './westfield-surfaces.js'
 import * as T from 'three'
@@ -325,7 +325,7 @@ const deckLighting=`
 // Camden Vale shades its curved tiles directly in stationLighting.
 export function districtLighting(stage,lights,venue,walls){
  const carPark=venue===WESTFIELD,park=venue===HYDE_PARK
- const plaza=venue===GRANARY||venue===PEMBURY
+ const plaza=venue===GRANARY||venue===PEMBURY||venue===REGENT||venue===SOHO
  const lamps=stage.userData.fixtures??[]
  const tubes=carPark&&streetLights(stage,lamps.filter(l=>l.y<DECK))
  const pools=streetLights(stage,carPark?lamps.filter(l=>l.y>=DECK):lamps)
@@ -374,6 +374,10 @@ export function districtLighting(stage,lights,venue,walls){
        ${venue===4?`
          float court=abs(districtPos.z);
          relativeHeight-=.4*(clamp(22.-court,0.,5.)+clamp(15.-court,0.,5.));
+       `:''}
+       ${venue===SOHO?`
+         float climb=abs(districtPos.z);
+         relativeHeight-=.2*clamp(40.-climb,0.,8.)+.225*clamp(26.-climb,0.,8.);
        `:''}
        ${park&&mat.map?.name==='park grass'?`
          vec2 grassWear=texture2D(wear,districtPos.xz*.17).rg;

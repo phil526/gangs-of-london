@@ -19,7 +19,7 @@ window.release=(faction,rival,side=0,{voices=100,captions=true}={})=>{
    const box=document.getElementById('banter');if(!box.hidden)window.captions.add(box.innerText.replace(/\\s+/g,' ').trim())
  }
  const names=window.played.map(nameOf),count=k=>names.filter(n=>n===k).length
- return {captions:[...window.captions],lines:names.filter(n=>/^v\\d+$/.test(n)),
+ return {captions:[...window.captions],lines:names.filter(n=>/^v\\d/.test(n)),
    ...Object.fromEntries(['dog-call','dog-loose','dog-bark0','dog-bark1','dog-snarl','dog-bite','match-phone'].map(k=>[k,count(k)]))}
 }
 `
@@ -29,7 +29,7 @@ window.release=(faction,rival,side=0,{voices=100,captions=true}={})=>{
      build.onLoad({filter:/[\\/]game\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+fixture}))
      build.onLoad({filter:/[\\/]audio\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')+`
        window.nameOf=b=>[...buffers].find(([,v])=>v===b)?.[0]
-       window.decoded=()=>[...buffers.keys()].filter(k=>k.startsWith('dog-')||/^v\\d+$/.test(k)).length`}))
+       window.decoded=()=>[...buffers.keys()].filter(k=>k.startsWith('dog-')||/^v\\d/.test(k)).length`}))
      build.onLoad({filter:/[\\/]main\.js$/},args=>({contents:fs.readFileSync(args.path,'utf8')
        .replace(/^requestAnimationFrame\(frame\)$/m,'')}))
    }
@@ -52,7 +52,7 @@ window.release=(faction,rival,side=0,{voices=100,captions=true}={})=>{
    await page.locator('.stop').nth(1).click()
    await page.click('#depart');await page.click('#deploy')
    await page.waitForSelector('#hud:not([hidden])')
-   await page.waitForFunction(()=>decoded()===56)
+   await page.waitForFunction(()=>decoded()===60)
 
    const check=(r,name,line,text)=>{
      assert.equal(r['dog-call'],1,name+' whistle '+JSON.stringify(r));assert.equal(r['dog-loose'],1,name+' release')
@@ -63,12 +63,15 @@ window.release=(faction,rival,side=0,{voices=100,captions=true}={})=>{
      assert.equal(r.lines.filter(k=>k===line).length,1,name+' line '+r.lines)
      assert.ok(r.captions.some(c=>c.includes(text)),name+' caption '+r.captions)
    }
-   check(await page.evaluate(()=>release(1,0)),'Roadmen','v14','Go on then, you melt!')
-   check(await page.evaluate(()=>release(4,0)),'Travellers','v40','fancy footwork!')
-   check(await page.evaluate(()=>release(0,1,1)),'Rival Roadmen','v14','Go on then, you melt!')
+   // Each crew takes its two lines in turn, whichever side it is on.
+   check(await page.evaluate(()=>release(1,0)),'Roadmen','v1-dogs0','Dogs are out, fam!')
+   check(await page.evaluate(()=>release(4,0)),'Travellers','v4-dogs0','Go on, lads! Fetch!')
+   check(await page.evaluate(()=>release(0,1,1)),'Rival Roadmen','v1-dogs1','Off the lead, bruv!')
+   check(await page.evaluate(()=>release(0,4,1)),'Rival Travellers','v4-dogs1','Mind your ankles, boys!')
+   check(await page.evaluate(()=>release(1,0)),'Roadmen again','v1-dogs0','Dogs are out, fam!')
    // Voices off, captions off: the dogs still bark and nobody speaks.
    const quiet=await page.evaluate(()=>release(1,0,0,{voices:0,captions:false}))
-   assert.ok(quiet['dog-bark0']&&!quiet.lines.includes('v14'),'muted voices')
+   assert.ok(quiet['dog-bark0']&&!quiet.lines.some(k=>k.includes('dogs')),'muted voices')
    assert.deepEqual(errors,[])
    console.log('Whistle, release, barks, snarl, bite, gang lines, captions and voice settings passed')
  }finally{await browser.close()}

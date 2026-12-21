@@ -1,6 +1,6 @@
 import {level,levels} from './difficulty.js'
 import {factions,teamSize} from './factions.js'
-import {isStash} from './venues.js'
+import {isStash,site} from './venues.js'
 import {validCode,normalizeCode,alphabet} from './peers.js'
 
 const $=id=>document.getElementById(id)
@@ -124,7 +124,7 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
    $('dialog').classList.add('lobby')
 
    $('roomCount').textContent=count+' / '+(2*teamSize)+' PLAYERS'
-   $('roomPhoto').src=$('stop'+venue+(['evening','night'].includes(time)?'-'+time:'')).src
+   $('roomPhoto').src=$('stop'+site(venue)+(['evening','night'].includes(time)?'-'+time:'')).src
    $('roomMap').textContent=venueName
    const rounds=rules.rounds===1?'1 ROUND':'BEST OF '+rules.rounds
    $('roomRules').textContent=rounds+'  ·  4 MIN'+(stash?'  ·  3 DELIVERIES':'  ·  FIRST TO '+rules.target+(rules.kills?' KILLS':' POINTS'))+'  ·  '+levels[level(rules.bots)].toUpperCase()+' BOTS'

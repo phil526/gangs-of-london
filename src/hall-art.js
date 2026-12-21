@@ -46,8 +46,8 @@ function polishedFloor(p,{index,half,depth,door,colour,trim},feet){
    }
    c.fillStyle=hex(colour);c.beginPath();c.arc(0,0,112,0,pi*2);c.fill()
    c.textAlign='center';c.font='bold 104px D';c.fillStyle='#fff1ce'
-   c.fillText(['XII','45','01','88','RBC','SW1','K','08','N1C','E8'][index],0,23,169)
-   c.font='23px D';c.fillText(['HOROLOGY','RPM','PLATFORM','LOTUS','LONDON','STRAND','PALMS','LANE','WORKS','SOCIAL'][index],0,65)
+   c.fillText(['XII','45','01','88','RBC','SW1','K','08','N1C','E8','W1','W1'][index],0,23,169)
+   c.font='23px D';c.fillText(['HOROLOGY','RPM','PLATFORM','LOTUS','LONDON','STRAND','PALMS','LANE','WORKS','SOCIAL','FINCH','NIGHTJAR'][index],0,65)
    c.restore()
    for(const s of sides){
      for(let j=0;j<4;j++){
@@ -106,7 +106,7 @@ function street(p,spec){
  const led=new T.MeshBasicMaterial({color:trim})
  const width=2*half
  // Backlit glazing on the floors over the shop.
- if(index===0||index===1||index===5){
+ if(index===0||index===1||index===5||index===10){
    const floors=index===0?2:3
    box(p,0,4.14+1.46*floors,-2,width,2.92*floors,4.3,index===1?0x9f6151:cream)
    const n=Math.floor(width/2.6)
@@ -174,7 +174,7 @@ function street(p,spec){
 function ceiling(p,spec,warm){
  const {index,half,depth,door,colour}=spec
  const width=half*2
- const neon=new T.MeshBasicMaterial({color:[0xfff7dd,0xff8c56,0xd9faff,0xff6432,0xffbe67,0xfff8df,0xcee9da,0xfa71d7,0xffe9a6,0xffbe87][index]})
+ const neon=new T.MeshBasicMaterial({color:[0xfff7dd,0xff8c56,0xd9faff,0xff6432,0xffbe67,0xfff8df,0xcee9da,0xfa71d7,0xffe9a6,0xffbe87,0xffd9a0,0xffb877][index]})
  if(index===6){
    // Frosted roof lights with a spine, rafters and glazing bars.
    const gable=new T.Shape()
@@ -231,7 +231,7 @@ function ceiling(p,spec,warm){
    box(p,0,3.833,-d-1.2,width,.151,.248,ebony)
    for(const s of sides){
      const x=s*door
-     if(index===0||index===3){
+     if(index===0||index===3||index>=10){
        const lantern=index===3
        const y=lantern?3.13+i%2*.15:3.24
        for(const u of lantern?[x,s*1.73]:[x]){

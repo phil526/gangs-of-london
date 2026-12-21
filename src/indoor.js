@@ -4,7 +4,7 @@ import {hint as controlHint} from './bindings.js'
 import {buildHall} from './hall-art.js'
 import {blockers} from './world.js'
 import {gridZ} from './bounds.js'
-import {WESTFIELD} from './venues.js'
+import {WESTFIELD,site} from './venues.js'
 
 export const halls=[
  // Name, district, theme, trim, front, half width, depth, ground.
@@ -17,11 +17,14 @@ export const halls=[
  ['THE PALM HOUSE','TROPICAL COLLECTION',0x125147,0xe6f28b,24,10,14,0],
  ['LANE EIGHT','BOWLING  •  W12',0x37234f,0x5cf6ed,22,8,16,0],
  ['GRANARY WORKS','ART  •  TEXTILES  •  DESIGN',0x105564,0xffb96c,24,14,16,0],
- ['PEMBURY SOCIAL','HACKNEY COMMUNITY CLUB',0x493354,0xffcb48,24,14,16,0]
+ ['PEMBURY SOCIAL','HACKNEY COMMUNITY CLUB',0x493354,0xffcb48,24,14,16,0],
+ ['THE CROWN & FINCH','BRASSERIE  /  DINING ROOM',0x194835,0xffc260,24,14,16,0],
+ ['NIGHTJAR CLUB','BOOKS  /  VINYL  /  TERRACE',0x24384d,0xf8b169,24,14,16,3.4]
 ]
 export const maxHallCells=Math.max(...halls.map(h=>h[6]*(h[5]*2-1)))
 
-export function interior(stage,index){
+export function interior(stage,venue){
+ const index=site(venue)
  const [name,byline,colour,trim,x,half,depth,y]=halls[index]
  const door=half===14?8:half===10?5.5:4.5
  // Keep a generous lane through each side of the room and a shortcut

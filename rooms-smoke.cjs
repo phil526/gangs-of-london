@@ -78,12 +78,12 @@ test('host fallback, seating races, capacity and departure',()=>{
  assert.ok(b.closed)
 })
 
-test('load barrier, sender identity, guest departure, round isolation and all ten maps',()=>{
+test('load barrier, sender identity, guest departure, round isolation and every map',()=>{
  const {join,flush}=network(),host=join()
  host.port.onOpen()
  const a=join(),b=join()
  assert.equal(a.room.start(),false)
- assert.equal(host.room.start({...config,venue:10}),false)
+ assert.equal(host.room.start({...config,venue:14}),false)
  assert.ok(host.room.start());flush()
  assert.equal(host.room.start(),false)
  assert.equal(a.loads[0][0].seat,5)
@@ -118,7 +118,7 @@ test('load barrier, sender identity, guest departure, round isolation and all te
  for(let i=0;i<200;i++)a.room.input({id:i})
  flush()
  assert.ok(host.inputs.length>10&&host.inputs.length<=161)
- for(let venue=0;venue<10;venue++){
+ for(let venue=0;venue<14;venue++){
    const setup={...config,venue,match:[4,5],defend:true,time:'night'}
    host.room.frame({clock:0},true)
    assert.ok(host.room.start(setup));flush()
@@ -131,7 +131,7 @@ test('load barrier, sender identity, guest departure, round isolation and all te
  host.room.frame({clock:0},true)
  assert.ok(host.room.start())
  host.room.ready()
- assert.equal(host.plays,13)
+ assert.equal(host.plays,17)
  host.room.close()
 })
 
@@ -162,7 +162,7 @@ test('missing welcome, invalid settings and unresponsive guest loading',t=>{
  t.mock.timers.tick(15001);flush()
  assert.ok(stalled.closed)
  assert.match(stalled.errors[0][0],/reply/)
- for(const bad of [{rules:{}},{match:[0,0]},{match:[7,7]},{match:[9,9]},{match:[6,10]},{venue:10},{defend:0},{time:'bad'}]){
+ for(const bad of [{rules:{}},{match:[0,0]},{match:[7,7]},{match:[9,9]},{match:[6,10]},{venue:14},{defend:0},{time:'bad'}]){
    const guest=connect()
    guest.port.onData(0,{type:'lobby',settings:{...config,...bad},seat:5,seats:[0,5]})
    flush()

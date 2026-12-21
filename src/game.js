@@ -39,7 +39,9 @@ import {gadgetModel,gadgetPose} from './gadget-models.js'
 import {gadgetSound} from './gadget-audio.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
-import {isStash,HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,venueKeys} from './venues.js'
+import {isStash,site,HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,venueKeys} from './venues.js'
+import {regent,soho} from './west-end.js'
+import {isRoof,westEnd,roofHeight,roofLimit,canopyLimit,underCanopy} from './west-end-ground.js'
 import {fortMove,fortDrop,fortHint,fortClearance,fortLimit,ladderPose,deckY as fortHeight} from './park-fort.js'
 import {hydePark} from './hyde-park.js'
 import {westfield} from './westfield.js'
@@ -48,7 +50,7 @@ import {DECK,isRamp,deckHeight,deckBarriers,deckStep,deckLimit,linkRamps,debrisH
 import {matchWarnings} from './match-goals.js'
 import {extractionTarget,stashRound,stashVisuals} from './stash.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
-import {matchCue,gangLine,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
+import {matchCue,gangLine,dogLine,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {shotReplay,recordShot,resetShots} from './shot-replay.js'
 import {breakables} from './breakables.js'
@@ -162,7 +164,7 @@ function free(x,z,upper=false){
  const inBounds=Math.abs(x)<radius-.25||!upper&&x>=radius-.25&&x<hall.x+hall.depth-.36&&Math.abs(z)<hall.half-.36
  return inBounds&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
 }
-function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):0}
+function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):isRoof(active)?roofHeight(z):0}
 function shift(a,dx,dz,dt=0){
  if(active===HYDE_PARK&&(a===player||a.human)&&fortMove(a,dx,dz,dt))return
  if(!active&&(a===player||a.human||a.riding)&&deckMove(a,dx,dz,dt))return
@@ -173,7 +175,7 @@ function shift(a,dx,dz,dt=0){
  }
  if(free(a.x+dx,a.z))a.x+=dx
  if(free(a.x,a.z+dz))a.z+=dz
- if(active===2||active===ESTATE)a.y=ground(a.z)
+ if(active===2||active===ESTATE||isRoof(active))a.y=ground(a.z)
 }
 function eyeHeight(a){
  if(a.dog)return (a.y??0)+(a.bike?1.15:.62)
@@ -190,8 +192,9 @@ function sight(a,b,eye=eyeHeight(a)){
  return !gadgets.blocks(a,b,eye,other)&&wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(other-eye)/r,eye)>r
 }
 function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false,contact=null){
- let max=active===WESTFIELD?deckLimit(a,dx,dz,dy,eyeY):active===ESTATE?estateLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
+ let max=active===WESTFIELD?deckLimit(a,dx,dz,dy,eyeY):active===ESTATE?estateLimit(a.z,eyeY,dz,dy):isRoof(active)?roofLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
  if(active===HYDE_PARK)max=fortLimit(a,dx,dz,dy,eyeY,max)
+ if(westEnd(active))max=canopyLimit(active,a,dx,dz,dy,eyeY,max)
  let parked,vehicleAt
  if(!active&&dy){
    const t=((dy>0?4.2:4.84)-eyeY)/dy
@@ -292,7 +295,7 @@ export function init(end,decided){
    indoors:()=>active===2,glazed:()=>active===0,sheltered,sky:skyWall,daylight:()=>$('scene').dataset.timeOfDay!=='night',decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
    reduced:()=>!!reducedMotion?.matches||!settings.flicker,wall,sight,smoke:(...a)=>gadgets.blocks(...a),eyeHeight,shift,path,
    ground:p=>maps[active].stage.userData.debrisHeight?.(p,99)??ground(p.z),heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
-   place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,free,clear:clearWalk,shot:bikeShot,
+   place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,dogShout:dogLine,free,clear:clearWalk,shot:bikeShot,
    floor:p=>active===WESTFIELD?p.upper?deckHeight(p.x,p.z):0:ground(p.z),
    damage:(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true)})
  blood=bloodEffects(scene)
@@ -333,8 +336,8 @@ function actorBadge(a){
  a.marker.material.map.colorSpace=T.SRGBColorSpace;a.marker.material.map.needsUpdate=true
 }
 // The outer pair starts in clear lanes on both ends of each street or hall.
-const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9,9.5,9.5]
-const wingRoute=[11,9,9,12.5,16.5,14,16,14,14,16]
+const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9,9.5,9.5,11.6,11.5,11.6,11.5]
+const wingRoute=[11,9,9,12.5,16.5,14,16,14,14,16,13,17,13,17]
 function spawn(a){
  fallen?.remove(a)
  if(a===player){keys.Space=false;flashSeen=stunSeen=0;grade?.reset()}
@@ -387,6 +390,16 @@ function spawn(a){
    a.roaming=false
    a.z=sign*(time>0?46:wing?45:47)
  }
+ if(westEnd(active)&&!free(a.x,a.z)){
+   // Parked cars and planters take up part of each forecourt. Use the
+   // nearest clear space that nobody else is standing in.
+   let near=Infinity,spot=null
+   for(const c of grid)if(c.open&&c.z*sign>42.5){
+     const d=Math.hypot(c.x-a.x,c.z-a.z)
+     if(d<near&&actors.every(b=>b===a||b.dead||dist(b,c)>2.05)){near=d;spot=c}
+   }
+   if(spot){a.x=spot.x;a.z=spot.z}
+ }
  a.y=ground(a.z)
  a.char.a.rotation.set(0,sign<0?0:pi,0)
  gait(a.char,a.phase,0,0,0,0,0,1.66)
@@ -414,7 +427,7 @@ export function currentMap(){return active}
 // rematch starts a new series even when the district scene stays cached.
 export function applyTimeOfDay(){
  if(active<0)return
- const mode=series.lighting??settings.timeOfDay[active]
+ const mode=series.lighting??settings.timeOfDay[site(active)]
  const actual=mode==='random'?(series.timeRoll??=times[Math.floor(Math.random()*times.length)]):mode
  const phase=times.indexOf(actual)
  const data=maps[active].stage.userData
@@ -430,7 +443,7 @@ function setMap(index){
  if(!maps[index]){
    const stage=new T.Scene()
    stage.userData.timeOfDay={value:0}
-   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield,granary,pembury][index](stage,effects.lights)
+   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield,granary,pembury,regent,soho,regent,soho][index](stage,effects.lights,index)
    if(index===WESTFIELD){
      deckBarriers(blockers)
      stage.userData.debrisHeight=debrisHeight
@@ -439,11 +452,11 @@ function setMap(index){
    counters(stage,index===2?tubeHeight(54):0)
    const life=(index<ESTATE?districtLife:boroughLife)(stage,index)
    const building=interior(stage,index)
-   prepareLight(stage,index)
+   prepareLight(stage,site(index))
    bakeStage(stage)
    if(index<2||index>=ESTATE)sunlight(renderer,stage,!index,index>=ESTATE)
    stage.userData.afterBake?.()
-   if(index!==2)districtLighting(stage,effects.lights,index,blockers)
+   if(index!==2)districtLighting(stage,effects.lights,site(index),blockers)
    const data=stage.userData,animate=data.animate
    if(index===WESTFIELD)data.parking=parkingEffects(stage)
    data.damage=surfaceDamage(stage)
@@ -948,7 +961,7 @@ function shock(a){
 // Roofs that only matter from above: the covered sides of Crown Arcade and
 // everyone on the lower level at Westfield.
 function sheltered(a){
- return active===2||active===0&&Math.abs(a.x)>7.3||active===WESTFIELD&&!a.upper
+ return active===2||westEnd(active)&&underCanopy(active,a)||active===0&&Math.abs(a.x)>7.3||active===WESTFIELD&&!a.upper
 }
 function skyWall(from,dx,dz,dy,y,shot){
  const reach=wall(from,dx,dz,dy,y,shot)
@@ -1184,7 +1197,7 @@ function bot(a,dt){
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
- const committed=stash&&(active===ESTATE||a===stash.carrier||stash.drop||active===WESTFIELD&&isRamp(a.x,a.z))
+ const committed=stash&&(active===ESTATE||westEnd(active)||a===stash.carrier||stash.drop||active===WESTFIELD&&isRamp(a.x,a.z))
  if(committed){a.cover=null;a.pressure=null;a.startle=0}
  const cover=committed||stunned?null:moveForCover(a,target,visible,d,dt,coverWorld)
  if(cover){
@@ -1961,7 +1974,9 @@ function drawRadar(){
  const park=player.x>8&&player.z>=-14&&player.z<=10?'PLAYGROUND':player.x<-12?'SERPENTINE':Math.abs(player.z)<12?'BANDSTAND':player.z>0?'SOUTH GATE':'NORTH GATE'
  const floorLabel=isRamp(player.x,player.z)?'RAMP':player.upper?'P2   /   ROOF':'P1   /   LOWER'
  const localArea=active===GRANARY?(Math.abs(player.z)>30?'KING’S CROSS':player.x<-12?'CANAL SIDE':'FOUNTAIN SQUARE'):
-   active===PEMBURY?(Math.abs(player.z)>30?'HACKNEY':Math.abs(player.x)<10?'BALL COURT':'ESTATE WALK'):null
+   active===PEMBURY?(Math.abs(player.z)>30?'HACKNEY':Math.abs(player.x)<10?'BALL COURT':'ESTATE WALK'):
+   site(active)===REGENT?(player.x<-15.3?'ROYAL ARCADE':Math.abs(player.z)>30?'MAYFAIR':player.x>14?'FINCH YARD':'REGENT ROW'):
+   site(active)===SOHO?(Math.abs(player.z)>40?'CAR DECK':Math.abs(player.z)>18?'THE RAMPS':player.x<-14?'PERGOLA':'ROOF GARDENS'):null
  map.font='bold 17px B';map.fillText(hall.inside(player)?hall.name:localArea?localArea:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 // Dead Signal takes the whole map away. World markers are not affected.

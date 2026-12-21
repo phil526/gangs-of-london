@@ -1,3 +1,4 @@
+import {site} from './venues.js'
 // Camera routes are in match coordinates [east, south, height]. Indoor
 // paths pass through the open gallery and between the platform obstructions.
 export const takes=[
@@ -10,12 +11,14 @@ export const takes=[
 [[[4.23,-6.96,13.15],[3.68,-13.86,8.42],[-3.65,-22,4.22]],[[-1,-26,2.36],[3,-28,1.86],[0,-34,0.94]],[72,60],1.85],
 [[[-9.6,4,7.6],[-2,-7,7.9],[3.3,-17,7.33]],[[3,-13,4.3],[4,-23,5.1],[0,-29,5.35]],[72,62],-1.21],
 [[[-13,13,11.5],[-5,7,8.1],[6,-2,4.9]],[[4,1,2.71],[6,-8,2.8],[2,-23,3.2]],[69,59],-1.4],
-[[[13,21,13.86],[3,13,8.83],[-3,4,4.42]],[[-2,3,2.86],[-3,-10,1.9],[2,-18,2.5]],[68,63],1.68]
+[[[13,21,13.86],[3,13,8.83],[-3,4,4.42]],[[-2,3,2.86],[-3,-10,1.9],[2,-18,2.5]],[68,63],1.68],
+[[[-6,34,9.4],[3.4,23,6.2],[-1.2,13.5,3.5]],[[2,10,3.1],[-1,-2,2.4],[0,-18,3.2]],[74,63],1.72],
+[[[9,37,13.2],[-3,27,9.3],[1.6,17.4,6.6]],[[0,12,4.6],[-6,-2,4.7],[-3,-17,5.4]],[73,62],-1.6]
 ]
 const centre=[0,0,0]
 const curve=(q,t)=>centre.map((_,j)=>(1-t)**2*q[0][j]+2*t*(1-t)*q[1][j]+t*t*q[2][j])
 export function route(stage,v,reduce){
- const [eyes,aims,zoom,bank]=takes[stage]
+ const [eyes,aims,zoom,bank]=takes[site(stage)]
  const t=reduce?.673+.046*v:v+.085*Math.sin(Math.PI*v)
  return {eye:curve(eyes,t),target:curve(aims,t),wide:zoom[0]+t*(zoom[1]-zoom[0]),
    roll:reduce?0:bank*Math.PI/180*Math.sin(Math.PI*v)*(.83+.17*Math.sin(Math.PI*v*2))}

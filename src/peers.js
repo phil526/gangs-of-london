@@ -1,7 +1,7 @@
 // The code names a private invitation, never a player profile. Keep the protocol
 // prefix versioned so incompatible builds cannot share a match.
 export const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const roomPrefix='gol-v4-room-',guestPrefix='gol-v4-guest-'
+const roomPrefix='gol-v5-room-',guestPrefix='gol-v5-guest-'
 const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n&31]).join('')
 const isGuest=id=>typeof id==='string'&&id.startsWith(guestPrefix)&&id.length===guestPrefix.length+16
 export const normalizeCode=code=>String(code??'').replace(/[\s-]/g,'').toUpperCase()

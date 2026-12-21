@@ -1,6 +1,6 @@
 import {factions,teamSize} from './factions.js'
 import {defaults} from './series.js'
-import {isStash} from './venues.js'
+import {isStash,site,bothModes,inMode} from './venues.js'
 import {bindTimeOfDay} from './time-menu.js'
 
 // The diagram and the real buttons share an 800 × 520 coordinate system.
@@ -15,7 +15,11 @@ const stops=[
  [216,312,'Hyde Park','Take the stash past the Palm House to your park gate.','Guard the gate. Watch the Palm House and the jogging path.'],
  [90,274,'Westfield Car Park','Bring the stash down from P2. Lane Eight is on P1.','Guard the P2 stash. Watch the ramps up from Lane Eight.'],
  [504,163,'Granary Square','King’s Cross · Cross the fountains and visit the loom inside Granary Works.'],
- [666,95,'Pembury Estate','Hackney · Cut across the ball court or open the shutter at Pembury Social.']
+ [666,95,'Pembury Estate','Hackney · Cut across the ball court or open the shutter at Pembury Social.'],
+ [299,155,'Regent Quarter','Mayfair · Work between the traffic and the arcade, or cut through the Crown & Finch.','Hold the avenue. Watch the arcade and the doors of the Crown & Finch.',
+   'Take the stash down the avenue. The Crown & Finch hides a short cut.'],
+ [415,225,'Soho Gardens','Climb two ramps to the roof gardens. Nightjar opens onto the terrace.','Hold the high terrace. Watch both ramps and the door of Nightjar.',
+   'Bring the stash down both ramps from the terrace. Nightjar is the side way out.']
 ]
 const lines=[
  // Each path is followed by the short platform marks on the same line.
@@ -48,10 +52,10 @@ const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="n
 </svg>`
 // Adjacent destinations in the diagram, ordered by venue ID.
 export const neighbour={
- ArrowUp:   [9,5,2,2,4,3,3,4,2,9],
- ArrowDown: [1,1,3,5,3,1,1,6,5,0],
- ArrowLeft: [3,5,4,7,7,6,7,7,2,8],
- ArrowRight:[0,1,8,0,2,1,5,6,9,9]
+ ArrowUp:   [9,5,2,2,4,11,3,4,2,9,2,8],
+ ArrowDown: [1,1,10,5,3,1,1,6,5,0,3,5],
+ ArrowLeft: [11,5,4,7,7,6,7,7,2,8,4,3],
+ ArrowRight:[0,1,8,11,10,1,5,6,9,9,2,0]
 }
 const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
 
@@ -68,14 +72,15 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    <button id="changeCrews" aria-label="Back to loadout">${arrow} LOADOUT</button></header>
    <div class="journey"><section class="venues" aria-label="London map">
    ${diagram}
-   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,5,6,8].includes(i)?' below':''}${isStash(i)?' stash':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
-   <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span></div>
+   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,3,5,6].includes(i)?' below':''}${isStash(i)?' stash':bothModes(i)?' both':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
+   <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span><span>Both</span></div>
    </section>
    <section class="destination">
      <div id="view"><img alt=""><div id="eveningPreview" hidden></div><div id="nightPreview" hidden></div><h3 id="district" aria-live="polite"></h3></div>
      <div class="ticket">
        <div class="modeLine"><div id="mode" class="gold label"></div><span>4 MIN</span></div>
-       <div id="roles"><button>RAID</button><button>DEFEND</button></div>
+       <div id="modes"><button>DEATHMATCH</button><button>STASH RUN</button></div>
+      <div id="roles"><button>RAID</button><button>DEFEND</button></div>
        <p id="detail"></p>
        <div id="timeOfDay"></div>
        <div class="matchRules">
@@ -87,18 +92,18 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
      </div>
    </section></div>`
  const buttons=[...dialog.querySelectorAll('.stop')]
- const roles=[...$('roles').children]
+ const roles=[...$('roles').children],kinds=[...$('modes').children]
  const photo=$('view').querySelector('img')
  const time=$('timeOfDay'),evening=$('eveningPreview'),night=$('nightPreview')
  const selectTime=bindTimeOfDay(time,mode=>{
-   lighting.choose(venue,mode)
+   lighting.choose(site(venue),mode)
    preview()
    beep()
  })
  time.hidden=!lighting
  function preview(){
-   const mode=lighting?.times[venue]||'night'
-   const source=suffix=>document.getElementById('stop'+venue+suffix).src
+   const mode=lighting?.times[site(venue)]||'night'
+   const source=suffix=>document.getElementById('stop'+site(venue)+suffix).src
    selectTime(mode)
    photo.src=source(mode==='day'||mode==='random'?'':'-'+mode)
    evening.hidden=night.hidden=mode!=='random'
@@ -149,18 +154,20 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  function select(i){
    venue=i
    const stash=isStash(i)
-   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+   buttons.forEach((b,k)=>b.setAttribute('aria-pressed',site(i)===k))
+   $('modes').hidden=!bothModes(i)
+   kinds.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===stash))
    roles.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===defend))
    $('roles').hidden=!stash
    preview()
    $('district').textContent=names[i]
    $('mode').textContent=teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
-   const [,,,description,defence]=stops[i]
-   $('detail').textContent=stash&&defend?defence:description
+   const [,,,description,defence,raid=description]=stops[site(i)]
+   $('detail').textContent=stash?defend?defence:raid:description
    rules()
  }
  buttons.forEach((button,i)=>{
-   button.onclick=()=>{select(i);beep()}
+   button.onclick=()=>{if(site(venue)!==i)select(i);beep()}
    button.onkeydown=e=>{
      const next=neighbour[e.key]?.[i]
      if(next===undefined)return
@@ -168,9 +175,10 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
      buttons[next].focus();buttons[next].click()
    }
  })
+ kinds.forEach((b,i)=>b.onclick=()=>{select(inMode(venue,!!i));beep()})
  roles.forEach((b,i)=>b.onclick=()=>{defend=!!i;select(venue);beep()})
  $('changeCrews').onclick=goBack
  $('depart').onclick=()=>launch(venue,defend)
  select(venue)
- buttons[venue].focus({preventScroll:true})
+ buttons[site(venue)].focus({preventScroll:true})
 }

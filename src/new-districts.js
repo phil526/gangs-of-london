@@ -14,23 +14,23 @@ import {patrolCar} from './vehicles.js'
 const signs=[-1,1],iron=0x253035,steel=0x66767d,green=0x155245,pale=0xfaf2dc,terra=0x994c34,wood=0xac663b,brass=0xc99a53
 const lamp=new T.MeshBasicMaterial({color:0xffdb99}),cool=new T.MeshBasicMaterial({color:0xe8f9ff})
 const dot=new T.IcosahedronGeometry(.5,0)
-function at(p,x,z,yaw=0,y=0){
+export function at(p,x,z,yaw=0,y=0){
  const g=group()
  g.position.set(x,y,z);g.rotation.y=yaw;p.add(g);return g
 }
 function block(x,z,w,d,h){blockers.push({x,z,w,d,h})}
-function rail(p,a,b,width,col){
+export function rail(p,a,b,width,col){
  const v=new T.Vector3(...b).sub(new T.Vector3(...a))
  const bar=box(p,...a,width,v.length(),width,col)
  bar.position.addScaledVector(v,.5)
  bar.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())
  return bar
 }
-function print(p,x,y,z,w,h,map,yaw=0){
+export function print(p,x,y,z,w,h,map,yaw=0){
  const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
  o.position.set(x,y,z);o.rotation.y=yaw;p.add(o)
 }
-function finish(stage,root,animate){
+export function finish(stage,root,animate){
  collectProps(stage,root)
  batch(root,true)
  foliage(root);leafCutouts(root)

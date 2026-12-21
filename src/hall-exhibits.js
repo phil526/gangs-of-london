@@ -270,8 +270,8 @@ export function exhibit(root,moving,spec,power){
  const p=at(root,0,0,-depth+.19),live=at(moving,0,0,-depth+.19)
  box(p,0,.12,1.27,6.2,.234,2.61,ink)
  box(p,0,.194,2.58,6.18,.056,.04,power)
- wall(0,depth-1.45,6.18,2.66,[3.61,3.62,3.68,3.52,3.67,3.64,2.18,1.42,3.68,3.45][index])
- return [clock,record,carriage,lanterns,club,gallery,fountain,bowling,loom,communityRadio][index](p,live,spec,power)
+ wall(0,depth-1.45,6.18,2.66,[3.61,3.62,3.68,3.52,3.67,3.64,2.18,1.42,3.68,3.45,3.61,3.62][index])
+ return [clock,record,carriage,lanterns,club,gallery,fountain,bowling,loom,communityRadio,clock,record][index](p,live,spec,power)
 }
 
 // Short side displays leave a full sightline between the switch and
@@ -334,7 +334,7 @@ export function furnish(root,spec){
  const {index,half,depth,door,wall,colour,trim}=spec
  const labels=[['LONDON','GENEVA'],['WINDRUSH','ELECTRIC'],['CAMDEN VALE','THE CITY'],['GERRARD ST','WEST END'],
    ['YOUTH CLUB','FINALS'],['SUNRISE','DUSK'],['PALMS','ORCHIDS'],['SINGLES','DOUBLES'],
-   ['THE LOOM','CANAL SIDE'],['HACKNEY','SOUNDCLASH']][index]
+   ['THE LOOM','CANAL SIDE'],['HACKNEY','SOUNDCLASH'],['MAYFAIR','SUPPER CLUB'],['CARNABY','LATE SHOW']][index]
  for(const s of sides){
    // Posters, cabinets and lockers set into the wall bays.
    for(let j=0;j<2;j++){
@@ -348,7 +348,7 @@ export function furnish(root,spec){
    }
    // Keep the display islands aligned with the navigation rectangles.
    const a=door*(index===5?.55:.54)
-   const d=depth*(.42+s*[0,.11,.05,.09,-.08,.135,.086,0,.084,-.1][index])
+   const d=depth*(.42+s*[0,.11,.05,.09,-.08,.135,.086,0,.084,-.1,.05,.09][index])
    const p=at(root,a*s,0,-d)
    if(index===6){
      box(p,0,.296,0,1.54,.581,3.19,colour)
@@ -387,7 +387,14 @@ export function furnish(root,spec){
          for(const y of [1.21,1.692])cyl(p,x,y,z,.492,.049,.492,paper)
          cyl(p,x,1.47,z,.102,.616,.102,gold)
        }
-     }else if(index===1||index===9){
+     }else if(index===10){
+       // Bottles and glasses along the bar.
+       for(const k of sides)for(let i=-5;i<=5;i++){
+         const x=.3*k,z=i*.25
+         cyl(p,x,1.33,z,.13,.34,.13,[0x1f4a34,0x5c2a1c,0xb98a3e,0x24465c][(i+9)%4]);cyl(p,x,1.55,z,.05,.16,.05,gold)
+       }
+       box(p,0,1.24,0,.3,.14,2.7,paper)
+     }else if(index===1||index===9||index===11){
        for(const k of sides)for(let i=-6;i<=6;i++){
          box(p,0,1.344,k*.69+i*.082,.919,.604,.081,colours[(i+6)%6]).rotation.x=i*.066
        }

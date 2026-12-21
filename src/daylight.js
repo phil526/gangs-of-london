@@ -3,7 +3,7 @@ import {shadowDrift} from './sky.js'
 
 export const times=['day','evening','night']
 // Only deliberate time preferences override the night service.
-export const defaults=Array(10).fill('night')
+export const defaults=Array(12).fill('night')
 
 // The main light, bounced light, background and atmospheric haze describe
 // a single scene. Dynamic actors and static architecture use the same rig.
@@ -49,7 +49,15 @@ const presets=[
  // Soft courtyard bounce between the Hackney blocks.
  [null,
   rig(0xc9c4ea,0xc99389,1.67,2.26,0xffa25c,0xe89678,0xa47d88,.011,.59,[7,5,6]),
-  rig(0x94bee7,0x8b8ea5,1.28,1.15,0x98b8ff,0x101e39,0x293f58,.015,.46)]
+  rig(0x94bee7,0x8b8ea5,1.28,1.15,0x98b8ff,0x101e39,0x293f58,.015,.46)],
+ // Regent Quarter. Warm shop light on Portland stone under a deep blue sky.
+ [null,
+  rig(0xe9c3c4,0xcc9877,1.6,2.3,0xffb56a,0xeea678,0xbf8d78,.0095,.6),
+  rig(0xa6bfe8,0x9c8b86,1.24,1.1,0x9dbcff,0x0f1c3a,0x2c3a52,.0115,.47)],
+ // Soho Roof Gardens, open to the sky above the glow of the streets.
+ [null,
+  rig(0xe0c0cf,0xc89a80,1.7,2.4,0xffb061,0xf2a56f,0xbd8c80,.0085,.63),
+  rig(0x9fbdeb,0x94818a,1.3,1.22,0xa5c4ff,0x0e1a38,0x283852,.0105,.48)]
 ]
 
 export function prepareLight(stage,venue){
@@ -57,7 +65,7 @@ export function prepareLight(stage,venue){
  const sun=stage.children.find(o=>o.isDirectionalLight)
  const hemi=stage.children.find(o=>o.isHemisphereLight)
  const original=rig(hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity,sun.color.getHex(),
-   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76,.81,.78][venue],sun.position.toArray())
+   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76,.81,.78,.8,.83][venue],sun.position.toArray())
  // Uniform objects stay bound to the cached meshes across rematches.
  const lights=data.architecture={
    skyBounce:{value:new T.Color()},groundBounce:{value:new T.Color()},

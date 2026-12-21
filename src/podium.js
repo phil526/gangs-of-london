@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {site} from './venues.js'
 import {paint} from './world.js'
 import {celebrate} from './emotes.js'
 import {resetPose} from './motion.js'
@@ -54,7 +55,7 @@ function backdrop(venue,color){
  c.fillStyle='#071326';c.fillRect(0,0,1280,720)
  c.save()
  c.filter='blur(6px)';c.globalAlpha=.64
- c.drawImage($('stop'+venue),-20,-20,1320,760)
+ c.drawImage($('stop'+site(venue)),-20,-20,1320,760)
  c.restore()
  const g=c.createLinearGradient(0,0,0,720)
  for(const [stop,colour] of [[0,'#060c1b'],[.42,'#0e19304a'],[.65,'#0711248c'],[.86,'#080e1d'],[1,'#050914']])g.addColorStop(stop,colour)

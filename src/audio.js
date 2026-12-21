@@ -1,7 +1,7 @@
 import {factions,teamSize} from './factions.js'
 import {spot,answer,label} from './crew-talk.js'
 import {SKORPION,SAWN_OFF,CROSSBOW} from './kit.js'
-import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY} from './venues.js'
+import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,site} from './venues.js'
 import {venueBed,distantTraffic,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
 import {alarmClip,alarmMixer} from './car-alarm.js'
 import {renderCue} from './match-cues.js'
@@ -79,13 +79,21 @@ const lines=[
   "You're all fans really!"
  ]
 ]
+// Each crew with dogs has two lines for letting them go, and takes them in turn.
+const dogLines={
+ 1:["Dogs are out, fam! You'd better run!","Off the lead, bruv! Go get 'em!"],
+ 4:["Go on, lads! Fetch!","Mind your ankles, boys! The dogs are loose!"]
+}
+const dogTurn={}
 const level=[1,.90,.97,1,.98,.97,.98,.97,.98,.97]
 // Loop, base level, passing traffic level and its low-pass cutoff.
 const ambience={
  0:['arcade',.054,.046,930],1:['street',.092,.17,7000],2:['tube',.18,.148,5400],
  3:['chinatown',.125,.08,3000],4:['street',.078,.068,1600],5:['street',.096,.126,4900],
  [HYDE_PARK]:['hyde-park',.16,.046,1050],[WESTFIELD]:['westfield',0,.116,2450],
- [GRANARY]:['granary',.17,.078,2050],[PEMBURY]:['pembury',.135,.086,1850]
+ [GRANARY]:['granary',.17,.078,2050],[PEMBURY]:['pembury',.135,.086,1850],
+ // The rooftops hear the same streets from four floors up.
+ [REGENT]:['street',.094,.13,5200],[SOHO]:['street',.05,.05,1500]
 }
 const renderedBeds=new Set([HYDE_PARK,WESTFIELD,GRANARY,PEMBURY])
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -569,7 +577,7 @@ export function stopAudio(roundEnd=false){
 }
 export function beginAudio(team,map,continuing=false){
  stopAudio()
- actors=team;listener=team[0];venue=map;angle=0
+ actors=team;listener=team[0];venue=site(map);angle=0
  counters.clear()
  nextRobin=4.5+Math.random()*4;nightCall=Math.floor(Math.random()*3)
  nextPass=map===2?8.5:6+Math.random()*5;panSide=1
@@ -665,18 +673,28 @@ function crewLine(cue,reply){
  })
  return true
 }
-// One of a crew's own lines, as its dogs or its bike arrive. It takes over from any
-// banter, and the usual conversation waits a while afterwards.
+// One of a crew's own lines, as its bike arrives.
 export function gangLine(a,index){
- if(!ac||!playing||!settings.voices&&!settings.captions)return false
- const f=a.faction,own=a===listener,key='v'+f+index
- if(!buffers.has(key))return false
+ const f=a.faction
+ if(!callOut(a,'v'+f+index,lines[f][index]))return false
+ if(cycles?.[f]){cycles[f]=Object.assign(cycles[f].filter(i=>i!==index),{last:index})}
+ return true
+}
+export function dogLine(a){
+ const f=a.faction,turn=dogTurn[f]||0
+ if(!dogLines[f]||!callOut(a,'v'+f+'-dogs'+turn,dogLines[f][turn]))return false
+ dogTurn[f]=1-turn
+ return true
+}
+// A shout takes over from any banter, and the usual conversation waits a while afterwards.
+function callOut(a,key,text){
+ if(!ac||!playing||!settings.voices&&!settings.captions||!buffers.has(key))return false
+ const f=a.faction,own=a===listener
  const last=speaking
  speaking=exchange=null
  if(last)release(last,.05)
  const node=sound(key,level[f]*(own?.9:.7+.26/(1+dist(a,listener)*.06)),1,own?0:bearing(a)*.55,voices)
- if(cycles?.[f]){cycles[f]=Object.assign(cycles[f].filter(i=>i!==index),{last:index})}
- speak(node,f,lines[f][index],null,()=>{lead=1-a.team;next=Math.max(next,ac.currentTime+14)})
+ speak(node,f,text,null,()=>{lead=1-a.team;next=Math.max(next,ac.currentTime+14)})
  return true
 }
 function endExchange(team,local=false){

@@ -19,7 +19,7 @@ async function checkSamples(page){
  for(let slot=0;slot<13;slot++)required.push('kit'+slot)
  required.push('kit-load','cue-ping','city-bed','contact4','city-robin0','city-robin1','city-robin2','burst5','burst6','burst7',
    'stash-lift','stash-drop','stash-bank','taser-impact','flash-ring','hacked-phone',
-   'dog-call','dog-loose','dog-bark0','dog-bark1','dog-snarl','dog-bite',
+   'dog-call','dog-loose','dog-bark0','dog-bark1','dog-snarl','dog-bite','v1-dogs0','v1-dogs1','v4-dogs0','v4-dogs1',
    'two-up-dispatch','two-up-ignition','two-up-twin','two-up-tyre','two-up-clank','two-up-cut')
  for(const s of [0,1,2,3,10,11,12]){
    required.push('kit'+s+'B','kit'+s+'C')

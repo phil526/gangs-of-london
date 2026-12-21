@@ -1,7 +1,7 @@
 import {levels,level} from './difficulty.js'
 import {kit,signatures,MELEE,GRENADE} from './kit.js'
 import {factions} from './factions.js'
-import {isStash} from './venues.js'
+import {isStash,site} from './venues.js'
 import {count,groups,eligible,options,GUN_ROWS,THROW_ROW} from './loadout.js'
 import {money,cash,supplied} from './progression.js'
 import {hint,physical,padGlyph,buttonNames} from './bindings.js'
@@ -106,14 +106,14 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  }
  function location(){
    const {map,defend}=draft
-   const lighting=guest?guest.time:time.times[map]
+   const lighting=guest?guest.time:time.times[site(map)]
    $('rackVenue').textContent=names[map]
    $('rackMode').textContent=isStash(map)?'STASH RUN   /   '+(defend?'DEFEND':'RAID'):'TEAM DEATHMATCH'
    $('phase').querySelector(':scope > span').textContent=lighting
    $('phase').dataset.phase=lighting
    $('phase').title=lighting==='random'?'Roll daylight, evening or night once at the start':'Switch to a random time of day'
    const source=lighting==='day'?'':'-'+(lighting==='random'?'night':lighting)
-   dialog.querySelector('.rackMap img').src=$('stop'+map+source).src
+   dialog.querySelector('.rackMap img').src=$('stop'+site(map)+source).src
  }
  function pick(id,row){
    if(!eligible(id,prefs.career)){inspect(id,row);return}
@@ -154,8 +154,8 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  $('prevMap').onclick=()=>shift(-1)
  $('nextMap').onclick=()=>shift(1)
  $('phase').onclick=()=>{
-   const mode=time.times[draft.map]
-   time.choose(draft.map,mode==='random'?'night':'random')
+   const place=site(draft.map),mode=time.times[place]
+   time.choose(place,mode==='random'?'night':'random')
    location();beep()
  }
  $('gearMode').onclick=()=>{prefs.career=!prefs.career;refresh();beep()}

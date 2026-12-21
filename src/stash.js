@@ -4,6 +4,7 @@ import {fortDrop} from './park-fort.js'
 import {stashBag} from './stash-bag.js'
 import {estateHeight} from './estate.js'
 import {HYDE_PARK,WESTFIELD} from './venues.js'
+import {isRoof,westEnd,roofHeight} from './west-end-ground.js'
 import {DECK,isRamp,rampGuide,markRamps,deckHeight} from './decks.js'
 
 export const extractionTarget=3
@@ -66,7 +67,7 @@ export function stashVisuals(scene){
  return {root,bag,pad,marker,shade,carry,rest}
 }
 export function stashRound(raid,actors,view,announce,venue=4,flip=false){
- const parking=venue===WESTFIELD,park=venue===HYDE_PARK
+ const parking=venue===WESTFIELD,park=venue===HYDE_PARK,west=westEnd(venue),roof=isRoof(venue)
  // The HUD numbers the local crew first. Keep the bag and exit in world
  // space even when a guest is playing for the host's rival crew.
  const swap=team=>flip&&team!==null?1-team:team
@@ -77,7 +78,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
  const {bag,pad,marker,shade}=view
  shade.visible=false
  function dropped(p){
-   const height=z=>parking?(p.upper?deckHeight(p.x,z):0):park?0:estateHeight(z)
+   const height=z=>parking?(p.upper?deckHeight(p.x,z):0):park||west&&!roof?0:roof?roofHeight(z):estateHeight(z)
    return {x:p.x,z:p.z,y:height(p.z),angle:p.angle??.32,
      slope:Math.atan((height(p.z-.05)-height(p.z+.05))/.1)}
  }
@@ -178,6 +179,8 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
        if(!a.upper&&!state.drop&&Math.abs(offset)!==2)return {x:offset<0?-14:14,z:side*16,upper:true}
        return p
      }
+     // Spread across the lanes on the way up, then close in on the bag.
+     if(west&&!state.drop&&a.z*side>4)return {x:offset*(roof?5.6:5)+1,z:side*(a.z*side>27?24:0)}
      if(park&&!state.drop&&a.z*side>10.5)return {x:offset*6.6+2,z:side*7}
      if(!state.drop&&a.z*side>10.5){
        const stair=Math.abs(offset)===2?Math.sign(offset)*16.4:offset*1.2
@@ -190,6 +193,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
    if(nearest&&distance(nearest,home)<18)return nearest
    if(parking)return {x:offset*4,z:-side*(offset?23:30),upper:true}
    if(park)return {x:offset*7,z:-side*(offset?21:28)}
+   if(west)return {x:offset*6,z:-side*(offset?22:29)}
    if(Math.abs(offset)===2)return {x:Math.sign(offset)*16.3,z:-12*side}
    return {x:offset*4,z:side*(offset?-22:-29)}
  }

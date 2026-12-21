@@ -14,10 +14,9 @@ export const calls={
 // Police, Roadmen, E Block and Tech Bros own a call each. The rest borrow one.
 const crewCalls=[0,1,0,8,1,0,6,8,8,8]
 export const callOf=a=>crewCalls[a.faction]
-// What each crew shouts as the dogs or the bike arrive, from their own recorded lines:
-// "Go on then, you melt!", "Go on then, let's see the fancy footwork!" and
+// What E Block shout as the bike arrives, from their own recorded lines:
 // "Next time, bring the first team!"
-const sendOff={1:4,4:0,6:4}
+const sendOff=4
 const barkRange=9,barkGap=1.76
 export const jamSeconds=6,snapSeconds=2.82,secondSnap=3.15
 export const dogHealth=79,dogBite=28
@@ -51,7 +50,7 @@ export function validSupport(v){
 
 // game supplies: actors(), player(), time(), indoors(), sheltered(a), glazed(),
 // daylight(), tactics(), reduced(), wall, sky (a wall that knows the roofs), sight, smoke, eyeHeight, shift, path, ground, place, damage, message,
-// cue(name,at,options), loop(name), shout(a,line).
+// cue(name,at,options), loop(name), shout(a,line), dogShout(a).
 export function createSupport(scene,game){
  const fx=supportFX(scene),riders=bikes(game),rideFX=twoUpFX(fx.root),engines=new Map()
  let people=new Map(),sides=[null,null],guest=false,flip=false,rotor=null
@@ -148,12 +147,12 @@ export function createSupport(scene,game){
    if(side.kind===1){
      // The shout lowers the other effects, so let the dogs out a little louder.
      game.cue('loose',a===game.player()?null:a,{level:.85,radius:12})
-     game.shout?.(a,sendOff[a.faction])
+     game.dogShout?.(a)
    }
    if(side.kind===6){
      if(!guest)side.bike.owner=a
      game.cue('bikeStart',side.bike,{level:.75,radius:14})
-     game.shout?.(a,sendOff[a.faction])
+     game.shout?.(a,sendOff)
    }
    side.ping=0
    announce(side)

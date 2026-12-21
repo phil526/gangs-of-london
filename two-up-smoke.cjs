@@ -25,7 +25,7 @@ const line=()=>{
 const ride=(pair=[6,1],map=1)=>{begin(pair,map);line();earn(player);check(support.call(player)==='called','call');play(1,line);check(bike(),'no bike');return bike()}
 window.twoUp={
  maps(){
-   for(let map=0;map<10;map++){
+   for(let map=0;map<14;map++){
      seeded(700+map);begin([6,1],map);play(3,()=>{player.guard=9});earn(player)
      check(support.call(player)==='called','call on map '+map)
      let shots=0,travel=0,stuck=0,last=null,live=0

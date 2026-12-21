@@ -81,6 +81,7 @@ function guide(state){
  if(state==='network'){
    if(!$('roles').hidden)hints.push(['X','Role'])
    hints.push([$('roles').hidden?'X':'Y','Time of day'])
+   if(!$('modes').hidden)hints.push(['View','Mode'])
  }
  help.innerHTML='<span>'+padName+'</span>'+hints.map(([key,label])=>'<b class="pad'+key+'">'+padGlyph(key)+'</b>'+label).join('')
 }
@@ -128,6 +129,7 @@ function menu(state,dir,hit,actions){
    for(const [i,id] of [[4,'fewerRounds'],[5,'moreRounds'],[6,'lowerTarget'],[7,'higherTarget'],[3,'scoring']]){
      if(hit(i))$(id).click()
    }
+   if(hit(8)&&!$('modes').hidden){$('modes').querySelector('[aria-pressed=false]').click();guide(state)}
    const stash=!$('roles').hidden
    if(hit(2)&&stash)$('roles').querySelector('[aria-pressed=false]').click()
    if(hit(stash?3:2)&&!$('timeOfDay').hidden){

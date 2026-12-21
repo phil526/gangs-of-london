@@ -14,7 +14,7 @@ import {fitting} from './rack.js'
 import {readGear,rememberGear,rival} from './loadout.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
-import {isStash} from './venues.js'
+import {isStash,site,siteCount,bothModes,inMode} from './venues.js'
 import {pollController,padActive} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {currentStyle,payMatch,cash,money,takeSupplies} from './progression.js'
@@ -43,7 +43,9 @@ try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
 const tubeLabel=stationName.toUpperCase()+' TUBE'
 let venue=3,defend=false
 const matchOptions={...defaults,bots:readLevel()}
-const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE']
+const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE','REGENT QUARTER','SOHO ROOF GARDENS']
+// Stash Run at the last two places has its own ID and the same name.
+venuesList.push(...venuesList.slice(-2))
 const lettering=document.fonts.load("48px Han").catch(()=>[])
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
 const home=$('home'),hud=$('hud'),scene=$('scene'),shade=$('shade'),dialog=$('dialog')
@@ -242,7 +244,7 @@ function options(returning){
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
    <label class="row">Light flicker<input type="checkbox" id="flicker" ${settings.flicker?'checked':''}></label>
    <div class="timeSettings">
-     <div>Time of day <select id="timeMap" aria-label="Map">${venuesList.map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select></div>
+     <div>Time of day <select id="timeMap" aria-label="Map">${venuesList.slice(0,siteCount).map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select></div>
      <div id="timeOfDay"></div>
      <small>${room?'Host sets the current lighting · Changes apply next match':'Saved per map · Random picks once per match'}</small>
    </div>
@@ -358,7 +360,7 @@ $('multiplayer').onclick=()=>{if(state==='home'){beep();online.open()}}
 const invite=location.hash.match(/^#room=([a-zA-Z0-9-]+)$/)?.[1]
 if(invite&&validCode(invite))online.open(normalizeCode(invite))
 function matchConfig(pair,stop,role){
- const lighting=settings.timeOfDay[stop]
+ const lighting=settings.timeOfDay[site(stop)]
  const time=lighting==='random'?['day','evening','night'][Math.floor(Math.random()*3)]:lighting
  return {match:pair,venue:stop,defend:role,rules:{...matchOptions},time}
 }
@@ -565,9 +567,14 @@ function randomMatch(previousMap,random=Math.random){
  // Starting one slot past skip gives every other option equal odds.
  const pick=count=>Math.floor(random()*count)
  const other=(count,skip)=>(skip+1+pick(count-1))%count
- const map=other(venuesList.length,previousMap)
+ // Always travel somewhere new, not to the other mode in the same place.
+ const place=other(siteCount,site(previousMap))
  const side=match[0]
- return {map,crews:[side,rival(side,factions.length,random)],defend:isStash(map)&&random()<.5}
+ const crews=[side,rival(side,factions.length,random)]
+ // Places with both modes draw one of three: Deathmatch, raid or defend.
+ const both=bothModes(place),roll=both||isStash(place)?random():0
+ const map=both?inMode(place,roll>=.5):place
+ return {map,crews,defend:isStash(map)&&(both?roll>=.75:roll<.5)}
 }
 function results(){
  clearAward()

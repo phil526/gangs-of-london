@@ -481,7 +481,7 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 @media(max-width:710px){.replayBadge{top:15%;font-size:15px}.replayInfo{font-size:12px}}
 /* Match setup · London network */
 #dialog.transit{padding:0;width:min(1230px,95vw,174dvh);background:#101f36;max-height:96dvh;border:1px solid #617187;touch-action:pan-y}
-.transit header,.pair,.terms,#roles{display:flex;align-items:center}
+.transit header,.pair,.terms,#roles,#modes{display:flex;align-items:center}
 .transit header{padding:1.45em 2em;gap:1.55em;font-size:clamp(10px,1.04vw,15px);background:#0c1931;border-bottom:1px solid #ffffff27}
 .transit h2{font-size:2.95em;margin:0}
 .roundel{position:relative;display:grid;place-items:center;width:4em;height:3.5em}
@@ -496,13 +496,16 @@ input{width:47%}kbd{background:#fff1;padding:5px 10px;font:13px B;border:1px sol
 .venues svg.network{position:absolute;inset:0;width:100%;height:100%;stroke:none;stroke-linecap:butt}
 .venues .stop{display:grid;position:absolute;place-items:center;transform:translate(-50%,-50%);width:46px;height:46px;z-index:1;font:clamp(11px,2.65cqw,24px)/1 B;letter-spacing:-.02em;color:#0a2255}
 .stop i,.mapKey span:before{content:"";width:1.3em;height:1.3em;border:.21em solid #101727;box-shadow:0 0 0 .1em #fff;background:white;border-radius:50%}
-.stop.stash i,.mapKey span:last-child:before{border-radius:.15em;transform:rotate(45deg);background:#ffd031}
+.stop.stash i,.mapKey span:nth-child(2):before{border-radius:.15em;transform:rotate(45deg);background:#ffd031}
 .stop.stash{--label-gap:1.24em}
 .stop[data-stop="2"] span{right:calc(50% - .45em)}
 .stop[data-stop="8"] span{margin-left:.15em}
 .stop[data-stop="9"] span{margin-right:1.5em}
 .stop[data-stop="0"] span{left:calc(50% - 2em);bottom:calc(50% + 1.1em)}
-.stop[data-stop="3"] span{margin-right:1.4em}
+.stop.both i,.mapKey span:last-child:before{background:linear-gradient(90deg,#fff 50%,#ffd031 50%)!important}
+.venues .stop:is([data-stop="8"],[data-stop="10"],[data-stop="11"]) span{top:50%;bottom:auto;margin:0;transform:translateY(-50%)}
+.venues .stop:is([data-stop="8"],[data-stop="11"]) span{left:calc(50% + 1.05em)}
+.venues .stop[data-stop="10"] span{right:calc(50% + 1.05em)}
 .stop[data-stop="7"] span{left:calc(50% - 3.55em)}
 .stop span{position:absolute;bottom:calc(50% + var(--label-gap,.83em));white-space:nowrap;background:#f7f7f3;padding:.25em .4em .28em;border-radius:.2em}
 .stop.below span{bottom:auto;top:calc(50% + var(--label-gap,.83em))}
@@ -595,9 +598,9 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
 .modeLine{font-size:clamp(10px,3.5cqw,15px);color:#bfd1ea;letter-spacing:.05em}
 #mode{font-size:inherit;letter-spacing:.085em;margin:0}
 #detail{font-size:clamp(12px,3.56cqw,16px);line-height:1.32;margin:0}
-#roles{gap:6px}
-#roles button{flex:1;font:clamp(15px,5cqw,21px) D;padding:.26em;border:1px solid #ffffff6b}
-#roles [aria-pressed=true]{background:#fff;color:#11253e}
+#roles,#modes{gap:6px}
+#roles button,#modes button{flex:1;font:clamp(15px,5cqw,21px) D;padding:.26em;border:1px solid #ffffff6b}
+#roles [aria-pressed=true],#modes [aria-pressed=true]{background:#fff;color:#11253e}
 .terms{border-top:1px dashed #ffffff52;padding-top:4%;justify-content:space-between;font-size:clamp(10px,3.5cqw,16px);letter-spacing:.09em}
 .matchRules{display:grid;grid-template-columns:repeat(2,1fr);gap:4%;border-top:1px dashed #ffffff52;padding-top:3%;font:clamp(10px,3.3cqw,15px)/1 B;letter-spacing:.12em;color:#c4d4eb}
 .matchRules>div{display:grid;gap:.5em;align-content:center;text-align:center}
@@ -669,6 +672,7 @@ body:not(.gamepad) .stop:hover i{background:var(--y)}
  .stepper output{font-size:clamp(18px,6cqw,26px)}
  #depart{font-size:clamp(17px,5.5cqw,28px)}
  #roles button{font-size:clamp(15px,4.5cqw,21px)}
+#modes button{font-size:clamp(12px,4cqw,19px);white-space:nowrap;padding-inline:.1em}
 }
 @media(max-height:750px) and (orientation:portrait){#detail{display:none}}
 @media(max-height:650px) and (orientation:portrait){
@@ -1176,7 +1180,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.55.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.56.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <div id="tacticalHaze" hidden aria-hidden="true"></div>

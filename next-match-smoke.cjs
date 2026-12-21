@@ -31,12 +31,12 @@ settings.cinema=false
 `
 
 // Cover the full draw without constructing every scene on the GPU.
-const crewCount=10,mapCount=10
+const crewCount=10,mapCount=12
 async function checkDraw(page){
  const draws=await page.evaluate(([count,venues])=>Array.from({length:venues},(_,previous)=>
    Array.from({length:venues-1},(_,k)=>{
      const pairs=new Set(),roles=new Set(),maps=new Set()
-     for(let a=0;a<count;a++)for(let b=0;b<count-1;b++)for(const role of [0,.99]){
+     for(let a=0;a<count;a++)for(let b=0;b<count-1;b++)for(const role of [0,.6,.99]){
        const rolls=[(k+.5)/(venues-1),(b+.5)/(count-1),role]
        const {map,crews,defend}=pickMatch(previous,()=>rolls.shift(),a)
        if(crews[0]!==a)throw Error('Lost your faction')
@@ -51,12 +51,13 @@ async function checkDraw(page){
  for(const [previous,options] of draws.entries()){
    const maps=new Set()
    for(const option of options){
-     assert.equal(option.maps.length,1)
-     const [map]=option.maps
+     // The last two places come up in either mode. Never repeat a place.
+     const [map]=option.maps,both=map>=10
+     assert.deepEqual(option.maps,both?[map,map+2]:[map])
      assert.ok(map>=0&&map<mapCount&&map!==previous)
      maps.add(map)
      assert.deepEqual(new Set(option.pairs),expected)
-     assert.deepEqual(new Set(option.roles),new Set([4,6,7].includes(map)?[true,false]:[false]))
+     assert.deepEqual(new Set(option.roles),new Set([4,6,7,10,11].includes(map)?[true,false]:[false]))
    }
    assert.equal(maps.size,mapCount-1)
  }

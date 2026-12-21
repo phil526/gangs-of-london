@@ -48,7 +48,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    assert.equal(await p.locator('.stop').count(),0)
    const teams=p.locator('.team')
    const crewNames=['POLICE','ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS','TECH BROS','PUNKS']
-   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE']
+   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE','REGENT QUARTER','SOHO ROOF GARDENS']
    assert.deepEqual(await teams.allTextContents(),crewNames)
    // The two leads share one poster. Their shoulders meet between 65.7%
    // and 67.5% of its width. Keep that whole strip outside both portraits.
@@ -165,6 +165,33 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        assert.equal(await p.isDisabled('#'+id),stash)
      }
      assert.equal(await time(),'night')
+     // The two newest places offer both modes on one card.
+     assert.equal(await p.isVisible('#modes'),i>=10)
+     if(i>=10){
+       const plain=await p.textContent('#detail')
+       await p.tap('#modes button:last-child')
+       assert.equal(await p.innerText('#mode'),'5V5 / STASH RUN');assert.ok(await p.isVisible('#roles'))
+       assert.equal(await p.textContent('#district'),names[i]);assert.notEqual(await p.textContent('#detail'),plain)
+       assert.equal(await p.getAttribute('.stop:nth-of-type('+(i+1)+')','aria-pressed'),'true')
+       await p.tap('#roles button:nth-child(2)');assert.equal(await p.textContent('#target'),'STOP 3 RUNS')
+       // The loadout names the mode and shares the place's picture and time of day.
+       await p.tap('#depart')
+       const rack=()=>p.evaluate(()=>[document.getElementById('rackVenue').textContent,document.getElementById('phase').dataset.phase,
+         [...document.querySelectorAll('[id^=stop]')].find(img=>img.src===document.querySelector('.rackMap img').src)?.id])
+       assert.deepEqual(await rack(),[names[i],'night','stop'+i+'-night'])
+       assert.equal(await p.textContent('#rackMode'),'STASH RUN   /   DEFEND')
+       await p.tap('#phase');assert.equal((await rack())[1],'random')
+       await p.tap('#phase');assert.equal((await rack())[1],'night')
+       for(let step=1;step<=14;step++){
+         await p.tap('#nextMap')
+         const map=(i+2+step)%14,place=map>11?map-2:map
+         assert.deepEqual([(await rack())[0],(await rack())[2].split('-')[0]],[names[place],'stop'+place])
+       }
+       await p.tap('#mapRules')
+       assert.equal(await p.innerText('#mode'),'5V5 / STASH RUN')
+       await p.tap('#modes button:first-child')
+       assert.equal(await p.innerText('#mode'),'5V5 / TEAM DEATHMATCH');assert.ok(await p.isHidden('#roles'))
+     }
      assert.ok(await p.isHidden('#eveningPreview'))
      for(const mode of ['day','evening','night']){
        await p.tap('#timeOfDay [data-mode='+mode+']')
@@ -191,6 +218,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        assert.notEqual(await p.textContent('#detail'),raid)
      }
    }
+   await p.locator('.stop').nth(9).tap()
    await p.tap('#timeOfDay [data-mode=evening]')
    await p.locator('.stop').nth(8).tap()
    assert.equal(await time(),'random')
@@ -206,7 +234,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    assert.equal(await time(),'random')
    await p.tap('#timeOfDay [data-mode=evening]')
    assert.match(await p.textContent('#mode'),/5V5.*TEAM DEATHMATCH/)
-   console.log('Ten crews and Tube stops, phone touch targets, time previews and three Stash Run role selectors passed')
+   console.log('Ten crews and twelve Tube stops, phone touch targets, time previews, both modes and the Stash Run roles passed')
    await p.tap('#depart');await p.tap('#deploy')
    await p.waitForSelector('#hud:not([hidden])')
    assert.equal(await p.getAttribute('#scene','data-time-of-day'),'evening')

@@ -11,8 +11,8 @@ import {payMatch,order,collect,cash,pending} from './progression.js'
 import {GRENADE as frag} from './kit.js'
 window.sim=quick=>{
  init(()=>{})
- const deathmatches=[0,1,2,3,5,GRANARY,PEMBURY]
- if(factions.length!==10||venueKeys.length!==10||
+ const deathmatches=[0,1,2,3,5,GRANARY,PEMBURY,REGENT,SOHO]
+ if(factions.length!==10||venueKeys.length!==14||
    venueKeys.some((key,id)=>isStash(id)===deathmatches.includes(id)))throw Error('Map or crew registration')
  function checkTeams(){
    if(actors.length!==10||new Set(actors.map(a=>factions[a.faction].names[a.n])).size!==10)throw Error('Missing or duplicate player name')
@@ -46,10 +46,10 @@ window.sim=quick=>{
    const expected={
      0:['marble_01'],1:street.slice(0,3),2:['terrazzo_tiles'],3:['brick_pavement_02','red_brick_03'],
      4:['concrete_floor_worn_02','concrete_pavement_02','red_brick_03'],5:street,
-     [GRANARY]:street,[PEMBURY]:street
+     [GRANARY]:street,[PEMBURY]:street,[REGENT]:street,[SOHO]:['red_brick_03','asphalt_02','concrete_floor_worn_02']
    }[id]
    for(const stem of expected)for(const suffix of ['','_n'])if(!images.has('tex-'+stem+suffix))throw Error('Unbound material on '+id+' '+stem+suffix)
-   if([0,1,4,5,GRANARY,PEMBURY].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
+   if([0,1,4,5,GRANARY,PEMBURY,REGENT,SOHO].includes(id)&&!stage.userData.sunMap?.depthTexture)throw Error('No shadow map on '+id)
    console.log('Surface materials verified on map '+id)
  }
  // Grahame Rise uses an asymmetric objective and a wider navigation grid.
@@ -171,6 +171,8 @@ window.sim=quick=>{
  }
  for(const venue of deathmatches){
   start([1,0],venue)
+  // Parked cars and flight cases stand on the centre line in the West End.
+  const lane=venue===REGENT?2.5:venue===SOHO?1.5:0;player.x=lane
   keys.Space=true;keys.KeyW=true;keys.ShiftLeft=true
   for(let k=0;k<30;k++)simulate(.01)
   if(altitude<.6)throw Error('jump')
@@ -187,7 +189,7 @@ window.sim=quick=>{
   if(venue>=GRANARY&&(visited.size<4000||!props.pieces.some(p=>p.kind==='glass')))throw Error('Missing floor or glazing on '+venue)
   for(const side of [-1,1]){
     if(!q.some(i=>grid[i].z*side>=54))throw Error('Outer end of arena missing')
-    for(let z=38;z<=openingZ;z+=.25)if(!free(0,z*side))throw Error('Opening lane obstructed')
+    for(let z=38;z<=openingZ;z+=.25)if(!free(lane,z*side))throw Error('Opening lane obstructed '+venue+' '+z*side)
   }
   console.log('Connected '+visited.size+' of '+grid.filter(x=>x.open).length+(baseline?' (+'+((visited.size/baseline-1)*100).toFixed(1)+'%)':' ('+venueKeys[venue]+')'))
  }
@@ -649,7 +651,7 @@ window.sim=quick=>{
  fixtures++
  console.log(venue+" "+i+" "+j+" "+scores.join(" - "))
  }
- if(fixtures!==(quick?14:630))throw Error('Incomplete fixture coverage '+fixtures)
+ if(fixtures!==deathmatches.length*(quick?2:90))throw Error('Incomplete fixture coverage '+fixtures)
  console.log(fixtures+' Team Deathmatch simulations passed')
  if(!panels)throw Error('Clothing test did not run')
  console.log(panels+' clothing surfaces checked')
