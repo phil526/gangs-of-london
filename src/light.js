@@ -29,7 +29,10 @@ export function optics(renderer,low){
    float lumScene(vec3 x){return dot(x,vec3(.26,.63,.11));}
    void main(){
      vec3 P=pos(u);
-     vec3 N=normalize(cross(dFdx(P),dFdy(P)));
+     // Take the slope from whichever neighbour lies on the same surface. The block
+     // of four pixels that dFdx uses left dashes along every edge, and they crawled.
+     vec3 r=pos(u+vec2(px.x,0.))-P,l=P-pos(u-vec2(px.x,0.)),t=pos(u+vec2(0.,px.y))-P,b=P-pos(u-vec2(0.,px.y));
+     vec3 N=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
      float shade=0.;
      float radius=min(.088,.39/(-P.z*span.y));
      vec2 a=vec2(.832,.555);
@@ -73,8 +76,11 @@ export function optics(renderer,low){
    }`
  })
  scene.add(new T.Mesh(new T.PlaneGeometry(2,2),pass))
- return (world,cam)=>{
+ // Smooth edges cost four samples a pixel, so a stage with a lot of fine railings
+ // and trim asks for them. Changing the number makes the buffer afresh.
+ return (world,cam,samples=buffer.samples)=>{
    const {width,height}=renderer.domElement
+   if(!low&&samples!==buffer.samples){buffer.dispose();buffer.samples=samples}
    buffer.setSize(width,height)
    dims.set(1/width,1/height)
    const tan=Math.tan(cam.fov*Math.PI/360)

@@ -11,6 +11,8 @@ import {flowerBox} from './streetscape.js'
 import {cable,downpipe} from './dressing.js'
 import {tiled,towerLighting} from './tower-light.js'
 import {sheet,surface} from './tower-textures.js'
+import {entrances,frontLeaf} from './flat-plan.js'
+import {ceilingLight,stairLight,bathtub,toilet,doubleBed,door} from './home-fittings.js'
 import {estateArt} from './tower-print.js'
 import {dressEstate,flat,groundRoom,homeAt,bed,sofaLife,tableLife} from './estate-life.js'
 let S
@@ -48,7 +50,7 @@ const mesh=()=>picture('court-mesh',256,128,(c,W,H)=>{
  c.clearRect(0,0,W,H);c.strokeStyle='#4f8a72';c.lineWidth=2.4;for(let i=-8;i<26;i++){c.beginPath();c.moveTo(i*12,0);c.lineTo(i*12+H,H);c.moveTo(i*12+H,0);c.lineTo(i*12,H);c.stroke()}
 })
 const notice=()=>picture('estate-map',384,256,(c,W,H)=>{
- c.fillStyle='#14444a';c.fillRect(0,0,W,H);c.fillStyle='#f4ead0';c.font='44px D';c.fillText('ALDERWICK ESTATE',18,50,W-36);c.font='19px B';c.fillText('FLATS 1 – 16  WEST      FLATS 17 – 32  EAST',18,78,W-36)
+ c.fillStyle='#14444a';c.fillRect(0,0,W,H);c.fillStyle='#f4ead0';c.font='44px D';c.fillText('ALDERWICK ESTATE',18,50,W-36);c.font='19px B';c.fillText('FLATS 1 – 4  WEST      FLATS 5 – 8  EAST',18,78,W-36)
  c.fillStyle='#f2b93a';c.fillRect(30,98,62,132);c.fillStyle='#43a7a6';c.fillRect(W-92,98,62,132);c.fillStyle='#cfd8cf';c.fillRect(92,108,W-184,14);c.fillRect(92,206,W-184,14);c.fillStyle='#8c3b36';c.fillRect(128,160,82,42);c.fillStyle='#8a5a3b';c.fillRect(226,130,54,40)
  c.fillStyle='#f4ead0';c.font='17px B';c.fillText('BALL COURT',126,156);c.fillText('LAUNDERETTE',206,190,92)
 })
@@ -57,14 +59,15 @@ const notice=()=>picture('estate-map',384,256,(c,W,H)=>{
 function frontage(p,s,f){
  const y=3.6*f,out=-s*pi/2
  for(const k of signs){
-   for(const [i,z] of [[0,2.5],[1,9.62]]){
-     const q=at(p,s*13.57,k*z,out,y),n=(s<0?0:16)+f*5+(k<0?0:2)+i+1,colour=doors[(n*5+f)%6],hand=i?1:-1
-     for(const u of signs)box(q,u*.93,1.17,0,.12,2.34,.36,colour)
-     box(q,0,2.3,0,1.98,.1,.36,colour);box(q,0,.025,0,1.74,.05,.34,0x8d8678)
+   for(const e of entrances){
+     const half=(e.to-e.from)/2,q=at(p,s*13.57,k*(e.from+e.to)/2,out,y),home=(f-1)*2+(k<0?1:2)+(s<0?0:4),n=f*2+(k<0?0:1)+(s<0?0:3),colour=doors[(n*5+f)%6],{hand,off,wide,set}=frontLeaf(e),frame=surface('gloss',up(colour,1.15))
+     for(const u of signs)box(q,u*(half+.03),1.17,0,.12,2.34,.42,frame)
+     box(q,0,2.3,0,2*half+.2,.1,.44,frame);box(q,0,.025,0,2*half-.06,.05,.34,0x8d8678)
      // The leaf stands open into the flat.
-     const leaf=at(q,hand*.86,-.16,0);box(leaf,0,1.12,-.78,.055,2.18,1.5,colour);print(leaf,-hand*.032,1.68,-.78,.78,.62,room(n%4),-hand*pi/2)
-     box(leaf,-hand*.045,1.03,-1.4,.05,.16,.05,brass);box(leaf,-hand*.04,.92,-.78,.03,.09,.36,steel)
-     sign(q,-hand*1.24,1.72,.165,.3,.22,String(n),hex(colour),'#f7ecd2')
+     const leaf=at(q,hand*off,-set,pi/2);door(leaf,wide,2.16,surface('gloss',up(colour,1.2)),up(colour,1.24),{glass:true})
+     for(const u of signs){box(leaf,wide/2,1.66,u*.026,.86,.7,.02,surface('gloss',up(colour,.95)));print(leaf,wide/2,1.66,u*.043,.76,.6,room(n%4),u>0?0:pi)}
+     box(leaf,wide/2,1.1,0,.36,.08,.075,brass)
+     f?sign(q,-hand*(half+.3),1.72,.172,.3,.22,String(home),hex(colour),'#f7ecd2'):sign(q,-hand*(half+.48),1.72,.172,.66,.2,k<0?'CARETAKER':'YOUTH CLUB',hex(colour),'#f7ecd2')
      box(q,0,.022,.56,1.02,.04,.62,0x2e261e)
    }
    const q=at(p,s*13.43,k*6,out,y)
@@ -82,10 +85,11 @@ const chair=(p,x,z,a)=>{const q=at(p,x,z,a);box(q,0,.45,0,.42,.05,.42,0x8a5a34);
 function furniture(p,[x,z,y,w,d,h,finish,c]){
  const q=at(p,x,z,0,y),s=Math.sign(x),k=Math.sign(z),f=Math.round(y/3.6),n=(f-1)*4+(k>0?2:0)+(s>0?1:0)
  if(finish==='Cloth'&&f&&homeAt(s,k,f).bed)return bed(q,S,w,d,h,k,n)
+ if(finish==='Oak'&&w<4&&d<4&&f&&!homeAt(s,k,f).bed)return doubleBed(p,S,[x,z,y,w,d,h],n)
  if(finish==='Cloth'){
-   const tone=[0x5f7486,0x7c4a3f,0x5d6b48,0x8a7350][(y>5?2:0)+(k>0?1:0)]
-   round(q,0,.24,0,w,.36,d,tone,.08);round(q,0,h-.13,k*(d/2-.16),w,.52,.32,tone,.08);for(const u of signs)round(q,u*(w/2-.15),.34,0,.3,.58,d,up(tone,.9),.08)
-   for(const u of [-.8,.05,.85])round(q,u,.48,-k*.08,.8,.17,d-.55,up(tone,1.14),.05);round(q,-.95,.68,k*.35,.5,.36,.16,0xd9a24e,.05);round(q,1,.68,k*.35,.46,.36,.16,0xa3473c,.05)
+   const tone=[0x5f7486,0x7c4a3f,0x5d6b48,0x8a7350][(y>5?2:0)+(k>0?1:0)],cloth=a=>surface('weave',up(tone,a))
+   round(q,0,.24,0,w-.1,.36,d-.03,cloth(1.2),.08);round(q,0,h-.13,k*(d/2-.17),w-.08,.52,.3,cloth(1.24),.08);for(const u of signs)round(q,u*(w/2-.15),.34,0,.3,.6,d,cloth(1.08),.08)
+   for(const u of [-.86,0,.86])round(q,u,.48,-k*.08,.84,.17,d-.55,cloth(1.38),.05);round(q,-.95,.68,k*.35,.5,.36,.16,0xd9a24e,.05);round(q,1,.68,k*.35,.46,.36,.16,0xa3473c,.05)
    if(f)sofaLife(q,S,w,d,k,n)
  }else if(finish==='Steel'){
    for(let i=0;i<4;i++){const u=(i-1.5)*d/4;box(q,0,h/2,u,w,h,d/4-.03,[0x3f6b73,0x4a757c][i%2]);box(q,-s*(w/2+.008),h*.55,u+.2,.02,.16,.04,brass);for(let j=0;j<3;j++)box(q,-s*(w/2+.006),h*.84+j*.05,u,.014,.018,.4,iron)}
@@ -100,13 +104,14 @@ function furniture(p,[x,z,y,w,d,h,finish,c]){
    for(let i=0;i<5;i++)box(q,(i-2)*w/5,h*.48,-k*(d/2+.008),w/5-.12,h*.72,.02,0x4d686c)
    cyl(q,-1.4,h+.13,.1,.2,.26,.2,0xe5dcc8);box(q,.3,h+.16,0,.62,.36,.4,0x2a3236);print(q,.3,h+.17,-k*.21,.52,.28,night(),k>0?pi:0);box(q,1.5,h+.04,.2,.5,.07,.34,0xf0ead8)
  }else if(d>4){
-   box(q,s*.04,h/2-.03,0,w-.1,h-.06,d,0xd8cfb8);box(q,0,h-.02,0,w,.05,d,0x7b5438)
-   for(let i=0;i<6;i++){const u=(i-2.5)*d/6;box(q,-s*(w/2-.02),h*.46,u,.03,h*.74,d/6-.06,[0x5e8a86,0xe2d7bb,0xa9583f][(k>0?1:0)+(y>5?1:0)]);box(q,-s*(w/2+.004),h*.72,u,.02,.03,.2,steel)}
+   box(q,s*.04,h/2-.03,0,w-.1,h-.06,d,surface('gloss',0xe8dfc8));box(q,s*.08,h-.02,0,w+.16,.05,d,surface('wood',0xa8764c));box(q,-s*(w/2-.1),.05,0,.06,.1,d,0x3a342c)
+   for(let i=0;i<6;i++){const u=(i-2.5)*d/6;box(q,-s*(w/2-.02),h*.46,u,.03,h*.74,d/6-.06,surface('gloss',[0x74a6a1,0xf4ead0,0xc46e52][(k>0?1:0)+(y>5?1:0)]));box(q,-s*(w/2+.004),h*.72,u,.02,.03,.2,steel)}
    box(q,0,h+.012,-1,.6,.03,.62,0x20272b);for(const u of signs)for(const v of signs)cyl(q,u*.15,h+.03,-1+v*.16,.2,.02,.2,0x4a5357)
    box(q,0,h+.008,.8,.52,.02,.7,steel);cyl(q,s*.28,h+.2,.8,.04,.4,.04,steel)
-   box(q,s*.2,h+1.25,0,.36,.62,d,0xcabfa6);for(let i=0;i<6;i++)box(q,s*.012,h+1.25,(i-2.5)*d/6,.02,.55,d/6-.06,0xe6dcc4)
+   // Wall cupboards hang on the wall, either side of the cooker hood.
+   for(const u of signs){box(q,s*.61,h+1.25,u*1.22,.34,.62,1.72,surface('gloss',0xdcd2ba));for(let i=0;i<3;i++){box(q,s*.43,h+1.25,u*1.22+(i-1)*.57,.024,.56,.53,surface('gloss',0xf4ecd8));box(q,s*.412,h+1.06,u*1.22+(i-1)*.57+.18,.016,.1,.02,steel)}}
  }else{
-   box(q,0,h-.05,0,w*.72,.06,d*.72,0xa8713f);box(q,0,h-.012,0,w*.62,.02,d*.6,0xf2e6cf);for(let i=-2;i<=2;i++){box(q,i*.2,h,0,.07,.006,d*.6,0xc4483c);box(q,0,h+.001,i*.24,w*.62,.006,.07,0xc4483c)}
+   box(q,0,h-.05,0,w*.72,.06,d*.72,surface('wood',0xd89a62));box(q,0,h-.012,0,w*.62,.02,d*.6,0xf2e6cf);for(let i=-2;i<=2;i++){box(q,i*.2,h,0,.07,.006,d*.6,0xc4483c);box(q,0,h+.001,i*.24,w*.62,.006,.07,0xc4483c)}
    for(const u of signs)for(const v of signs)box(q,u*w*.3,.4,v*d*.3,.07,.8,.07,0x8a5a34)
    for(const v of signs){chair(q,-.3,v*(d/2-.23),v>0?pi:0);chair(q,.34,v*(d/2-.23),v>0?pi:0)}
    cyl(q,.05,h+.13,.1,.13,.26,.13,0xe9efe9);for(let i=0;i<7;i++)orb(q,.05+.13*Math.cos(i*2.4),h+.36+.04*(i%3),.1+.13*Math.sin(i*2.4),.13,.12,.13,[0xe58aa0,0xf4d8de,0xd9596f][i%3]);tableLife(q,S,w,d,h,n)
@@ -123,9 +128,9 @@ function planter(p,[x,z,y,w,d,h]){
 function launderette(p){
  const cool=0xdff6ff
  // Rear lining, machines behind the glass, the shop sign and a lit fascia.
- box(p,4.7,1.56,-11.83,8.1,3.05,.03,0xd3e3de);for(const x of [.67,8.68])box(p,x,1.56,-8.6,.03,3.05,6.4,0xd3e3de)
+ box(p,4.7,1.56,-11.83,8.1,3.05,.03,0xd3e3de);for(const [x,z,l] of [[.67,-10.385,2.85],[.67,-6.33,1.86],[8.68,-8.6,6.4]])box(p,x,1.56,z,.03,3.05,l,0xd3e3de)
  const floor=box(p,4.7,.012,-8.65,8,.02,6.4,tiled(0xb9d3cf));floor.name='tiles'
- sign(p,4.7,3.34,-5.14,6.2,.52,'BRIGHT WASH','#0f5a60','#fff1c4');box(p,4.7,3.05,-5.16,8.78,.07,.1,lit(cool));sign(p,7.6,3.34,-5.138,1.3,.26,'7 TIL LATE','#0f5a60','#ffb562')
+ sign(p,4.7,3.34,-5.14,6.2,.52,'BRIGHT WASH','#0f5a60','#fff1c4');box(p,4.7,3.05,-5.16,8.78,.07,.1,lit(cool));sign(p,7.6,3.34,-5.126,1.3,.26,'7 TIL LATE','#0f5a60','#ffb562')
  for(let i=0;i<7;i++)box(p,1.7+i,3.24,-8.7,.1,.12,6.6,0x596266)
  box(p,7.3,3.66,-9.4,1.2,.56,.8,0xbfb8aa);cyl(p,7.3,3.96,-9.4,.6,.05,.6,iron);cyl(p,2.2,3.5,-10.3,.5,.7,.5,steel)
 }
@@ -145,7 +150,7 @@ function bins(p,[x,z,y,w,d,h]){
 function court(p){
  const q=at(p,.05,9.3),floor=new T.Mesh(new T.PlaneGeometry(13,10.3),new T.MeshLambertMaterial({map:courtArt()}));floor.rotation.x=-pi/2;floor.position.y=.016;q.add(floor)
  // The backboard hangs from the solid post.
- box(p,0,3.35,13.9,.1,.1,.72,iron);box(p,0,3.5,13.52,1.8,1.12,.05,0xe9e4d6);print(p,0,3.5,13.49,1.72,1.04,picture('board',256,160,(c,W,H)=>{c.fillStyle='#efe9da';c.fillRect(0,0,W,H);c.strokeStyle='#b8342c';c.lineWidth=9;c.strokeRect(7,7,W-14,H-14);c.strokeRect(88,62,80,64);c.fillStyle='#8a5b3a55';for(let i=0;i<14;i++)c.fillRect((i*53)%W,(i*37)%H,3,26)}),pi)
+ box(p,0,3.35,13.9,.1,.1,.72,iron);box(p,0,3.5,13.52,1.8,1.12,.05,0xe9e4d6);print(p,0,3.5,13.482,1.72,1.04,picture('board',256,160,(c,W,H)=>{c.fillStyle='#efe9da';c.fillRect(0,0,W,H);c.strokeStyle='#b8342c';c.lineWidth=9;c.strokeRect(7,7,W-14,H-14);c.strokeRect(88,62,80,64);c.fillStyle='#8a5b3a55';for(let i=0;i<14;i++)c.fillRect((i*53)%W,(i*37)%H,3,26)}),pi)
  const hoop=box(p,0,3.12,13.25,1,1,1,0xe0622f,new T.TorusGeometry(.23,.018,6,16));hoop.rotation.x=pi/2
  for(let i=0;i<10;i++){const a=i*pi/5;rail(p,[.23*Math.cos(a),3.1,13.25+.23*Math.sin(a)],[.13*Math.cos(a+.3),2.68,13.25+.13*Math.sin(a+.3)],.012,white)}
  // Fencing above head height, so it never looks solid where it is not.
@@ -173,7 +178,7 @@ export function buildAlderwick(stage,data,lights){
    const face=type==='Pave'?y?surface('concrete',0xb9b2a5):masonry(flags,0xd9d5cc):type==='Roof'?masonry(asphalt,0x8d949b):surface('concrete',0xa9a296)
    box(root,x,y-t/2,z,w,t,l,face)
    // A pale edge beam faces the courtyard on every balcony and bridge.
-   if(y&&y<10&&Math.abs(x)>9&&w>5)box(root,Math.sign(x)*10.02,y-.17,z,.16,.44,l,surface('concrete',0xd8d0c0))
+   if(y&&y<10&&Math.abs(Math.abs(x)-w/2-10)<.1)box(root,Math.sign(x)*10.02,y-.17,z,.16,.44,l-.03,surface('concrete',0xd8d0c0))
    if(type==='Walk')for(const k of signs)box(root,x,y-.17,z+k*(l/2-.05),w,.44,.16,surface('concrete',0xd8d0c0))
    if(type==='Roof'){for(const k of signs){box(root,x+k*(w/2-.1),y+.16,z,.24,.44,l,masonry(slab,0xe5dbc7));box(root,x,y+.16,k*20.9,w,.44,.24,masonry(slab,0xe5dbc7))}
      for(const k of [-9,2,11]){box(root,x,y+.5,k,1.6,1,1.3,masonry(brick,0xd99a78));cyl(root,x+1.7,y+1.4,k,.05,2.8,.05,steel);for(let i=0;i<5;i++)box(root,x+1.7,y+2.1+i*.13,k,.7-i*.08,.03,.03,steel)}}
@@ -184,9 +189,12 @@ export function buildAlderwick(stage,data,lights){
  }
  for(const o of data.solids){
    const [x,z,y,w,d,h,type,c,kind]=o,s=Math.sign(x)||1
-   if(kind==='spine'||kind==='core')box(root,x,y+h/2,z,w,h,d,tiled(tileOf(s)))
+   if(kind==='spine'||kind==='core')box(root,x,y+h/2,z,w+.014,h,d+.014,tiled(tileOf(s)))
    else if(kind==='steel')railing(root,x,z,y,w,d,h,0x24423f,{cap:0x303a3e})
    else if(kind==='bed')planter(root,o)
+   else if(kind==='bath')bathtub(root,o,!y)
+   else if(kind==='loo')toilet(root,o)
+   else if(kind==='door')continue // drawn with the frame it hangs in
    else if(kind==='tree'){cyl(root,x,y+h/2,z,w,h,d,0x5b4633);tree(root,x,z,1.12)}
    else if(kind==='bins')bins(root,o)
    else if(kind==='shop')shopfront(root,o)
@@ -208,20 +216,21 @@ export function buildAlderwick(stage,data,lights){
      f?flat(root,S,s,k,f,night()):groundRoom(root,S,s,k,night())
      // Floor numbers face the stairs, coloured like their tiles.
      const back=s<0?'#7a5410':'#0e4c52';sign(root,s*20.4,3.6*f+1.9,k*12.1,1.5,1.2,['G','1','2'][f],back,'#fff2cd',k>0?0:pi)
-     sign(root,s*20.4,3.6*f+1.12,k*12.1,1.5,.22,(s<0?'WEST   /   FLATS ':'EAST   /   FLATS ')+((s<0?0:16)+f*5+1)+' – '+((s<0?0:16)+f*5+4),back,'#fff2cd',k>0?0:pi)
+     sign(root,s*20.4,3.6*f+1.12,k*12.1,1.5,.22,(s<0?'WEST   /   ':'EAST   /   ')+(f?'FLATS '+((s<0?0:4)+f*2-1)+' – '+((s<0?0:4)+f*2):'YOUTH CLUB'),back,'#fff2cd',k>0?0:pi)
    }
    const post=[doors[f],0xb98c5a];box(root,s*13.05,3.6*f+.2,-s*7.9,.44,.4,.56,post[1]);box(root,s*13.05,3.6*f+.41,-s*7.9,.46,.02,.1,0xe8dcc0)
  }
  // The bridge and the deck share light steel frames at each lamp.
  for(const [y,z] of [[3.6,-17.94],[7.2,17.94]])for(const x of [-9.6,-7,0,7,9.6]){for(const k of signs)box(root,x,y+1.35,z+k*1.72,.09,2.7,.09,0x24423f);box(root,x,y+2.72,z,.12,.12,3.6,0x24423f)}
- fittings(stage,root,'alderwick',data,[[.4,8.9,-12,-5.2,3.04]],([x,h,z,,,],shine)=>{
+ fittings(stage,root,'alderwick',data,[[.4,8.9,-12,-5.2,3.04]],([x,h,z,,,,style],shine)=>{
+   if(style){style==='stair'?stairLight(root,x,h,z,shine):ceilingLight(root,x,h,z,style,shine);return true}
    if(Math.abs(Math.abs(z)-18)<.1&&Math.abs(x)<9){box(root,x,h+.03,z,.16,.07,1.5,shine);return true}
    if(Math.abs(z)===20.5){const k=Math.sign(z);box(root,x,h+.1,z+k*.17,.3,.26,.1,iron);box(root,x,h+.16,z,.34,.05,.4,iron);box(root,x,h+.1,z,.28,.08,.32,shine);return true}
    if(x===1&&h>7){cable(root,[[-10,9.3,z],[-4,8.6,z],[1,8.25,z],[5,8.55,z],[10,9.3,z]],.018);cyl(root,x,h+.17,z,.6,.2,.6,iron);cyl(root,x,h+.03,z,.46,.12,.46,shine);return true}
  })
  launderette(root);court(root);laundry(root)
  sign(root,0,8.7,-20.75,9,1.05,'ALDERWICK ESTATE','#7c4a36','#f7e6c0');sign(root,0,5.2,20.75,7,.8,'NO BALL GAMES ON THE DECK','#7c4a36','#f1ddb7',pi)
- for(const s of signs){const q=at(root,s*13.4,-s*.87,-s*pi/2);box(q,0,1.5,0,1.3,.9,.05,iron);print(q,0,1.5,.028,1.22,.82,notice())}
+ for(const s of signs){const q=at(root,s*13.4,-s*.87,-s*pi/2);box(q,0,1.5,0,1.3,.9,.05,iron);print(q,0,1.5,.036,1.22,.82,notice())}
  // Garage doors and a mural close the south wall under the deck.
  for(let i=0;i<3;i++){const x=-7+i*3.1;box(root,x,1.2,20.72,2.6,2.4,.05,[0x35606a,0x7a3b34,0x4c5a45][i]);for(let j=0;j<11;j++)box(root,x,.16+j*.21,20.69,2.5,.03,.03,0x1f2a2e);sign(root,x,2.6,20.7,.5,.24,'0'+(i+4),'#efe4c8','#26343a',pi)}
  print(root,5.4,1.75,20.74,6.6,2.7,picture('mural',768,320,(c,W,H)=>{const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#f2a93a');g.addColorStop(.5,'#c84a3c');g.addColorStop(1,'#24606e');c.fillStyle=g;c.fillRect(0,0,W,H);for(let i=0;i<9;i++){c.strokeStyle=i%2?'#fff0c833':'#10303a55';c.lineWidth=16;c.beginPath();c.arc(W*.78,H*1.05,60+i*52,pi,pi*2);c.stroke()}c.fillStyle='#fff3cf';c.font='132px D';c.fillText('ALL OF US',34,190,W*.8);c.font='38px B';c.fillText('ALDERWICK YOUTH CLUB',40,248)}),pi)

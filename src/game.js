@@ -67,7 +67,9 @@ let coverWorld,film,venueName,series,skill=profile(1)
 import {atmosphere} from './ambience.js'
 import {deckMove,stairX,elevation} from './gallery.js'
 import {optics,sunlight,districtLighting} from './light.js'
-let resolveScene
+let resolveScene,edges=true
+// Smooth edges for the Deathmatch stages, until a computer shows it cannot keep up.
+const smoothEdges=()=>{if(autoScale<.86)edges=false;return edges&&settings.quality>=70&&isSolo(active)}
 import {prepareLight,defaults,times} from './daylight.js'
 import {bakeStage} from './static.js'
 import {chinatown} from './chinatown.js'
@@ -2281,7 +2283,7 @@ export function tick(dt){
  if(!$('killcam').hidden){
    drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null,gunfire,(p,dx,dz,dy,eye)=>wall(p,dx,dz,dy,eye,true))
    killSounds()
- }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
+ }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam,smoothEdges()?4:0)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden&&!follow.visible&&!closing?.shot){renderer.clearDepth();renderer.render(hands,eye)}
  if(closing?.done&&closing.finalKill&&!closing.cut){

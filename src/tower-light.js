@@ -85,6 +85,9 @@ export function towerLighting(stage,lights,{width,depth,level},name,indoors){
        outgoingLight*=1.-(.12+.2*(1.-home))*(1.-smoothstep(.0,.55,foot+.2*old.g))*(1.-level);
        outgoingLight*=mix(1.,.72+.5*old.g+.22*(stain-.5),rough);
        outgoingLight*=1.-rough*(mix(.26,.7,level)*old.r+.3*fine.r*step(.5,stain)+.26*old.b*level);
+       ${indoors?'':`
+         float run=texture2D(grimeMap,vec2(face.x*.41,face.y*.035+.61)).g,drop=1.-smoothstep(.1,2.5,${number(level)}-foot);
+         outgoingLight*=1.-(1.-home)*(1.-level)*.42*smoothstep(.5,.74,run)*(.25+.75*drop);`}
        outgoingLight*=mix(vec3(1.),${k.age},rough*smoothstep(.54,.3,stain)*(.35+.65*fine.g));
        float within=step(abs(districtPos.x),${number(width+.4)})*step(abs(districtPos.z),${number(depth+.4)})*step(districtPos.y,${number(level*3)});
        outgoingLight*=mix(1.,${k.shade},within);

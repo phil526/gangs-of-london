@@ -45,9 +45,9 @@ export function railing(p,x,z,y,w,d,h,colour,{gap=.17,bars=true,top=.075,cap=col
 }
 // A framed pane of printed light. Local +z faces the viewer.
 export function windowPane(q,x,y,w,h,map,{frame=white,sill=true,bars=1}={}){
- box(q,x,y,0,w+.16,h+.16,.07,frame);print(q,x,y,.041,w,h,map)
- for(let i=1;i<=bars;i++)box(q,x+(i/(bars+1)-.5)*w,y,.05,.045,h,.03,frame)
- box(q,x,y+h*.2,.05,w,.045,.03,frame)
+ box(q,x,y,0,w+.16,h+.16,.07,frame);print(q,x,y,.046,w,h,map)
+ for(let i=1;i<=bars;i++)box(q,x+(i/(bars+1)-.5)*w,y,.056,.045,h,.032,frame)
+ box(q,x,y+h*.2,.052,w,.045,.032,frame)
  if(sill)box(q,x,y-h/2-.11,.08,w+.3,.07,.22,up(frame,.86))
 }
 // Every lamp gets a fitting where its light comes from: under the ceiling, on
