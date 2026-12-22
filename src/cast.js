@@ -1,4 +1,4 @@
-import {visibleLook,tone} from './clothes.js'
+import {visibleLook,isStaged,tone} from './clothes.js'
 import {fitBody,fitHat,ownHat,armPatch,HIGHVIS} from './outfits.js'
 import {cutFor,outer,lows,covering,fittedCap,raisedHood} from './fleece.js'
 import {portrait,wearsShades} from './portraits.js'
@@ -816,7 +816,7 @@ function upper(t,id,near,profile,wear){
  return {p,neck,pose,fabric,grip,skin,expression:head.userData.expression,profile:head.userData.profile}
 }
 export function character(t,n,appearance=null){
- const wear=visibleLook(t,appearance)
+ const wear=isStaged(appearance)?appearance:visibleLook(t,appearance)
  const cut=cutFor(wear)
  const a=group(),p=group(),legs=[],knees=[],feet=[],fine=[],coarse=[],details=[],soles=[]
  const shade=shadow(a,0,0,1.31,1.09)
@@ -912,5 +912,5 @@ export function character(t,n,appearance=null){
  }
  // The Roadmen's cross-body pouch props the torso slightly higher.
  const belly=t===1?.253:.196
- return {a,p,legs,knees,feet,lod,hold,dress,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
+ return {a,p,legs,knees,feet,neck:hi.neck,lod,hold,dress,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
 }

@@ -52,6 +52,11 @@ export function expanded(a){
  const hat=Number(a[0]===6&&a[2]<2)
  return [...a,hat,...(inkDefaults[20+a[2]]||palette[0]),...(inkDefaults[30+hat]||palette[0]),0]
 }
+// Outfits only the game itself may hand out, such as the Cleaner's coat. A look
+// that came from a profile or another player can never be in this set.
+const staged=new WeakSet()
+export const stage=look=>{staged.add(look);return look}
+export const isStaged=look=>!!look&&staged.has(look)
 // What another player may see on this crew. Anything it does not stock is dropped.
 export function visibleLook(crew,wear){
  if(!correctWear(wear))return null

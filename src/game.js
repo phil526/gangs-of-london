@@ -773,6 +773,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  else film=highlights(actors,hall)
  recordFrame()
  beginAudio(actors,active,continuing)
+ if(!software){cam.updateMatrixWorld();support.warm(active,cam,()=>settings.cinema?resolveScene(scene,cam,smoothEdges()?4:0):renderer.render(scene,cam))}
  updateHud()
 }
 export function look(dx,dy){

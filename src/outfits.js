@@ -5,7 +5,7 @@ import * as T from 'three'
 import {box,round,cyl,sign,pi} from './world.js'
 
 const tau=pi*2,ink=0x10141b,silver=0xc3cdd3,lime=0xc6ee33,navy=0x1b2a4a,white=0xeff1f0
-export const REDLINE=1,NORTH=2,KINGSLAND=3,UNDERCOVER=4,ARMED=5,CONSTABLE=6,HIGHVIS=7
+export const REDLINE=1,NORTH=2,KINGSLAND=3,UNDERCOVER=4,ARMED=5,CONSTABLE=6,HIGHVIS=7,TRENCH=8
 // Shell, upper sleeve, trousers, lower sleeve, contrast and cuff.
 const cuts={
  [REDLINE]:{shell:0x1c2028,legs:0x1b1f28,trim:0x0f1217,volume:1.17,folds:.42,gloss:78,puff:[5,.018]},
@@ -14,7 +14,9 @@ const cuts={
  [UNDERCOVER]:{shell:0x94989d,legs:0x3f6997,trim:0x7e8287,volume:1,folds:.8,gloss:8},
  [ARMED]:{shell:0x18222f,legs:0x18212e,trim:0x0f151e,volume:1.04,folds:.8,gloss:10},
  [CONSTABLE]:{shell:white,legs:0x182136,trim:0xd3d8dc,volume:.98,folds:.9,gloss:12},
- [HIGHVIS]:{shell:lime,cuff:navy,legs:0x1a2438,trim:ink,volume:1.1,folds:.6,gloss:24,tape:true}
+ [HIGHVIS]:{shell:lime,cuff:navy,legs:0x1a2438,trim:ink,volume:1.1,folds:.6,gloss:24,tape:true},
+ // The Cleaner's leather coat. Never sold, and no player can wear it.
+ [TRENCH]:{shell:0x263a6b,legs:0x11141b,trim:0x141d36,volume:1.1,folds:.75,gloss:66}
 }
 // The same shape as a tracksuit's colours, so the sleeves and legs can share it.
 export function fitCut(fit){
@@ -207,7 +209,31 @@ function uniform(p,cut,near){
  }
  radio(p,.112,1.345,.166);camera(p,-.112,1.325,.172)
 }
-export function fitBody(p,cut,near=true){cut.fit<=KINGSLAND?jacket(p,cut,near):uniform(p,cut,near)}
+// Double-breasted leather with wide lapels, a storm flap and a buckled belt. The
+// skirt below the belt moves on its own, so job-people.js adds it.
+function trench(p,cut,near){
+ const colour=cut.shell,dark=0x1a2850,grow=1.08,rows=[]
+ for(let i=0;i<=(near?22:7);i++){const y=.9+.505*i/(near?22:7),[w,d]=at(y),pinch=.022*Math.exp(-(((y-.95)/.05)**2));rows.push([y,w*grow-pinch+.004*Math.sin(y*37),d*grow-pinch+.005*Math.cos(y*31)])}
+ rows.push([1.432,.165,.135],[1.47,.14,.13],[1.5,.13,.12])
+ glossy(p,shell(rows,near?52:14),colour,cut.gloss)
+ // The flap lies loose over the shoulder blades.
+ const cape=[];for(const [y,out] of [[1.17,.02],[1.18,.034],[1.27,.03],[1.36,.024],[1.42,.012],[1.45,.0]]){const [w,d]=at(Math.min(1.42,y));cape.push([y,w*grow+out*.55,d*grow+out,-.012])}
+ glossy(p,shell(cape,near?44:14),0x2b4076,cut.gloss)
+ if(!near)return
+ const z=(y,x=0)=>front(y,x,grow)+.012
+ solid(p,[[.925,.2,.15],[.93,.222,.17],[.972,.222,.17],[.978,.2,.15]],dark,40)
+ round(p,.03,.951,.176,.066,.056,.016,0xaab2bd,.008);round(p,.03,.951,.183,.042,.034,.008,dark,.005);round(p,.1,.94,.166,.03,.09,.014,dark,.005).rotation.z=.5
+ for(const s of [-1,1]){
+   const lapel=round(p,s*.072,1.315,z(1.3,.07)+.014,.085,.2,.018,0x31487f,.008);lapel.rotation.set(-.1,s*.35,s*.32)
+   const collar=round(p,s*.088,1.452,.098,.115,.07,.022,0x31487f,.01);collar.rotation.set(-.55,s*.6,-s*.35)
+   round(p,s*.165,1.418,.0,.1,.018,.052,dark,.007).rotation.z=-s*.36;orb(p,s*.135,1.436,.0,.018,.014,.018,0xaab2bd)
+   for(const y of [1.03,1.11,1.19])orb(p,s*.058,y,z(y,.058)+.018,.026,.026,.014,0x0c1020)
+   line(p,[s*.13,1.04,z(1.04,.13)+.008],[s*.168,1.1,z(1.1,.168)+.004],.012,dark)
+ }
+ line(p,[.004,.985,z(.985)+.02],[.012,1.24,z(1.24)+.018],.008,dark)
+ for(const y of [1.0,1.1])line(p,[0,y,-z(y)-.008],[0,y+.1,-z(y+.1)-.01],.007,dark)
+}
+export function fitBody(p,cut,near=true){if(cut.fit===TRENCH)return trench(p,cut,near);cut.fit<=KINGSLAND?jacket(p,cut,near):uniform(p,cut,near)}
 // A round arm patch on the outside of the upper sleeve.
 export function armPatch(part,s,cut){
  if(cut?.fit===KINGSLAND&&s>0){cyl(part,s*.103,.13,0,.05,.008,.05,silver).rotation.z=pi/2;cyl(part,s*.108,.13,0,.03,.006,.03,ink).rotation.z=pi/2}

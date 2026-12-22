@@ -80,7 +80,7 @@ export function validSupport(v){
 export function createSupport(scene,game){
  const fx=supportFX(scene),riders=bikes({...game,actors:()=>game.actors().filter(a=>!masked(a))}),rideFX=twoUpFX(fx.root),engines=new Map(),
    crewFX=backupFX(fx.root),fliers=drones({...game,above:(d,a)=>clearAir(d,a),drop:(item,at,owner)=>{game.cue('droneDrop',at,{level:.7,radius:9});game.payload.drop(item,at,owner)}}),blades=new Map(),
-   jobs=crewJobs({...game,rivals:team=>rivals(team),puff:p=>fx.puff(p,game.time())}),jobFX=crewJobsFX(fx.root)
+   jobs=crewJobs({...game,rivals:team=>rivals(team),puff:p=>jobFX.burst(p)}),jobFX=crewJobsFX(fx.root)
  let people=new Map(),sides=[null,null],guest=false,wire=team=>team,rotor=null
  // Anyone's call but this team's own. In Deathmatch that can be nine others.
  const against=team=>sides.filter((s,i)=>s&&i!==team)
@@ -114,6 +114,14 @@ export function createSupport(scene,game){
  // teams is how many sides there are. order turns a shared side into a local one.
  function reset(isGuest=false,order=team=>team,teams=2){
    clear();people=new Map();guest=isGuest;wire=order;sides=Array(teams).fill(null)
+ }
+ // Have the streaks that this match can bring ready to draw. Once per district.
+ const readied=new Set()
+ function warm(place,view,draw){
+   const kinds=[...new Set(game.actors().filter(a=>!a.noCall).map(callOf))].filter(k=>isJob(k)&&!readied.has(place+':'+k)||k===GETAWAY&&!readied.has(place+':'+k))
+   if(!kinds.length)return
+   for(const k of kinds)readied.add(place+':'+k)
+   jobFX.warm(kinds,view,game.actors()[1],draw)
  }
  // A qualifying KO is personal, and never comes from the call itself.
  function kill(a,b,assisted){
@@ -416,7 +424,7 @@ export function createSupport(scene,game){
    vanish(b)
  }
  function vanish(b){
-   for(const s of [-.7,0,.7])fx.puff({x:b.x+sin(b.heading)*s,y:b.y+.2,z:b.z+cos(b.heading)*s},game.time())
+   for(const s of b.form.car?[-1.6,-.5,.6,1.7]:[-.6,.6])jobFX.burst({x:b.x+sin(b.heading)*s,y:b.y,z:b.z+cos(b.heading)*s})
  }
  const snarl=dog=>game.cue('growl',dog,{level:.6,radius:9,rate:dog.index?1.05:.94})
  // The two dogs have their own barks. They bark faster close to a rival. Each
@@ -614,10 +622,14 @@ export function createSupport(scene,game){
      if(side.kind===0&&!game.indoors())shown.push({...beam(side),ally:mine(side),angle:side.angle,radius:beamRadius,late:1-ease(side.age,0,arrival)})
    }
    fx.update(now,shown,hounds.filter(d=>!d.bike&&!d.tough),game.player().team,reduced,game.daylight())
-   rideFX.update(now,hounds.filter(d=>d.bike&&!d.form.car),game.player().team,reduced,game.daylight())
+   rideFX.update(now,hounds.filter(d=>d.bike&&d.form===forms.bike),game.player().team,reduced,game.daylight())
    const live=sides.filter(s=>s?.live)
    crewFX.update(now,live.filter(s=>s.line).map(s=>({...s.line,age:s.age})),live.filter(s=>s.drone).map(s=>s.drone),game.player().team,reduced,game.daylight(),game.floor)
-   jobFX.update(now,live.filter(s=>s.job),hounds.filter(d=>d.form?.car),seenBy(),{team:game.player().team,reduced,day:game.daylight(),dark:darkness(),eye:game.eyeHeight})
+   // Models are put together while the caller is still on the phone.
+   for(const s of sides)if(s&&!s.live)jobFX.prepare(s.kind)
+   const me=game.player()
+   jobFX.update(now,live.filter(s=>s.job),hounds.filter(d=>d.bike&&d.form!==forms.bike),seenBy(),{team:me.team,reduced,day:game.daylight(),dark:darkness(),eye:game.eyeHeight,me,free:p=>game.free(p.x,p.z,me.upper),
+     open:game.indoors()?null:p=>game.free(p.x,p.z,me.upper)&&game.sight(me,{...me,x:p.x,z:p.z})})
    sound()
  }
 
@@ -797,6 +809,6 @@ export function createSupport(scene,game){
      })
    })
  }
- return {reset,clear,kill,call,refusal,masked,deny,step,update,spot,jammed,threat,hacked,fakes,decoy,dimmed,screen,status,rivalBike,phone,ready,eligible,hurt,hounds,
+ return {reset,warm,clear,kill,call,refusal,masked,deny,step,update,spot,jammed,threat,hacked,fakes,decoy,dimmed,screen,status,rivalBike,phone,ready,eligible,hurt,hounds,
    snapshot:snapshotState,restore,get sides(){return sides},progress:a=>record(a).progress}
 }

@@ -1,6 +1,22 @@
-# The Dons of London 1.67.0
+# The Dons of London 1.68.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.67.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.68.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.68.0
+
+**The eleven new killstreaks have been redrawn.** What they do has not changed.
+
+- The Getaway is a claret saloon with chrome, an interior and a driver, and the gunman leans out of the window. The moped carries two riders.
+- Wall of Sound and Boom Car have speaker cones that move, level meters and rings of sound on the ground.
+- Ride Out brings three hooded riders on electric bikes. They now keep apart instead of riding through each other.
+- Lights Out shows rivals as green silhouettes, and Hacked projects flickering figures from the ground.
+- Tow Job has a pickup that brings a polished caravan and drives off where there is room. The steel sheets have sandbags at the ends.
+- The Cleaner wears a long hooded coat, and the Armed Response officers carry clear shields.
+- Safe House has a shutter that opens on a lit kitchen. Bounty has a spinning coin, falling notes and a mark on the ground.
+
+The models are prepared while the match loads, so the picture does not stutter when a call comes in.
+
+Private rooms on this version still connect to 1.67.0.
 
 ## In 1.67.0
 
@@ -987,7 +1003,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/stash.js handles objectives, carrier movement and markers. src/stash-bag.js builds the holdall, webbing, articulated loops and zip.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
-- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the killstreak calls and says which crew has which, and src/support-fx.js draws the helicopter, searchlight and dogs. src/crew-jobs.js holds the rules added in 1.67.0 and src/crew-jobs-fx.js draws them. src/west-end.js builds Regent Quarter and Soho Roof Gardens from src/west-end-data.js, and src/west-end-ground.js holds their ramps and ceilings. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
+- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the killstreak calls and says which crew has which, and src/support-fx.js draws the helicopter, searchlight and dogs. src/crew-jobs.js holds the rules added in 1.67.0 and src/crew-jobs-fx.js draws them, with the models in src/job-cars.js, src/job-people.js and src/job-props.js, the effects in src/job-effects.js and the shared parts in src/job-kit.js. src/west-end.js builds Regent Quarter and Soho Roof Gardens from src/west-end-data.js, and src/west-end-ground.js holds their ramps and ceilings. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
 - src/solo.js holds the Deathmatch line-up, table and return places. src/deathmatch-data.js has the measured walls, floors and stairs of both stages, and src/storeys.js uses it for walking, sight and routes on every floor. src/towers.js loads a stage, src/alderwick.js and src/brent-cross.js draw them with src/tower-kit.js, and src/tower-light.js lights each floor from the lamps in src/tower-lamps.js. src/estate-life.js and src/galleria-life.js add the clutter, with artwork from src/tower-print.js and surfaces from src/tower-textures.js.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.

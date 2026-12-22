@@ -304,6 +304,11 @@ export function crewJobs(game){
      const mark=b.mark||{x:side.caller.x,z:side.caller.z,y:side.caller.y,upper:side.caller.upper}
      if(b.mark||flat(b,mark)>3)travel(b,mark,riderSpeed,dt)
      else b.speed=0
+     // Hold a bike's width apart, so three riders never pile into one.
+     for(const o of job.bodies){
+       const d=o===b||o.hp<=0?9:flat(b,o)
+       if(d<1.4){const k=min(1.4-d,2.6*dt),x=d>.05?(b.x-o.x)/d:cos(b.heading),z=d>.05?(b.z-o.z)/d:-sin(b.heading);game.shift(b,x*k,z*k,dt)}
+     }
      for(const a of foes)if(!job.taken.has(a)&&flat(a,b)<=robReach&&near(a,b,1.2)&&game.sight(b,a))rob(side,job,a)
    }
  }
