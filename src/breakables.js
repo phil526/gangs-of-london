@@ -308,7 +308,8 @@ export function breakables(stage){
  }
  // The gameplay rays measure horizontal distance. Transform only the
  // candidates that pass the world-space bounding box into pane space.
- function strike(source,eye,dx,dy,dz,max){
+ // With look set it only measures, for the third-person camera. Nothing breaks.
+ function strike(source,eye,dx,dy,dz,max,look=false){
    ray.origin.set(source.x,eye,source.z);ray.direction.set(dx,dy,dz).normalize()
    const ratio=Math.hypot(dx,dy,dz)
    let nearest=max*ratio,target=null
@@ -335,7 +336,7 @@ export function breakables(stage){
    }
    if(!target)return null
    const hit=ray.at(nearest,new T.Vector3())
-   smash(target,hit,ray.direction)
+   if(!look)smash(target,hit,ray.direction)
    return {distance:nearest/ratio,kind:target.kind,hit,vehicle:target.obj.userData.vehicle}
  }
  function tick(dt,actors,drop){

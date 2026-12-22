@@ -1,6 +1,26 @@
-# The Dons of London 1.57.1
+# The Dons of London 1.58.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.57.1) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.58.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.58.0
+
+**New killstreaks for the Police and Tech Bros.** Pick one in the Killstreak row of the loadout. Each crew remembers its own choice. Every call still takes five KOs in one life, and a call that cannot go ahead is kept.
+
+| Crew | Killstreak | What it does |
+| --- | --- | --- |
+| Police | Eye in the Sky | The helicopter, as before. |
+| Police | **Undercover** | A burst of smoke, then you look like a rival for 20 seconds. Their bots, radar and markers take you for one of their own. Shoot one of them and that rival fights back for a moment. You keep your own team, score and stash rights. |
+| Police | **Call for Backup** | A dark blue carrier backs in beside you. Four riot officers form a shield line one metre ahead and hold it for ten seconds. Nobody on either side can shoot or walk through it. |
+| Tech Bros | Dead Signal | The phone hack, as before. |
+| Tech Bros | **Frag, Flash or Smoke Drone** | A drone takes one matching grenade from your bag, flies to a rival and drops it. |
+
+**Grenades, the stun gun and the Taser have new models** in your hand and in the air, to match the menu pictures.
+
+**Stash defenders** come back 1.2 seconds later than before, at a different place each time. The game looks for somewhere open that attackers cannot see, away from the stash, live grenades and the last knock-out. Attackers and Team Deathmatch keep their timings.
+
+**Fixed:** in third person, looking at glass, plants or furniture could break them.
+
+Private matches need everyone on 1.58.0, so refresh the page before joining.
 
 ## In 1.57.1
 
@@ -301,7 +321,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 279 current recordings play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 287 current recordings play offline.
 
 ## Inside London in 1.42
 
@@ -937,7 +957,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 279 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node new-calls-smoke.cjs` for Undercover, Call for Backup and the drone on every map. Run `node returns-smoke.cjs` for Stash defender returns and aim in every stance. Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 287 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

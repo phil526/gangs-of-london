@@ -356,7 +356,7 @@ function deploy(){
  if(state!=='loadout'&&state!=='supplies'||!draft)return
  const {pair,map,times,defend:role,rules,prefs,guest}=draft
  selectedGear=rememberGear(prefs)
- bringCall(!prefs.quiet.includes(pair[0]))
+ bringCall(!prefs.quiet.includes(pair[0]),prefs.calls?.[pair[0]])
  clearDraft()
  if(guest){begin(pair);return}
  venue=map;defend=role

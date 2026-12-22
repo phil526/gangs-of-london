@@ -99,9 +99,9 @@ export function resetCareer(clearedWallet,walletKey){
    localStorage.setItem(key,'0')
    for(const k of [halfKey,keys[4]])localStorage.removeItem(k)
    // Which crews use their call is a preference, not progress.
-   let quiet=[]
-   try{quiet=JSON.parse(before[3])?.quiet||[]}catch{}
-   localStorage.setItem(keys[3],JSON.stringify({kit:[],quiet}))
+   let quiet=[],calls
+   try{({quiet=[],calls}=JSON.parse(before[3])||{})}catch{}
+   localStorage.setItem(keys[3],JSON.stringify({kit:[],quiet,calls}))
    if(localStorage.getItem(walletKey)!==clearedWallet||localStorage.getItem(key)!=='0')throw Error('Not saved')
  }catch{
    keys.forEach((k,i)=>{try{before[i]===null?localStorage.removeItem(k):localStorage.setItem(k,before[i])}catch{}})

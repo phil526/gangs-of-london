@@ -50,18 +50,20 @@ const key='gangs-of-london.loadouts.v1'
 // Two tabs in the same browser can be opposite teams. Once committed,
  // keep each tab’s most recent draft independent across rematches.
 let session
+// Which of its killstreaks each crew brings, by crew number. Unknown ones are dropped.
+export const picks=v=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).filter(([crew,kind])=>/^\d$/.test(crew)&&Number.isInteger(kind)&&kind>=0&&kind<32)):{}
 export function readGear(){
  let saved=session
  if(!session)try{saved=JSON.parse(localStorage.getItem(key))}catch{}
  // Before levels there were two kits. Carry on with the one last in use.
  const chosen=saved?.kit??(saved?.career?saved.owned:saved?.play)
- return {kit:validKit(chosen),quiet:Array.isArray(saved?.quiet)?saved.quiet.filter(n=>Number.isInteger(n)&&n>=0&&n<10):[]}
+ return {kit:validKit(chosen),quiet:Array.isArray(saved?.quiet)?saved.quiet.filter(n=>Number.isInteger(n)&&n>=0&&n<10):[],calls:picks(saved?.calls)}
 }
 export function rememberGear(prefs){
  const chosen=validKit(prefs.kit)
  if(chosen[THROW_ROW]!==GRENADE)chooseTactical(chosen[THROW_ROW])
  // quiet lists the crews that play without their killstreak call.
- session={kit:[...chosen],quiet:[...prefs.quiet]}
+ session={kit:[...chosen],quiet:[...prefs.quiet],calls:{...prefs.calls}}
  try{localStorage.setItem(key,JSON.stringify(session))}catch{}
  return chosen
 }

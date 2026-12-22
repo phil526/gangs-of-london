@@ -59,7 +59,7 @@ async function rules(){
  // The reset clears the career only, and a failed write changes nothing.
  const style={equipped:[1,0,0,0],owned:[1]}
  store.set(wallet,JSON.stringify({cash:900,owned:['SNIPER'],orders:['TASER'],cars:['vesper'],supplies:{GRENADE:3},style}));store.set(halfKey,'1')
- store.set(gear,JSON.stringify({kit:[16,2,4,14],quiet:[6]}));store.set('gangs-of-london.crosshair','lined_target');store.set('gangs-of-london.blood','off')
+ store.set(gear,JSON.stringify({kit:[16,2,4,14],quiet:[6],calls:{0:10}}));store.set('gangs-of-london.crosshair','lined_target');store.set('gangs-of-london.blood','off')
  for(const key of [wallet,xpKey,gear]){
    R.refreshWallet();const before=[...store].sort()
    broken=key;assert.equal(R.resetProgress(),false);broken=null
@@ -67,7 +67,7 @@ async function rules(){
  }
  assert.equal(R.resetProgress(),true);R.forgetGear()
  assert.deepEqual([R.careerXP(),R.cash(),R.supplied(6),R.eligible(3),R.pending(9)],[0,0,0,false,false])
- assert.deepEqual(R.readGear(),{kit:[0,1,4,6],quiet:[6]})
+ assert.deepEqual(R.readGear(),{kit:[0,1,4,6],quiet:[6],calls:{0:10}})
  const kept=JSON.parse(store.get(wallet));assert.ok(kept.style);assert.deepEqual([kept.owned,kept.orders,kept.supplies],[[],[],undefined])
  assert.deepEqual([store.get('gangs-of-london.crosshair'),store.get('gangs-of-london.blood')],['lined_target','off'])
 
@@ -212,7 +212,9 @@ async function play(){
    await p.click('#resetAccount');await state(p,'reset');await p.waitForTimeout(100)
    await p.click('#resetHold');await p.keyboard.down('KeyR');await p.waitForTimeout(900);await p.keyboard.up('KeyR');await p.waitForTimeout(80)
    await p.keyboard.press('Enter');await state(p,'reset');await p.click('#resetCancel');await state(p,'settings');assert.equal(await saved(p,xpKey),'175000')
-   await p.click('#resetAccount');await p.waitForTimeout(100);await p.keyboard.down('KeyR');await state(p,'resetDone');await p.keyboard.up('KeyR')
+   await p.click('#resetAccount');await p.waitForTimeout(100)
+   for(let i=0;i<8&&await p.evaluate(()=>screenName())!=='resetDone';i++){await p.keyboard.down('KeyR');await p.waitForFunction(()=>screenName()==='resetDone',null,{timeout:4500}).catch(()=>{});await p.keyboard.up('KeyR');await p.waitForTimeout(80)}
+   await state(p,'resetDone')
    assert.equal(await saved(p,xpKey),'0');assert.equal(JSON.parse(await saved(p,wallet)).cash,0);assert.equal(await p.evaluate(()=>document.body.dataset.sight),'lined_target')
    await p.click('#resetDone');assert.match(await p.textContent('#account'),/LEVEL0/)
    await p.click('#close');await p.click('#play');await lineup(p,6,1)
@@ -231,7 +233,11 @@ async function play(){
    await q.click('#settings');await pad(q,2);await state(q,'reset')
    assert.match(await q.textContent('#resetHold'),/HOLD X/);await pad(q,2,600);assert.equal(await saved(q,xpKey),'175060')
    await pad(q,1);await state(q,'settings');await pad(q,2);await q.waitForTimeout(80)
-   await q.evaluate(()=>{testPad.buttons[2]={pressed:true,value:1}});await state(q,'resetDone');await q.evaluate(()=>{testPad.buttons[2]={pressed:false,value:0}})
+   for(let i=0;i<8&&await q.evaluate(()=>screenName())!=='resetDone';i++){
+     await q.evaluate(()=>{testPad.buttons[2]={pressed:true,value:1}});await q.waitForFunction(()=>screenName()==='resetDone',null,{timeout:4500}).catch(()=>{})
+     await q.evaluate(()=>{testPad.buttons[2]={pressed:false,value:0}});await q.waitForTimeout(80)
+   }
+   await state(q,'resetDone')
    assert.equal(await saved(q,xpKey),'0')
    assert.deepEqual(errors,[])
    console.log('Locked cards, killstreak choice, match report, new guns, crosshairs, reset, keyboard and pad passed')

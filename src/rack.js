@@ -2,7 +2,7 @@ import {levels,level} from './difficulty.js'
 import {kit,signatures,MELEE,GRENADE} from './kit.js'
 import {image} from './kit-photo.js'
 import {careerXP,progress,required,showXP} from './ranks.js'
-import {crewCall} from './support.js'
+import {crewCall,crewOptions,calls} from './support.js'
 import {factions} from './factions.js'
 import {isStash,site} from './venues.js'
 import {count,family,groups,eligible,options,GUN_ROWS,THROW_ROW,STREAK_ROW} from './loadout.js'
@@ -15,14 +15,19 @@ const padKey=id=>buttonNames[physical('match',id)]
 const glyph=(key,pad)=>'<kbd><span>'+key+'</span><span data-glyph="'+pad+'">'+padGlyph(pad)+'</span></kbd>'
 const $=id=>document.getElementById(id)
 const mod=(n,m)=>(n%m+m)%m
-const callText={0:'A police helicopter tracks and dazzles rivals for 15 s.',1:'Two bulldogs hunt rivals for 15 s.',6:'Two riders hunt rivals for 10 s. The bike has 450 HP.',8:'Jams the rival map for 6 s and rings their phones for 10.'}
-const callIcon={0:'M4 8h30M19 8v5M8 14h17q9 0 11 8-4 5-14 5H13Q7 27 7 20H0M26 14v7h9M12 32h18',1:'M4 12l6-5 4 5h13l7 6-3 5h-5v7M12 21v9M22 22v8M14 12l-1 9 9 2',6:'M8 30a6 6 0 1 0 .1 0M32 30a6 6 0 1 0 .1 0M8 24l7-10h9l8 10M15 14l6 10h-9M24 14l3-5h5',8:'M12 3h16v32H12ZM18 31h4M5 12q-3 7 0 14M35 12q3 7 0 14'}
+const callText={0:'A police helicopter tracks and dazzles rivals for 15 s.',1:'Two bulldogs hunt rivals for 15 s.',6:'Two riders hunt rivals for 10 s. The bike has 450 HP.',8:'Jams the rival map for 6 s and rings their phones for 10.',
+ 10:'Copies a rival’s look for 20 s. Fight, carry or recover the stash.',11:'Four officers hold a shield line ahead of you for 10 s.',
+ 12:'Flies to a rival and drops one frag from your bag.',13:'Flies to a rival and drops one flash from your bag.',14:'Flies to a rival and drops one smoke from your bag.'}
+const callIcon={0:'M4 8h30M19 8v5M8 14h17q9 0 11 8-4 5-14 5H13Q7 27 7 20H0M26 14v7h9M12 32h18',1:'M4 12l6-5 4 5h13l7 6-3 5h-5v7M12 21v9M22 22v8M14 12l-1 9 9 2',6:'M8 30a6 6 0 1 0 .1 0M32 30a6 6 0 1 0 .1 0M8 24l7-10h9l8 10M15 14l6 10h-9M24 14l3-5h5',8:'M12 3h16v32H12ZM18 31h4M5 12q-3 7 0 14M35 12q3 7 0 14',
+ 10:'M10 16q0-12 10-12t10 12v3q0 9-10 11-10-2-10-11ZM9 15h22v6H9ZM14 18h4M22 18h4M5 35q3-6 10-7M35 35q-3-6-10-7',11:'M9 5h22v20q-3 7-11 9-8-2-11-9ZM9 14h22M9 20h22M14 17h12'}
+const droneIcon='M14 14h12v8H14ZM14 14 7 9M26 14l7-5M14 22l-7 5M26 22l7 5M2 9h10M28 9h10M2 27h10M28 27h10'
+for(const k of [12,13,14])callIcon[k]=droneIcon+(k===12?'M20 25v8M17 30h6':k===13?'M20 25l-3 5h6l-3 5':'M15 30q5-5 10 0M15 35q5-5 10 0')
 export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,supplies){
  const {pair,prefs,guest}=draft
  const [own,rival]=pair.map(i=>factions[i])
  const itemName=id=>id===MELEE?signatures[pair[0]].name:id===GRENADE?'FRAG':kit[id].name.replace(' GRENADE','')
  const patch=()=>prefs.kit
- const call=crewCall(pair[0]),xp=careerXP(),rank=progress(xp)
+ const xp=careerXP(),rank=progress(xp)
  // Both gun rows list the same guns, so the second row has its own attribute.
  const tiles=groups.map((ids,row)=>'<section class="rackRow" aria-label="'+labels[row]+'">'+
    '<div class="rackTitle"><b>0'+(row+1)+'</b>'+labels[row]+'<span></span></div>'+
@@ -70,16 +75,19 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  const idOf=card=>Number(card.dataset.item??card.dataset.secondary)
  const lockText=id=>required(id)===null?'BOSSMAN’S  /  '+money(kit[id].price):'UNLOCKS AT LEVEL '+required(id)
  function streak(){
-   const off=prefs.quiet.includes(pair[0]),box=$('streakRow')
+   const off=prefs.quiet.includes(pair[0]),box=$('streakRow'),call=crewCall(pair[0],prefs.calls?.[pair[0]]),{item}=calls[call.kind]
    box.classList.toggle('emphasis',draft.row===STREAK_ROW)
    box.querySelector('strong').textContent=off?'NONE':call.name
-   box.querySelector('p').textContent=off?'Play without a killstreak call.':callText[call.kind]
+   box.querySelector('p').textContent=off?'Play without a killstreak call.':item!==undefined&&!eligible(item)?'Needs the '+itemName(item).toLowerCase()+' grenade, unlocked at level '+required(item)+'.':callText[call.kind]
    box.querySelector('path').setAttribute('d',off?'M8 8 32 32M32 8 8 32':callIcon[call.kind])
  }
- function changeCall(){
-   const at=prefs.quiet.indexOf(pair[0])
-   if(at<0)prefs.quiet.push(pair[0])
-   else prefs.quiet.splice(at,1)
+ // Round the crew's own calls, then None.
+ function changeCall(delta=1){
+   const crew=pair[0],ids=crewOptions(crew),at=prefs.quiet.indexOf(crew)
+   const next=mod((at>=0?ids.length:ids.indexOf(crewCall(crew,prefs.calls?.[crew]).kind))+delta,ids.length+1)
+   if(at>=0)prefs.quiet.splice(at,1)
+   if(next===ids.length)prefs.quiet.push(crew)
+   else prefs.calls={...prefs.calls,[crew]:ids[next]}
    draft.row=STREAK_ROW;beep();refresh()
  }
  function inspect(id,row){
@@ -161,7 +169,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    time.choose(place,mode==='random'?'night':'random')
    location();beep()
  }
- $('prevCall').onclick=$('nextCall').onclick=changeCall
+ $('prevCall').onclick=()=>changeCall(-1);$('nextCall').onclick=()=>changeCall(1)
  $('rackBack').onclick=back
  $('mapRules').onclick=advance
  $('deploy').onclick=depart
@@ -183,7 +191,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
      refresh();beep()
    }
    if(dir==='ArrowLeft'||dir==='ArrowRight'){
-     if(draft.row===STREAK_ROW)return changeCall()
+     if(draft.row===STREAK_ROW)return changeCall(dir==='ArrowLeft'?-1:1)
      const {row}=draft,gear=patch()
      const ids=options(row).filter(id=>row>=GUN_ROWS||family(id)!==family(gear[1-row]))
      const index=ids.indexOf(gear[row])

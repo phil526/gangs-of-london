@@ -19,6 +19,24 @@ export function costume(a,wear,scene){
  retire(old)
 }
 
+// Undercover: wear a rival's whole look for a while. The real character is kept
+// aside, so ending it restores exactly what was there.
+export function disguise(a,as,scene){
+ if(!as&&!a.alias)return
+ const old=a.char,next=as?character(as.faction,as.n,as.wear):a.ownChar
+ if(as&&a.alias)retire(old)
+ next.a.position.copy(old.a.position)
+ next.a.rotation.copy(old.a.rotation)
+ next.a.visible=old.a.visible
+ next.a.add(a.marker)
+ scene.add(next.a)
+ a.char=next
+ if(as){
+   if(!a.alias){a.ownChar=old;old.a.visible=false}
+   a.alias=as
+ }else{retire(old);a.alias=a.ownChar=null}
+}
+
 const sleeves=new WeakMap()
 export function jacket(gun,wear){
  const cut=cutFor(wear)

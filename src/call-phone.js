@@ -7,7 +7,7 @@ import {sleeve} from './sidearm.js'
 import {factions} from './factions.js'
 const {smoothstep}=T.MathUtils
 const ink=0x141a27,pad=0x39465c,black=0x05070d
-const contacts={0:'AIR SUPPORT',1:'THE KENNELS',6:'THE GARAGE',8:'THE HACKER'}
+const contacts={0:'AIR SUPPORT',1:'THE KENNELS',6:'THE GARAGE',8:'THE HACKER',10:'CONTROL ROOM',11:'RIOT UNIT',12:'THE PILOT',13:'THE PILOT',14:'THE PILOT'}
 export function callPhone(hands){
  const rigs=new Map()
  let shown=null
@@ -57,7 +57,7 @@ export function callPhone(hands){
    }
    c.fillStyle=rig.edge;c.beginPath();c.arc(mid,170,54,0,7);c.fill()
    if(kind===6)motorbike(c,mid,170)
-   else{c.fillStyle='#0b1020';c.font='bold 58px sans-serif';c.fillText(contacts[kind][kind?4:0],mid,191)}
+   else{c.fillStyle='#0b1020';c.font='bold 58px sans-serif';c.fillText(contacts[kind][contacts[kind].startsWith('THE ')?4:0],mid,191)}
    c.fillStyle='#ffffff';c.font='bold 31px sans-serif';c.fillText(contacts[kind],mid+20,300,142)
    c.fillStyle='#b9c8df';c.font='bold 20px sans-serif';c.fillText(name,mid+20,334,134)
    c.fillStyle=stage?'#ff4b4b':'#35e07c';c.beginPath();c.arc(mid,428,43,0,7);c.fill()

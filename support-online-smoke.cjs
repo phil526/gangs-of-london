@@ -7,9 +7,11 @@ let sent=[]
 const ends=[],paid=[]
 const room={input:data=>sent.push(['input',data]),frame:(data,ended)=>sent.push(['frame',data,ended])}
 window.net={
- load(hosting,pair){
+ load(hosting,pair,call,extras){
+   bringCall(true,hosting?call?.[0]:call?.[1])
    init((...a)=>ends.push(a),(...a)=>paid.push(a));ends.length=paid.length=0
    start(hosting?pair:[...pair].reverse(),1,false,'',{rounds:1,target:30,kills:false,bots:1},false,{room,hosting,seat:hosting?0:5,seats:[0,5],time:'night'})
+   if(extras)stockRound(extras)
    sent=[];cues.length=0
    for(const a of actors){a.guard=0;a.cd=999}
  },
@@ -28,6 +30,14 @@ window.net={
  hitBike(id,value){damage(sync.world[id],support.hounds.find(b=>b.bike),value)},
  aim(id){const a=sync.world[id];yaw=Math.atan2(player.x-a.x,player.z-a.z);pitch=0},
  clear(){support.clear()},
+ look(id,x,z){const a=sync.world[id];yaw=Math.atan2(a.x-x,a.z-z);pitch=0},
+ bag:i=>stockOf(i),
+ calls(){
+   const out={walls:blockers.filter(b=>b.police).length,faces:actors.map(a=>[a.netId,a.alias?.netId??-1]).filter(p=>p[1]>=0),masked:actors.filter(a=>support.masked(a)).map(a=>a.netId),
+     friends:actors.filter(a=>friendly(a)).map(a=>a.netId).sort((a,b)=>a-b),message:$('msg').textContent,lines:support.sides.map(s=>s?.line&&[s.line.x,s.line.z,!!s.line.van]),drones:support.sides.map(s=>s?.drone&&[s.drone.x,s.drone.z,s.drone.phase,s.drone.dropped])}
+   return out
+ },
+ through(ax,az,bx,bz){const r=Math.hypot(bx-ax,bz-az);return wall({x:ax,z:az,y:0},(bx-ax)/r,(bz-az)/r,0,1.2,true)>r},
  end(score){scores=score},
  skip(){return skipFinish()},
  see(){
@@ -62,6 +72,7 @@ window.net={
      const page=await (await browser.newContext({viewport:{width:520,height:300}})).newPage()
      page.setDefaultTimeout(120000)
      page.on('pageerror',e=>errors.push(e.message))
+     await page.addInitScript(()=>localStorage.setItem('gangs-of-london.xp.v1','210000'))
      await page.route('**/index.html',r=>r.fulfill({contentType:'text/html',body:html}))
      await page.goto('http://localhost:3000/index.html')
      await page.evaluate(()=>{document.getElementById('home').hidden=true;document.getElementById('hud').hidden=false})
@@ -75,9 +86,9 @@ window.net={
        toGuest=a;toHost=b
      }
    }
-   async function match(pair){
+   async function match(pair,call,extras){
      toHost=[];toGuest=[]
-     await Promise.all([run(host,'load',true,pair),run(guest,'load',false,pair)])
+     await Promise.all([run(host,'load',true,pair,call,extras),run(guest,'load',false,pair,call,extras)])
      await run(host,'put',0,0,30);await run(host,'put',5,0,-30)
      await sync(3)
    }
@@ -149,6 +160,45 @@ window.net={
    assert.ok(!h.bike&&!g.bike&&!g.mine,'wrecked on both');assert.equal(g.cues.filter(c=>c==='bikeCut').length,1);assert.equal(h.rival,'')
    assert.equal(g.progress,0)
    console.log('Guest bike, mirrored shots, host damage and wreck passed')
+
+   // Undercover: the guest officer looks like the host's own crew to the host.
+   await match([1,0],[undefined,10])
+   for(let i=0;i<5;i++)await run(host,'ko',5,i)
+   await sync(36,4);await run(host,'put',0,0,20);await run(host,'put',5,0,6);await sync(3);await run(guest,'forget');await run(guest,'press');await sync(13)
+   let c=await run(host,'calls'),d=await run(guest,'calls');[h,g]=await see()
+   assert.ok(g.mine?.kind===10&&g.mine.live&&h.theirs.kind===10,'disguise call '+JSON.stringify([g.mine,h.theirs]))
+   assert.equal(c.faces.length,1);assert.deepEqual(c.faces,d.faces);assert.equal(c.faces[0][0],5);assert.ok(c.faces[0][1]<5,'copied a rival')
+   assert.deepEqual(c.friends,[0,1,2,3,4,5],'host takes the guest for a friend');assert.deepEqual(d.friends,[5,6,7,8,9],'guest keeps its own side')
+   assert.ok(!c.message.includes('UNDERCOVER')&&d.message.includes('YOU ARE'),'who was told: '+c.message+' / '+d.message)
+   await run(host,'ko',0,5);await sync(2);c=await run(host,'calls');d=await run(guest,'calls')
+   assert.ok(!c.faces.length&&!d.faces.length&&!c.masked.length,'real face on the knock-out')
+   assert.equal((await see())[1].progress,0,'charge spent')
+
+   // Call for Backup from the host: one solid line in both games, and gone after.
+   await match([0,1],[11])
+   for(let i=5;i<10;i++)await run(host,'ko',0,i)
+   await sync(36,4);let clear=await run(guest,'calls');assert.equal(clear.walls,0)
+   await run(host,'put',0,0,20);await run(host,'put',5,0,8);await run(host,'look',0,0,8);await sync(2);await run(host,'press');await sync(30,4)
+   c=await run(host,'calls');d=await run(guest,'calls');[h,g]=await see()
+   assert.ok(h.mine?.kind===11&&g.theirs?.kind===11&&c.lines[0]&&d.lines[1],'line on both '+c.message)
+   assert.ok(Math.hypot(c.lines[0][0]-d.lines[1][0],c.lines[0][1]-d.lines[1][1])<.01&&c.walls>8&&c.walls===d.walls,'same walls '+c.walls+' '+d.walls)
+   const [lx,lz]=c.lines[0];for(const p of [host,guest]){assert.equal(await run(p,'through',lx,lz-3,lx,lz+.8),false,'shot from the front');assert.equal(await run(p,'through',lx,lz+.8,lx,lz-3),false,'shot from behind')}
+   await sync(80,4);c=await run(host,'calls');d=await run(guest,'calls');assert.deepEqual([c.walls,d.walls,c.lines[0]||null,d.lines[1]||null],[0,0,null,null],'line left behind')
+
+   // A guest's drone: the host checks and spends the bag, and both see one drop.
+   await match([1,8],[undefined,14],[0,0,1,0,0])
+   for(let i=0;i<5;i++)await run(host,'ko',5,i)
+   await sync(36,4);await run(host,'put',0,0,16);await run(host,'put',5,0,2);await sync(3)
+   assert.equal(await run(guest,'bag',7),1);await run(guest,'forget');await run(guest,'press');await sync(13)
+   c=await run(host,'calls');d=await run(guest,'calls');[h,g]=await see()
+   assert.ok(g.mine?.kind===14&&c.drones[1]&&d.drones[0],'drone on both '+d.message);assert.equal(await run(guest,'bag',7),0,'one smoke from the bag');assert.equal(g.progress,0)
+   await sync(70,2);c=await run(host,'calls');d=await run(guest,'calls');[h,g]=await see()
+   assert.equal(g.cues.filter(k=>k==='droneDrop').length,1,'one drop on the guest');assert.ok(!c.drones[1]&&!d.drones[0],'drone stayed')
+   // With an empty bag the guest hears why, and keeps the call.
+   for(let i=0;i<5;i++)await run(host,'ko',5,i)
+   await sync(36,4);await run(guest,'press');await sync(4);d=await run(guest,'calls');[h,g]=await see()
+   assert.ok(d.message.includes('NO SMOKE')&&g.ready&&!g.mine&&!h.theirs,'refused '+d.message)
+   console.log('Guest disguise, host shield line and guest drone on both screens passed')
    await match([8,0])
 
    // Each browser holds, settles and pays once from the final packet.

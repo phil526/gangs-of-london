@@ -37,7 +37,7 @@
 #streakRow small{display:flex;gap:.7em;font:.76em/1 B;letter-spacing:.07em;color:var(--gold)}
 #streakRow small span{margin-left:auto;color:var(--ice);letter-spacing:0}
 #streakRow strong{display:block;font:1.5em/1 D;margin:.2em 0 .15em}
-#streakRow p{margin:0;font:.8em/1.25 B;color:#cbdae8;min-height:2.5em}
+#streakRow p{margin:0;text-wrap:balance;font:.8em/1.25 B;color:#cbdae8;min-height:2.5em}
 #phase{color:#b3d9ff}
 #phase[data-phase=random]{color:var(--gold)}
 .rackMap{flex:1;isolation:isolate;overflow:hidden;position:relative;justify-content:space-between;background:#142237;text-align:center}

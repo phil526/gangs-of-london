@@ -215,7 +215,8 @@ window.endRound=()=>finish([20,8],2,1,null,2)
    await p.evaluate(()=>{const key='gangs-of-london.armoury.v1',save=JSON.parse(localStorage.getItem(key));save.cash=750;save.owned=['STUN GUN','TASER'];save.orders=['SKORPION','SAWN-OFF','CROSSBOW'];localStorage.setItem(key,JSON.stringify(save))})
    await second(1);await selected(4)
    // Up from Primary is the killstreak call.
-   await tap(12);assert.ok(await p.locator('#streakRow.emphasis').count());await tap(15);assert.equal(await p.textContent('#streakRow strong'),'NONE');await tap(15);await tap(13)
+   await tap(12);assert.ok(await p.locator('#streakRow.emphasis').count());for(const name of ['UNDERCOVER','CALL FOR BACKUP','NONE','EYE IN THE SKY']){await tap(15);assert.equal(await p.textContent('#streakRow strong'),name)}
+   await tap(14);assert.equal(await p.textContent('#streakRow strong'),'NONE');await tap(15);await tap(13)
    await tap(15);await selected(10)
    await tap(14);await selected(0)
    await tap(13);await tap(15);await second(10)

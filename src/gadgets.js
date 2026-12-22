@@ -10,7 +10,7 @@ import {recordBurst} from './shot-replay.js'
 // changing districts cannot leave a timer running on the next level.
 export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended,crowd=null,heading=null}){
  const fx=gadgetFX(scene,settings)
- const airborne=[],clouds=[],pool=new Map()
+ const airborne=[],falling=[],clouds=[],pool=new Map()
  // Only return a model to the pool once its own animation is finished.
  function recycle({slot,mesh}){
    mesh.visible=false
@@ -18,7 +18,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
  }
 
  // Take back anything still in the air. Clouds and flashes may fade out.
- function halt(){airborne.forEach(recycle);airborne.length=0}
+ function halt(){airborne.forEach(recycle);falling.forEach(recycle);airborne.length=falling.length=0}
  function clear(){
    halt()
    clouds.length=0
@@ -43,7 +43,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    fx.stun(a,a.stunUntil,slot)
  }
  // Power runs from 0, the usual lob, to 1 for a full-strength throw.
- function launch(slot,p,yaw,pitch,now,visual,power){
+ function model(slot){
    if(!pool.has(slot))pool.set(slot,[])
    let mesh=pool.get(slot).pop()
    if(!mesh){
@@ -51,13 +51,23 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      scene.add(mesh)
    }
    mesh.visible=false
+   return mesh
+ }
+ // Let go from a drone. It drops straight down, and counts as support.
+ function release(slot,at,owner,visual){
+   const mesh=model(slot)
+   mesh.position.set(at.x,at.y,at.z);mesh.visible=true
+   falling.push({slot,mesh,owner,visual,fall:0})
+ }
+ function launch(slot,p,yaw,pitch,now,visual,power){
+   const mesh=model(slot)
    mesh.position.set(p.x,eyeHeight(p)-.12,p.z)
    const speed=(14+10*power)*Math.cos(pitch)
    airborne.push({slot,mesh,owner:p,visual,launch:now+.09,limit:1.8+.6*power,dx:-Math.sin(yaw),dz:-Math.cos(yaw),speed,
      rise:3+3.5*power+12*Math.sin(pitch)})
    gadgetSound(slot,'launch',tone,p)
  }
- function burst(slot,at,now,actors,player,visual){
+ function burst(slot,at,now,actors,player,visual,harm=damage){
    fx.burst(slot,at,now);recordBurst(slot,null,at,now)
    gadgetSound(slot,'burst',tone,at)
    if(slot===SMOKE_GRENADE||slot===TEAR_GAS){
@@ -73,10 +83,10 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      if(range>(slot===GRENADE?4.8:slot===FLASH_GRENADE?FLASH_RANGE:STUN_RANGE)||wall(at,x/d,z/d,y/d,at.y)<d)continue
      // Only a blast hurts a motorcycle. The riders have closed helmets.
      if(a.bike&&slot!==GRENADE)continue
-     if(a.dog&&slot!==GRENADE)damage(player,a,a.hp)
+     if(a.dog&&slot!==GRENADE)harm(player,a,a.hp)
      else if(slot===FLASH_GRENADE){
        if(flashHit(a,now,range))caught++
-     }else if(slot===GRENADE)damage(player,a,Math.round(112-27*Math.max(0,range-1.65)))
+     }else if(slot===GRENADE)harm(player,a,Math.round(112-27*Math.max(0,range-1.65)))
      else{stun(a,now,STUN_SECONDS,STUN_GRENADE);caught++}
    }
    if(caught&&player===actors[0]&&!player.dead)message((caught===1?'RIVAL':caught+' RIVALS')+(slot===FLASH_GRENADE?' FLASHED':' STUNNED'))
@@ -95,6 +105,14 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
        if(d>cloud.radius||Math.abs(rise)>2.7||wall(at,x/d,z/d,rise/d,at.y)<d)continue
        gasTick(owner,a,now,damage)
      }
+   }
+   for(let i=falling.length-1;i>=0;i--){
+     const f=falling[i],p=f.mesh.position
+     f.fall+=19*dt;p.y-=f.fall*dt;f.mesh.rotation.x+=5*dt
+     const bottom=floor(p)+.13
+     if(p.y>bottom)continue
+     p.y=bottom;recycle(f);falling.splice(i,1)
+     burst(f.slot,p.clone(),now,actors,f.owner,f.visual,(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true))
    }
    for(let i=airborne.length-1;i>=0;i--){
      const orb=airborne[i],{mesh,dx,dz,speed}=orb
@@ -142,5 +160,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    if(kit[slot].throwable)launch(slot,owner,yaw,pitch,now,visual,power)
    else pulse(slot,actors,yaw,pitch,now,owner,visual)
  }
- return {clear,halt,advance,blocks,activate,shock:(a,until)=>fx.shock(a,until),update:now=>fx.update(now)}
+ // Grenades in the air and clouds on the ground, for choosing a safe return.
+ const live=()=>[...airborne,...falling].map(o=>({x:o.mesh.position.x,z:o.mesh.position.z})).concat(clouds.filter(c=>c.gas).map(c=>({x:c.at.x,z:c.at.z})))
+ return {live,clear,halt,advance,blocks,activate,release,shock:(a,until)=>fx.shock(a,until),update:now=>fx.update(now)}
 }

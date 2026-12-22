@@ -1,10 +1,11 @@
 // Host and peers use world seat IDs even though every renderer puts its own
 // character first. Only the host advances bots, objectives and the match clock.
 import {extraReplay,playerRespawn} from './replay.js'
+import {defenderDelay} from './stash-returns.js'
 import {kit,MELEE,GRENADE} from './kit.js'
 import {matchCapacity,supplyCap,supplyTypes} from './progression.js'
 import {teamSize} from './factions.js'
-import {validSupport} from './support.js'
+import {validSupport,calls} from './support.js'
 // Fastest a stunned guest may still stagger, in metres per second.
 const stunnedPace=4.1
 const round=n=>Math.round(n*1000)/1000
@@ -48,7 +49,7 @@ export function validSnapshot(s){
    !validParallel(s.prone,s.people.length)||!validEffect(s.gas)||!validEffect(s.flash)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
-      !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn)||
+      !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn+defenderDelay)||
       !index(p[12],1e5)||!index(p[13],1e6)||!p.slice(16).every(n=>index(n,1e5)))return false
  }
  let kills=0
@@ -91,7 +92,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
  for(const a of actors)world[a.netId]=a
  const self=world[seat]
  const guest=!hosting
- let sequence=0,pending=[],moves=[],prone=[],power=[],extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],killSupport=[],buttons=0
+ let sequence=0,pending=[],moves=[],prone=[],power=[],extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],killSupport=[],buttons=0,chosenCall
  function seats(ids){
    for(const a of actors){
      a.human=ids.includes(a.netId)
@@ -129,11 +130,24 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    power.push(round(force))
  }
  function supply(counts){extra=counts.some(Boolean)?[...counts]:null}
- function button(bit){buttons|=bit}
+ function button(bit,call){buttons|=bit;if(call!==undefined)chosenCall=call}
+ // What the host believes a guest still has of one grenade type.
+ function stockLeft(a,slot){
+   const r=a.remote,i=throwables.indexOf(slot)
+   if(!r||i<0)return 0
+   return Math.max(0,(r.stock?.[i]??(slot===GRENADE?2:0))-r.spent[slot])+(r.extra?.[i]||0)
+ }
+ function takeStock(a,slot){
+   const r=a.remote,i=throwables.indexOf(slot)
+   if(!stockLeft(a,slot))return false
+   if(r.spent[slot]<(r.stock?.[i]??(slot===GRENADE?2:0)))r.spent[slot]++
+   else r.extra[i]--
+   return true
+ }
  function receive(seat,packet){
    const a=world[seat],r=a?.remote
    if(!r||!packet||packet.life!==a.life||!index(packet.id,1e6)||packet.id<=r.queued||
-     !index(packet.buttons,8)||!Array.isArray(packet.moves)||packet.moves.length>32||
+     !index(packet.buttons,8)||packet.call!==undefined&&!Object.hasOwn(calls,packet.call)||!Array.isArray(packet.moves)||packet.moves.length>32||
      !validParallel(packet.prone,packet.moves.length)||!validParallel(packet.power,packet.moves.length)||
      packet.extra!==undefined&&!validExtra(packet.extra)||packet.stock!==undefined&&!validStock(packet.stock)||
      !dense(packet.moves,validMove)||r.queue.length>=24)return
@@ -204,7 +218,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
        action(a,shot,yaw,pitch,aim,p.power?.[i]??strength??0)
      }
      if(p.buttons&2)use(a)
-     if(p.buttons&4)summon?.(a)
+     if(p.buttons&4)summon?.(a,p.call)
    }
  }
  function correct(p,shift){
@@ -238,6 +252,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
      if(prone.some(Boolean))rec.prone=prone
      if(power.some(Boolean))rec.power=power
      if(extra)rec.extra=extra
+     if(buttons&4&&chosenCall!==undefined)rec.call=chosenCall
      room.input(rec)
      pending.push(rec)
      if(pending.length>60)pending.shift()
@@ -266,7 +281,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    room.frame(packet,ended)
    events=[];killPoints=[];killHeads=[];killHelpers=[];killSupport=[];elapsed=0
  }
- return {world,guest,flip:seat>=teamSize,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
+ return {world,guest,flip:seat>=teamSize,stockLeft,takeStock,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
 }
 
 export function locate(a,p){

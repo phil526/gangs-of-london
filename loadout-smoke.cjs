@@ -75,11 +75,11 @@ const assert=require('node:assert/strict')
  const before=storage.get(wallet)
  // The two old kits become one: whichever was last in use.
  const gearKey='gangs-of-london.loadouts.v1',old={play:[11,2,9,7],owned:[3,null,4,5]}
- storage.set(gearKey,JSON.stringify({...old,career:false}));assert.deepEqual(readGear(),{kit:[11,2,9,7],quiet:[]})
+ storage.set(gearKey,JSON.stringify({...old,career:false}));assert.deepEqual(readGear(),{kit:[11,2,9,7],quiet:[],calls:{}})
  storage.set(gearKey,JSON.stringify({...old,career:true}));assert.deepEqual(readGear().kit,[3,1,4,5])
- const prefs=readGear();prefs.kit=[16,2,9,7];prefs.quiet=[6]
+ const prefs=readGear();prefs.kit=[16,2,9,7];prefs.quiet=[6];prefs.calls={0:11,8:13}
  assert.deepEqual(rememberGear(prefs),[16,2,9,7])
- assert.deepEqual(readGear(),{kit:[16,2,9,7],quiet:[6]})
+ assert.deepEqual(readGear(),{kit:[16,2,9,7],quiet:[6],calls:{0:11,8:13}})
  assert.equal(storage.get(wallet),before)
  const times=Array(12).fill('night')
  assert.deepEqual(defaults,times)

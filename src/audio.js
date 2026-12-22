@@ -784,7 +784,8 @@ export function heartbeat(strength){
 const recorded={pickup:'stash-lift',pickupRival:'stash-lift',bank:'stash-bank',bankRival:'stash-bank',
  drop:'stash-drop',shock:'taser-impact',whine:'flash-ring',ring:'hacked-phone',
  dogCall:'dog-call',loose:'dog-loose',bark0:'dog-bark0',bark1:'dog-bark1',growl:'dog-snarl',bite:'dog-bite',
- dispatch:'two-up-dispatch',bikeStart:'two-up-ignition',engine:'two-up-twin',bikeTyre:'two-up-tyre',bikeClank:'two-up-clank',bikeCut:'two-up-cut'}
+ dispatch:'two-up-dispatch',bikeStart:'two-up-ignition',engine:'two-up-twin',bikeTyre:'two-up-tyre',bikeClank:'two-up-clank',bikeCut:'two-up-cut',
+ veil:'unit-veil',droneRotor:'unit-rotor',droneDrop:'unit-latch',vanArrive:'unit-carrier',vanDoors:'unit-hinges',boots:'unit-boots',shields:'unit-shields',vanLeave:'unit-depart'}
 function cueClip(name){
  if(recorded[name])return recorded[name]
  const key='match-'+name
