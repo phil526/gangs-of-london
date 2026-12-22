@@ -2,7 +2,8 @@ import {followView} from './shoulder.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
 import {createSupport,calls,callOf,wiseSeconds} from './support.js'
-import {bikeHit,shotDamage} from './two-up.js'
+import {bikeHit} from './two-up.js'
+import {boxHit,shielded,dimReach,bountyPay} from './crew-jobs.js'
 import {callPhone} from './call-phone.js'
 import {botWeapon,botThrow,rearm} from './bot-kit.js'
 import {rushes,dealGuns,rushWeapon,runIn,appeal} from './rush.js'
@@ -193,7 +194,7 @@ function shift(a,dx,dz,dt=0){
  if(active===2||active===ESTATE||isRoof(active))a.y=ground(a.z)
 }
 function eyeHeight(a){
- if(a.dog)return (a.y??0)+(a.bike?1.15:.62)
+ if(a.dog)return (a.y??0)+(a.bike?1.15:a.tough?a.mid:.62)
  // Bot visibility, impact checks and the player's view share this height.
  return 1.59+(a.y??0)+(a===player?altitude-low*.77:a.human?a.air-.77*a.duck:-.565*(a.duck||0))-.46*(a.prone||0)
 }
@@ -319,7 +320,8 @@ export function init(end,decided){
    place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,dogShout:dogLine,free,clear:clearWalk,shot:bikeShot,
    floor:p=>place?place.under(p.x,p.z,heightOf(p))??heightOf(p):active===WESTFIELD?p.upper?deckHeight(p.x,p.z):0:ground(p.z),
    damage:(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true),
-   guise,block:raiseWall,unblock:dropWall,nameOf:a=>names[a.team][a.n].toUpperCase(),payload:{problem:payloadProblem,spend:spendPayload,drop:(slot,at,owner)=>gadgets.release(slot,at,owner,!!sync?.guest)}})
+   guise,block:raiseWall,unblock:dropWall,nameOf:a=>names[a.team][a.n].toUpperCase(),payload:{problem:payloadProblem,spend:spendPayload,drop:(slot,at,owner)=>gadgets.release(slot,at,owner,!!sync?.guest),rob:robBag,give:addToBag,restock:refillBag},
+   itemName:i=>i===GRENADE?'FRAG':kit[i].name,reward:claimBounty})
  blood=bloodEffects(scene)
  hands=new T.Scene();mobile=callPhone(hands);eye=new T.PerspectiveCamera(62,1,.02,4)
  let light=new T.DirectionalLight(0xffedd5,2.24);light.position.set(-2,3,1)
@@ -423,7 +425,7 @@ function spawn(a){
  a.lastAck=0
  resetCover(a);resetPose(a);a.spotted=null;a.readyAim=0
  clearEffects(a)
- a.stunUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=a.prone=a.targetProne=0
+ a.stunUntil=a.shakeUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=a.prone=a.targetProne=0
  const sign=(a.team?-1:1)*(sync?.flip?-1:1)
  const lateral=a.n%2?-1:1,wing=a.n>=3
  const startX=!a.n?0:lateral*(wing?wingStart[active]:isStash(active)?4.5:2.55)
@@ -634,6 +636,51 @@ function spendPayload(a,i){
  refreshKit()
  return true
 }
+// A rider takes one grenade, bought or free. -1 means there was nothing to take.
+function robBag(a,known){
+ if(a===player){
+   const i=known??[throwType,...supplyTypes].find(i=>kit[i].throwable&&stockOf(i)>0)
+   if(i===undefined||!stockOf(i))return -1
+   if(keys.charge?.id===i)cancelThrow()
+   return spendPayload(a,i)?i:-1
+ }
+ if(a.remote){const i=supplyTypes.find(i=>sync.stockLeft(a,i)>0);return i!==undefined&&sync.takeStock(a,i)?i:-1}
+ if(!a.frags)return -1
+ a.frags--;return GRENADE
+}
+// Never above what one life normally starts with.
+function addToBag(a,i){
+ if(a===player){
+   if(!unlocked(i)||stockOf(i)>=matchCapacity(i))return
+   if(i===loadout[THROW_ROW])ammo[i]++
+   else{extra[i]++;issued[i]=Math.max(1,issued[i])}
+   lifeStock[i]=Math.max(lifeStock[i]||0,stockOf(i))
+   if(slot===i)rounds=stockOf(i)
+   refreshKit()
+ }else if(a.remote)sync.giveStock(a,i)
+ else a.frags=Math.max(a.frags||0,1)
+}
+// Loaded guns and the free grenades of this life. Bought ones stay spent.
+function refillBag(a){
+ if(a===player){
+   for(const i of loadout.slice(0,MELEE_ROW))ammo[i]=matchCapacity(i)
+   const thrown=loadout[THROW_ROW]
+   if(kit[thrown]?.throwable)ammo[thrown]=matchCapacity(thrown)
+   if(!reload&&(loadout.indexOf(slot)>=0&&slot!==MELEE&&!item.gadget||item.throwable))rounds=stockOf(slot)
+   refreshKit()
+ }else if(a.remote)a.remote.spent.fill(0)
+ else a.frags=1
+}
+// In-game match cash, paid with the rest of the match. Two a match at most.
+let bounties=0
+export const bountyLimit=2
+function claimBounty(a,survived){
+ if(a!==player)return
+ if(bounties>=bountyLimit){message(survived?'BOUNTY SURVIVED':'BOUNTY TAKEN',1.6);return}
+ bounties++
+ matchCue('cash',null,{level:.5})
+ message((survived?'BOUNTY SURVIVED':'BOUNTY TAKEN')+'\n+'+money(bountyPay)+' AT THE END',2)
+}
 export function start(match,map=0,defend=false,venueLabel='',rules,continuing=false,online=null,gear){
  endOnline()
  ended=settled=false;closing=null
@@ -706,7 +753,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  lastKiller=null
  startAwards(player.stats.kills,continuing)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
- steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=alone?Array(teamSize*2).fill(0):[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
+ steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;if(!continuing)bounties=0;clock=240;scores=alone?Array(teamSize*2).fill(0):[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
  if(isStash(active)){
    stashView??=stashVisuals(scene)
@@ -993,7 +1040,7 @@ function causeOf(a,assisted,slot){
 }
 function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,assisted=false,slot=undefined){
  if(b.dog){
-   if(support.hurt(b,value)&&a===player){hit=.15;tone(550,320,.16,.16)}
+   if(support.hurt(b,value,a)&&a===player){hit=.15;tone(550,320,.16,.16)}
    return
  }
  // The winning KO is the last one, even inside the same blast.
@@ -1114,9 +1161,10 @@ function bikeShot(b,victim,from,to,hit){
  if(struck){effects.strike(start,end,time);maps[active].stage.userData.damage.hit(start,end,time)}
  recordShot(b,start,end,time,{strike:struck})
  trail(start,end)
- const gun={x:b.x,y:b.y,z:b.z,faction:6}
- fireSound(gun,UZI,blockedReport(gun))
- if(hit&&!sync?.guest)damage(b.owner,victim,shotDamage,undefined,undefined,false,0,true)
+ const gun={x:b.x,y:b.y,z:b.z,faction:b.crew??6}
+ if(b.quiet)matchCue('silenced',b,{level:.7,radius:13})
+ else fireSound(gun,UZI,blockedReport(gun))
+ if(hit&&!sync?.guest)damage(b.owner,victim,b.power,undefined,undefined,false,0,true)
 }
 // Beside the caller, on the same floor and never inside a wall.
 function dogStart(a,side){
@@ -1200,8 +1248,16 @@ function sampleHit(source,height,dx,dy,dz,limit,melee,accuracy,travel=0,owner=pl
  for(const a of crowd()){
    if(a.team===owner.team||a.dead)continue
    if(a.bike){
-     const d=bikeHit(a,source,height,dx,dy,dz,melee?Math.min(closest,limit):closest,accuracy)
+     const d=(a.form.car?boxHit:bikeHit)(a,source,height,dx,dy,dz,melee?Math.min(closest,limit):closest,accuracy)
      if(d!==null){closest=d;victim=a;headshot=false}
+     continue
+   }
+   if(a.tough){
+     // Its own walls sit just inside its sides, so allow for the difference.
+     const d=boxHit(a,source,height,dx,dy,dz,(melee?Math.min(closest,limit):closest)+(a.solid&&!victim?.35:0),accuracy)
+     if(d===null)continue
+     closest=Math.min(closest,d);headshot=false
+     victim=shielded(a,dx,dz)?undefined:a
      continue
    }
    const x=a.x-source.x,z=a.z-source.z,d=dx*x+dz*z
@@ -1373,11 +1429,11 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
 }
 function bot(a,dt){
  const stunned=a.stunUntil>time
- const rush=rushes(active)
+ const rush=rushes(active),dimmed=support.dimmed(a.team)
  let target=null,d=100,visible=false,reachable=100
  for(let b of actors){
  if(b.dead||a.team===b.team||fooled(a,b))continue
- let r=Math.max(.01,dist(a,b)),line=!(a.flashUntil>time+.14)&&sight(a,b)
+ let r=Math.max(.01,dist(a,b)),line=!(a.flashUntil>time+.14)&&!(dimmed&&r>dimReach)&&sight(a,b)
  // A rival two floors up is further away than the map makes it look.
  const far=r+(place?3.2*Math.max(0,Math.abs(a.y-b.y)-1):0)
  if(rush){
@@ -1389,6 +1445,13 @@ function bot(a,dt){
    a.cover=null;target=a.waypoint;d=Math.max(.01,dist(a,target))
  }
  if(target!==a.waypoint&&((place?visible:Math.abs(a.z)<10)||d<(place?7:12)||a.flinch>0||dist(a,a.waypoint)<1.2))a.roaming=false
+ // A hacked map sends them after people who are not there.
+ const lead=!visible&&!stash&&support.decoy(a)
+ if(lead){
+   if(!a.roaming)a.route=null
+   a.waypoint={x:lead.x,z:lead.z,y:lead.y,upper:lead.upper};a.roaming=true;a.limit=time+.6
+   target=a.waypoint;d=Math.max(.01,dist(a,target))
+ }
  const sign=a.team?-1:1
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
@@ -1405,7 +1468,7 @@ function bot(a,dt){
  }
  // A dog at the ankles comes first.
  const hound=stunned?null:support.threat(a)
- if(hound&&sight(a,hound)){target=hound;d=Math.max(.01,dist(a,hound));visible=true;a.roaming=false}
+ if(hound&&(hound.solid?wall(a,(hound.x-a.x)/dist(a,hound),(hound.z-a.z)/dist(a,hound),(eyeHeight(hound)-eyeHeight(a))/dist(a,hound))>dist(a,hound)-hound.solid-.15:sight(a,hound))){target=hound;d=Math.max(.01,dist(a,hound));visible=true;a.roaming=false}
  if(stunned)visible=false
  if(a.roaming){
    target=a.waypoint
@@ -1438,26 +1501,31 @@ function bot(a,dt){
  if(visible&&a.cd<=0&&d<(arm?.reach??32)&&time>=a.readyAim){
  a.pulse=1
  a.cd=(.47+rand()*.46)*skill.pace*(arm?.pace??1)
- let good=rand()<accuracy(skill,arm?arm.base(d):clamp(.89-d*.025,.18,.78))*(a.gasUntil>time?.57:1)*(chasing?.86:1)
+ let good=rand()<accuracy(skill,arm?arm.base(d):clamp(.89-d*.025,.18,.78))*(a.gasUntil>time||a.shakeUntil>time?.57:1)*(chasing?.86:1)
  let to=new T.Vector3(target.x,eyeHeight(target)-.075,target.z)
  if(!good){to.x+=rand()*2-1;to.y+=rand()*2-1;to.z+=rand()*2-1}
  const range=Math.max(.01,dist(a,to)),ax=(to.x-a.x)/range,az=(to.z-a.z)/range
  const ay=(to.y-eyeHeight(a))/range
  const surface=parking?{}:null
  const limit=wall(a,ax,az,ay,eyeHeight(a),true,surface)
- const reach=Math.min(limit,good?range:range+6)
+ let reach=Math.min(limit,good?range:range+6)
+ const screen=target.solid?null:support.screen(a,eyeHeight(a),ax,ay,az,reach)
+ if(screen){
+   good=false;reach=Math.max(.05,screen.d-.02)
+   if(!shielded(screen.b,ax,az))damage(a,screen.b,arm?.bot??21)
+ }
  const prop=propHit(a,eyeHeight(a),ax,ay,az,reach)
  if(!prop&&limit===reach)parking?.trigger(surface.vehicle,time)
  if(prop){to=prop.hit;good=false}
- else if(!good||limit<range){good=false;to.set(a.x+ax*reach,eyeHeight(a)+ay*reach,a.z+az*reach)}
+ else if(!good||limit<range-(target.solid||0)){good=false;to.set(a.x+ax*reach,eyeHeight(a)+ay*reach,a.z+az*reach)}
  const origin=new T.Vector3(a.x+x*.73,eyeHeight(a)-.16,a.z+z*.73)
  effects.flash(origin,to,time,false)
  sync?.event(2,a.netId,origin.x,origin.y,origin.z,to.x,to.y,to.z,+!good+2*(arm?.slot??0))
- if(!good&&(prop||limit<=range+6)){
+ if(!good&&(prop||screen||limit<=range+6)){
    effects.strike(origin,to,time)
-   if(!prop)maps[active].stage.userData.damage.hit(new T.Vector3(a.x,eyeHeight(a),a.z),to,time)
+   if(!prop&&!screen)maps[active].stage.userData.damage.hit(new T.Vector3(a.x,eyeHeight(a),a.z),to,time)
  }
- recordShot(a,origin,to,time,{strike:!good&&(!!prop||limit<=range+6)})
+ recordShot(a,origin,to,time,{strike:!good&&(!!prop||!!screen||limit<=range+6)})
  trail(origin,to)
  if(!fireSound(a,arm?.slot??0,blockedReport(a)))pop(.115/(1+dist(a,player)*.11))
  a.shotSlot=arm?.slot??0
@@ -1599,6 +1667,12 @@ function human(dt){
  const stunned=player.stunUntil>time
  const pad=keys.pad
  if(pad&&(pad.rx||pad.ry))look(pad.rx*1580*dt,pad.ry*1130*dt)
+ if(player.shakeUntil>time){
+   // Bass in the hands. The aim swims for as long as it lasts, less so with
+   // Reduced Motion, and comes to rest where it was pointing.
+   const force=Math.min(1,(player.shakeUntil-time)/.3)*(reducedMotion?.matches?.4:1)
+   yaw+=force*.62*Math.cos(time*9.4)*dt;pitch=clamp(pitch+force*.44*Math.cos(time*12.7+1)*dt,-1.27,1.27)
+ }
  if(!keys.fire&&!pad?.fire)releaseRequired=false
  throwOnce(dt,stunned)
  for(let i=STUN_GUN;i<=TASER;i++){
@@ -1965,10 +2039,11 @@ function supportPanel(usingPad){
 // Shown for as long as the other side's bike is out.
 let rivalState=''
 function rivalPanel(){
- const ride=support.rivalBike(player),next=ride?Math.ceil(ride.left)+'|'+ride.health:''
+ const ride=support.rivalBike(player),next=ride?Math.ceil(ride.left)+'|'+ride.health+'|'+ride.car:''
  if(next===rivalState)return
  rivalState=next;$('rivalBike').hidden=!ride
  if(!ride)return
+ $('rivalBike').querySelector('b').textContent=ride.car?'ENEMY CAR':'ENEMY BIKE'
  number('rivalTime',Math.ceil(ride.left)+'s')
  $('rivalHealth').hidden=ride.health===null
  if(ride.health!==null)$('rivalHealth').firstElementChild.style.width=ride.health*100+'%'
@@ -2032,6 +2107,9 @@ function updateHud(){
    button.classList.toggle('spent',!button.hidden&&stockOf(i)===0)
  }
  rangeIndicator()
+ const shaken=player.dead||closing?0:clamp((player.shakeUntil-time)/.35,0,1),steady=reducedMotion?.matches||!settings.flicker||software
+ $('shaken').hidden=!shaken
+ if(shaken){$('shaken').style.opacity=shaken;$('shaken').classList.toggle('steady',!!steady)}
  tacticalOverlay($('tacticalHaze'),player,time,reducedMotion?.matches||!settings.flicker)
  number('streak',streak);number('bestStreak',bestStreak)
  $('reticle').classList.toggle('zoom',aim>.5);$('hit').hidden=hit<=0
@@ -2155,8 +2233,16 @@ function drawRadar(){
  if(active===2){map.strokeStyle='#ffcd32';map.strokeRect(-14.3,-11,.1,22)}
  else if(active<2)for(let s of [-1,1])map.strokeRect(s*6,-halfLength,s*.2,fullLength)
  map.setLineDash([])
+ // A hacked map shows people who are not there and hides the ones who are.
+ const fakes=support.hacked(player.team)?support.fakes(player.team)||[]:null
+ if(fakes)for(const f of fakes){
+   if(place&&Math.abs((f.y||0)-player.y)>5)continue
+   const pos=radarPoint(player,f,137/radarScale())
+   map.fillStyle=map.shadowColor='#ff8918';map.shadowBlur=8;map.beginPath();map.arc(pos.x,pos.z,.83,0,pi*2);map.fill()
+ }
  for(let a of actors)if(!a.dead&&a!==player){
    const ally=friendly(a)
+   if(fakes&&!ally)continue
    if(ally&&active===WESTFIELD&&Math.abs(player.y-a.y)>2.4)continue
    const spot=ally?a:contacts.radar.get(a)||support.spot(a)
    if(!spot)continue
@@ -2348,7 +2434,7 @@ function decide(){
  $('closing').hidden=false
  $('hud').classList.add('closing')
  const multi=series.rounds>1
- settle?.(multi&&complete?series.wins:final,player.stats.best,complete)
+ settle?.(multi&&complete?series.wins:final,player.stats.best,complete,bounties*bountyPay)
 }
 // The ten contenders, for the results table.
 export const finalTable=()=>[actors,player]

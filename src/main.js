@@ -581,14 +581,14 @@ function roundResults(){
 // The deciding event. Pay once here, let go of the pointer and every held
 // input, and leave the closing shot running until it ends or is skipped.
 let paid=null
-function settle(scores,bestStreak,complete){
+function settle(scores,bestStreak,complete,bounty=0){
  if(state!=='playing'&&!onlineLive)return false
  editor=null
  onlineLive=false
  dismiss();scoreboard(false);resetKeys();drag=null
  hud.hidden=false
  state='ending';playMusic(null)
- paid=complete?payMatch(scores,bestStreak):null
+ paid=complete?payMatch(scores,bestStreak,bounty):null
  updateCash()
  document.exitPointerLock?.()
  return true

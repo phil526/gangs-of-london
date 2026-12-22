@@ -139,6 +139,13 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    if(!r||i<0)return 0
    return Math.max(0,(r.stock?.[i]??(slot===GRENADE?2:0))-r.spent[slot])+(r.extra?.[i]||0)
  }
+ // One more of a type, up to what a life normally starts with.
+ function giveStock(a,slot){
+   const r=a.remote,i=throwables.indexOf(slot),full=r?.stock?.[i]??(slot===GRENADE?2:0)
+   if(!r||i<0||stockLeft(a,slot)>=Math.max(full,2))return
+   if(r.spent[slot]>0&&full)r.spent[slot]--
+   else if(r.extra)r.extra[i]++
+ }
  function takeStock(a,slot){
    const r=a.remote,i=throwables.indexOf(slot)
    if(!stockLeft(a,slot))return false
@@ -283,7 +290,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    room.frame(packet,ended)
    events=[];killPoints=[];killHeads=[];killHelpers=[];killSupport=[];elapsed=0
  }
- return {world,guest,flip:seat>=teamSize,stockLeft,takeStock,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
+ return {world,guest,flip:seat>=teamSize,stockLeft,takeStock,giveStock,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
 }
 
 export function locate(a,p){

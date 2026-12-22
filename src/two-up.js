@@ -5,7 +5,14 @@
 const {sin,cos,hypot,atan2,min,max,PI,exp,ceil,abs}=Math
 export const bikeHealth=450,rideSeconds=10,topSpeed=11,shotGap=.113,shotDamage=21,burstSize=7
 export const sightRange=27,readoutRange=28
-const lookRange=24.5,wheels=.737,turnRate=157*PI/180,aimRate=417*PI/180,aimLimit=144*PI/180
+// The Getaway uses the same ride with another shape. Offsets are the points that
+// must be clear of walls. near is how close it comes to people.
+export const forms={
+ bike:{health:bikeHealth,top:topSpeed,power:shotDamage,burst:burstSize,crew:6,range:24.5,ends:[-.95,-.48,0,.48,.95],wide:[0],room:1.9},
+ moped:{health:350,top:9.5,power:18,burst:4,crew:2,range:24,ends:[-.95,-.48,0,.48,.95],wide:[0],room:1.9},
+ car:{health:600,top:9,power:18,burst:4,crew:2,range:24,ends:[-1.85,-.95,0,.95,1.85],wide:[-.5,.5],room:2.8,car:true,w:1.82,l:4.35,h:1.46}
+}
+const wheels=.737,turnRate=157*PI/180,aimRate=417*PI/180,aimLimit=144*PI/180
 const flat=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const wrap=a=>atan2(sin(a),cos(a))
 const toward=(from,to,step)=>from+max(-step,min(step,to-from))
@@ -15,9 +22,15 @@ const at=(p,h,x,z)=>({x:p.x+x*cos(h)+z*sin(h),z:p.z-x*sin(h)+z*cos(h),upper:p.up
 // Shared by the drawing, the shots and the line of sight check.
 export const shoulder=aim=>max(-1,min(1,aim*2))*.24
 export function muzzle(b){
+ if(b.form?.car){
+   // Out of whichever window faces the target.
+   const base=sill(b),h=b.heading+b.aim
+   return {x:base.x+sin(h)*.72,z:base.z+cos(h)*.72,y:b.y+1.2+.72*Math.tan(b.lift||0),upper:b.upper}
+ }
  const x=shoulder(b.aim),base=at(b,b.heading,x,-.4),h=b.heading+b.aim
  return {x:base.x+sin(h)*.86,z:base.z+cos(h)*.86,y:b.y+1.42+.86*Math.tan(b.lift||0),upper:b.upper}
 }
+export const sill=b=>at(b,b.heading,(b.aim<0?-1:1)*.98,-.12)
 // Wheels, frame, tank and both riders. One shot can only count once, since
 // the nearest piece along its line decides. Empty air between them stays empty.
 const pieces=[[-.74,.32,.31],[.74,.32,.31],[-.3,.53,.32],[.19,.53,.33],[.34,.8,.27],[-.45,.88,.28],[-.07,.95,.27],
@@ -42,9 +55,9 @@ export function bikeHit(b,source,height,dx,dy,dz,limit,spread=0){
 // carrier, time, cue and shot(bike,target,from,to,hit).
 export function bikes(game){
  const living=(team,own)=>game.actors().filter(a=>!a.dead&&(a.team===team)===own)
- function fits(p,h){
-   for(const z of [-.95,-.48,0,.48,.95]){
-     const q=at(p,h,0,z)
+ function fits(p,h,form){
+   for(const z of form.ends)for(const x of form.wide){
+     const q=at(p,h,x,z)
      if(!game.free(q.x,q.z,p.upper))return false
    }
    const back=game.floor(at(p,h,0,-wheels)),front=game.floor(at(p,h,0,wheels))
@@ -53,7 +66,7 @@ export function bikes(game){
  const nearest=(p,list)=>list.reduce((best,a)=>!best||flat(a,p)<flat(best,p)?a:best,null)
  // A clear lane near the caller. A distant call comes in along the route, out
  // of close range. Returns null when no space is safe, and the call is kept.
- function enter(caller){
+ function enter(caller,form=forms.bike){
    const foes=living(caller.team,false),people=game.actors().filter(a=>!a.dead)
    let upper=game.storeys()?caller.y||0:!!caller.upper&&game.decks()
    const same=a=>!game.decks()||!!a.upper===upper
@@ -73,15 +86,15 @@ export function bikes(game){
    search:for(const open of [true,false])for(const r of [2.4,3.4,4.6,6,8,10.5]){if(best&&!open)break search;for(let k=0;k<16;k++){
      const a=k*PI/8,p={x:origin.x+sin(a)*r,z:origin.z+cos(a)*r,upper}
      if(!game.free(p.x,p.z,upper)||open&&!game.clear(origin,p))continue
-     if(people.some(b=>flat(b,p)<1.9)||foes.some(b=>flat(b,p)<5.9))continue
+     if(people.some(b=>flat(b,p)<form.room)||foes.some(b=>flat(b,p)<5.9))continue
      const way=game.path(p,target)||target,facing=bearing(p,flat(way,p)>.4?way:target)
      for(const turn of [0,-.47,.47,-.96,.96,-1.5,1.5]){
        const h=wrap(facing+turn)
-       if(!fits(p,h))continue
+       if(!fits(p,h,form))continue
        let run=0
        for(const go of [1.25,3.25,5.6]){
          const q=at(p,h,0,go)
-         if(!fits(q,h)||people.some(b=>flat(b,q)<1.5))break
+         if(!fits(q,h,form)||people.some(b=>flat(b,q)<form.room-.4))break
          run++
        }
        if(!run)continue
@@ -91,10 +104,10 @@ export function bikes(game){
      if(best?.score>6)break search
    }}
    if(!best)return null
-   return make(caller.team,{...best.p,y:game.floor(best.p),heading:best.h})
+   return make(caller.team,{...best.p,y:game.floor(best.p),heading:best.h},form)
  }
- function make(team,place){
-   return {dog:true,bike:true,team,...place,upper:typeof place.upper==='number'?place.upper:!!place.upper,char:{height:1.85},hp:bikeHealth,dead:0,guard:0,stunUntil:0,
+ function make(team,place,form=forms.bike){
+   return {dog:true,bike:true,form,power:form.power,crew:form.crew,...(form.car?{w:form.w,l:form.l,h:form.h}:{}),team,...place,upper:typeof place.upper==='number'?place.upper:!!place.upper,char:{height:1.85},hp:form.health,dead:0,guard:0,stunUntil:0,
      human:false,air:0,duck:0,prone:0,slope:0,speed:4.7,aim:.72,lift:-.6,raise:0,brake:0,steer:0,roll:0,spin:0,
      age:0,shots:0,burst:0,reload:0,stopping:false,stopAt:.81,hold:0,paused:0,target:null,lastTarget:null,wasHit:false,chase:null,
      plan:0,hunt:0,way:null,side:Math.random()<.5?1:-1,jam:0,nudge:-1,lastHit:-9,clang:-9,seen:new Map(),fired:-9}
@@ -153,7 +166,7 @@ export function bikes(game){
    const goal=steerTo(b,foes),rolling=b.nudge>b.age
    const want=rolling?b.heading+.84*b.side:bearing(b,goal),gap=wrap(want-b.heading)
    const lead=max(-turnRate*dt,min(turnRate*dt,gap))
-   const pace=b.stopping?0:rolling?-2.94:max(2.9,topSpeed-abs(gap)*6.4)
+   const pace=b.stopping?0:rolling?-2.94:max(2.9,b.form.top-abs(gap)*6.4)
    b.speed=toward(b.speed,pace,(pace<b.speed?23:13)*dt)
    const before=b.heading
    if(abs(b.speed)>.015){
@@ -164,10 +177,10 @@ export function bikes(game){
        const vary=min(1,dt*26)*.12
        for(const extra of [0,b.side,-b.side,2*b.side,-2*b.side]){
          const h=b.heading+lead/parts+extra*vary,p=at(b,h,0,step)
-         if(!fits(p,h))continue
+         if(!fits(p,h,b.form))continue
          const y=game.floor(p)
          if(abs(y-b.y)>.16+abs(step)*.6)continue
-         if(people.some(a=>flat(a,p)<.92&&flat(a,p)<flat(a,b)))continue
+         if(people.some(a=>flat(a,p)<(b.form.car?2:.92)&&flat(a,p)<flat(a,b)&&(!b.form.car||(a.x-b.x)*sin(h)*step+(a.z-b.z)*cos(h)*step>0&&abs((a.x-b.x)*cos(h)-(a.z-b.z)*sin(h))<1.25)))continue
          b.x=p.x;b.z=p.z;b.y=y;if(game.storeys())b.upper=y;b.heading=wrap(h)
          b.spin=(b.spin+step/.32)%(2*PI);b.jam=0;moved=true
          break
@@ -191,9 +204,9 @@ export function bikes(game){
  function gunner(b,foes,dt){
    if(!b.stopping&&b.age>=b.stopAt){
      b.stopAt=b.age+.09
-     const a=look(b,foes,lookRange)
+     const a=look(b,foes,b.form.range)
      if(a){
-       b.target=a;b.stopping=true;b.paused=b.age;b.burst=burstSize;b.reload=b.age+.45
+       b.target=a;b.stopping=true;b.paused=b.age;b.burst=b.form.burst;b.reload=b.age+.45
        b.hold=b.age+1.63+max(0,b.speed-5)*.029
        if(b.speed>3.5)game.cue('bikeTyre',b,{level:.5,radius:11})
      }
@@ -207,7 +220,7 @@ export function bikes(game){
      b.target=mark
      aim=max(-aimLimit,min(aimLimit,wrap(bearing(b,mark)-b.heading)))
      const gun={...b,aim,lift:0},from=muzzle(gun)
-     aim=max(-aimLimit,min(aimLimit,wrap(bearing(at(b,b.heading,shoulder(aim),-.4),mark)-b.heading)))
+     aim=max(-aimLimit,min(aimLimit,wrap(bearing(b.form.car?sill(gun):at(b,b.heading,shoulder(aim),-.4),mark)-b.heading)))
      lift=max(-.66,min(.52,atan2(game.eyeHeight(mark)-.235-from.y,max(.1,flat(from,mark)))))
    }
    if(b.raise>.99||!mark)b.aim=toward(b.aim,aim,aimRate*dt)
@@ -223,7 +236,7 @@ export function bikes(game){
    }
    const chest={x:a.x,z:a.z,y,upper:a.upper}
    // Nothing solid between the hand and the end of the barrel either.
-   const base=at(b,b.heading,0,-.4),barrel=max(.01,flat(base,from))
+   const base=b.form.car?sill(b):at(b,b.heading,0,-.4),barrel=max(.01,flat(base,from))
    const open=game.wall({...base,y:b.y},(from.x-base.x)/barrel,(from.z-base.z)/barrel,0,from.y,true)>=barrel
    if(!clear(chest)||friendly(b,from,a)||!open)return
    b.reload=b.age+shotGap;b.burst--
@@ -264,11 +277,11 @@ export function bikes(game){
    lean(b,wrap(b.heading-h),dt)
  }
  const round=n=>Math.round(n*1000)/1000
- const pack=b=>[b.x,b.y,b.z,b.heading,b.hp,b.aim,b.lift,+b.stopping,b.shots,b.lastTarget?b.lastTarget.netId:-1,+b.wasHit,+b.upper].map(round)
+ const pack=b=>[b.x,b.y,b.z,b.heading,b.hp,b.aim,b.lift,+b.stopping,b.shots,b.lastTarget?b.lastTarget.netId:-1,+b.wasHit,+b.upper,...(b.form===forms.bike?[]:[+!!b.form.car])].map(round)
  function unpack(b,row,team,bySeat){
-   const [x,y,z,heading,hp,aim,lift,stopping,shots,seat,hit,upper]=row
+   const [x,y,z,heading,hp,aim,lift,stopping,shots,seat,hit,upper,car]=row
    if(!b){
-     b=make(team,{x,y,z,heading,upper:game.storeys()?upper:!!upper})
+     b=make(team,{x,y,z,heading,upper:game.storeys()?upper:!!upper},car===undefined?forms.bike:car?forms.car:forms.moped)
      Object.assign(b,{shots,hp})
    }
    const was=b.hp
@@ -290,9 +303,9 @@ export function bikes(game){
  }
  return {enter,step,glide,pack,unpack,struck}
 }
-export function validBike(row){
- if(!Array.isArray(row)||row.length!==12||!row.every(n=>Number.isFinite(n)&&abs(n)<1e4))return false
+export function validBike(row,getaway=false){
+ if(!Array.isArray(row)||row.length!==(getaway?13:12)||getaway&&row[12]!==0&&row[12]!==1||!row.every(n=>Number.isFinite(n)&&abs(n)<1e4))return false
  const [x,,z,,hp,aim,lift,stopping,shots,seat,hit,upper]=row,flag=n=>n===0||n===1
- return abs(x)<=60&&abs(z)<=60&&hp>0&&hp<=bikeHealth&&abs(aim)<=PI&&abs(lift)<=PI/2&&flag(stopping)&&flag(hit)&&upper>=0&&upper<=12&&
+ return abs(x)<=60&&abs(z)<=60&&hp>0&&hp<=(getaway?row[12]?forms.car.health:forms.moped.health:bikeHealth)&&abs(aim)<=PI&&abs(lift)<=PI/2&&flag(stopping)&&flag(hit)&&upper>=0&&upper<=12&&
    Number.isInteger(shots)&&shots>=0&&shots<200&&Number.isInteger(seat)&&seat>=-1&&seat<10
 }

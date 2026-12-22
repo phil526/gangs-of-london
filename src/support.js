@@ -1,7 +1,9 @@
 // Faction calls. Five personal KOs in one life earn one charge. The host runs
 // every call. Guests receive its state and draw the same helicopter and dogs.
 import {supportFX} from './support-fx.js'
-import {bikes,validBike,bikeHealth,readoutRange,rideSeconds} from './two-up.js'
+import {bikes,validBike,forms,readoutRange,rideSeconds} from './two-up.js'
+import {crewJobs,jobCalls,isJob,validJob,boxHit,shielded,longestCall,hackDelay,outlineReach,GETAWAY,RIDE,DARK,TOW,BOOM,CLEANER,SAFE,HACK,ARMED,BOUNTY} from './crew-jobs.js'
+import {crewJobsFX} from './crew-jobs-fx.js'
 import {twoUpFX} from './two-up-fx.js'
 import {placeLine,barrierUp,barrierBoxes,vanBoxes,vanParked,vanPlace,inside,packLine,unpackLine,validLine,officer,formTime,holdTime,backupLength} from './backup.js'
 import {drones,validDrone,droneSeconds} from './drone.js'
@@ -19,12 +21,16 @@ export const calls={
  [BACKUP]:{name:'CALL FOR BACKUP',cue:'radio',delay:.98,length:backupLength},
  12:{name:'FRAG DRONE',cue:'phone',delay:.81,length:droneSeconds,item:GRENADE},
  13:{name:'FLASH DRONE',cue:'phone',delay:.81,length:droneSeconds,item:FLASH_GRENADE},
- 14:{name:'SMOKE DRONE',cue:'phone',delay:.81,length:droneSeconds,item:SMOKE_GRENADE}
+ 14:{name:'SMOKE DRONE',cue:'phone',delay:.81,length:droneSeconds,item:SMOKE_GRENADE},
+ ...jobCalls
 }
+const isDrone=kind=>kind>=12&&kind<=14,isRide=kind=>kind===6||kind===GETAWAY
 // Police, Roadmen, E Block and Tech Bros own a call each. The rest borrow one.
 const crewCalls=[0,1,0,8,1,0,6,8,8,8]
-// The Police and Tech Bros have more than one of their own to pick from.
-export const crewOptions=faction=>faction===0?[0,UNDERCOVER,BACKUP]:faction===8?[8,12,13,14]:[crewCalls[faction]]
+// Every crew also has a job of its own, and anyone can put up a bounty. The
+// first in each list is what a crew brings until another is picked.
+const crewJob=[ARMED,17,15,18,19,20,21,22,23,16]
+export const crewOptions=faction=>[...faction===0?[0,UNDERCOVER,BACKUP]:faction===8?[8,12,13,14]:[crewCalls[faction]],crewJob[faction],BOUNTY]
 export const crewCall=(faction,choice)=>{const kind=crewOptions(faction).includes(choice)?choice:crewCalls[faction];return {...calls[kind],kind}}
 export const callOf=a=>crewCall(a.faction,a.streakCall).kind
 // What E Block shout as the bike arrives, from their own recorded lines:
@@ -50,12 +56,13 @@ function validSide(s,solo){
  if(s===null)return true
  if(!Array.isArray(s)||s.length!==5)return false
  const [kind,caller,live,age,data]=s
- if(!Object.hasOwn(calls,kind)||!seat(caller)||(live!==0&&live!==1)||!Number.isFinite(age)||age<0||age>backupLength+.1)return false
+ if(!Object.hasOwn(calls,kind)||!seat(caller)||(live!==0&&live!==1)||!Number.isFinite(age)||age<0||age>longestCall)return false
  if(!live)return data===null
- if(kind===6)return validBike(data)
+ if(isRide(kind))return validBike(data,kind===GETAWAY)
+ if(isJob(kind))return validJob(kind,data,caller,solo)
  if(kind===UNDERCOVER)return Array.isArray(data)&&data.length===1&&seat(data[0])&&data[0]!==caller&&(solo||(data[0]<5)!==(caller<5))
  if(kind===BACKUP)return validLine(data)
- if(kind>=12)return validDrone(data)
+ if(isDrone(kind))return validDrone(data)
  if(!Array.isArray(data)||data.length!==(kind===1?2:kind===0?5:2))return false
  if(kind===0)return finite(data.slice(0,3),3)&&seatMask(data[3])&&Array.isArray(data[4])&&data[4].length<=5&&data[4].every(point)
  if(kind===1)return data.every(d=>d===null||finite(d,8)&&Math.abs(d[0])<=60&&Math.abs(d[2])<=60&&d[4]>0&&d[4]<=dogHealth&&seat(d[5])&&d[5]<4)
@@ -72,7 +79,8 @@ export function validSupport(v){
 // cue(name,at,options), loop(name), shout(a,line), dogShout(a).
 export function createSupport(scene,game){
  const fx=supportFX(scene),riders=bikes({...game,actors:()=>game.actors().filter(a=>!masked(a))}),rideFX=twoUpFX(fx.root),engines=new Map(),
-   crewFX=backupFX(fx.root),fliers=drones({...game,above:(d,a)=>clearAir(d,a),drop:(item,at,owner)=>{game.cue('droneDrop',at,{level:.7,radius:9});game.payload.drop(item,at,owner)}}),blades=new Map()
+   crewFX=backupFX(fx.root),fliers=drones({...game,above:(d,a)=>clearAir(d,a),drop:(item,at,owner)=>{game.cue('droneDrop',at,{level:.7,radius:9});game.payload.drop(item,at,owner)}}),blades=new Map(),
+   jobs=crewJobs({...game,rivals:team=>rivals(team),puff:p=>fx.puff(p,game.time())}),jobFX=crewJobsFX(fx.root)
  let people=new Map(),sides=[null,null],guest=false,wire=team=>team,rotor=null
  // Anyone's call but this team's own. In Deathmatch that can be nine others.
  const against=team=>sides.filter((s,i)=>s&&i!==team)
@@ -101,7 +109,7 @@ export function createSupport(scene,game){
  function clear(){
    for(const side of sides)if(side)retire(side)
    sides=sides.map(()=>null);hounds.length=0
-   hush();fx.clear();rideFX.clear();crewFX.clear()
+   hush();fx.clear();rideFX.clear();crewFX.clear();jobFX.clear()
  }
  // teams is how many sides there are. order turns a shared side into a local one.
  function reset(isGuest=false,order=team=>team,teams=2){
@@ -131,6 +139,7 @@ export function createSupport(scene,game){
  function refusal(a,kind=callOf(a)){
    if(kind===UNDERCOVER)return rivals(a.team).some(b=>!b.dead)?null:'NO RIVAL TO COPY'
    if(kind===BACKUP)return lineFor(a)?null:'NO ROOM FOR A SHIELD LINE\nFIND SOME SPACE'
+   if(isJob(kind))return jobs.refusal(a,kind)
    const {item}=calls[kind]
    if(!item)return null
    return game.payload.problem(a,item)||(fliers.reachable(a,rivals(a.team).filter(b=>!b.dead))?null:'NO TARGET IN REACH')
@@ -151,7 +160,7 @@ export function createSupport(scene,game){
    }
    const kind=callOf(a),why=refusal(a,kind)
    if(why){deny(a,why);record(a).wait=3;return 'none'}
-   sides[a.team]={kind,caller:a,live:false,age:0}
+   sides[a.team]={kind,caller:a,live:false,age:0,wait:hacked(a.team)?hackDelay:0}
    // The shield line is fixed now, while the caller is still looking down it.
    if(kind===BACKUP)sides[a.team].line=lineFor(a)
    dialling(sides[a.team])
@@ -159,18 +168,33 @@ export function createSupport(scene,game){
  }
  function dialling(side){
    const {cue}=calls[side.kind],a=side.caller
-   if(a===game.player())game.message(cue==='radio'?'CALLING IT IN…':'ON THE PHONE…',calls[side.kind].delay)
+   if(a===game.player())game.message(side.wait?'LINE HACKED\nHOLD ON…':cue==='radio'?'CALLING IT IN…':'ON THE PHONE…',delayOf(side))
    game.cue(cue,a===game.player()?null:a,{level:side.kind===1?.65:.42,radius:6})
  }
  function announce(side){
    const own=mine(side),{name}=calls[side.kind]
    // Rivals are never told about someone among them in disguise.
    if(side.kind===UNDERCOVER){if(own)game.message(side.caller===game.player()?name+'\nYOU ARE '+game.nameOf(side.alias):name,1.7);return}
+   if(side.kind>=GETAWAY){
+     const [ours,theirs]=jobWords(side)
+     game.message(own?ours:theirs,1.9)
+     return
+   }
    if(side.kind>=BACKUP){game.message(own?name+(side.kind===BACKUP?'\nTAKING POSITION':'\nIN FLIGHT'):side.kind===BACKUP?'POLICE BACKUP\nSHIELD LINE':'RIVAL DRONE\nKEEP MOVING',1.7);return}
    const below=side.kind===0&&game.indoors()
    game.message(own?name+(below?'\nUNDERGROUND · RADAR ONLY':side.kind===0&&game.sheltered(game.player())?'\nOVERHEAD':''):below?'RIVAL RADAR SWEEP':side.kind===0?'RIVAL HELICOPTER\nGET UNDER COVER':side.kind===1?'RIVAL DOGS LOOSE':side.kind===6?'ENEMY BIKE\nTAKE COVER':'SIGNAL JAMMED',1.7)
    if(side.kind===8)game.cue('jam',null,{level:own?.24:.42})
  }
+ // What each side is told as a job starts.
+ function jobWords(side){
+   const {kind,job}=side,mark=job?.target,name=mark?game.nameOf(mark):'',me=mark===game.player()
+   return {[GETAWAY]:['THE GETAWAY',side.bike?.form.car?'DRIVE-BY\nGET OFF THE STREET':'DRIVE-BY\nTAKE COVER'],16:['WALL OF SOUND','WALL OF SOUND\nSMASH THE AMPS'],[RIDE]:['RIDE OUT','RIDE OUT\nWATCH YOUR BAG'],
+     [DARK]:['LIGHTS OUT','LIGHTS OUT\nSTAY CLOSE'],[TOW]:['TOW JOB\nROAD BLOCKED','ROAD BLOCKED\nFIND A WAY ROUND'],[BOOM]:['BOOM CAR','BOOM CAR\nSMASH THE SPEAKERS'],
+     [CLEANER]:['THE CLEANER\nHUNTING '+name,me?'THE CLEANER IS COMING\nWATCH YOUR BACK':'CLEANER ON THE STREET'],[SAFE]:['SAFE HOUSE OPEN\nHEAL AND RESTOCK','RIVAL SAFE HOUSE'],
+     [HACK]:['HACKED\nTHEIR MAP IS FAKE','MAP HACKED\nTRUST YOUR EYES'],[ARMED]:['ARMED RESPONSE\nMOVE UP BEHIND THEM','SHIELDS ADVANCING\nGET ROUND THEM'],
+     [BOUNTY]:['BOUNTY ON '+name+'\n£150',me?'THERE IS A BOUNTY ON YOU\nLAST 20 S FOR £150':'BOUNTY ON '+name]}[kind]
+ }
+ const delayOf=side=>calls[side.kind].delay+(side.wait||0)
  function golive(side){
    side.live=true;side.age=0
    const a=side.caller
@@ -180,7 +204,7 @@ export function createSupport(scene,game){
    }
    if(side.kind===UNDERCOVER)goUnder(side)
    else if(side.kind===BACKUP)game.cue('vanArrive',side.line.van||side.line,{level:side.line.van?.7:0,radius:14})
-   else if(side.kind>=12&&!guest)side.drone=fliers.make(a,calls[side.kind].item,{x:a.x,z:a.z,y:(a.y||0)+1.35,upper:game.storeys()?a.upper:game.decks()&&a.upper,heading:game.heading(a)})
+   else if(isDrone(side.kind)&&!guest)side.drone=fliers.make(a,calls[side.kind].item,{x:a.x,z:a.z,y:(a.y||0)+1.35,upper:game.storeys()?a.upper:game.decks()&&a.upper,heading:game.heading(a)})
    if(side.kind===0){
      // Come in ahead of the caller, a little to one side, so it can be seen.
      const h=game.heading(a),dx=sin(h),dz=cos(h)
@@ -200,10 +224,10 @@ export function createSupport(scene,game){
      game.cue('loose',a===game.player()?null:a,{level:.85,radius:12})
      game.dogShout?.(a)
    }
-   if(side.kind===6){
-     if(!guest)side.bike.owner=a
-     game.cue('bikeStart',side.bike,{level:.75,radius:14})
-     game.shout?.(a,sendOff)
+   if(isRide(side.kind)){
+     side.bike.owner=a
+     game.cue('bikeStart',side.bike,{level:.75,radius:14,rate:side.bike.form.car?.7:1})
+     if(side.kind===6)game.shout?.(a,sendOff)
    }
    side.ping=0
    announce(side)
@@ -219,6 +243,7 @@ export function createSupport(scene,game){
    if(side.alias)game.guise(side.caller,null)
    if(side.wall)game.unblock(side.wall)
    if(side.solid)game.unblock(side.solid)
+   if(side.job)jobs.retire(side.job)
    side.alias=side.wall=side.solid=null
  }
  // Undercover. Appearance only: the seat, score, team and stash rights stay put.
@@ -405,8 +430,9 @@ export function createSupport(scene,game){
    game.cue(dog.index?'bark1':'bark0',dog,{level:.6,radius:11,rate:dog.index?1.044:.976})
  }
  // Shots, blades, blasts and stuns all send a dog packing.
- function hurt(dog,value){
+ function hurt(dog,value,by){
    if(guest||dog.hp<=0)return false
+   if(dog.tough){jobs.hurt(dog,value,by,sides[dog.team]?.age||0);return true}
    dog.hp=max(0,dog.hp-(dog.bike?Math.round(value):value))
    if(dog.bike){
      if(dog.hp)riders.struck(dog)
@@ -442,7 +468,7 @@ export function createSupport(scene,game){
    for(const team of sides.keys()){
      const side=sides[team]
      if(!side)continue
-     const {delay,length,item}=calls[side.kind]
+     const {length,item}=calls[side.kind],delay=delayOf(side)
      side.age+=dt
      // The smoke starts just before the change of clothes.
      if(side.kind===UNDERCOVER&&!side.live&&!side.puffed&&side.age>=delay-.22&&!side.caller.dead)veil(side)
@@ -458,10 +484,18 @@ export function createSupport(scene,game){
            sides[team]=null
            deny(side.caller,why);record(side.caller).wait=3
          }
-         else if(side.kind!==6||(side.bike=riders.enter(side.caller)))golive(side)
+         else if(isJob(side.kind)){
+           // The caller may have moved since dialling, so look for room again.
+           if(side.job=jobs.begin(side))golive(side)
+           else{
+             sides[team]=null
+             deny(side.caller,jobs.refusal(side.caller,side.kind)||'NO ROOM');record(side.caller).wait=3
+           }
+         }
+         else if(!isRide(side.kind)||(side.bike=arrive(side)))golive(side)
          else{
            // Nowhere safe to pull up. The charge stays with the caller.
-           if(side.caller===game.player())game.message('NO ROOM FOR A BIKE\nCALL KEPT',1.6)
+           if(side.caller===game.player())game.message(side.kind===6?'NO ROOM FOR A BIKE\nCALL KEPT':'NO WAY IN FOR THE CAR\nCALL KEPT',1.6)
            record(side.caller).wait=3
            sides[team]=null
          }
@@ -478,13 +512,14 @@ export function createSupport(scene,game){
      else if(side.kind===8)dead(side)
      else if(side.kind===UNDERCOVER){if(side.caller.dead)finish(team)}
      else if(side.kind===BACKUP)backup(side)
-     else if(side.kind>=12){
+     else if(isJob(side.kind)){if(!jobs.step(side,dt,guest)&&!guest)finish(team)}
+     else if(isDrone(side.kind)){
        if(guest)fliers.glide(side.drone,dt)
        else if(!fliers.step(side.drone,rivals(team).filter(a=>!a.dead),dt))finish(team)
      }
-     else if(side.kind===6){
+     else if(isRide(side.kind)){
        if(guest)riders.glide(side.bike,dt)
-       else if(side.bike.hp>0)riders.step(side.bike,dt)
+       else if(side.bike.hp>0){riders.step(side.bike,dt);if(side.bike.form.car)jobs.shove(side.bike)}
        if(side.bike.hp<=0)finish(team)
      }
      else if(!guest){
@@ -495,12 +530,24 @@ export function createSupport(scene,game){
    hounds.length=0
    for(const side of sides)if(side?.dogs)hounds.push(...side.dogs.filter(d=>d.hp>0))
    else if(side?.bike?.hp>0&&side.live)hounds.push(side.bike)
+   else if(side?.live&&side.job&&side.kind!==SAFE)hounds.push(...side.job.bodies.filter(b=>b.hp>0))
    if(!guest&&game.tactics())for(const a of game.actors()){
      if(a.human||a===game.player()||!ready(a)||a.dead)continue
      const rec=record(a)
      rec.wait-=dt
-     if(rec.wait<=0){rec.wait=1;if(!sides[a.team])call(a)}
+     if(rec.wait<=0){
+       rec.wait=1
+       // Bots have no favourite. Each charge goes on any of their crew's calls,
+       // starting anywhere in the list and moving on if one cannot go ahead.
+       if(!sides[a.team]){const own=crewOptions(a.faction),from=Math.floor(Math.random()*own.length);own.some((k,i)=>call(a,own[(from+i)%own.length])==='called')}
+     }
    }
+ }
+ // A saloon where one fits. Elsewhere the same crew come on a moped.
+ function arrive(side){
+   const a=side.caller
+   if(side.kind===6)return riders.enter(a)
+   return !game.indoors()&&!game.storeys()&&riders.enter(a,forms.car)||riders.enter(a,forms.moped)
  }
  function glide(dog,dt){
    const k=1-Math.exp(-dt*22),x=dog.x,z=dog.z
@@ -537,7 +584,7 @@ export function createSupport(scene,game){
      let node=engines.get(b)
      if(!node?.active){node=game.loop('engine');engines.set(b,node)}
      const r=max(.01,flat(b,me)),open=r<2||game.sight({x:me.x,z:me.z,y:me.y,upper:me.upper},b,game.eyeHeight(me))
-     node?.move(b,.5,11,open?1:.42,.69+.9*min(1,Math.abs(b.speed)/11))
+     node?.move(b,.5,11,open?1:.42,(b.form.car?.46:.69)+(b.form.car?.5:.9)*min(1,Math.abs(b.speed)/11))
    }
    for(const [b,node] of engines)if(!sides.some(s=>s?.live&&s.bike===b&&b.hp>0)){node?.stop();engines.delete(b)}
  }
@@ -566,17 +613,52 @@ export function createSupport(scene,game){
      if(!side?.live)continue
      if(side.kind===0&&!game.indoors())shown.push({...beam(side),ally:mine(side),angle:side.angle,radius:beamRadius,late:1-ease(side.age,0,arrival)})
    }
-   fx.update(now,shown,hounds.filter(d=>!d.bike),game.player().team,reduced,game.daylight())
-   rideFX.update(now,hounds.filter(d=>d.bike),game.player().team,reduced,game.daylight())
+   fx.update(now,shown,hounds.filter(d=>!d.bike&&!d.tough),game.player().team,reduced,game.daylight())
+   rideFX.update(now,hounds.filter(d=>d.bike&&!d.form.car),game.player().team,reduced,game.daylight())
    const live=sides.filter(s=>s?.live)
    crewFX.update(now,live.filter(s=>s.line).map(s=>({...s.line,age:s.age})),live.filter(s=>s.drone).map(s=>s.drone),game.player().team,reduced,game.daylight(),game.floor)
+   jobFX.update(now,live.filter(s=>s.job),hounds.filter(d=>d.form?.car),seenBy(),{team:game.player().team,reduced,day:game.daylight(),dark:darkness(),eye:game.eyeHeight})
    sound()
  }
 
+ // Rivals picked out in the world for the local player's side.
+ function seenBy(){
+   const me=game.player(),side=sides[me.team],list=[]
+   if(!side?.live||me.dead)return list
+   if(side.kind===DARK){for(const a of rivals(me.team))if(!a.dead&&flat(a,me)<=outlineReach&&game.sight(me,a))list.push({a,colour:0x4dffb0})}
+   else if(side.kind===BOOM)for(const a of side.job.seen.keys())if(!a.dead&&!masked(a))list.push({a,colour:0xd77bff})
+   if(side.kind===BOUNTY){const a=side.job.target;if(!a.dead&&!masked(a)&&!side.job.settled&&game.sight(me,a))list.push({a,gold:true})}
+   return list
+ }
+ // How far the lights are down, from 0 to 1, for either side.
+ function darkness(){
+   let most=0
+   for(const s of sides)if(s?.live&&s.kind===DARK)most=max(most,ease(s.age,0,.45)*(1-ease(s.age,calls[DARK].length-.7,calls[DARK].length)))
+   return {amount:most,torch:against(game.player().team).some(s=>s.live&&s.kind===DARK)}
+ }
+ const dimmed=team=>against(team).some(s=>s.live&&s.kind===DARK)
+ function hacked(team){return against(team).some(s=>s.live&&s.kind===HACK)}
+ // False dots for a hacked map, and false leads for the bots reading it.
+ const fakes=team=>against(team).find(s=>s.live&&s.kind===HACK)?.job.fakes||null
+ const decoy=a=>{const list=fakes(a.team);return list?list[a.netId%list.length]:null}
+ // The first shield or car between a shot and wherever it was going.
+ function screen(a,height,dx,dy,dz,reach){
+   let best=null
+   for(const b of hounds)if(b.team!==a.team&&(shielded(b,dx,dz)||b.form?.car)){
+     const d=boxHit(b,a,height,dx,dy,dz,best?best.d:reach)
+     if(d!==null)best={d,b}
+   }
+   return best
+ }
  // What the local player's own side may see on the map.
  function spot(a){
    const side=sides[game.player().team]
    if(!side?.live||a.dead)return null
+   if(side.job){
+     if(masked(a))return null
+     if(side.job.seen.get(a)>game.time())return a
+     return side.job.mark?.a===a&&side.job.mark.until>game.time()?side.job.mark:null
+   }
    if(side.seen?.get(a)>game.time())return a
    return side.marks?.find(m=>m.a===a&&m.until>game.time())||null
  }
@@ -585,10 +667,10 @@ export function createSupport(scene,game){
  }
  function threat(a,limit=8.5){
    let best=limit,pick=null
-   for(const dog of hounds)if(!dog.bike&&dog.team!==a.team&&flat(a,dog)<best&&Math.abs((a.y||0)-dog.y)<1.6){best=flat(a,dog);pick=dog}
+   for(const dog of hounds)if(!dog.bike&&!dog.tough&&dog.team!==a.team&&flat(a,dog)<best&&Math.abs((a.y||0)-dog.y)<1.6){best=flat(a,dog);pick=dog}
    if(pick)return pick
    // Half the crew return fire at a bike in the open. The rest stay on people.
-   for(const b of hounds)if(b.bike&&b.team!==a.team&&(a.n%2===0||flat(a,b)<7)&&flat(a,b)<19.5&&
+   for(const b of hounds)if((b.bike||b.tough&&b.kind!==TOW&&b.kind!==ARMED)&&b.team!==a.team&&(a.n%2===0||flat(a,b)<7)&&flat(a,b)<19.5&&
      !rivals(a.team).some(c=>!c.dead&&flat(a,c)<min(7.8,flat(a,b)*.6)))return b
    return null
  }
@@ -596,7 +678,7 @@ export function createSupport(scene,game){
  function phone(a){
    const side=sides[a.team]
    if(!side||side.live||side.caller!==a||a.dead)return null
-   const {delay,name}=calls[side.kind]
+   const {name}=calls[side.kind],delay=delayOf(side)
    return {amount:ease(side.age,0,.2)*(1-ease(side.age,delay-.17,delay)),age:side.age,kind:side.kind,name}
  }
  function status(a){
@@ -604,7 +686,8 @@ export function createSupport(scene,game){
    if(!own&&!side)return null
    const standing=side?.live&&side.kind===BACKUP
    const note=standing?side.age<formTime?'TAKING POSITION':side.age<formTime+holdTime?'':'STANDING DOWN':side?.live&&side.drone?side.drone.dropped?'PAYLOAD AWAY':'IN FLIGHT':''
-   const active=side?.live?{name:calls[side.kind].name,note,left:side.drone?null:standing?max(0,min(holdTime,formTime+holdTime-side.age)):max(0,calls[side.kind].length-side.age),length:standing?holdTime:calls[side.kind].length,health:side.bike?side.bike.hp/bikeHealth:null}:null
+   const solo=side?.job?.bodies.length===1&&side.kind!==SAFE?side.job.bodies[0]:side?.bike,whole=calls[side?.kind]?.shown||calls[side?.kind]?.length
+   const active=side?.live?{name:calls[side.kind].name,note,left:side.drone?null:standing?max(0,min(holdTime,formTime+holdTime-side.age)):max(0,whole-side.age),length:standing?holdTime:whole,health:solo?solo.hp/(solo.full||solo.form.health):null}:null
    return {name:own?calls[callOf(a)].name:calls[side.kind].name,progress:own?record(a).progress:0,own,ready:ready(a),
      calling:!!side&&!side.live&&side.caller===a,active}
  }
@@ -614,7 +697,7 @@ export function createSupport(scene,game){
    const side=against(a.team).filter(s=>s.live&&s.bike?.hp>0).sort((p,q)=>flat(p.bike,a)-flat(q.bike,a))[0],b=side?.bike
    if(!b)return null
    const near=flat(a,b)<=readoutRange&&!a.dead&&game.sight(a,b)
-   return {left:max(0,rideSeconds-side.age),health:near?b.hp/bikeHealth:null,bike:near?b:null}
+   return {left:max(0,calls[side.kind].length-side.age),health:near?b.hp/b.form.health:null,bike:near?b:null,car:!!b.form.car}
  }
 
  // World seats and world sides on the wire. A guest may see them reversed.
@@ -628,10 +711,11 @@ export function createSupport(scene,game){
      const marks=now=>side.marks.filter(m=>m.until>now).map(m=>[m.a.netId,round(m.x),round(m.z)])
      if(side.kind===0)row[4]=[round(side.x),round(side.z),round(side.angle),seats([...side.seen.keys()]),marks(game.time())]
      else if(side.kind===1)row[4]=side.dogs.map(d=>d.hp>0?[d.x,d.y,d.z,d.heading,d.hp,['run','wind','leap','rest'].indexOf(d.mode),d.clock,+d.upper].map(round):null)
-     else if(side.kind===6)row[4]=riders.pack(side.bike)
+     else if(isRide(side.kind))row[4]=riders.pack(side.bike)
+     else if(isJob(side.kind))row[4]=jobs.pack(side)
      else if(side.kind===UNDERCOVER)row[4]=[side.alias.netId]
      else if(side.kind===BACKUP)row[4]=packLine(side.line)
-     else if(side.kind>=12)row[4]=fliers.pack(side.drone)
+     else if(isDrone(side.kind))row[4]=fliers.pack(side.drone)
      else row[4]=[seats([...side.phones.keys()]),marks(game.time())]
      return row
    }
@@ -657,8 +741,9 @@ export function createSupport(scene,game){
        if(side&&!side.live&&side.caller===game.player())game.message('CALL CUT OFF',1)
        if(side?.bike&&side.live){
          // Gone before its time means it was wrecked.
-         if(side.age<rideSeconds-.35)wreck(side.bike);else vanish(side.bike)
+         if(side.age<calls[side.kind].length-.35)wreck(side.bike);else vanish(side.bike)
        }
+       if(side?.job&&side.live&&side.age<calls[side.kind].length-.5)jobs.broken(side)
        if(side)finish(team)
        return
      }
@@ -667,14 +752,15 @@ export function createSupport(scene,game){
      // Another call can follow in the same packet interval.
      if(!side||side.caller!==caller||side.kind!==kind||side.live&&!live||age<side.age-1.5){
        if(side)finish(team)
-       side=sides[team]={kind,caller,live:false,age}
+       side=sides[team]={kind,caller,live:false,age,wait:!live&&hacked(team)?hackDelay:0}
        if(!live)dialling(side)
      }
      if(live&&!side.live){
-       if(kind===6)side.bike=riders.unpack(null,state,team,bySeat)
+       if(isRide(kind))side.bike=riders.unpack(null,state,team,bySeat)
+       else if(isJob(kind)){side.age=age;jobs.unpack(side,state,bySeat)}
        else if(kind===UNDERCOVER)side.alias=bySeat(state[0])
        else if(kind===BACKUP)side.line=unpackLine(state)
-       else if(kind>=12){
+       else if(isDrone(kind)){
          side.drone=fliers.unpack(null,state,caller,calls[kind].item)
          if(caller===game.player())game.payload.spend(caller,calls[kind].item)
        }
@@ -682,8 +768,9 @@ export function createSupport(scene,game){
      side.age=age
      if(!live)return
      if(kind===UNDERCOVER||kind===BACKUP)return
-     if(kind>=12)fliers.unpack(side.drone,state,caller,calls[kind].item)
-     else if(kind===6)riders.unpack(side.bike,state,team,bySeat)
+     if(isJob(kind)){jobs.unpack(side,state,bySeat);return}
+     if(isDrone(kind))fliers.unpack(side.drone,state,caller,calls[kind].item)
+     else if(isRide(kind))riders.unpack(side.bike,state,team,bySeat)
      else if(kind===0){
        side.x=state[0];side.z=state[1];side.angle=state[2]
        side.seen=new Map(actors.filter(a=>state[3]&1<<a.netId).map(a=>[a,now+.4]))
@@ -710,6 +797,6 @@ export function createSupport(scene,game){
      })
    })
  }
- return {reset,clear,kill,call,refusal,masked,deny,step,update,spot,jammed,threat,status,rivalBike,phone,ready,eligible,hurt,hounds,
+ return {reset,clear,kill,call,refusal,masked,deny,step,update,spot,jammed,threat,hacked,fakes,decoy,dimmed,screen,status,rivalBike,phone,ready,eligible,hurt,hounds,
    snapshot:snapshotState,restore,get sides(){return sides},progress:a=>record(a).progress}
 }

@@ -5,7 +5,7 @@ import {box,round,orb,cyl,group,batch,paint} from './world.js'
 import {officer,vanPlace,vanDoors,vanAway,vanLength,backupLength,formTime,holdTime} from './backup.js'
 const {sin,cos,PI,min,max,abs}=Math
 const navy=0x28478f,deep=0x182a5c,black=0x1f2530,cloth=0x2c3750,vest=0x1e2636,skin=0xc08a68,steel=0x8f9aa8
-function gloss(p,shine){
+export function gloss(p,shine){
  batch(p)
  for(const m of p.children)if(m.isMesh&&m.material.vertexColors)m.material=new T.MeshPhongMaterial({vertexColors:true,shininess:shine,specular:shine>40?0x7d8798:0x1d2128})
 }
@@ -61,13 +61,13 @@ function carrier(){
  const shade=new T.Mesh(new T.PlaneGeometry(2.7,5.9).rotateX(-PI/2),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.36,depthWrite:false}));shade.position.y=.02;g.add(shade)
  return {g,wheels,doors,lights}
 }
-function limb(p,x,y,z,length,r,colour,boot){
+export function limb(p,x,y,z,length,r,colour,boot){
  const l=group();l.position.set(x,y,z);p.add(l)
  cyl(l,0,-length/2,0,r*2,length,r*2,colour);orb(l,0,-length,0,r*2.05,r*2.05,r*2.05,colour)
  if(boot)round(l,0,-length+.02,.05,.13,.12,.29,black,.03)
  return l
 }
-function riot(){
+export function riot(){
  prints()
  const g=group(),body=group(),head=group();g.add(body)
  round(body,0,1.18,0,.5,.62,.3,vest,.09);round(body,0,.9,0,.42,.2,.27,cloth,.07);box(body,0,.85,0,.46,.07,.3,black)

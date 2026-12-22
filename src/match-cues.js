@@ -6,7 +6,8 @@ const rate=24000
 const lengths={returned:.4,
  minute:.52,final:.62,approach:.42,approachRival:.46,point:.94,pointRival:.98,
  win:1.3,lose:1.4,draw:1.1,ready:.6,denied:.3,radio:1,phone:1.06,jam:.86,sweep:.34,
- rotor:1,yelp:.38,static:2,laundry:4}
+ rotor:1,yelp:.38,static:2,laundry:4,
+ amp:.8,bass:.95,blackout:1.2,clunk:.7,shutter:1,smash:.9,cash:.7,step:.2,silenced:.24,snatch:.3,whirr:1.1,yield:.5}
 export const cueNames=Object.keys(lengths)
 export function renderCue(ac,name){
  const seconds=lengths[name]
@@ -70,6 +71,19 @@ export function renderCue(ac,name){
      for(let i=0;i<wave.length;i++){const t=i/rate;wave[i]+=.2*Math.sin(2*Math.PI*50*t)*(1+.3*Math.sin(2*Math.PI*t))+.09*Math.sin(2*Math.PI*100*t+.6)+.04*Math.sin(2*Math.PI*151*t)}
      for(let i=0;i<4;i++){layer(i+.08,.72,520,260,1.1,true,.26,1);layer(i+.52,.3,190,90,.9,true,.05,2);layer(i+.3,.5,1500,700,.34,true,.2,1)}
      break
+   // Crew jobs. All made here, so none needs a recording.
+   case 'amp':layer(0,.78,146,138,.42,false,.006,1);layer(0,.7,220,207,.3,false,.006,1);layer(0,.7,293,276,.22,false,.006,1);layer(0,.5,2600,900,.5,true,.004);thump(0,.55);break
+   case 'bass':layer(0,.9,86,31,1,false,.005,3);layer(0,.55,43,38,.5,false,.01,1);layer(0,.16,900,120,.7,true,.002);break
+   case 'blackout':layer(0,1.1,120,28,.6,false,.004,2);layer(0,.09,3800,500,.9,true,.001);layer(.12,.07,3300,500,.7,true,.001);layer(.05,1,900,90,.3,true,.02,2);break
+   case 'clunk':thump(0,.95);note(.01,196,.3,.24);note(.02,331,.22,.16);layer(.01,.3,2300,420,.8,true,.002);break
+   case 'shutter':for(let i=0;i<17;i++)layer(i*.052,.05,1900+(i%3)*420,520,.55,true,.003);thump(.9,.4);break
+   case 'smash':thump(0,.8);layer(0,.6,3600,420,1,true,.002);for(let i=0;i<9;i++)note(.03+i*.05,900+(i*613)%1700,.12,.11);break
+   case 'cash':note(0,1319,.16,.3);note(.09,1760,.5,.34);layer(0,.05,4200,2600,.5,true,.002);break
+   case 'step':layer(0,.11,190,60,.75,false,.003,3);layer(0,.06,1500,360,.55,true,.002);break
+   case 'silenced':layer(0,.09,1900,260,1.2,true,.001);layer(0,.12,240,70,.6,false,.001,3);layer(.1,.05,2900,1700,.25,true,.002);break
+   case 'snatch':layer(0,.22,700,2900,.8,true,.05,1);layer(.12,.1,320,120,.45,false,.004);break
+   case 'whirr':layer(0,1.05,210,520,.3,false,.12,1);layer(0,1.05,420,1040,.16,false,.12,1);layer(0,1,800,2100,.3,true,.2,1);break
+   case 'yield':layer(0,.2,170,60,.7,false,.004,3);layer(.02,.4,1100,220,.7,true,.01);break
    case 'yelp':layer(0,.17,880,1390,.46,false,.012,1);layer(.17,.19,1180,560,.36,false,.006);break
    case 'static':for(let i=0;i<46;i++)layer(i*.0425,.05,1300+Math.random()*4700,700,.25+.5*Math.random(),true,.002);break
  }

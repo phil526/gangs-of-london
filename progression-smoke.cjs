@@ -148,7 +148,7 @@ async function play(){
    // The killstreak row: Up from Primary, then left or right, saved per crew.
    assert.equal(await p.textContent('#streakRow strong'),'TWO UP')
    await p.keyboard.press('ArrowUp');assert.ok(await p.locator('#streakRow.emphasis').count())
-   await p.keyboard.press('ArrowRight');assert.equal(await p.textContent('#streakRow strong'),'NONE')
+   for(const name of ['THE CLEANER','BOUNTY','NONE']){await p.keyboard.press('ArrowRight');assert.equal(await p.textContent('#streakRow strong'),name)}
    await p.click('#deploy');await p.waitForSelector('#hud:not([hidden])')
    assert.deepEqual((await p.evaluate(()=>{quiet();return info()})).kit,[0,1,4,6])
    for(let i=0;i<5;i++)await p.evaluate(()=>ko())
@@ -224,7 +224,7 @@ async function play(){
    // The same on an Xbox pad: Up to the killstreak, the report, then hold X.
    const q=await open({[xpKey]:'174960',[wallet]:JSON.stringify({cash:50,owned:[]})})
    await q.click('#play');await lineup(q,6,1);await pad(q,12);assert.ok(await q.locator('#streakRow.emphasis').count())
-   await pad(q,15);assert.equal(await q.textContent('#streakRow strong'),'NONE');await pad(q,14);assert.equal(await q.textContent('#streakRow strong'),'TWO UP')
+   await pad(q,15);assert.equal(await q.textContent('#streakRow strong'),'THE CLEANER');await pad(q,14);assert.equal(await q.textContent('#streakRow strong'),'TWO UP')
    await pad(q,0);await q.waitForFunction(()=>screenName()==='flyover');await pad(q,0);await state(q,'playing')
    await q.evaluate(()=>{quiet();ko();ko();timeout()});await q.waitForTimeout(150);await pad(q,0)
    if(await q.waitForFunction(()=>['finale','report'].includes(screenName())).then(()=>q.evaluate(()=>screenName()))==='finale')await pad(q,1)

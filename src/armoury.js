@@ -8,10 +8,11 @@ export function shopButton(afterRound=false){
  return '<button class="shopLink" id="openShop">BOSSMAN’S · '+(orderCount()?'PICKUP':'SHOP')+' <strong>'+money(cash())+'</strong> ›</button>'
 }
 
-export function receipt({total,bonus,streakPay}){
+export function receipt({total,bonus,streakPay,bounty}){
  const extra=bonus?' + '+money(bonus)+(bonus===winBonus?' win':' draw')+' bonus':''
  const streak=streakPay?'<small>'+money(streakPay)+' killstreak bonus</small>':''
- return '<div class="receipt"><div>MATCH PAYOUT<small>'+money(completion)+' played'+extra+'</small>'+streak+'</div><strong>+'+money(total)+'</strong></div>'
+ const marked=bounty?'<small>'+money(bounty)+(bounty>150?' bounties':' bounty')+'</small>':''
+ return '<div class="receipt"><div>MATCH PAYOUT<small>'+money(completion)+' played'+extra+'</small>'+streak+marked+'</div><strong>+'+money(total)+'</strong></div>'
 }
 
 export function saveNote(){

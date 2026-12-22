@@ -94,7 +94,7 @@ export function officer(line,i,t){
 }
 // Upright boxes that follow a turned rectangle closely enough for bodies, shots
 // and thrown items. They join the level's own walls while the line stands.
-function boxes(p,h,width,length,height,floor,upper,step){
+export function boxes(p,h,width,length,height,floor,upper,step){
  const list=[],nx=max(1,ceil(width/step)),nz=max(1,ceil(length/step))
  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
    const q=at(p,h,(i+.5)/nx*width-width/2,(j+.5)/nz*length-length/2)

@@ -195,14 +195,16 @@ export function resetProgress(){
 export function streakBonus(best){
  return best>=10?200:best>=5?100:best>=3?50:0
 }
-export function payMatch([us,them],best=0){
+export function payMatch([us,them],best=0,bounty=0){
  read()
  const bonus=us>them?winBonus:us===them?drawBonus:0
  const streakPay=streakBonus(best)
- const total=completion+bonus+streakPay
+ // Bounties are match cash the host awarded, two at most.
+ bounty=[0,150,300].includes(bounty)?bounty:0
+ const total=completion+bonus+streakPay+bounty
  balance=Math.min(Number.MAX_SAFE_INTEGER,balance+total)
  write()
- return {bonus,streakPay,total}
+ return {bonus,streakPay,bounty,total}
 }
 
 // A hand-off is final even if the player leaves the open world mid-circuit.

@@ -36,7 +36,7 @@ const ring=(a=player)=>{earn(a);return support.call(a)}
 const live=()=>support.sides[0]?.live?support.sides[0]:null
 window.calls={
  choice(){
-   check(crewOptions(0).join()==='0,10,11'&&crewOptions(8).join()==='8,12,13,14'&&crewOptions(2).join()==='0'&&crewOptions(6).join()==='6','options')
+   check(crewOptions(0).join()==='0,10,11,24,25'&&crewOptions(8).join()==='8,12,13,14,23,25'&&crewOptions(2).join()==='0,15,25'&&crewOptions(6).join()==='6,21,25','options')
    begin([0,1],10);check(callOf(player)===10&&callOf(actors[1])===0,'own pick '+callOf(player))
    begin([1,0],10);check(callOf(player)===1,'another crew took it')
    begin([0,1],14);check(callOf(player)===0,'wrong crew');begin([0,1],undefined);check(callOf(player)===0,'default')

@@ -1,6 +1,28 @@
-# The Dons of London 1.66.0
+# The Dons of London 1.67.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.66.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.67.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.67.0
+
+**Eleven new killstreaks.** Every crew has a second one of its own, and any crew can put up a Bounty. Pick yours in the Killstreak row of the loadout. Bots use them too. They still take five KOs in one life, and a call that cannot go ahead is kept.
+
+| Crew | Killstreak | What it does | How to beat it |
+|---|---|---|---|
+| Old Boys | The Getaway | A claret saloon drives through for 9 s with a gunman at the window. A moped comes instead where a car will not fit. | Shoot it. It has 600 health, and the moped 350. |
+| Punks | Wall of Sound | A stack of amps spoils the aim of rivals within 9 m, for 14 s. | Smash it, or keep a wall in between. |
+| Roadmen | Ride Out | Three riders each push past rivals and take a grenade for the caller, for 10 s. | Shoot the riders. |
+| Triads | Lights Out | The lights go down for 10 s, and rivals in view are outlined for the caller’s side. | Stay out of sight or fight close. |
+| Travellers | Tow Job | A caravan blocks the way for 20 s and stops bullets. Steel sheets go up indoors. | Go round it, or use three grenades. |
+| Spice Boys | Boom Car | Each bass drop shows rivals within 16 m through walls, for 14 s. | Smash the car or the speaker. |
+| E Block | The Cleaner | A hitman walks after the rival with the most KOs for 20 s. | Shoot back. |
+| The Turks | Safe House | A serving hatch or a cart heals the caller’s side and refills guns and grenades once each, for 15 s. | Watch the counter. |
+| Tech Bros | Hacked | Rival maps show false dots and their calls take 3 s longer, for 12 s. | Trust your eyes. |
+| Police | Armed Response | Two shield officers walk forward for 14 s. | Get round the side, or use grenades. |
+| Any crew | Bounty | Marks the top rival for 20 s. Taking them down pays £150 at the end of the match. So does surviving. | Survive. |
+
+A player can earn two bounties a match. It is match cash only.
+
+Private rooms on this version only connect to 1.67.0. Everybody needs to refresh the page first.
 
 ## In 1.66.0
 
@@ -965,7 +987,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/stash.js handles objectives, carrier movement and markers. src/stash-bag.js builds the holdall, webbing, articulated loops and zip.
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
-- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the four killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/west-end.js builds Regent Quarter and Soho Roof Gardens from src/west-end-data.js, and src/west-end-ground.js holds their ramps and ceilings. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
+- src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the killstreak calls and says which crew has which, and src/support-fx.js draws the helicopter, searchlight and dogs. src/crew-jobs.js holds the rules added in 1.67.0 and src/crew-jobs-fx.js draws them. src/west-end.js builds Regent Quarter and Soho Roof Gardens from src/west-end-data.js, and src/west-end-ground.js holds their ramps and ceilings. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
 - src/solo.js holds the Deathmatch line-up, table and return places. src/deathmatch-data.js has the measured walls, floors and stairs of both stages, and src/storeys.js uses it for walking, sight and routes on every floor. src/towers.js loads a stage, src/alderwick.js and src/brent-cross.js draw them with src/tower-kit.js, and src/tower-light.js lights each floor from the lamps in src/tower-lamps.js. src/estate-life.js and src/galleria-life.js add the clutter, with artwork from src/tower-print.js and surfaces from src/tower-textures.js.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
@@ -1051,7 +1073,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node new-calls-smoke.cjs` for Undercover, Call for Backup and the drone on every map. Run `node returns-smoke.cjs` for Stash defender returns and aim in every stance. Run `node close-quarters-smoke.cjs` for the guns, models and close fighting of the bots on the two Deathmatch levels. Run `node glass-smoke.cjs` for the windows, televisions, washing machines, mannequins and corridor doorways on the two Deathmatch levels. Run `node flats-smoke.cjs` for the rooms, doorways, doors and lights of the flats and stairs on Alderwick Estate. Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 287 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node crew-jobs-smoke.cjs` for the eleven killstreaks added in 1.67.0, on every map and for private guests. Run `node new-calls-smoke.cjs` for Undercover, Call for Backup and the drone on every map. Run `node returns-smoke.cjs` for Stash defender returns and aim in every stance. Run `node close-quarters-smoke.cjs` for the guns, models and close fighting of the bots on the two Deathmatch levels. Run `node glass-smoke.cjs` for the windows, televisions, washing machines, mannequins and corridor doorways on the two Deathmatch levels. Run `node flats-smoke.cjs` for the rooms, doorways, doors and lights of the flats and stairs on Alderwick Estate. Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 287 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 
