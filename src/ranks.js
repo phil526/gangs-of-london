@@ -27,11 +27,11 @@ export const progress=xp=>({xp,level:level(xp),into:xp%levelXP,fraction:xp%level
 export const showXP=n=>n.toLocaleString('en-GB',{maximumFractionDigits:1})
 
 // What a finished match earned. The moving bar only reads this. It pays nothing.
-export function report(before,after,head=0,assist=0){
+export function report(before,after,head=0,assist=0,bonus=0){
  const gain=after-before,levels=level(after)-level(before)
- if(![before,after,gain,head,assist].every(validXP)||head+assist>gain)throw RangeError('Invalid XP report')
+ if(![before,after,gain,head,assist,bonus].every(validXP)||head+assist+bonus>gain)throw RangeError('Invalid XP report')
  const duration=gain?1.33+Math.min(2.37,.65*levels):.48
- return {before,after,gain,levels,head,assist,kos:gain-head-assist,duration,
+ return {before,after,gain,levels,head,assist,bonus,kos:gain-head-assist-bonus,duration,
    unlocked:drops.filter(d=>d.level>level(before)&&d.level<=level(after)).map(d=>({level:d.level,items:[...d.items]})),
    next:nextDrop(after),
    sample(seconds){
@@ -91,13 +91,13 @@ export function resetHold(){
 // Everything a reset clears, across the two saves. Cosmetics, cars, settings,
 // controls and the open world stay. If any write fails, put every key back.
 export function resetCareer(clearedWallet,walletKey){
- const keys=[key,halfKey,walletKey,'gangs-of-london.loadouts.v1','gangs-of-london.tactical']
+ const keys=[key,halfKey,walletKey,'gangs-of-london.loadouts.v1','gangs-of-london.tactical','gangs-of-london.guns.v1']
  let before
  try{before=keys.map(k=>localStorage.getItem(k))}catch{return false}
  try{
    localStorage.setItem(walletKey,clearedWallet)
    localStorage.setItem(key,'0')
-   for(const k of [halfKey,keys[4]])localStorage.removeItem(k)
+   for(const k of [halfKey,keys[4],keys[5]])localStorage.removeItem(k)
    // Which crews use their call is a preference, not progress.
    let quiet=[],calls
    try{({quiet=[],calls}=JSON.parse(before[3])||{})}catch{}

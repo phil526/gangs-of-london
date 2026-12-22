@@ -7,6 +7,8 @@ import {factions} from './factions.js'
 import {isStash,isSolo,site} from './venues.js'
 import {count,family,groups,eligible,options,GUN_ROWS,THROW_ROW,STREAK_ROW} from './loadout.js'
 import {money,cash,supplied} from './progression.js'
+import {parts,partsOf,partOpen,needed,knockouts,fittedBits,togglePart,cycleParts} from './attachments.js'
+import {perks,handling} from './perks.js'
 import {hint,physical,padGlyph,buttonNames} from './bindings.js'
 
 const labels=['PRIMARY','SECONDARY','MELEE','THROWABLE']
@@ -45,6 +47,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  dialog.innerHTML=`<div class="fitting" data-crew="${pair[0]}">
   <header class="rackHead"><h2>LOADOUT</h2>
     <div class="crewLine"><span style="--team:${own.color}">${own.name}</span><b>VS</b><span id="rackRival" style="--team:${rival.color}">${rival.name}</span></div>
+    <p id="crewPerk"><b>${perks[pair[0]].name}</b><span>${perks[pair[0]].text}</span></p>
     <button id="botLevel" ${guest?'disabled':''}>
      ${guest?'':glyph('H','RS')}<span><small>BOTS</small><strong></strong></span><i aria-hidden="true"></i></button>
     <button id="rackBack">${glyph('ESC','B')} ${guest?'LEAVE':draft.results?'RESULTS':'FACTION'}</button>
@@ -66,6 +69,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
       <div class="rackLegend"></div>
       <div id="kitHero"></div>
       <div id="itemInfo" aria-live="polite" aria-atomic="true"></div>
+      <div id="gunParts" role="group" aria-label="Gun parts"></div>
     </div>
     <div id="streakRow" role="group" aria-label="Killstreak"><button id="prevCall" aria-label="Previous killstreak">‹</button>
      <svg viewBox="0 0 40 38" aria-hidden="true"><path/></svg><div><small><b>05</b> KILLSTREAK<span>5 KOs IN ONE LIFE</span></small><strong></strong><p></p></div>
@@ -99,8 +103,29 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    else prefs.calls={...prefs.calls,[crew]:ids[next]}
    draft.row=STREAK_ROW;beep();refresh()
  }
+ let shownGun=null
+ // The parts of whichever gun is on show, with how far off each one is.
+ function showParts(id){
+   const box=$('gunParts'),list=partsOf(id),bits=fittedBits(id),kos=knockouts(id)
+   box.hidden=!list.length;shownGun=id
+   box.innerHTML='<p><span>KOs UNLOCK PARTS  /  PICK 2</span>'+glyph('R','RT')+'</p>'+list.map(p=>{
+     const open=partOpen(id,p)
+     return '<button data-part="'+p+'" aria-pressed="'+!!(bits&p)+'" aria-disabled="'+!open+'" title="'+parts[p].text+(open?'':' Unlocks after '+needed(id,p)+' KOs with this gun.')+'">'+parts[p].name+'<small>'+(open?bits&p?'ON':'OFF':kos+' / '+needed(id,p))+'</small></button>'
+   }).join('')
+   for(const b of box.querySelectorAll('button'))b.onclick=()=>{
+     if(togglePart(id,Number(b.dataset.part))){beep();inspect(id,shownRow)}
+     else describe(Number(b.dataset.part))
+   }
+ }
+ const describe=p=>{$('itemInfo').querySelector('span').textContent=parts[p].text}
+ let shownRow=0
+ function changeParts(){
+   if(shownGun===null||!partsOf(shownGun).length)return
+   if(cycleParts(shownGun)){beep();inspect(shownGun,shownRow)}
+ }
  function inspect(id,row){
-   const weapon=kit[id],extra=supplied(id)
+   shownRow=row
+   const weapon=handling(id,pair[0],partsOf(id).length?fittedBits(id):0),extra=supplied(id)
    const isLocked=!eligible(id)
    const status=isLocked?lockText(id):patch()[row]===id?'EQUIPPED':'PREVIEW'
    dialog.querySelector('.rackLegend').innerHTML='<span>'+labels[row]+'</span><b>'+status+'</b>'
@@ -110,6 +135,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    }
    const info=weapon.throwable?count(id)+' PER LIFE'+(extra?'   ·   +'+extra+' NEXT ROUND':''):weapon.gadget?weapon.delay+' S RECHARGE':id===MELEE?'CLOSE RANGE':weapon.capacity+' MAG   ·   '+weapon.load.toFixed(2)+' S RELOAD'
    $('itemInfo').innerHTML='<small>'+type[id]+'</small><strong>'+itemName(id)+'</strong><span>'+info+'</span>'
+   showParts(id)
  }
  function refresh(){
    streak()
@@ -191,6 +217,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    if(hit(1))return back()
    if(hit(0)||hit(9))return depart()
    if(hit(8))return supplies()
+   if(hit(7))return changeParts()
    if(!guest){
      if(hit(11))return $('botLevel').click()
      if(hit(2))return advance()

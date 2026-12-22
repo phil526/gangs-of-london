@@ -2,6 +2,9 @@ import {followView} from './shoulder.js'
 import {shake,closeness,slowdown,shotShake,hitShake,blastShake,stopShake} from './pad-feel.js'
 import {hitArcs} from './hit-arcs.js'
 import {plan as vaultPlan,lift,climbable,topOf,highest,pace as vaultPace} from './vault.js'
+import {SUPPRESSOR,parts as gunParts,fittedBits,fittedRows,recordGun} from './attachments.js'
+import {handling,sprintPace,healWait,markTime,radarShare,noticeDelay} from './perks.js'
+import {track} from './challenges.js'
 import {command,respond,order as standingOrder,interest,pacing,escorts} from './squad.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
@@ -26,7 +29,7 @@ import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,hasReplay,repla
 import {Detection,target,radarPoint} from './detection.js'
 import {costume,jacket,disguise} from './match-dress.js'
 import {setupScores,roundPortraits,recordKill,refreshScores,scoresOpen} from './scores.js'
-import {startAwards,awardAssist,awardKill,clearAward,updateAward,finishAward} from './kill-award.js'
+import {startAwards,awardAssist,awardKill,awardNote,awardChallenge,clearAward,updateAward,finishAward} from './kill-award.js'
 import {granary,pembury} from './new-districts.js'
 import {square,SQUARE} from './square.js'
 import {counters,atShop,shopHint,markShops} from './counter.js'
@@ -712,7 +715,7 @@ function robBag(a,known){
 // Never above what one life normally starts with.
 function addToBag(a,i){
  if(a===player){
-   if(!unlocked(i)||stockOf(i)>=matchCapacity(i))return
+   if(!unlocked(i)||stockOf(i)>=fullOf(i))return
    if(i===loadout[THROW_ROW])ammo[i]++
    else{extra[i]++;issued[i]=Math.max(1,issued[i])}
    lifeStock[i]=Math.max(lifeStock[i]||0,stockOf(i))
@@ -724,7 +727,7 @@ function addToBag(a,i){
 // Loaded guns and the free grenades of this life. Bought ones stay spent.
 function refillBag(a){
  if(a===player){
-   for(const i of loadout.slice(0,MELEE_ROW))ammo[i]=matchCapacity(i)
+   for(const i of loadout.slice(0,MELEE_ROW))ammo[i]=fullOf(i)
    const thrown=loadout[THROW_ROW]
    if(kit[thrown]?.throwable)ammo[thrown]=matchCapacity(thrown)
    if(!reload&&(loadout.indexOf(slot)>=0&&slot!==MELEE&&!item.gadget||item.throwable))rounds=stockOf(slot)
@@ -753,6 +756,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  const wire=alone?team=>soloTeam(team,own):team=>flip?1-team:team
  if(!continuing){
    series=newSeries(alone?{...rules,rounds:1,target:soloGoal,kills:false,solo:true}:rules);skill=profile(series.bots);loadout=validKit(gear)
+   fittedParts=Object.fromEntries(fittedRows())
  }
  // Bought grenades last one round. stockRound() adds the next round's.
  extra.fill(0);issued.fill(0)
@@ -791,8 +795,10 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
    const local=alone?online.seat:online.seat%teamSize
    ;[actors[0],actors[local]]=[actors[local],actors[0]]
    sync=matchSync(online,actors,()=>loadout[THROW_ROW])
+   sync.fitParts(Object.entries(fittedParts).map(([i,bits])=>[+i,bits]))
  }
  coverWorld.actors=actors
+ calling=false;quietGuns=0
  player=actors[0];slot=loadout[0];ensureHands(player.faction)
  if(alone){
    for(const side of [0,1]){const b=$('board').children[side*2];b.style.color=side?'#ffb36b':teamColor[0];b.querySelector('small').textContent=side?'BEST RIVAL':'YOU'}
@@ -865,6 +871,7 @@ function message(t,d=1){$('msg').innerText=t;notice=d}
 // Every real change to the bag gets one cue. A guest hears it when the host's
 // state changes, so a repeated packet stays silent.
 function bagEvent(text,kind,at){
+ if(kind==='bank'&&stash.banker===player)progressed({kind:'delivery'})
  const mine=!stash?.raid,tally=stash?stash.delivered+' / '+extractionTarget+' BANKED':''
  const carrying=kind==='pickup'&&at===player
  message(kind==='pickup'?text+'\n'+tally+(carrying?'   ·   RUN FOR THE GREEN RING':''):text,carrying?2.1:1.45)
@@ -880,12 +887,22 @@ const extra=kit.map(()=>0),issued=kit.map(()=>0),lifeStock=[]
 const featured={[SHOTGUN]:thames,[SKORPION]:skorpion,[SAWN_OFF]:sawnOff,[CROSSBOW]:crossbow,[UZI]:singleUzi,[DUAL_UZI]:dualUzi}
 let loadout=validKit(),lastArm=SW9,throwType=loadout[THROW_ROW],actionStart=-Infinity,releaseRequired=false
 let returnSlot=-1,returnAt=0,tossAfter=0
+// The parts on each gun stay as they were when the match began.
+let fittedParts={},quietGuns=0,calling=false
+const tunedGun=(i,crew=player?.faction)=>handling(i,crew,fittedParts[i]||0)
+const fullOf=i=>kit[i].throwable?matchCapacity(i):tunedGun(i).capacity
+function silenced(a){
+ if(a===player)return !!((fittedParts[a.shotSlot]||0)&SUPPRESSOR)
+ if(sync?.guest)return !!(quietGuns>>a.netId&1)
+ return !!((a.remote?.parts?.find(row=>row[0]===a.shotSlot)?.[1]||0)&SUPPRESSOR)
+}
+const progressed=event=>{for(const done of track(event)){awardChallenge(done);tone(659,1318,.3,.16,'triangle')}}
 let padHints=false
 const reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
 let slot=SW9,item=kit[SW9],draw=0,contactAt=0,swingStart=-Infinity,handSide=1
 const carried=()=>rack(loadout,supplyTypes.filter(i=>issued[i]))
 const stockOf=i=>kit[i].throwable?(i===loadout[THROW_ROW]?ammo[i]:0)+extra[i]:ammo[i]
-const capacityOf=i=>kit[i].throwable?lifeStock[i]:matchCapacity(i)
+const capacityOf=i=>kit[i].throwable?lifeStock[i]:fullOf(i)
 function countStock(){for(const i of supplyTypes)lifeStock[i]=stockOf(i)}
 const showSlot=kitBar($('kit'),equip,capacityOf,rack(loadout),(i,phase)=>{
  if(phase==='start')beginThrow(i)
@@ -976,10 +993,10 @@ function resetKit(){
  cancelThrow()
  lastArm=slot=loadout[0];actionStart=-Infinity;releaseRequired=false
  returnSlot=-1;returnAt=tossAfter=0
- for(let i=0;i<kit.length;i++){ammo[i]=matchCapacity(i);readyAt[i]=0}
+ for(let i=0;i<kit.length;i++){ammo[i]=fullOf(i);readyAt[i]=0}
  throwType=loadout[THROW_ROW]
  countStock()
- item=kit[slot];rounds=ammo[slot]
+ item=tunedGun(slot);rounds=ammo[slot]
  draw=contactAt=0;swingStart=-Infinity;handSide=1
  selectModel()
 }
@@ -1009,10 +1026,10 @@ export function equip(i){
  if(i!==loadout[MELEE_ROW])lastArm=i
  drawItem(i)
 }
-function drawItem(i,duration=kit[i].draw??.235){
+function drawItem(i,duration=tunedGun(i).draw??.235){
  if(reload)cancelReload()
  if(!item.throwable)ammo[slot]=rounds
- slot=i;item=kit[i];rounds=stockOf(i)
+ slot=i;item=tunedGun(i);rounds=stockOf(i)
  draw=duration;player.cd=Math.max(draw,readyAt[i]-time)
  contactAt=reload=aim=kick=0;swingStart=-Infinity
  if(slot===MELEE||item.gadget)keys.aim=0
@@ -1144,12 +1161,13 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points,headshot,helpers,assisted)
  if(!b.hp&&a!==player&&a.team===player.team&&b.team!==player.team&&(helpers&(1<<player.netId))){
    awardAssist(time,player.stats.kills)
+   progressed({kind:'assist'})
    tone(523,882,.105,.09,'triangle')
  }
- b.recover=4;b.flinch=.19
+ b.recover=healWait(b.faction);b.flinch=.19
  const lost=Math.max(0,before-b.hp)
  const impactY=eyeHeight(b)-.29+.2*b.prone
- if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;if(a!==b)arcs.add(a,a.x,a.z,lost,time);hitShake(lost,!b.hp);tone(119,40,.23,.17,'triangle')}
+ if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;if(a!==b&&(assisted||!silenced(a)))arcs.add(a,a.x,a.z,lost,time);hitShake(lost,!b.hp);tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
    if(b!==player)blood.burst(a,b,impactY,time)
    else if(b.hp)blood.splash(arc,time)
@@ -1201,6 +1219,10 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  if(b.team!==player.team){
    awardKill(time,player.stats.kills,points,series.kills,stash?.carrier===b,lastKiller===b,headshot)
    if(lastKiller===b)lastKiller=null
+   const used=slot??(assisted?support.sides[a.team]?.live?-1:a.thrown??GRENADE:a.shotSlot)
+   progressed({kind:'ko',slot:used,headshot,assisted,streak,carrier:stash?.carrier===b})
+   const part=assisted?null:recordGun(used)
+   if(part)awardNote(kit[used].name+'  /  '+gunParts[part].name+' UNLOCKED','Fit it in your loadout')
  }
  const previous=streakBonus(bestStreak)
  bestStreak=Math.max(bestStreak,streak)
@@ -1382,7 +1404,7 @@ function trace(angle,elevation,primary,melee=false,owner=player,aiming=keys.aim|
  const from=new T.Vector3(owner.x+dx*offset-dz*side,height+(melee?0:-.16)+dy*offset,owner.z+dz*offset+dx*side)
  const to=new T.Vector3(owner.x+dx*closest,height+dy*closest,owner.z+dz*closest)
  if(!melee&&primary){
-   effects.flash(from,to,time,owner===player)
+   effects.flash(from,to,time,owner===player,silenced(owner))
    sync?.event(2,owner.netId,from.x,from.y,from.z,to.x,to.y,to.z,+(!victim&&closest<42))
  }
  if(!victim&&primary&&closest<Math.min(limit,42))effects.strike(from,to,time)
@@ -1405,6 +1427,7 @@ function strike(){
 function shoot(facing=yaw,elevation=pitch){
  if(item.gadget&&!rounds)return
  player.shotSlot=slot;player.shotAt=time
+ if(item.throwable)player.thrown=slot
  if(slot!==MELEE){
    shot=slot
    sync?.event(1,player.netId,slot,facing,elevation,item.throwable?shotPower:+!!(keys.aim||keys.pad?.aim))
@@ -1435,7 +1458,7 @@ function shoot(facing=yaw,elevation=pitch){
  if(slot===DUAL_UZI)player.hand=rounds%2?-1:1
  rounds--;kick=1;actionStart=time;shotShake(slot)
  viewMotion.kick(time,slot,item.lift)
- if(!fireSound(player,slot)&&slot!==CROSSBOW)pop(.53)
+ if(!fireSound(player,slot,false,item.quiet)&&slot!==CROSSBOW)pop(.53)
  if(slot===CROSSBOW){
    bolt.launch(player,eyeHeight(player),facing,elevation,keys.aim||keys.pad?.aim)
    press()
@@ -1495,7 +1518,7 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
    }
  }else{
    if(i===DUAL_UZI)a.hand=-(a.hand||-1)
-   fireSound(a,i,blockedReport(a))
+   fireSound(a,i,blockedReport(a),silenced(a))
    if(i===CROSSBOW){
      if(!flights.has(a.netId)){
        const seat=a.netId
@@ -1563,7 +1586,7 @@ function bot(a,dt){
  if(!visible)a.spotted=null
  else if(a.spotted!==target){
    a.spotted=target
-   a.readyAim=time+skill.delay
+   a.readyAim=time+skill.delay+noticeDelay(target.faction)
  }
  const gun=rush&&visible?rushWeapon(a,d,time):null,chasing=!!gun&&!cover&&runIn(a,gun,d,target)
  let x=(target.x-a.x)/d,z=(target.z-a.z)/d,dx=x,dz=z
@@ -1629,7 +1652,7 @@ function bot(a,dt){
    dx=clamp((sign*stairX-a.x)*3,-1,1);dz=-sign
  }
  const easing=stash||solo||visible||cover||a.roaming||a.riding||a.order?1:pacing(a,target,actors,time,dt)
- const speed=easing*(stash?stash.carrier===a?4.35:4.05:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))
+ const speed=easing*(stash?stash.carrier===a?4.35:4.05:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))*sprintPace(a.faction)
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=stunned?.67:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
@@ -1783,7 +1806,7 @@ function human(dt){
    }
  }
  const heldSprint=(keys.ShiftLeft||keys.ShiftRight||keys.stickSprint||pad?.sprint)&&!firing&&!aiming
- aim+=((aiming&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*dt))
+ aim+=((aiming&&!reload&&slot!==MELEE&&!draw?1:0)-aim)*(1-Math.exp(-18*(item.aimPace||1)*dt))
  let x=(keys.KeyD||0)-(keys.KeyA||0)+(keys.x||0)+(pad?.x||0),z=(keys.KeyS||0)-(keys.KeyW||0)+(keys.y||0)+(pad?.y||0)
  const r=Math.hypot(x,z)
  if(stunned&&r){
@@ -1836,7 +1859,7 @@ function human(dt){
  if(player.prone<.001)player.prone=0
  slidePose+=((slide>0?1:0)-slidePose)*(1-Math.exp(-dt*(slide?21:11)))
  const sprint=wantsSprint&&!crouched
- const speed=(prone?1.02:crouched?2.18:sprint?7.85:5.02)*(1-aim*.45)*(stunned?.46:1)
+ const speed=(prone?1.02:crouched?2.18:sprint?7.85*sprintPace(player.faction):5.02)*(1-aim*.45)*(stunned?.46:1)
  const accel=1-Math.exp(-dt*(grounded?(r>0?19:26):7))
  const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))*speed/Math.max(1,r)
  const dz=(z*Math.cos(yaw)-x*Math.sin(yaw))*speed/Math.max(1,r)
@@ -1844,8 +1867,8 @@ function human(dt){
    const drift=8.55*(1-.813*(1-slide/slideTime)**.85)
    const tap=chain?clamp(1-slide/pushTime,0,1):0
    const blend=tap*tap*(3-2*tap),gain=accel+(1-accel)*blend
-   vx+=((sx*drift+.12*dx)*(1-blend)+7.85*sx*blend-vx)*gain
-   vz+=((sz*drift+.12*dz)*(1-blend)+7.85*sz*blend-vz)*gain
+   vx+=((sx*drift+.12*dx)*(1-blend)+7.85*sprintPace(player.faction)*sx*blend-vx)*gain
+   vz+=((sz*drift+.12*dz)*(1-blend)+7.85*sprintPace(player.faction)*sz*blend-vz)*gain
  }else{vx+=(dx-vx)*accel;vz+=(dz-vz)*accel}
  const ox=player.x,oz=player.z,oy=player.y,sliding=player.chute
  let moveX=vx*dt,moveZ=vz*dt
@@ -2082,7 +2105,7 @@ function human(dt){
    gun.root.position.y-=.2*dialling;gun.root.position.x+=.1*dialling
    gun.root.rotation.x-=.34*dialling;gun.root.rotation.z-=.3*dialling
  }
- if(!item.gadget)gun.flash.visible=slot!==CROSSBOW&&kick>.61
+ if(!item.gadget)gun.flash.visible=slot!==CROSSBOW&&kick>(item.quiet?.93:.61)
  gun.flash.material.rotation=time*53
 
 }
@@ -2293,7 +2316,7 @@ function placePing(){
    t=Math.max(.02,t-.08)
    point={x:p.x+dx*t,y:p.y+dy*t,z:p.z+dz*t}
  }
- if(!contacts.ping(time,a,point))return
+ if(!contacts.ping(time,a,point,markTime(player.faction)))return
  if(!signalPing(!!a))tone(a?840:648,a?1220:966,.157,.124)
  tellCrew(a,point)
 }
@@ -2327,6 +2350,9 @@ function crewMark(by,[x,z,y,id]){
  if(mark)command(by,mark,actors,stash?.carrier,time,player)
 }
 function updateContacts(){
+ const side=support.sides[player.team],mineNow=!!side?.live&&side.caller===player
+ if(mineNow&&!calling)progressed({kind:'call'})
+ calling=mineNow
  const requested=keys.ping
  keys.ping=false
  if(player.dead||matchOver()||!$('killcam').hidden){
@@ -2334,7 +2360,7 @@ function updateContacts(){
  }
  cam.updateMatrixWorld()
  if(requested&&!scoresOpen()&&player.stunUntil<=time)placePing()
- contacts.scan(player,actors.filter(b=>b===player||!friendly(b)),time,Math.min(27.3,139/radarScale()),!!place||active===WESTFIELD,sight)
+ contacts.scan(player,actors.filter(b=>b===player||!friendly(b)),time,Math.min(27.3,139/radarScale()),!!place||active===WESTFIELD,sight,a=>radarShare(a.faction))
  let i=0
  if(!scoresOpen()){
    for(const a of contacts.exposed){
@@ -2487,7 +2513,7 @@ export function tick(dt){
      simulate(dt/count)
      if(matchOver())break
    }
-   if(sync)sync.send(dt,{time,clock,scores,yaw,pitch,altitude,stash,hall,props,support:sync.guest?null:support.snapshot()},matchOver())
+   if(sync)sync.send(dt,{time,clock,scores,yaw,pitch,altitude,stash,hall,props,support:sync.guest?null:support.snapshot(),quiet:sync.guest?0:actors.reduce((bits,a)=>bits|(silenced(a)?1<<a.netId:0),0)},matchOver())
    localView(dt)
    if(matchOver())decide()
  }
@@ -2563,6 +2589,7 @@ function decide(){
  const final=solo?standing(scores):scores
  const complete=series.record(final),reduced=!!reducedMotion?.matches
  const words=outcome(final,series,stash,complete)
+ if(complete&&words.state==='win')progressed({kind:'win'})
  // Knocked out by the deciding hit: that replay still plays, before the MVP.
  const finalKill=!!player.dead&&lastKill?.b===player&&time-lastKill.at<.12&&hasReplay()
  if(!finalKill)resetReplay()
@@ -2705,6 +2732,7 @@ function simulate(dt){
 export function onlineFrame(packet,final){
  if(!sync?.guest||ended||!validSnapshot(packet))return false
  const {people,events,bag}=packet
+ quietGuns=packet.quiet||0
  clock=packet.clock
  if(Math.abs(time-packet.time)>.15)time=packet.time
  else time+=.15*(packet.time-time)
@@ -2730,7 +2758,7 @@ export function onlineFrame(packet,final){
        const from=new T.Vector3(...data.slice(0,3)),to=new T.Vector3(...data.slice(3,6))
        if(!a.human)fireSound(a,Math.floor(data[6]/2),blockedReport(a))
        a.pulse=1
-       effects.flash(from,to,time,false)
+       effects.flash(from,to,time,false,silenced(a))
        if(data[6]%2){
          effects.strike(from,to,time)
          maps[active].stage.userData.damage.hit(from,to,time)

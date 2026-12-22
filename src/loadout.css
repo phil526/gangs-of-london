@@ -84,7 +84,7 @@
 .kitInspect #supplies{background:#22324a;border:1px solid var(--line);border-radius:.18em;min-height:2.9em;padding-inline:1.1em;color:var(--ice)}
 .kitInspect #supplies:hover{color:var(--gold);background:#344965}
 .kitInspect #supplies strong{margin-left:auto;font:1.4em/1 D;color:var(--gold)}
-.rackPoster{display:grid;grid-template-rows:auto 1fr auto;border:1px solid var(--line);background:radial-gradient(ellipse at 55% 42%,#465e7644,#102135cc 77%),linear-gradient(90deg,#aecfef15 1px,transparent 1px),linear-gradient(#aecfef15 1px,transparent 1px),#1c314a;background-size:100% 100%,2em 2em,2em 2em,100% 100%;padding:.95em 1.32em;overflow:hidden;min-width:0;position:relative}
+.rackPoster{position:relative;display:grid;grid-template-rows:auto 1fr auto;border:1px solid var(--line);background:radial-gradient(ellipse at 55% 42%,#465e7644,#102135cc 77%),linear-gradient(90deg,#aecfef15 1px,transparent 1px),linear-gradient(#aecfef15 1px,transparent 1px),#1c314a;background-size:100% 100%,2em 2em,2em 2em,100% 100%;padding:.95em 1.32em;overflow:hidden;min-width:0;position:relative}
 .rackLegend{color:var(--ice);justify-content:space-between}
 .rackLegend b{color:var(--mint)}
 #kitHero{display:grid;place-items:center;min-width:0}
@@ -335,3 +335,30 @@
 .stop.solo i,.mapKey span:nth-child(4):before{border-radius:.15em;background:linear-gradient(45deg,#e4483a 50%,#fff 50%)}
 .roomTeams em{font-style:normal;font-size:.72em;margin-left:.5em}
 .roomTeams [aria-pressed=true] em{color:inherit!important}
+
+#crewPerk{margin:0 1em 0 1.6em;flex:1;min-width:0;font-size:.82em;line-height:1.25;color:#b9cbdc}
+#crewPerk b{display:block;color:#ffdc6c;letter-spacing:.06em}
+#gunParts{position:absolute;right:1.1em;bottom:1em;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em;width:53%}
+#gunParts[hidden]{display:none}
+#gunParts p{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;margin:0;font-size:.7em;letter-spacing:.07em;color:#b9cbdc}
+#gunParts button{display:flex;justify-content:space-between;align-items:center;gap:.3em;min-width:0;padding:.42em .5em;font-size:.74em;background:#1b3350d9;border:1px solid var(--line);color:#fff;text-align:left;white-space:nowrap}
+#gunParts button small{font-size:.86em;color:#b9cbdc}
+#gunParts button[aria-pressed=true]{background:#155a5a;border-color:#60f3d2}#gunParts button[aria-pressed=true] small{color:#60f3d2}
+#gunParts button[aria-disabled=true]{opacity:.62}
+@media (pointer:coarse){#gunParts button{min-height:2.7em}}
+@media (max-height:480px) and (orientation:landscape){#gunParts button{font-size:.68em;letter-spacing:0;min-height:0}}
+@media (max-aspect-ratio:11/10) and (max-width:1000px){
+ .fitting{gap:.75em}.rackBody{gap:.8em}
+ .rackPoster{height:7.7em}
+ .rackLegend{position:absolute;right:.75em;top:.6em}
+ #itemInfo{grid-row:1/3;align-content:start}#itemInfo small{display:none}
+ #gunParts{left:44%;right:.75em;bottom:.5em;width:auto;gap:.25em}
+ #gunParts p{display:none}
+ #gunParts button{min-height:0;padding:.36em .5em;font-size:.68em;letter-spacing:0}
+ .crewLine{grid-column:1}
+ #crewPerk{grid-column:2/-1;grid-row:2;margin:0;align-self:center;text-align:right}
+ #crewPerk span{display:none}
+}
+.fcPerk{position:absolute;left:.8em;bottom:.8em;max-width:min(44%,19em);margin:0;padding:.6em .8em;background:#0b1c30d9;border-left:3px solid #ffdc6c;font-size:.86em;line-height:1.2;text-align:left;pointer-events:none}
+.fcPerk small{display:block;letter-spacing:.09em;color:#b9cbdc;font-size:.72em}.fcPerk b{display:block;color:#ffdc6c}
+@media (max-height:480px),(max-width:480px){.fcPerk{font-size:.74em}}

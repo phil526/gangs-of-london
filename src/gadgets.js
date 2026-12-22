@@ -1,3 +1,4 @@
+import {dazeTime,blastShare} from './perks.js'
 import * as T from 'three'
 import {kit,STUN_GRENADE,GRENADE,SMOKE_GRENADE,TEAR_GAS,FLASH_GRENADE,STUN_GUN} from './kit.js'
 import {spread,gasTick,flashHit,FLASH_RANGE,STUN_RANGE,STUN_SECONDS} from './tactical.js'
@@ -38,7 +39,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
    return false
  }
  function stun(a,now,seconds,slot){
-   a.stunUntil=Math.max(a.stunUntil,now+seconds)
+   a.stunUntil=Math.max(a.stunUntil,now+seconds*dazeTime(a.faction))
    a.avx=a.avz=a.pulse=0
    a.route=null
    fx.stun(a,a.stunUntil,slot)
@@ -89,7 +90,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      if(a.dog&&slot!==GRENADE)harm(player,a,a.hp)
      else if(slot===FLASH_GRENADE){
        if(flashHit(a,now,range))caught++
-     }else if(slot===GRENADE)harm(player,a,Math.round(112-27*Math.max(0,range-1.65))*(a.blast||1))
+     }else if(slot===GRENADE)harm(player,a,Math.round(112-27*Math.max(0,range-1.65))*(a.blast||1)*blastShare(a.faction))
      else{stun(a,now,STUN_SECONDS,STUN_GRENADE);caught++}
    }
    if(caught&&player===actors[0]&&!player.dead)message((caught===1?'RIVAL':caught+' RIVALS')+(slot===FLASH_GRENADE?' FLASHED':' STUNNED'))

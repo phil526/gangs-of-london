@@ -456,7 +456,7 @@ function take(slot,remote=false){
  const name=key+takes[n]
  return buffers.has(name)?name:key
 }
-function field(actor,weapon,d,pan,blocked){
+function field(actor,weapon,d,pan,blocked,quiet=false){
  const slot=voiced[weapon]??weapon
  if(weapon===DUAL_UZI)pan+=.24*(actor.hand||0)/(1+d*.1)
  const local=actor===listener,remote=!local,room=venue===2?'tile':venue===WESTFIELD?'deck':
@@ -465,8 +465,9 @@ function field(actor,weapon,d,pan,blocked){
  const dry=distant&&buffers.has('distant'+slot)?'distant'+slot:take(slot,remote)
  const tone=colour[actor.faction]||1
  const pitch=(tuned[weapon]||1)*(1+.42*(tone*(.948+.105*Math.random())-1))
- const gain=(local?.49:.323*sat((144-d)/30)/(1+d*.076))*(blocked?.57:1)*reportLevel[slot]
- const filter=d>30?1/((1-sat((d-30)/16))/18000+sat((d-30)/16)*(1+.09*d)/14000):d?17500:0
+ const gain=(local?.49:.323*sat((144-d)/30)/(1+d*.076))*(blocked?.57:1)*reportLevel[slot]*(quiet?.34:1)
+ const open=d>30?1/((1-sat((d-30)/16))/18000+sat((d-30)/16)*(1+.09*d)/14000):d?17500:0
+ const filter=quiet?Math.min(open||3400,3400/(1+.03*d)):open
  const source=sound(dry,gain,pitch,pan,fx,false,filter)
  if(!source)return false
  const covered=sat((40-Math.abs(listener.z))/6)*sat(1-(listener.y||0)/4.5)
@@ -486,19 +487,19 @@ export function contactSound(point){
  if(d>=24)return true
  return !!sound('contact4',.36/(1+(d/6)**1.45),.986+.028*Math.random(),bearing(point)*.8)
 }
-export function fireSound(a,slot=0,blocked=false){
+export function fireSound(a,slot=0,blocked=false,quiet=false){
  if(!ac||!playing||!settings.volume||!settings.effectsVolume)return false
  const close=a===listener,d=dist(a,listener)
  const pan=close?0:bearing(a)*.88
  if(d>=144)return true
- if(reportLevel[voiced[slot]??slot]&&buffers.has('kit'+(voiced[slot]??slot)))return field(a,slot,d,pan,blocked&&!close)
+ if(reportLevel[voiced[slot]??slot]&&buffers.has('kit'+(voiced[slot]??slot)))return field(a,slot,d,pan,blocked&&!close,quiet)
  // Short fallback until the selected recording decodes.
  const variation=([1.03,1.13,.92,.99,.96,1.06,.94,1.09,1.02,1.12][a.faction]??1)*(.948+Math.random()*.105)
  const pitch=([1,1.27,.71,.85][slot]??1)*variation
  const volume=close ? .53 : .39/(1+d*.079)
  const heavy=a.faction===2||a.faction===0
  const key=stockCue(voiced[slot]??slot)||(slot===1?'snap':slot>=2||heavy?'crack':'snap')
- const v=volume*(key==='crack'?.69:slot===SAWN_OFF?.84:1)
+ const v=volume*(key==='crack'?.69:slot===SAWN_OFF?.84:1)*(quiet?.34:1)
  if(slot===2)sound('snap',.26,.86)
  if(slot===3)sound('snap',.24,1.14,0,fx,false,3200)
  const bus=deck?.input||fx,cutoff=close?0:14000/(1+.09*d)

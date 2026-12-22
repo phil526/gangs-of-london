@@ -1,4 +1,5 @@
 // Effect timers use the match clock. Only the host determines exposure.
+import {dazeTime} from './perks.js'
 export const SMOKE_RANGE=3*1.15, GAS_RANGE=5.65, GAS_TICK=.77, FLASH_RANGE=11.7875, STUN_RANGE=6.44
 export const FLASH_SECONDS=2, STUN_SECONDS=2
 export function clearEffects(a){
@@ -18,7 +19,7 @@ export function spread(age,gas){
 // A continuous cloud may follow another. A target owns its tick timer,
 // so crossing overlapping clouds cannot double the damage.
 export function gasTick(owner,a,t,harm){
- a.gasUntil=t+.88
+ a.gasUntil=t+.88*dazeTime(a.faction)
  if(a.gasAfter>t)return
  a.gasAfter=t+GAS_TICK
  harm(owner,a,2)
@@ -27,7 +28,7 @@ export function gasTick(owner,a,t,harm){
 // two seconds. The ringing belongs to a grenade, never to a searchlight.
 export function flashHit(a,t,range){
  if(range>FLASH_RANGE)return false
- a.flashUntil=Math.max(a.flashUntil||0,t+FLASH_SECONDS)
+ a.flashUntil=Math.max(a.flashUntil||0,t+FLASH_SECONDS*dazeTime(a.faction))
  a.glare=false
  return true
 }

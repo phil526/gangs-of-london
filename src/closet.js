@@ -1,3 +1,4 @@
+import {perks} from './perks.js'
 import {factions} from './factions.js'
 import {padGlyph} from './bindings.js'
 import {articles,choices,fits,fitsFor,ownsFit,palette,colours,hexTone,owns,plain,tintable,colourFor,draft,itemAt} from './clothes.js'
@@ -42,6 +43,7 @@ export function wardrobeRoom(root,exit,cashChange,pad,crew=1,next=null,change=nu
   <div class="fcSet">
    <div class="fcStudio">
      <canvas id="fcStage" aria-label="Rotatable outfit preview"></canvas>
+    <p class="fcPerk"><small>CREW PERK</small><b>${perks[crew].name}</b><span>${perks[crew].text}</span></p>
      <button id="fcZoom" aria-pressed="false">Zoom</button>
      <div class="fcSpin"><button aria-label="Turn left" id="fcLeft">‹</button><span>360°</span><button aria-label="Turn right" id="fcRight">›</button></div>
    </div>

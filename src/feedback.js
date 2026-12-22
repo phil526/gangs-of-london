@@ -51,11 +51,11 @@ export function matchEffects(scene){
  const dummy=new T.Object3D(),tint=new T.Color(),direction=new T.Vector3()
  const flecks=Array.from({length:96},()=>({p:new T.Vector3(),v:new T.Vector3(),end:-1}))
  const delta=new T.Vector3()
- function flash(from,to,t,local){
+ function flash(from,to,t,local,dim=false){
    delta.subVectors(to,from).normalize()
-   const power=local?4.9:3.65
+   const power=(local?4.9:3.65)*(dim?.22:1)
    if(local||lights.burst.w<power)lights.burst.set(from.x,from.y,from.z,power)
-   if(!local)emit(from,delta,t,.72,true)
+   if(!local)emit(from,delta,t,dim?.26:.72,true)
    emit(from,delta,t,local?.66:.74)
  }
  function strike(from,to,t){

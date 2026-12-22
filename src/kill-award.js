@@ -3,15 +3,15 @@ import {careerXP,earnXP,level,reward,showXP,xpSessionOnly} from './ranks.js'
 const $=id=>document.getElementById(id)
 const award=$('killAward'),log=$('killLog'),amount=$('killXP')
 const help=$('assistAward')
-let shared=0,stack=0,lastHelp=-Infinity
+let bonus=0,shared=0,stack=0,lastHelp=-Infinity
 const {ko:perKill,head:perHead,assist:perAssist}=reward,windowSeconds=2.2
 let last=-Infinity,chain=0,chainXP=0,precision=0,knockouts=0
-const earned=()=>knockouts*perKill+precision+shared
+const earned=()=>knockouts*perKill+precision+shared+bonus
 export const matchXP=()=>showXP(earned())+' XP'
 // For the report after the match. It was paid as it was earned.
 export function matchReward(){
  const after=careerXP()
- return {before:Math.max(0,after-earned()),after,head:precision,assist:shared}
+ return {before:Math.max(0,after-earned()),after,head:precision,assist:shared,bonus}
 }
 
 function career(add){
@@ -27,12 +27,32 @@ export function clearAward(){
  log.replaceChildren()
 }
 export function startAwards(kills,continuing=false){
- if(!continuing)precision=shared=knockouts=0
+ if(!continuing)precision=shared=knockouts=bonus=0
  lastHelp=-Infinity;stack=0
  help.hidden=true;help.classList.remove('ending')
- clearAward()
+ clearAward();notes.length=0;noteUntil=0;$('awardNote').hidden=true
  $('scoreXP').textContent=matchXP()
  career(0)
+}
+
+// One line under the score for a finished challenge or a new gun part. They
+// queue, so two at once are both read.
+const notes=[]
+let noteUntil=0
+export function awardNote(small,big){notes.push([small,big])}
+function showNotes(time){
+ const box=$('awardNote')
+ if(time<noteUntil&&noteUntil-time<4)return
+ const next=notes.shift()
+ box.hidden=!next
+ if(!next)return
+ box.querySelector('small').textContent=next[0];box.querySelector('b').textContent=next[1]
+ noteUntil=time+3
+}
+export function awardChallenge({text,xp}){
+ bonus+=xp;career(xp)
+ $('scoreXP').textContent=matchXP()
+ awardNote('CHALLENGE DONE  +'+showXP(xp)+' XP',text)
 }
 
 export function awardAssist(time,kills){
@@ -80,6 +100,7 @@ export function awardKill(time,kills,points,killsMode,carrier,revenge,headshot=f
 }
 
 export function updateAward(time){
+ showNotes(time)
  if(!help.hidden&&!help.classList.contains('ending')){
    const left=1.9-(time-lastHelp)
    if(left<=0)help.hidden=true

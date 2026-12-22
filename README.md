@@ -1,6 +1,18 @@
-# The Dons of London 1.70.0
+# The Dons of London 1.71.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.70.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.71.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.71.0
+
+**Guns have parts.** KOs with a gun unlock its parts at 5, 15, 30 and 50: a sight, a grip, a suppressor and a bigger magazine. Two can be fitted at once, in the loadout, with R, RT or a tap. No part changes how much damage a gun does. A suppressor makes the shot quieter and the flash smaller, and whoever is hit gets no arc showing where it came from. The sniper keeps its own scope, the sawn-off and crossbow take only a sight and a grip, and the Dual Uzi has no hand free for one.
+
+**Every crew has a perk.** It is shown on the crew screen and in the loadout, and bots have it too. Police shake off flashes, stuns and gas a third sooner. Roadmen sprint 5% faster. Old Boys take 20% less from explosions. Triads swap weapons a quarter faster. Travellers swing melee weapons 20% faster. Spice Boys start healing after 3 seconds, not 4. E Block show on the map only from close by, and bots react to them later. Turks have 15% less kick. Tech Bros' pings last 7 seconds, not 4. Punks reload 12% faster.
+
+**Three challenges a day.** They are on the title screen, pay 300 to 500 XP each, and count in any match. The date picks them, and none asks for a gun you have not unlocked.
+
+In a private room a guest tells the host which parts are fitted, once a round. The host works out magazine, reload and swap times from that itself, so nothing else can be claimed. Everyone in a private room needs this version. It does not connect to 1.70.0 or earlier.
+
+Resetting XP also resets gun parts. src/attachments.js, src/perks.js and src/challenges.js hold the rules. Run node gear-smoke.cjs to check them.
 
 ## In 1.70.0
 

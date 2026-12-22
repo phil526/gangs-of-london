@@ -49,13 +49,13 @@ export class Detection{
    this.hits.set(a,fix(a,now+hitSeconds))
    if(this.pin?.actor===a)Object.assign(this.pin,fix(a,this.pin.until))
  }
- ping(now,actor,point){
+ ping(now,actor,point,seconds=markSeconds){
    if(now<this.ready||!(point||actor))return false
    this.ready=now+.33
-   this.pin={actor,...fix(actor||point,now+markSeconds)}
+   this.pin={actor,...fix(actor||point,now+seconds)}
    return true
  }
- scan(me,actors,now,reach,decks,clear){
+ scan(me,actors,now,reach,decks,clear,share=()=>1){
    this.exposed.clear()
    this.radar.clear()
    if(me.dead||me.hp<=0){this.reset();return}
@@ -65,7 +65,7 @@ export class Detection{
      if(!rival(me,a)){this.forget(a);continue}
      if(this.hits.get(a)?.until<=now)this.hits.delete(a)
      const hit=this.hits.get(a),pin=this.pin?.actor===a?this.pin:null
-     const near=range(me,a)<=reach&&(!decks||Math.abs(me.y-a.y)<2.4)
+     const near=range(me,a)<=reach*share(a)&&(!decks||Math.abs(me.y-a.y)<2.4)
      if(!near&&!pin&&!hit)continue
      if(!clear(me,a)){
        // Hold the last known location on radar only. Never follow a hidden actor.

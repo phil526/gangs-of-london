@@ -1,3 +1,4 @@
+import {challenges} from './challenges.js'
 import {approach,objective,briefing} from './approach.js'
 import {wardrobeRoom} from './closet.js'
 import {readLevel,rememberLevel} from './difficulty.js'
@@ -189,6 +190,13 @@ function menu(){
  clearDraft();clearAward()
  editor=null;closeRoom()
  lastRound=lastMatch=null;stopAudio();state=previous='home';home.hidden=false;playMusic('night-service');hud.hidden=true;dismiss();document.exitPointerLock?.()}
+function showChallenges(){
+ previous=state
+ panel('challenges','TODAY’S <span>CHALLENGES</span>','<div class="challengeList">'+challenges().map(c=>'<div class="'+(c.done?'done':'')+'"><p><b>'+c.text+'</b><strong>'+(c.done?'DONE':'+'+c.xp+' XP')+'</strong></p>'+
+   '<i role="progressbar" aria-valuemin="0" aria-valuemax="'+c.need+'" aria-valuenow="'+c.have+'"><span style="width:'+100*c.have/c.need+'%"></span></i><small>'+c.have+' / '+c.need+'</small></div>').join('')+
+   '</div><p>Three new ones every day. They count in any match, with bots or friends.</p><button class="back" id="challengesBack">BACK</button>')
+ $('challengesBack').onclick=back
+}
 function controls(){
  previous=state
  showControls(padActive)
@@ -202,6 +210,9 @@ function showControls(xbox){
    '<p>OPEN WORLD · Stop and use the vehicle button to get out. Approach a green e-bike or orange scooter and use the same button to ride. On foot or riding, use Snatch near a gold phone or a red rider carrying one. Keep the phone for 8 seconds to bank £75. Rival riders can take it back.</p>'+
    '<p>Tap crouch to duck. Hold for half a second to lie flat, then release and move to crawl. Tap once to come up to a crouch and again to stand. In matches, jump to get straight up. Tap crouch while sprinting to slide. Keep moving forward to sprint out of the slide, or let go of movement to stay low.</p>'+
    '<p>CLIMBING · In matches, run at anything up to waist height, such as a counter, a barrier or a car bonnet, and jump to go over it. You cannot shoot until you land.</p>'+
+   '<p>GUN PARTS · KOs with a gun unlock its sight, grip, suppressor and bigger magazine. Fit two at a time in your loadout: R on the keyboard, RT on Xbox, or tap them.</p>'+
+   '<p>CREW PERKS · Every crew has one small bonus. It is shown when you choose a crew and at the top of the loadout.</p>'+
+   '<p>CHALLENGES · Three new ones a day for extra XP. See them from the title screen.</p>'+
    '<p>Choose a faction, check your outfit and continue to your loadout. Finish KOs to earn XP. Every 5,000 XP is a level, and every five levels unlock a gun, most with a grenade. A KO pays 50 XP. A headshot or an assist adds 12.5. Your level, unlocks and next target show after each match. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. Use H or click the right stick to choose Easy, Normal, Hard or Very Hard bots. The host picks for the whole room. Go up from Primary, or down from Throwable, for your killstreak call. G or View opens the grenade shop. Enter or A starts the match.</p><p>Carry any two guns, one melee item and one grenade type. Tap the weapon switch button to swap guns. Hold it for your melee slot, which takes your faction’s melee weapon, the stun gun or the Taser. Tap throw for a short lob, or hold and release to throw further. The Thames shotgun holds seven shells and fades past nine metres. The Dual Uzi fires from each hand in turn. Each life gives you two frags or one of the chosen tactical grenades. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>GRENADE SHOP · Before a round, buy up to three extra of each type with match cash. A frag is £100, a stun or flash £75, smoke £50 and tear gas £125. A flash grenade blinds and deafens rivals in sight for two seconds. A stun grenade slows them and scrambles their controls for two. The Taser is a one-hit KO that takes five seconds to recharge. Tear gas clouds the view and deals light damage while inside. Extras last for that round and do not come back when you respawn. Press 4 or hold D-pad right to change grenade type.</p><p>Ping with D-pad up, middle click or Z. A small orange triangle marks an exposed rival detected by radar, hit by your crew or pinged by you. Gunfire alone gives nothing away. Aim at the ground to mark a spot. In team modes the two nearest bots on your side go to whatever you ping.</p><p>KILLSTREAK CALLS · Five KOs in one life earn your crew’s call. Press E, LB / L1 or tap the panel under the map. Police, Old Boys and Spice Boys call a helicopter searchlight. Roadmen and Travellers send two bulldogs. E Block send two riders on a motorcycle. Triads, The Turks, Tech Bros and Punks jam the rival map. Choose None in the loadout to play without one. An unused call survives a KO. Only one runs per side.</p><p>A white skull marks where a teammate went down until they return.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>After a round use G or LB for the shop and J or View for extra grenades. Back returns to the results without advancing. Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>Team Deathmatch starts at first to 30 points. On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Each elimination counts once in both Points and Kills.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring three times within the same four minutes. Your whole crew shares the total. After the first two extractions, the next bag appears at the starting point. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
  dialog.className='controls'
  const guide=$('guideBody')
@@ -498,7 +509,7 @@ $('openWorld').onclick=()=>{
  })
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)drive?.pause()})
-$('controls').onclick=controls;$('settings').onclick=options;$('play').onclick=()=>teams()
+$('controls').onclick=controls;$('challenges').onclick=showChallenges;$('settings').onclick=options;$('play').onclick=()=>teams()
 shade.onclick=e=>{if(e.target===shade&&!['paused','over','round','loading'].includes(state))back()}
 function lock(){
  if(!touch&&!padActive&&!document.pointerLockElement){
@@ -756,7 +767,7 @@ document.onkeydown=e=>{
  }
  if(state==='resetDone'&&e.code==='Escape'){e.preventDefault();$('resetDone').click();return}
  if(state==='loadout'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyH:11}
+   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyH:11,KeyR:7}
    const direction=e.code.startsWith('Arrow')?e.code:''
    if(direction||Object.hasOwn(hot,e.code)){
      e.preventDefault()

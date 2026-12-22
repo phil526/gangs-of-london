@@ -116,7 +116,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
    const previous=state.carrier,wasDropped=!!state.drop,banked=delivered>state.delivered
    Object.assign(state,{carrier,age,remaining,delivered,drop:drop&&unpack(drop),winner:swap(winner),
      origin:origin?unpack(origin):resting})
-   if(banked)credit()
+   if(banked){state.banker=previous||carrier;credit()}
    else if(carrier&&carrier!==previous)pickupMessage(carrier)
    else if(drop&&!wasDropped)announce('STASH DROPPED','drop',state.drop)
    else if(!drop&&!carrier&&(wasDropped||previous))announce('STASH RETURNED','return',home)
@@ -152,7 +152,7 @@ export function stashRound(raid,actors,view,announce,venue=4,flip=false){
      }
    }
    if(state.carrier&&(!parking||!state.carrier.upper)&&distance(state.carrier,base)<=2.45){
-     state.delivered++
+     state.delivered++;state.banker=state.carrier
      if(state.delivered===extractionTarget){
        // Preserve the deciding delivery for the highlight and the result.
        state.winner=raid
