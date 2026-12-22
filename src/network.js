@@ -1,6 +1,6 @@
 import {factions,teamSize} from './factions.js'
 import {defaults} from './series.js'
-import {isStash,site,bothModes,inMode} from './venues.js'
+import {isStash,isSolo,soloGoal,site,bothModes,inMode,firstVenue} from './venues.js'
 import {bindTimeOfDay} from './time-menu.js'
 
 // The diagram and the real buttons share an 800 × 520 coordinate system.
@@ -19,7 +19,9 @@ const stops=[
  [299,155,'Regent Quarter','Mayfair · Work between the traffic and the arcade, or cut through the Crown & Finch.','Hold the avenue. Watch the arcade and the doors of the Crown & Finch.',
    'Take the stash down the avenue. The Crown & Finch hides a short cut.'],
  [415,225,'Soho Gardens','Climb two ramps to the roof gardens. Nightjar opens onto the terrace.','Hold the high terrace. Watch both ramps and the door of Nightjar.',
-   'Bring the stash down both ramps from the terrace. Nightjar is the side way out.']
+   'Bring the stash down both ramps from the terrace. Nightjar is the side way out.'],
+ [700,435,'Alderwick Estate','Lambeth · Three floors of flats and balconies round one courtyard. Cut through the flats, the launderette or the north bridge.'],
+ [250,28,'Brent Cross','A shopping centre after closing. Escalators climb from the clock to the gallery and the food terrace.']
 ]
 const lines=[
  // Each path is followed by the short platform marks on the same line.
@@ -45,6 +47,7 @@ const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="n
  <path d="M-15 349H50Q65 349 76 360L143 427Q154 438 170 438H207Q222 438 233 427L260 400Q271 389 286 389H522Q537 389 548 378L577 349Q588 338 603 338H653Q668 338 679 327L709 297Q720 286 735 286H815" stroke="#94d5ed" stroke-width="17"/>
  <text class="river" x="432" y="394" fill="#24567c" font-size="14" letter-spacing="1">River Thames</text>
  ${lines.map(([color,line,ticks])=>`<path stroke="${color}" stroke-width="9" d="${line}"/><path stroke="${color}" stroke-width="5" d="${ticks}"/>`).join('')}
+ <path stroke="#152331" stroke-width="9" d="M450 28H250"/>
  <g fill="#fff" stroke="#132338" stroke-width="3">
  ${[[223,225],[310,312],[415,225],[552,225],[552,312],[415,163],[223,120],[613,312],[223,257],[144,220],[391,435],[627,95],[450,137]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="6"/>`).join('')}
  </g>
@@ -52,10 +55,10 @@ const diagram=`<svg class="network" viewBox="0 0 800 520" preserveAspectRatio="n
 </svg>`
 // Adjacent destinations in the diagram, ordered by venue ID.
 export const neighbour={
- ArrowUp:   [9,5,2,2,4,11,3,4,2,9,2,8],
- ArrowDown: [1,1,10,5,3,1,1,6,5,0,3,5],
- ArrowLeft: [11,5,4,7,7,6,7,7,2,8,4,3],
- ArrowRight:[0,1,8,11,10,1,5,6,9,9,2,0]
+ ArrowUp:   [9,5,13,2,13,11,3,4,2,9,13,8,0,13],
+ ArrowDown: [12,1,10,5,3,1,1,6,5,0,3,5,12,10],
+ ArrowLeft: [11,5,4,7,7,6,7,7,2,8,4,3,1,4],
+ ArrowRight:[0,12,8,11,10,1,5,6,9,9,2,0,12,2]
 }
 const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>'
 
@@ -72,13 +75,13 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    <button id="changeCrews" aria-label="Back to loadout">${arrow} LOADOUT</button></header>
    <div class="journey"><section class="venues" aria-label="London map">
    ${diagram}
-   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,3,5,6].includes(i)?' below':''}${isStash(i)?' stash':bothModes(i)?' both':''}" aria-label="${names[i]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
-   <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span><span>Both</span></div>
+   ${stops.map(([x,y,title],i)=>`<button data-stop="${i}" class="stop${[1,3,5,6].includes(i)?' below':''}${isSolo(firstVenue(i))?' solo':isStash(i)?' stash':bothModes(i)?' both':''}" aria-label="${names[firstVenue(i)]}" style="left:${x/8}%;top:${y/5.2}%"><i></i><span>${title}</span></button>`).join('')}
+   <div class="mapKey"><span>Team Deathmatch</span><span>Stash Run</span><span>Both</span><span>Free for all</span></div>
    </section>
    <section class="destination">
      <div id="view"><img alt=""><div id="eveningPreview" hidden></div><div id="nightPreview" hidden></div><h3 id="district" aria-live="polite"></h3></div>
      <div class="ticket">
-       <div class="modeLine"><div id="mode" class="gold label"></div><span>4 MIN</span></div>
+       <div class="modeLine"><div id="mode" class="gold label"></div><span id="length"></span></div>
        <div id="modes"><button>DEATHMATCH</button><button>STASH RUN</button></div>
       <div id="roles"><button>RAID</button><button>DEFEND</button></div>
        <p id="detail"></p>
@@ -114,24 +117,25 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  }
  const roundButtons=[$('fewerRounds'),$('moreRounds')],targetButtons=[$('lowerTarget'),$('higherTarget')]
  function rules(){
-   const stash=isStash(venue)
-   $('roundLabel').textContent=options.rounds===1?'ROUNDS':'BEST OF'
-   $('roundCount').textContent=options.rounds
+   const stash=isStash(venue),alone=isSolo(venue)
+   $('roundLabel').textContent=alone||options.rounds===1?'ROUNDS':'BEST OF'
+   $('roundCount').textContent=alone?1:options.rounds
    $('goalLabel').textContent=stash?(defend?'STOP 3 RUNS':'DELIVER 3 BAGS'):'FIRST TO '
-   $('pointCount').textContent=stash?'':options.target
+   $('length').textContent=alone?'NO CLOCK':'4 MIN'
+   $('pointCount').textContent=stash?'':alone?soloGoal:options.target
    $('pointCount').parentElement.hidden=stash
    $('target').classList.toggle('objective',stash)
-   $('scoreType').hidden=$('scoring').disabled=stash
+   $('scoreType').hidden=$('scoring').disabled=stash||alone
    $('scoring').textContent=options.kills?'KILLS':'POINTS'
    $('scoring').title='Switch to '+(options.kills?'points':'kills')
    $('scoreNote').textContent='One for each KO'
    for(const i of [0,1]){
      const end=i?-1:0
-     roundButtons[i].disabled=options.rounds===rounds.at(end)
-     targetButtons[i].disabled=stash||options.target===targets.at(end)
+     roundButtons[i].disabled=alone||options.rounds===rounds.at(end)
+     targetButtons[i].disabled=stash||alone||options.target===targets.at(end)
    }
-   const goal=stash?$('goalLabel').textContent:'First to '+options.target+' '+$('scoring').textContent.toLowerCase()
-   $('depart').setAttribute('aria-description',names[venue]+' · '+$('mode').textContent+' · Best of '+options.rounds+' · '+goal+' · 4 minutes per round')
+   const goal=alone?'First to '+soloGoal+' KOs':stash?$('goalLabel').textContent:'First to '+options.target+' '+$('scoring').textContent.toLowerCase()
+   $('depart').setAttribute('aria-description',names[venue]+' · '+$('mode').textContent+' · Best of '+(alone?1:options.rounds)+' · '+goal+(alone?' · No time limit':' · 4 minutes per round'))
  }
  function bind(buttons,values,key){
    buttons.forEach((button,i)=>{
@@ -153,7 +157,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  $('scoring').onclick=()=>{options.kills=!options.kills;rules();beep()}
  function select(i){
    venue=i
-   const stash=isStash(i)
+   const stash=isStash(i),alone=isSolo(i)
    buttons.forEach((b,k)=>b.setAttribute('aria-pressed',site(i)===k))
    $('modes').hidden=!bothModes(i)
    kinds.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===stash))
@@ -161,13 +165,15 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
    $('roles').hidden=!stash
    preview()
    $('district').textContent=names[i]
-   $('mode').textContent=teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
+   $('mode').textContent=alone?'10 PLAYERS   /   DEATHMATCH':teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
+   // Ten crews take part, so the header stops naming one rival.
+   dialog.querySelector('.pair').innerHTML=alone?teams.split('<span>VS</span>')[0]+'<span>VS</span><strong>EVERYONE</strong>':teams
    const [,,,description,defence,raid=description]=stops[site(i)]
    $('detail').textContent=stash?defend?defence:raid:description
    rules()
  }
  buttons.forEach((button,i)=>{
-   button.onclick=()=>{if(site(venue)!==i)select(i);beep()}
+   button.onclick=()=>{if(site(venue)!==i)select(firstVenue(i));beep()}
    button.onkeydown=e=>{
      const next=neighbour[e.key]?.[i]
      if(next===undefined)return

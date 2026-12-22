@@ -39,18 +39,21 @@ const airHeight=14,orbit=11,spotSpeed=5.2,arrival=1.7
 const ease=(x,a,b)=>{const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 const flat=(a,b)=>hypot(a.x-b.x,a.z-b.z)
 const round=n=>Math.round(n*1000)/1000
+// Two decks use true and false. Taller stages use the height itself.
+export const floorIn=v=>typeof v==='number'?v:!!v
 const finite=(row,length)=>Array.isArray(row)&&row.length===length&&row.every(n=>Number.isFinite(n)&&Math.abs(n)<1e4)
 const seatMask=n=>Number.isInteger(n)&&n>=0&&n<1024
 const seat=n=>Number.isInteger(n)&&n>=0&&n<10
 const point=p=>finite(p,3)&&seat(p[0])&&Math.abs(p[1])<=60&&Math.abs(p[2])<=60
-function validSide(s){
+const floorOf=n=>Number.isFinite(n)&&n>=0&&n<=12
+function validSide(s,solo){
  if(s===null)return true
  if(!Array.isArray(s)||s.length!==5)return false
  const [kind,caller,live,age,data]=s
  if(!Object.hasOwn(calls,kind)||!seat(caller)||(live!==0&&live!==1)||!Number.isFinite(age)||age<0||age>backupLength+.1)return false
  if(!live)return data===null
  if(kind===6)return validBike(data)
- if(kind===UNDERCOVER)return Array.isArray(data)&&data.length===1&&seat(data[0])&&(data[0]<5)!==(caller<5)
+ if(kind===UNDERCOVER)return Array.isArray(data)&&data.length===1&&seat(data[0])&&data[0]!==caller&&(solo||(data[0]<5)!==(caller<5))
  if(kind===BACKUP)return validLine(data)
  if(kind>=12)return validDrone(data)
  if(!Array.isArray(data)||data.length!==(kind===1?2:kind===0?5:2))return false
@@ -61,7 +64,7 @@ function validSide(s){
 export function validSupport(v){
  return !!v&&typeof v==='object'&&Array.isArray(v.people)&&v.people.length===10&&v.people.every(n=>Number.isInteger(n)&&n>=0&&n<=callKills)&&
    seatMask(v.glare)&&
-   Array.isArray(v.sides)&&v.sides.length===2&&v.sides.every(validSide)
+   Array.isArray(v.sides)&&(v.sides.length===2||v.sides.length===10)&&v.sides.every(s=>validSide(s,v.sides.length===10))
 }
 
 // game supplies: actors(), player(), time(), indoors(), sheltered(a), glazed(),
@@ -70,7 +73,9 @@ export function validSupport(v){
 export function createSupport(scene,game){
  const fx=supportFX(scene),riders=bikes({...game,actors:()=>game.actors().filter(a=>!masked(a))}),rideFX=twoUpFX(fx.root),engines=new Map(),
    crewFX=backupFX(fx.root),fliers=drones({...game,above:(d,a)=>clearAir(d,a),drop:(item,at,owner)=>{game.cue('droneDrop',at,{level:.7,radius:9});game.payload.drop(item,at,owner)}}),blades=new Map()
- let people=new Map(),sides=[null,null],guest=false,flip=false,rotor=null
+ let people=new Map(),sides=[null,null],guest=false,wire=team=>team,rotor=null
+ // Anyone's call but this team's own. In Deathmatch that can be nine others.
+ const against=team=>sides.filter((s,i)=>s&&i!==team)
  const hounds=[],tones=new Map()
  const record=a=>{
    if(!people.has(a))people.set(a,{progress:0,wait:0})
@@ -95,11 +100,12 @@ export function createSupport(scene,game){
  }
  function clear(){
    for(const side of sides)if(side)retire(side)
-   sides=[null,null];hounds.length=0
+   sides=sides.map(()=>null);hounds.length=0
    hush();fx.clear();rideFX.clear();crewFX.clear()
  }
- function reset(isGuest=false,flipped=false){
-   clear();people=new Map();guest=isGuest;flip=flipped
+ // teams is how many sides there are. order turns a shared side into a local one.
+ function reset(isGuest=false,order=team=>team,teams=2){
+   clear();people=new Map();guest=isGuest;wire=order;sides=Array(teams).fill(null)
  }
  // A qualifying KO is personal, and never comes from the call itself.
  function kill(a,b,assisted){
@@ -174,14 +180,14 @@ export function createSupport(scene,game){
    }
    if(side.kind===UNDERCOVER)goUnder(side)
    else if(side.kind===BACKUP)game.cue('vanArrive',side.line.van||side.line,{level:side.line.van?.7:0,radius:14})
-   else if(side.kind>=12&&!guest)side.drone=fliers.make(a,calls[side.kind].item,{x:a.x,z:a.z,y:(a.y||0)+1.35,upper:game.decks()&&a.upper,heading:game.heading(a)})
+   else if(side.kind>=12&&!guest)side.drone=fliers.make(a,calls[side.kind].item,{x:a.x,z:a.z,y:(a.y||0)+1.35,upper:game.storeys()?a.upper:game.decks()&&a.upper,heading:game.heading(a)})
    if(side.kind===0){
      // Come in ahead of the caller, a little to one side, so it can be seen.
      const h=game.heading(a),dx=sin(h),dz=cos(h)
      Object.assign(side,{x:min(9,max(-9,a.x+dx*13)),z:min(44,max(-44,a.z+dz*13)),angle:atan2(dz,dx)-.3,seen:new Map(),marks:[],inside:new Set(),scan:0,sweep:0})
    }else if(side.kind===1&&!guest)side.dogs=[-1,1].map((s,i)=>{
      const at=game.place(a,s*.8)
-     return {dog:true,index:i,side,team:a.team,...at,upper:!!at.upper,fort:false,chute:0,riding:false,human:false,air:0,duck:0,prone:0,slope:0,
+     return {dog:true,index:i,side,team:a.team,...at,upper:floorIn(at.upper),fort:false,chute:0,riding:false,human:false,air:0,duck:0,prone:0,slope:0,
        char:{height:.88},hp:dogHealth,dead:0,guard:0,stunUntil:0,heading:game.heading(a),mode:'run',clock:0,route:null,repath:0,
        target:null,think:0,phase:i*2,speed:0,tx:a.x,tz:a.z}
    })
@@ -221,14 +227,16 @@ export function createSupport(scene,game){
    return near[0]?.b||null
  }
  function goUnder(side){
-   const a=side.caller,other=sides[1-a.team]
+   const a=side.caller
    side.alias??=pickAlias(a)
    if(!side.alias)return
    if(!side.puffed)veil(side)
    game.guise(a,side.alias)
    // Whatever the other side was following is lost with the change.
-   other?.seen?.delete(a);other?.inside?.delete(a);other?.phones?.delete(a)
-   if(other?.marks)other.marks=other.marks.filter(m=>m.a!==a)
+   for(const other of against(a.team)){
+     other.seen?.delete(a);other.inside?.delete(a);other.phones?.delete(a)
+     if(other.marks)other.marks=other.marks.filter(m=>m.a!==a)
+   }
    for(const dog of hounds)if(dog.target===a)dog.target=null
  }
  function veil(side){
@@ -431,7 +439,7 @@ export function createSupport(scene,game){
  }
 
  function step(dt){
-   for(const team of [0,1]){
+   for(const team of sides.keys()){
      const side=sides[team]
      if(!side)continue
      const {delay,length,item}=calls[side.kind]
@@ -573,8 +581,7 @@ export function createSupport(scene,game){
    return side.marks?.find(m=>m.a===a&&m.until>game.time())||null
  }
  const jammed=team=>{
-   const other=sides[1-team]
-   return !!other?.live&&other.kind===8&&other.age<jamSeconds
+   return against(team).some(other=>other.live&&other.kind===8&&other.age<jamSeconds)
  }
  function threat(a,limit=8.5){
    let best=limit,pick=null
@@ -604,8 +611,8 @@ export function createSupport(scene,game){
 
  // The other side's bike. Its health only shows with a clear view close by.
  function rivalBike(a){
-   const side=sides[1-a.team],b=side?.live&&side.bike
-   if(!b||b.hp<=0)return null
+   const side=against(a.team).filter(s=>s.live&&s.bike?.hp>0).sort((p,q)=>flat(p.bike,a)-flat(q.bike,a))[0],b=side?.bike
+   if(!b)return null
    const near=flat(a,b)<=readoutRange&&!a.dead&&game.sight(a,b)
    return {left:max(0,rideSeconds-side.age),health:near?b.hp/bikeHealth:null,bike:near?b:null}
  }
@@ -628,7 +635,7 @@ export function createSupport(scene,game){
      else row[4]=[seats([...side.phones.keys()]),marks(game.time())]
      return row
    }
-   const local=flip?[sides[1],sides[0]]:sides
+   const local=sides.map((_,i)=>sides[wire(i)])
    return {people:world.map(a=>eligible(a)?record(a).progress:0),
      glare:seats(world.filter(a=>a.glare)),sides:local.map(pack)}
  }
@@ -642,7 +649,8 @@ export function createSupport(scene,game){
      rec.progress=data.people[a.netId]
      if(before<callKills&&rec.progress===callKills)earned(a,rec)
    }
-   const rows=flip?[data.sides[1],data.sides[0]]:data.sides
+   if(data.sides.length!==sides.length)return
+   const rows=data.sides.map((_,i)=>data.sides[wire(i)])
    rows.forEach((row,team)=>{
      let side=sides[team]
      if(!row){
@@ -698,7 +706,7 @@ export function createSupport(scene,game){
          if(next==='wind')snarl(dog)
          else if(dog.mode==='leap'&&next==='rest')game.cue('bite',dog,{level:.6,radius:8,rate:.97})
        }
-       Object.assign(dog,{nx:x,ny:y,nz:z,nh:heading,hp,mode:next,clock,upper:!!upper})
+       Object.assign(dog,{nx:x,ny:y,nz:z,nh:heading,hp,mode:next,clock,upper:game.storeys()?upper:!!upper})
      })
    })
  }

@@ -3,7 +3,7 @@ import {shadowDrift} from './sky.js'
 
 export const times=['day','evening','night']
 // Only deliberate time preferences override the night service.
-export const defaults=Array(12).fill('night')
+export const defaults=Array(14).fill('night')
 
 // The main light, bounced light, background and atmospheric haze describe
 // a single scene. Dynamic actors and static architecture use the same rig.
@@ -57,7 +57,15 @@ const presets=[
  // Soho Roof Gardens, open to the sky above the glow of the streets.
  [null,
   rig(0xe0c0cf,0xc89a80,1.7,2.4,0xffb061,0xf2a56f,0xbd8c80,.0085,.63),
-  rig(0x9fbdeb,0x94818a,1.3,1.22,0xa5c4ff,0x0e1a38,0x283852,.0105,.48)]
+  rig(0x9fbdeb,0x94818a,1.3,1.22,0xa5c4ff,0x0e1a38,0x283852,.0105,.48)],
+ // Alderwick Estate. Sodium light on wet brick under a deep blue evening.
+ [null,
+  rig(0xd2bcc8,0xc4957c,1.62,2.05,0xffa965,0xdf9270,0x9c7674,.0105,.56),
+  rig(0x9dbce8,0xa68b72,1.42,.92,0x9fbaff,0x101e3c,0x26364f,.0125,.47)],
+ // Brent Cross Galleria. Warm terrazzo indoors, the sky only through the vault.
+ [null,
+  rig(0xf6dcc4,0xd9b08c,1.98,1.35,0xffc98e,0xc9826b,0xa78474,.0075,.6),
+  rig(0xffe6c6,0xc7a27e,2.02,.82,0xffdcae,0x0d1a36,0x413a44,.0082,.55)]
 ]
 
 export function prepareLight(stage,venue){
@@ -65,7 +73,7 @@ export function prepareLight(stage,venue){
  const sun=stage.children.find(o=>o.isDirectionalLight)
  const hemi=stage.children.find(o=>o.isHemisphereLight)
  const original=rig(hemi.color.getHex(),hemi.groundColor.getHex(),hemi.intensity,sun.intensity,sun.color.getHex(),
-   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76,.81,.78,.8,.83][venue],sun.position.toArray())
+   stage.background.getHex(),stage.fog.color.getHex(),stage.fog.density,[.61,.68,.64,.49,.74,.82,.78,.76,.81,.78,.8,.83,.72,.7][venue],sun.position.toArray())
  // Uniform objects stay bound to the cached meshes across rematches.
  const lights=data.architecture={
    skyBounce:{value:new T.Color()},groundBounce:{value:new T.Color()},

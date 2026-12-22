@@ -1,4 +1,4 @@
-import {site} from './venues.js'
+import {site,isSolo,soloGoal} from './venues.js'
 // Camera routes are in match coordinates [east, south, height]. Indoor
 // paths pass through the open gallery and between the platform obstructions.
 export const takes=[
@@ -13,7 +13,9 @@ export const takes=[
 [[[-13,13,11.5],[-5,7,8.1],[6,-2,4.9]],[[4,1,2.71],[6,-8,2.8],[2,-23,3.2]],[69,59],-1.4],
 [[[13,21,13.86],[3,13,8.83],[-3,4,4.42]],[[-2,3,2.86],[-3,-10,1.9],[2,-18,2.5]],[68,63],1.68],
 [[[-6,34,9.4],[3.4,23,6.2],[-1.2,13.5,3.5]],[[2,10,3.1],[-1,-2,2.4],[0,-18,3.2]],[74,63],1.72],
-[[[9,37,13.2],[-3,27,9.3],[1.6,17.4,6.6]],[[0,12,4.6],[-6,-2,4.7],[-3,-17,5.4]],[73,62],-1.6]
+[[[9,37,13.2],[-3,27,9.3],[1.6,17.4,6.6]],[[0,12,4.6],[-6,-2,4.7],[-3,-17,5.4]],[73,62],-1.6],
+[[[-13.5,16.5,8.9],[1,7,7.6],[9.4,-9,5.4]],[[-4,-2,3.6],[8,-10,3.4],[17,-16.5,4.4]],[75,64],1.45],
+[[[-13,22,8.6],[-6,10,9.4],[3.5,1,8.3]],[[2,0,5.4],[3,-11,3.6],[0,-25,3.1]],[74,62],-1.35]
 ]
 const centre=[0,0,0]
 const curve=(q,t)=>centre.map((_,j)=>(1-t)**2*q[0][j]+2*t*(1-t)*q[1][j]+t*t*q[2][j])
@@ -23,7 +25,8 @@ export function route(stage,v,reduce){
  return {eye:curve(eyes,t),target:curve(aims,t),wide:zoom[0]+t*(zoom[1]-zoom[0]),
    roll:reduce?0:bank*Math.PI/180*Math.sin(Math.PI*v)*(.83+.17*Math.sin(Math.PI*v*2))}
 }
-export const objective=(stash,defend,rules)=>stash?
+export const objective=(stash,defend,rules,solo=false)=>solo?
+ ['Deathmatch   /   Every player for themselves','The first player to '+soloGoal+' KOs wins. There is no clock.']:stash?
  [defend?'Stash Run   /   Defend':'Stash Run   /   Attack',defend?
  'Stop 3 deliveries. Protect the stash until time runs out.':'Steal the stash and bring it home 3 times.']:
  ['Team Deathmatch'+(rules.kills?'   /   Kills only':''),'First team to '+rules.target+(rules.kills?' kills':' points')+' wins.']
@@ -65,6 +68,8 @@ export function approach(stage,area,crew,brief,guest,show,next,prompt){
    if(v<1)frame=requestAnimationFrame(travel)
  }
  $('flyArea').textContent=area
+ $('flyClock').firstChild.data=isSolo(stage)?String(soloGoal):'04:00'
+ $('flyClock').lastChild.textContent=isSolo(stage)?'KOs TO WIN':'MATCH TIME'
  $('flyCrew').textContent=crew.name
  $('flyTask').textContent=task
  $('flyMode').textContent=call

@@ -22,8 +22,8 @@ const elapse=(seconds,dt=.05)=>{for(let t=0;t<seconds-1e-6;t+=dt){calm();tick(dt
 const wake=a=>{if(a.dead)spawn(a);a.guard=0;a.hp=100}
 const ko=(a,b,...rest)=>{wake(b);damage(a,b,100,...rest)}
 const alertText=()=>$('matchWarning').hidden?'':$('matchWarning').textContent
-const place=(a,x,z)=>{a.x=x;a.z=z;a.y=ground(z);a.upper=false;a.route=null;a.char.a.position.set(x,a.y,z)}
-const park=()=>actors.forEach((a,i)=>place(a,-10+(i%5)*2,a.team?-44:44))
+const stand=(a,x,z)=>{a.x=x;a.z=z;a.y=ground(z);a.upper=false;a.route=null;a.char.a.position.set(x,a.y,z)}
+const park=()=>actors.forEach((a,i)=>stand(a,-10+(i%5)*2,a.team?-44:44))
 const finishHold=()=>{for(let i=0;i<80&&closing;i++)tick(.05)}
 window.flow={
  setup(){init((...a)=>results.push(a),(...a)=>settled1.push(a));Math.random=()=>.5},
@@ -110,15 +110,15 @@ window.flow={
        check(stash.carrier===a,'carrier '+n)
        window.cues=[]
        const inward=base.z>0?-1:1
-       place(a,base.x,base.z+inward*12.5);tick(.01)
+       stand(a,base.x,base.z+inward*12.5);tick(.01)
        check(alertText().includes(defend?'INTERCEPT':'BRING IT HOME'),'near exit '+n+alertText())
        if(!defend||n)elapse(.8)
        const cue=(n===3?'point':'approach')+mine
        check(heard(cue)===1,'near cue '+cue+window.cues)
-       a.upper=false;place(a,base.x,base.z+inward*14.5);tick(.01);check(alertText().includes(defend?'INTERCEPT':'BRING IT HOME'),'hysteresis')
-       place(a,base.x,base.z+inward*16.5);tick(.01);check(!alertText().includes('INTERCEPT')&&!alertText().includes('HOME'),'cleared')
+       a.upper=false;stand(a,base.x,base.z+inward*14.5);tick(.01);check(alertText().includes(defend?'INTERCEPT':'BRING IT HOME'),'hysteresis')
+       stand(a,base.x,base.z+inward*16.5);tick(.01);check(!alertText().includes('INTERCEPT')&&!alertText().includes('HOME'),'cleared')
        const before=clock
-       place(a,base.x,base.z);Object.assign(a,{y:base.y??a.y,upper:!!base.upper});window.cues=[];tick(.01)
+       stand(a,base.x,base.z);Object.assign(a,{y:base.y??a.y,upper:!!base.upper});window.cues=[];tick(.01)
        check(heard('bank'+mine)===1&&!heard('drop'),'bank cue '+window.cues)
        if(n<3)check(!closing&&!stash.carrier&&stash.delivered===n&&near(before-clock,.01,.02),'rearm '+n)
      }
@@ -131,7 +131,7 @@ window.flow={
        begin([1,8],4,defend);park();tick(.01)
        for(let n=0;n<banked;n++){
          Object.assign(other,{x:home.x,z:home.z,y:home.y??ground(home.z)});tick(.01)
-         place(other,base.x,base.z);tick(.01)
+         stand(other,base.x,base.z);tick(.01)
        }
        clock=.02;tick(.05)
        check(closing&&stash.winner===1-raid&&stash.delivered===banked&&$('closingScore').textContent.includes('DEFENDED'),'under three')
@@ -140,10 +140,10 @@ window.flow={
    }
  },
  deaths(){
-   begin([1,8],1);park();place(player,0,20);yaw=0;tick(.01)
+   begin([1,8],1);park();stand(player,0,20);yaw=0;tick(.01)
    const [,a,b]=actors
-   place(a,-3,8);place(b,-3,8);tick(.01);ko(actors[5],a);const at=[a.x,a.z]
-   check(fallen.size===1,'mark');elapse(1);wake(b);place(b,-3,8);ko(actors[5],b)
+   stand(a,-3,8);stand(b,-3,8);tick(.01);ko(actors[5],a);const at=[a.x,a.z]
+   check(fallen.size===1,'mark');elapse(1);wake(b);stand(b,-3,8);ko(actors[5],b)
    check(fallen.size===2,'second mark');a.x+=5
    tick(.01)
    check(fallen.at(a).x===at[0]&&fallen.at(a).z===at[1],'mark followed')
@@ -230,22 +230,22 @@ window.flow={
    }
    // Crown Arcade: open to the sky in the middle, covered along the sides.
    begin([0,1],0);for(let i=0;i<5;i++)ko(player,actors[5+i]);actors.forEach(wake);support.call(player);elapse(1.2)
-   const side=support.sides[0],foe=actors[5];for(const a of actors.slice(6))place(a,0,-50)
-   const air=(x,z)=>{place(foe,x,z);side.x=x;side.z=z;side.seen.clear();side.scan=side.age;foe.avx=foe.avz=0;tick(.01);return side.seen.has(foe)}
+   const side=support.sides[0],foe=actors[5];for(const a of actors.slice(6))stand(a,0,-50)
+   const air=(x,z)=>{stand(foe,x,z);side.x=x;side.z=z;side.seen.clear();side.scan=side.age;foe.avx=foe.avz=0;tick(.01);return side.seen.has(foe)}
    side.age=3;check([[0,14],[0,18],[2,22],[-2,26]].some(p=>air(...p)),'nave');check(!air(11,14)&&!air(-11,22),'covered side')
  },
  run0(side){
    check(!side.dogs,'police');const foe=actors[5]
-   for(const a of actors.slice(6))place(a,12,-50)
-   place(foe,0,0);side.x=0;side.z=0;foe.guard=0
+   for(const a of actors.slice(6))stand(a,12,-50)
+   stand(foe,0,0);side.x=0;side.z=0;foe.guard=0
    let clear=false
-   for(let i=0;i<40&&!foe.flashUntil;i++){foe.avx=foe.avz=0;place(foe,0,0);calm();tick(.05);clear||=support.spot(foe)===foe}
+   for(let i=0;i<40&&!foe.flashUntil;i++){foe.avx=foe.avz=0;stand(foe,0,0);calm();tick(.05);clear||=support.spot(foe)===foe}
    check(clear,'open rival on radar');check(near(foe.flashUntil-time,2,.12)&&foe.glare,'glare')
-   const until=foe.flashUntil;place(foe,side.x,side.z);tick(.05);check(foe.flashUntil===until,'glare repeated inside the beam')
+   const until=foe.flashUntil;stand(foe,side.x,side.z);tick(.05);check(foe.flashUntil===until,'glare repeated inside the beam')
    check(!heard('whine')&&!player.flashUntil,'ally glare or ringing')
-   const shield=actors[6];shield.guard=9;place(shield,side.x+.5,side.z);tick(.05);check(!shield.flashUntil,'shield');place(shield,12,-50)
+   const shield=actors[6];shield.guard=9;stand(shield,side.x+.5,side.z);tick(.05);check(!shield.flashUntil,'shield');stand(shield,12,-50)
    // Smoke and roofs both hide a rival from the air.
-   window.airTest=(p)=>{place(foe,p[0],p[1]);side.seen.clear();side.scan=side.age;tick(.01);return side.seen.has(foe)}
+   window.airTest=(p)=>{stand(foe,p[0],p[1]);side.seen.clear();side.scan=side.age;tick(.01);return side.seen.has(foe)}
    gadgets.activate(SMOKE_ID,actors,0,-1.2,time,foe);elapse(1.4);const cloud=!airTest([foe.x,foe.z-.4])
    window.smoked=cloud
    let t=side.age;while(support.sides[0]&&t<17){calm();tick(.1);t+=.1}
@@ -253,13 +253,13 @@ window.flow={
  },
  run1(side){
    check(side.dogs.length===2&&support.hounds.length===2,'dogs');for(const d of side.dogs)check(free(d.x,d.z)&&d.hp===79,'dog start')
-   place(player,0,30);place(actors[5],-2,18);place(actors[6],3,18);for(const a of actors.slice(7))place(a,10,-50)
+   stand(player,0,30);stand(actors[5],-2,18);stand(actors[6],3,18);for(const a of actors.slice(7))stand(a,10,-50)
    side.dogs.forEach((d,i)=>Object.assign(d,{x:i*2-1,z:28,route:null,think:0}))
    tick(.05);check(side.dogs[0].target!==side.dogs[1].target,'both on one rival')
    const foe=actors[5];let bites=0,wind=false,leap=null,last=foe.hp
    for(let i=0;i<120&&bites<1;i++){
      for(const a of [actors[5],actors[6]]){a.avx=a.avz=0;a.recover=9}
-     place(actors[5],-2,18);place(actors[6],3,18);calm();tick(.02)
+     stand(actors[5],-2,18);stand(actors[6],3,18);calm();tick(.02)
      const d=side.dogs.find(d=>d.target===foe)
      if(d?.mode==='wind')wind=true
      if(d?.mode==='leap'){leap??=[d.vx,d.vz];check(leap[0]===d.vx&&leap[1]===d.vz,'jump steered')}
@@ -268,11 +268,11 @@ window.flow={
    check(wind&&leap&&bites===1,'telegraph and bite '+wind+leap+bites)
    // Move out of the landing spot and the jump misses.
    const before=player.stats.streak;foe.hp=20;foe.recover=9
-   for(let i=0;i<150&&!foe.dead;i++){place(actors[6],3,18);calm();foe.recover=9;foe.avx=foe.avz=0;tick(.02)}
+   for(let i=0;i<150&&!foe.dead;i++){stand(actors[6],3,18);calm();foe.recover=9;foe.avx=foe.avz=0;tick(.02)}
    check(foe.dead&&player.stats.streak===before&&support.progress(player)===0,'dog KO built a streak')
    // Rivals can shoot them down.
    const dog=side.dogs[0],shooter=actors[6];dog.hp=79;dog.mode='rest';dog.clock=-9
-   place(shooter,0,10);Object.assign(dog,{x:0,z:14,y:ground(14),speed:0})
+   stand(shooter,0,10);Object.assign(dog,{x:0,z:14,y:ground(14),speed:0})
    const shot=sampleHit(shooter,eyeHeight(shooter),0,(dog.y+.45-eyeHeight(shooter))/4,1,40,false,0,Infinity,shooter)
    check(shot.victim===dog,'dog not hit');damage(shooter,dog,40);check(dog.hp===39,'dog health');damage(shooter,dog,40)
    check(heard('dogCall')&&heard('loose')&&heard('growl')&&heard('bite')&&heard('bark0')+heard('bark1')>0,'dog recordings '+window.cues)
@@ -283,9 +283,9 @@ window.flow={
  run8(side){
    side.age=0;side.taken=0;side.marks=[]
    check(support.jammed(1)&&!support.jammed(0),'jam side')
-   const foe=actors[5];place(foe,3,-20);tick(.01)
+   const foe=actors[5];stand(foe,3,-20);tick(.01)
    const first=support.spot(foe);check(first&&first!==foe&&near(first.z,-20,.6),'first snapshot')
-   place(foe,3,-26);tick(.01);check(near(support.spot(foe).z,-20,.6),'live tracking')
+   stand(foe,3,-26);tick(.01);check(near(support.spot(foe).z,-20,.6),'live tracking')
    while(side.age<2.9)tick(.05);check(!support.spot(foe),'snapshot too long')
    while(side.age<3.2)tick(.05);check(support.spot(foe),'second snapshot')
    while(side.age<5.9)tick(.05);check(support.spot(foe)&&support.jammed(1),'jam at 5.9');while(side.age<6.05)tick(.05)
@@ -302,26 +302,26 @@ window.flow={
  },
  weapons(){
    begin([4,5],1);park();const foe=actors[5]
-   const line=()=>{place(player,0,20);place(foe,0,12);foe.hp=100;foe.guard=0;yaw=0;pitch=-.06}
+   const line=()=>{stand(player,0,20);stand(foe,0,12);foe.hp=100;foe.guard=0;yaw=0;pitch=-.06}
    line();player.shotSlot=9;player.shotAt=time;gadgets.activate(9,actors,yaw,pitch,time,player)
    check(foe.dead&&scores[0]===1&&player.stats.kills===1&&foe.shockUntil>time&&heard('shock')===1,'taser KO')
    gadgets.activate(9,actors,yaw,pitch,time,player);check(scores[0]===1,'second KO');elapse(.3)
    wake(foe);line();foe.guard=2;gadgets.activate(9,actors,yaw,pitch,time,player);check(foe.hp===100,'taser through a shield')
-   line();place(actors[1],0,15);gadgets.activate(9,actors,yaw,pitch,time,player);check(!actors[1].dead,'taser on an ally');place(actors[1],8,44)
-   wake(foe);line();place(foe,0,1);gadgets.activate(9,actors,yaw,-.02,time,player);check(!foe.dead,'taser range')
-   line();place(foe,0,18);gadgets.activate(8,actors,yaw,-.2,time,player);check(foe.hp===100&&near(foe.stunUntil-time,2),'stun gun')
+   line();stand(actors[1],0,15);gadgets.activate(9,actors,yaw,pitch,time,player);check(!actors[1].dead,'taser on an ally');stand(actors[1],8,44)
+   wake(foe);line();stand(foe,0,1);gadgets.activate(9,actors,yaw,-.02,time,player);check(!foe.dead,'taser range')
+   line();stand(foe,0,18);gadgets.activate(8,actors,yaw,-.2,time,player);check(foe.hp===100&&near(foe.stunUntil-time,2),'stun gun')
    check(FLASH_RANGE===11.7875&&STUN_RANGE===6.44,'ranges')
    // The flash is on or off: a wall, distance, side and shield all matter.
    player.flashUntil=0
-   const burst=(slot,by,d)=>{for(const a of actors)a.flashUntil=a.stunUntil=0;place(player,0,20);yaw=0;pitch=-1.2;place(foe,0,20-d);foe.guard=0
-     gadgets.activate(slot,actors,0,-1.3,time,by);for(let i=0;i<60&&!foe.flashUntil&&!foe.stunUntil&&!player.flashUntil&&!player.stunUntil;i++){calm();place(foe,0,20-d);foe.avx=foe.avz=0;gadgets.advance(time,.03,actors);time+=.03}}
+   const burst=(slot,by,d)=>{for(const a of actors)a.flashUntil=a.stunUntil=0;stand(player,0,20);yaw=0;pitch=-1.2;stand(foe,0,20-d);foe.guard=0
+     gadgets.activate(slot,actors,0,-1.3,time,by);for(let i=0;i<60&&!foe.flashUntil&&!foe.stunUntil&&!player.flashUntil&&!player.stunUntil;i++){calm();stand(foe,0,20-d);foe.avx=foe.avz=0;gadgets.advance(time,.03,actors);time+=.03}}
    burst(14,player,9);check(near(foe.flashUntil-time,2,.1)&&!player.flashUntil&&!actors[1].flashUntil,'flash')
    burst(14,player,13.5);check(!foe.flashUntil,'flash range')
    burst(5,player,5);check(near(foe.stunUntil-time,2,.1)&&foe.hp===100,'stun grenade')
-   wake(player);place(foe,0,11);burst(14,foe,9);check(near(player.flashUntil-time,2,.1),'own flash');tick(.01)
+   wake(player);stand(foe,0,11);burst(14,foe,9);check(near(player.flashUntil-time,2,.1),'own flash');tick(.01)
    check(heard('whine')===1&&!$('tacticalHaze').hidden,'ringing');elapse(1);check(heard('whine')===1,'ringing twice')
    // Stunned: the stick still moves you, but nothing drifts on its own.
-   wake(player);player.flashUntil=0;player.stunUntil=time+2;place(player,0,30);place(foe,10,-50)
+   wake(player);player.flashUntil=0;player.stunUntil=time+2;stand(player,0,30);stand(foe,10,-50)
    const y=yaw,p=[player.x,player.z];delete keys.KeyW;for(let i=0;i<20;i++){calm();tick(.02)}
    check(player.x===p[0]&&player.z===p[1]&&yaw===y&&!$('stunNoise').hidden,'drift at rest')
    keys.KeyW=1;for(let i=0;i<40;i++){calm();tick(.02)}delete keys.KeyW
@@ -338,7 +338,7 @@ window.flow={
    // The real throw lands near a rival and spares the thrower's team.
    begin([1,8],1,false,rules({bots:3}));park();const [,me]=actors,foe=actors[5]
    for(const d of [10,14,18]){
-     wake(foe);wake(me);place(me,0,20);place(foe,0,20-d);me.frags=1;me.tossAt=0
+     wake(foe);wake(me);stand(me,0,20);stand(foe,0,20-d);me.frags=1;me.tossAt=0
      const lob=botThrow(me,foe,true,d,time,[me,foe]);check(lob,'throw at '+d)
      remoteAction(me,GRENADE,lob.yaw,lob.pitch,false,lob.power)
      for(let i=0;i<120&&foe.hp===100;i++){gadgets.advance(time,.03,actors);time+=.03}
@@ -351,23 +351,23 @@ window.flow={
    for(const bad of [null,{},{...support.snapshot(),people:Array(10).fill(9)},{...support.snapshot(),sides:[[1,0,1,2,[[0,0,0,0,900,0,0,0],null]],null]}])check(!validSupport(bad),'bad snapshot')
  },
  pose(name){
-   begin(name==='jam'?[1,8]:name==='heli'?[0,5]:name==='dogs'?[1,5]:[1,8],1);place(player,0,26);yaw=0;pitch=name==='heli'?.12:-.04
-   for(const [i,a] of actors.entries())if(i)place(a,(i%5)*2.6-6,a.team?4:14)
+   begin(name==='jam'?[1,8]:name==='heli'?[0,5]:name==='dogs'?[1,5]:[1,8],1);stand(player,0,26);yaw=0;pitch=name==='heli'?.12:-.04
+   for(const [i,a] of actors.entries())if(i)stand(a,(i%5)*2.6-6,a.team?4:14)
    tick(.01)
    if(name==='pins'){for(const i of [1,2,3])ko(actors[5],actors[i]);tick(.05)}
    if(name==='heli'||name==='dogs'){
      support.sides[0]=null;for(let i=0;i<5;i++)ko(player,actors[5+i]);actors.slice(5).forEach(wake)
-     support.call(player);for(let i=0;i<30;i++){calm();for(const [i,a] of actors.entries())if(i)place(a,(i%5)*2.6-6,a.team?4:14);tick(.05)}
+     support.call(player);for(let i=0;i<30;i++){calm();for(const [i,a] of actors.entries())if(i)stand(a,(i%5)*2.6-6,a.team?4:14);tick(.05)}
      if(name==='dogs')support.hounds.forEach((d,i)=>{Object.assign(d,{x:i*2.2-1.4,z:21.6,heading:.5+i*1.6});d.mode=i?'run':'wind';d.clock=.2;d.speed=i?5:0});else{const s=support.sides[0];s.x=2;s.z=8;s.angle=-1.9}
      support.update(time);tick(0)
    }
    if(name==='jam'){support.sides[1]={kind:8,caller:actors[5],live:true,age:1,marks:[],taken:1,phones:new Map()};ko(actors[5],actors[1]);tick(.02)}
    if(name==='grey'){killer(actors[5]);for(let i=0;i<8;i++)tick(.05)}
    if(name==='stun'){player.stunUntil=time+2;tick(.02)}
-   if(name==='taser'){place(actors[5],0,22.4);player.shotSlot=9;player.shotAt=time;gadgets.activate(9,actors,0,-.1,time,player);tick(.05);tick(.05)}
+   if(name==='taser'){stand(actors[5],0,22.4);player.shotSlot=9;player.shotAt=time;gadgets.activate(9,actors,0,-.1,time,player);tick(.05);tick(.05)}
    if(name==='end'){scores=[30,22];tick(.01);for(let i=0;i<8;i++)tick(.05)}
    if(name==='carrier'){begin([1,8],4);tick(.01);const {home,base}=stash;stash.restore&&0
-     for(let n=0;n<3;n++){Object.assign(player,{x:home.x,z:home.z,y:home.y??ground(home.z)});calm();tick(.6);place(player,base.x,base.z);player.y=base.y??player.y;calm();tick(.01)}
+     for(let n=0;n<3;n++){Object.assign(player,{x:home.x,z:home.z,y:home.y??ground(home.z)});calm();tick(.6);stand(player,base.x,base.z);player.y=base.y??player.y;calm();tick(.01)}
      for(let i=0;i<9;i++)tick(.05)}
  }
 }

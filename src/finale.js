@@ -6,7 +6,7 @@ import {stopAudio,finaleCue} from './audio.js'
 const $=id=>document.getElementById(id)
 const celebrationSeconds=5.8
 
-export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,settings,software,resolveScene,blood,fire,venueLabel}){
+export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,settings,software,resolveScene,blood,fire,venueLabel,solo=false}){
  if(!clip)return null
  const root=$('finale')
  const {star,winner}=clip,crew=factions[star.faction]
@@ -59,5 +59,6 @@ export function finale(clip,{renderer,scene,actors,stage,venue,wall,stashView,se
    $('filmBar').style.transform='scaleX('+elapsed/duration+')'
    return false
  }
- return {name,begin:()=>begin(winner!==null),advance,draw}
+ // A lone winner goes straight to their best moment. There is no team to line up.
+ return {name,begin:()=>begin(winner!==null&&!solo),advance,draw}
 }

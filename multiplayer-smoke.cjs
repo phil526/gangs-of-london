@@ -116,7 +116,7 @@ async function bundle(){
      await host.click('#multiplayer')
      await host.click('#hostRoom')
      await setupMap(host,...crews)
-     assert.equal(await host.locator('.stop').count(),12)
+     assert.equal(await host.locator('.stop').count(),14)
      await host.click('[data-stop="'+map+'"]')
      if(map===5){
        await host.click('#moreRounds')

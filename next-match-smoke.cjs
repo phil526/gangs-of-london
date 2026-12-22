@@ -51,9 +51,10 @@ async function checkDraw(page){
  for(const [previous,options] of draws.entries()){
    const maps=new Set()
    for(const option of options){
-     // The last two places come up in either mode. Never repeat a place.
-     const [map]=option.maps,both=map>=10
+     // Two places come up in either team mode. Never repeat a place.
+     const [map]=option.maps,both=map===10||map===11
      assert.deepEqual(option.maps,both?[map,map+2]:[map])
+     // Teams stay in team places. Deathmatch is never sprung on anyone.
      assert.ok(map>=0&&map<mapCount&&map!==previous)
      maps.add(map)
      assert.deepEqual(new Set(option.pairs),expected)
@@ -61,6 +62,8 @@ async function checkDraw(page){
    }
    assert.equal(maps.size,mapCount-1)
  }
+ // After one Deathmatch stage comes the other.
+ assert.deepEqual(await page.evaluate(()=>[14,15].map(m=>pickMatch(m,Math.random,0).map)),[15,14])
 }
 
 ;(async()=>{

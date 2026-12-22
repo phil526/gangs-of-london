@@ -320,3 +320,18 @@
  #flyTask{line-height:1.35}
 }
 #scoreTeams th:first-child:has(.look){padding-left:2.36em}
+
+.soloTable{width:100%;border-collapse:collapse;font:clamp(12px,1.9dvh,16px)/1.15 B;margin:.5em 0}
+.soloTable th,.soloTable td{padding:.3em .5em;text-align:center;border-bottom:1px solid #fff2}
+.soloTable thead{font-size:.74em;color:#b8c7cf}
+.soloTable tbody th{text-align:left;font-weight:normal}
+.soloTable tbody th:before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;background:var(--crew);margin-right:.6em}
+.soloTable small{color:#9fb2c4;font-size:.72em;margin-left:.4em}
+.soloTable .self{background:#ffcf1924;color:#ffdd5a}
+.soloResult{max-height:44dvh;overflow:auto;scrollbar-width:thin}
+#scoreTeams .soloScores{width:100%}
+#scoreTeams .soloScores em{font-style:normal;font-size:.7em;color:#9fb2c4;margin-left:.4em}
+#scoreTeams .soloScores tbody th{border-left:4px solid var(--crew)}
+.stop.solo i,.mapKey span:nth-child(4):before{border-radius:.15em;background:linear-gradient(45deg,#e4483a 50%,#fff 50%)}
+.roomTeams em{font-style:normal;font-size:.72em;margin-left:.5em}
+.roomTeams [aria-pressed=true] em{color:inherit!important}

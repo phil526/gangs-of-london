@@ -1,6 +1,29 @@
-# The Dons of London 1.58.0
+# The Dons of London 1.59.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.58.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.59.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.59.0
+
+**Deathmatch: ten players, every player for themselves.** Two new stages, each on three floors. Look for the red and white squares on the map.
+
+| Stage | Where you fight |
+| --- | --- |
+| **Alderwick Estate** | Two brick blocks of flats face a wet courtyard. Run the balconies, cut through a flat by either door, or cross the north bridge and the drying deck. The launderette, ball court and youth club are at the bottom. |
+| **Brent Cross Galleria** | A shopping centre after closing. Two moving escalators and four stairwells link the clock court, eight shops, the food hall and the food terrace under a glass roof. |
+
+- The first player to 30 KOs wins. There is no clock, and the goal is the same whatever you set for team matches.
+- The board shows your score, the best rival and the goal, with a warning at three to go and at match point.
+- Ten different crews take part, one player each. There are no teammates, so there are no assists and no crew skulls.
+- The scoreboard and results rank all ten players by KOs, then fewer outs, then best streak.
+- You come back somewhere open that rivals cannot see. All ten killstreaks work, and yours are against everybody else.
+- Private rooms have ten single seats. Empty seats are filled by AI players.
+- Bossman’s has no counter on these two stages. The shop is still on the results screen.
+
+Private matches need everyone on 1.59.0, so refresh the page before joining. Every other stage keeps its teams and rules.
+
+Run `node deathmatch-smoke.cjs` for full matches, returns, floors and killstreaks, and `node deathmatch-online-smoke.cjs` for a host and a guest in a private room.
+
+**Also fixed:** the time of day in Settings was blank when you paused a Stash Run at Regent Quarter or Soho.
 
 ## In 1.58.0
 
@@ -874,6 +897,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
 - src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the four killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/west-end.js builds Regent Quarter and Soho Roof Gardens from src/west-end-data.js, and src/west-end-ground.js holds their ramps and ceilings. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
+- src/solo.js holds the Deathmatch line-up, table and return places. src/deathmatch-data.js has the measured walls, floors and stairs of both stages, and src/storeys.js uses it for walking, sight and routes on every floor. src/towers.js loads a stage, src/alderwick.js and src/brent-cross.js draw them with src/tower-kit.js, and src/tower-light.js lights each floor from the lamps in src/tower-lamps.js.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.

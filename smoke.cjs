@@ -12,8 +12,8 @@ import {GRENADE as frag} from './kit.js'
 window.sim=quick=>{
  init(()=>{})
  const deathmatches=[0,1,2,3,5,GRANARY,PEMBURY,REGENT,SOHO]
- if(factions.length!==10||venueKeys.length!==14||
-   venueKeys.some((key,id)=>isStash(id)===deathmatches.includes(id)))throw Error('Map or crew registration')
+ if(factions.length!==10||venueKeys.length!==16||
+   venueKeys.some((key,id)=>!isSolo(id)&&isStash(id)===deathmatches.includes(id))||!isSolo(14)||!isSolo(15))throw Error('Map or crew registration')
  function checkTeams(){
    if(actors.length!==10||new Set(actors.map(a=>factions[a.faction].names[a.n])).size!==10)throw Error('Missing or duplicate player name')
    if(actors.some((a,i)=>a.team!==Math.floor(i/5)||a.n!==i%5||!free(a.x,a.z)||actors.some(b=>b!==a&&dist(a,b)<2)))throw Error('Crowded start on map '+active)
@@ -438,7 +438,7 @@ window.sim=quick=>{
  }
  console.log('Killstreak tiers, deaths, respawn, rematch and both modes verified')
  // A player death opens a finite replay. The simulation continues underneath.
- for(const venue of venueKeys.keys()){
+ for(const venue of [...venueKeys.keys()].filter(id=>!isSolo(id))){
    start([0,1],venue)
    checkTeams()
    const killer=actors[9]

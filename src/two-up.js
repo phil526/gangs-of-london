@@ -55,7 +55,7 @@ export function bikes(game){
  // of close range. Returns null when no space is safe, and the call is kept.
  function enter(caller){
    const foes=living(caller.team,false),people=game.actors().filter(a=>!a.dead)
-   let upper=!!caller.upper&&game.decks()
+   let upper=game.storeys()?caller.y||0:!!caller.upper&&game.decks()
    const same=a=>!game.decks()||!!a.upper===upper
    // At Westfield, come in on the level that has more of the rivals.
    if(game.decks()&&foes.filter(same).length*2<foes.length)upper=!upper
@@ -94,7 +94,7 @@ export function bikes(game){
    return make(caller.team,{...best.p,y:game.floor(best.p),heading:best.h})
  }
  function make(team,place){
-   return {dog:true,bike:true,team,...place,upper:!!place.upper,char:{height:1.85},hp:bikeHealth,dead:0,guard:0,stunUntil:0,
+   return {dog:true,bike:true,team,...place,upper:typeof place.upper==='number'?place.upper:!!place.upper,char:{height:1.85},hp:bikeHealth,dead:0,guard:0,stunUntil:0,
      human:false,air:0,duck:0,prone:0,slope:0,speed:4.7,aim:.72,lift:-.6,raise:0,brake:0,steer:0,roll:0,spin:0,
      age:0,shots:0,burst:0,reload:0,stopping:false,stopAt:.81,hold:0,paused:0,target:null,lastTarget:null,wasHit:false,chase:null,
      plan:0,hunt:0,way:null,side:Math.random()<.5?1:-1,jam:0,nudge:-1,lastHit:-9,clang:-9,seen:new Map(),fired:-9}
@@ -106,7 +106,7 @@ export function bikes(game){
      b.seen.set(a,{x:a.x,z:a.z,v:old?old.v+(min(9,v)-old.v)*min(1,dt*9):0})
    }
  }
- const level=(b,a)=>!game.decks()||!!a.upper===b.upper
+ const level=(b,a)=>game.storeys()?abs((a.y||0)-b.y)<1.6:!game.decks()||!!a.upper===b.upper
  function choose(b,foes){
    const cost=a=>flat(b,a)+(level(b,a)?0:40)-(game.carrier()===a?4:0)-(b.chase===a?2.7:0)
    b.hunt=b.age+.33
@@ -168,7 +168,7 @@ export function bikes(game){
          const y=game.floor(p)
          if(abs(y-b.y)>.16+abs(step)*.6)continue
          if(people.some(a=>flat(a,p)<.92&&flat(a,p)<flat(a,b)))continue
-         b.x=p.x;b.z=p.z;b.y=y;b.heading=wrap(h)
+         b.x=p.x;b.z=p.z;b.y=y;if(game.storeys())b.upper=y;b.heading=wrap(h)
          b.spin=(b.spin+step/.32)%(2*PI);b.jam=0;moved=true
          break
        }
@@ -268,11 +268,11 @@ export function bikes(game){
  function unpack(b,row,team,bySeat){
    const [x,y,z,heading,hp,aim,lift,stopping,shots,seat,hit,upper]=row
    if(!b){
-     b=make(team,{x,y,z,heading,upper:!!upper})
+     b=make(team,{x,y,z,heading,upper:game.storeys()?upper:!!upper})
      Object.assign(b,{shots,hp})
    }
    const was=b.hp
-   Object.assign(b,{nx:x,ny:y,nz:z,nh:heading,na:aim,nl:lift,hp,stopping:!!stopping,upper:!!upper})
+   Object.assign(b,{nx:x,ny:y,nz:z,nh:heading,na:aim,nl:lift,hp,stopping:!!stopping,upper:game.storeys()?upper:!!upper})
    if(hp<was)struck(b)
    const a=bySeat(seat)
    // A late packet can hold more than one shot. Never replay a long backlog.
@@ -293,6 +293,6 @@ export function bikes(game){
 export function validBike(row){
  if(!Array.isArray(row)||row.length!==12||!row.every(n=>Number.isFinite(n)&&abs(n)<1e4))return false
  const [x,,z,,hp,aim,lift,stopping,shots,seat,hit,upper]=row,flag=n=>n===0||n===1
- return abs(x)<=60&&abs(z)<=60&&hp>0&&hp<=bikeHealth&&abs(aim)<=PI&&abs(lift)<=PI/2&&flag(stopping)&&flag(hit)&&flag(upper)&&
+ return abs(x)<=60&&abs(z)<=60&&hp>0&&hp<=bikeHealth&&abs(aim)<=PI&&abs(lift)<=PI/2&&flag(stopping)&&flag(hit)&&upper>=0&&upper<=12&&
    Number.isInteger(shots)&&shots>=0&&shots<200&&Number.isInteger(seat)&&seat>=-1&&seat<10
 }

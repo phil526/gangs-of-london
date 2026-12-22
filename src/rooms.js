@@ -1,6 +1,6 @@
 import {correctWear} from './clothes.js'
 import {validLevel} from './difficulty.js'
-import {venueKeys} from './venues.js'
+import {venueKeys,isSolo} from './venues.js'
 import {openPeers} from './peers.js'
 import {factions,teamSize} from './factions.js'
 
@@ -109,7 +109,8 @@ export function createRoom({code,config,onLobby,onError,onLoad,onPlay,onInput,on
    if(phase!=='lobby')return reject(id,'started')
    if(seats.length>=capacity)return reject(id,'full')
    const allies=seats.filter(n=>n<teamSize).length
-   let seat=allies>seats.length-allies?teamSize:1
+   // Nobody shares a side in Deathmatch, so the seats simply fill in order.
+   let seat=isSolo(settings.venue)?1:allies>seats.length-allies?teamSize:1
    while(seats.includes(seat))seat++
    guests.set(id,{seat,ready:false,since:performance.now(),requests:0})
    publish()

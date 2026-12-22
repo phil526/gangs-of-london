@@ -42,7 +42,7 @@ import {gadgetModel,gadgetPose} from './gadget-models.js'
 import {gadgetSound} from './gadget-audio.js'
 import {extraModel} from './props.js'
 import {ESTATE,estate,estateHeight,estateLimit,estateWidth} from './estate.js'
-import {isStash,site,HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,venueKeys} from './venues.js'
+import {isStash,isSolo,soloGoal,site,HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,BRENT,venueKeys} from './venues.js'
 import {regent,soho} from './west-end.js'
 import {isRoof,westEnd,roofHeight,roofLimit,canopyLimit,underCanopy} from './west-end-ground.js'
 import {fortMove,fortDrop,fortHint,fortClearance,fortLimit,ladderPose,deckY as fortHeight} from './park-fort.js'
@@ -54,6 +54,8 @@ import {matchWarnings} from './match-goals.js'
 import {extractionTarget,stashRound,stashVisuals} from './stash.js'
 import {defenderDelay,chooseReturn,openExit,forgetReturns} from './stash-returns.js'
 import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
+import {lineUp,personOf,soloTeam,standing,leader,openingPlaces,nextPlace,forgetPlaces} from './solo.js'
+import {tower,noHall} from './towers.js'
 import {matchCue,gangLine,dogLine,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
 import {bloodEffects} from './blood.js'
 import {shotReplay,recordShot,resetShots} from './shot-replay.js'
@@ -163,13 +165,19 @@ export function onlineSeats(seats){
 }
 let warnings
 let hall,radius=15,gridWidth=29,stash=null,stashView,parking
+// place answers for stages with floors above floors. Elsewhere it is null, and
+// a.upper is only true or false. Here a.upper is the height being stood on.
+let place=null,solo=false,openers=[]
+const heightOf=p=>p.y??(typeof p.upper==='number'?p.upper:0)
 function free(x,z,upper=false){
+ if(place)return place.free(x,z,+upper||0,blockers)
  if(active===WESTFIELD&&(upper?Math.abs(z)>=40:isRamp(x,z)))return false
  const inBounds=Math.abs(x)<radius-.25||!upper&&x>=radius-.25&&x<hall.x+hall.depth-.36&&Math.abs(z)<hall.half-.36
  return inBounds&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
 }
 function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):isRoof(active)?roofHeight(z):0}
 function shift(a,dx,dz,dt=0){
+ if(place){place.move(a,dx,dz,blockers);a.ride=dt&&!(a===player?altitude:a.air)?place.ride(a,dt,blockers):0;a.upper=a.y;return}
  if(active===HYDE_PARK&&(a===player||a.human)&&fortMove(a,dx,dz,dt))return
  if(!active&&(a===player||a.human||a.riding)&&deckMove(a,dx,dz,dt))return
  if(active===WESTFIELD){
@@ -196,6 +204,7 @@ function sight(a,b,eye=eyeHeight(a)){
  return !gadgets.blocks(a,b,eye,other)&&wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(other-eye)/r,eye)>r
 }
 function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false,contact=null){
+ if(place)return place.ray(a,dx,dz,dy,eyeY,95,blockers)
  let max=active===WESTFIELD?deckLimit(a,dx,dz,dy,eyeY):active===ESTATE?estateLimit(a.z,eyeY,dz,dy):isRoof(active)?roofLimit(a.z,eyeY,dz,dy):active===2?tubeLimit(a.x,a.z,eyeY,dx,dz,dy):95
  if(active===HYDE_PARK)max=fortLimit(a,dx,dz,dy,eyeY,max)
  if(westEnd(active))max=canopyLimit(active,a,dx,dz,dy,eyeY,max)
@@ -236,6 +245,7 @@ function wall(a,dx,dz,dy=0,eyeY=eyeHeight(a),shot=false,contact=null){
 const gridCells=(2*estateWidth-1)*(2*gridZ+1)
 const previous=new Int16Array(gridCells*2+maxHallCells),queue=new Int16Array(previous.length)
 function clearWalk(a,b){
+ if(place)return Math.abs(heightOf(a)-heightOf(b))<.6&&place.step({x:a.x,z:a.z,y:heightOf(a)},{x:b.x,z:b.z,y:heightOf(b)},blockers)
  if(active===WESTFIELD&&!!a.upper!==!!b.upper)return false
  const dx=b.x-a.x,dz=b.z-a.z
  for(const o of blockers){
@@ -247,6 +257,7 @@ function clearWalk(a,b){
  return true
 }
 function path(a,target){
+ if(place)return place.path({x:a.x,z:a.z,y:heightOf(a)},{x:target.x,z:target.z,y:heightOf(target),upper:heightOf(target)},blockers)
  if(clearWalk(a,target))return target
  const index=p=>{
    const upper=active===WESTFIELD&&p.upper,edge=upper?39:gridZ
@@ -296,11 +307,11 @@ export function init(end,decided){
    heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
  support=createSupport(scene,{actors:()=>actors,player:()=>player,time:()=>time,
-   indoors:()=>active===2,glazed:()=>active===0,sheltered,sky:skyWall,daylight:()=>$('scene').dataset.timeOfDay!=='night',decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
+   indoors:()=>active===2,glazed:()=>active===0||active===BRENT,storeys:()=>!!place,sheltered,sky:skyWall,daylight:()=>$('scene').dataset.timeOfDay!=='night',decks:()=>active===WESTFIELD,tactics:()=>!!skill.tactics,
    reduced:()=>!!reducedMotion?.matches||!settings.flicker,wall,sight,smoke:(...a)=>gadgets.blocks(...a),eyeHeight,shift,path,
    ground:p=>maps[active].stage.userData.debrisHeight?.(p,99)??ground(p.z),heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    place:dogStart,carrier:()=>stash?.carrier,message,cue:matchCue,loop:cueLoop,shout:gangLine,dogShout:dogLine,free,clear:clearWalk,shot:bikeShot,
-   floor:p=>active===WESTFIELD?p.upper?deckHeight(p.x,p.z):0:ground(p.z),
+   floor:p=>place?place.under(p.x,p.z,heightOf(p))??heightOf(p):active===WESTFIELD?p.upper?deckHeight(p.x,p.z):0:ground(p.z),
    damage:(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true),
    guise,block:raiseWall,unblock:dropWall,nameOf:a=>names[a.team][a.n].toUpperCase(),payload:{problem:payloadProblem,spend:spendPayload,drop:(slot,at,owner)=>gadgets.release(slot,at,owner,!!sync?.guest)}})
  blood=bloodEffects(scene)
@@ -315,10 +326,27 @@ export function onlineLooks(looks){
  for(const a of actors)if(a!==player)costume(a,a.human?looks[a.netId]:null,scene)
  roundPortraits(actors)
 }
+// Only the hands of crews someone actually plays, or copies, are ever built.
+function ensureHands(team){
+ if(models[team])return
+ const m=viewModel(team);models[team]=m;m.root.visible=false;hands.add(m.root)
+}
+const lone=new Map()
+function loadOne(faction,n){
+ const key=faction*teamSize+n
+ if(rosters[faction])return rosters[faction][n]
+ if(!lone.has(key)){
+   const char=character(faction,n),actor={faction,n,char},marker=new T.Sprite(new T.SpriteMaterial({map:markerTexture(faction,n),transparent:true,depthWrite:false}))
+   scene.add(char.a);char.a.visible=false
+   marker.scale.set(1.15,.29,1);marker.position.y=2.104;char.a.add(marker);actor.marker=marker
+   lone.set(key,actor)
+ }
+ return lone.get(key)
+}
 function loadRoster(team){
  if(rosters[team])return
  rosters[team]=[]
- let m=viewModel(team);models[team]=m;m.root.visible=false;hands.add(m.root)
+ ensureHands(team)
  for(let n=0;n<teamSize;n++){
  let char=character(team,n),actor={faction:team,n,char}
  scene.add(char.a);char.a.visible=false;rosters[team].push(actor)
@@ -345,6 +373,20 @@ function actorBadge(a){
 // The outer pair starts in clear lanes on both ends of each street or hall.
 const wingStart=[9.5,11.25,11.75,12.5,9,9.5,9,9,9.5,9.5,11.6,11.5,11.6,11.5]
 const wingRoute=[11,9,9,12.5,16.5,14,16,14,14,16,13,17,13,17]
+// Lone players start far apart, then come back out of everyone's sight.
+function soloSpawn(a){
+ const {pads}=maps[active].tower
+ let p=time>0?null:openers[a.netId]
+ if(!p)p=nextPlace({pads,time,fell:a.fellAt,killer:a.fellTo,others:actors.filter(b=>b!==a&&!b.dead),blasts:gadgets.live(),
+   sees:(b,q)=>Math.hypot(b.x-q.x,b.z-q.z)<40&&sight(b,{...q,upper:q.y,duck:0,prone:0,air:0,human:true})})
+ Object.assign(a,{x:p.x,z:p.z,y:p.y,upper:p.y,flank:false,riding:false})
+ faceOut(a);wander(a)
+}
+// Somewhere to head for when nobody is in view.
+function wander(a){
+ const {pads}=maps[active].tower,[x,z,y]=pads[Math.floor(rand()*pads.length)]
+ a.waypoint={x,z,y,upper:y};a.route=null
+}
 // Defenders in Stash Run wait a little longer. Nobody else does.
 function returnDelay(a){return stash&&a.team!==stash.raid?defenderDelay:0}
 function defenderReturn(a,sign){
@@ -379,7 +421,7 @@ function spawn(a){
  const lateral=a.n%2?-1:1,wing=a.n>=3
  const startX=!a.n?0:lateral*(wing?wingStart[active]:isStash(active)?4.5:2.55)
  Object.assign(a,{y:0,upper:false,riding:false,flank:false,pulse:0,focus:0,look:0,x:startX*sign,z:(wing?45.5:a.n?44.3:openingZ)*sign,avx:0,avz:0,flinch:0,reactionX:0,reactionZ:0,strideX:0,strideZ:0,motion:0,hp:100,dead:0,cd:a===player?0:1+rand(),recover:4,phase:rand()*6,guard:time>0?1.4:0,route:null,repath:0})
- if(time>0&&!isStash(active)){
+ if(time>0&&!isStash(active)&&!place){
  const places=[]
  for(const z of [18.9,26.9,34.7,42.5,openingZ])for(const x of [-12,-8.7,-3.2,0,3.2,8.7,12]){
    if(!free(x,z*sign))continue
@@ -428,6 +470,7 @@ function spawn(a){
  a.y=ground(a.z)
  a.char.a.rotation.set(0,sign<0?0:pi,0)
  const returning=time>0&&returnDelay(a)>0
+ if(place)soloSpawn(a)
  gait(a.char,a.phase,0,0,0,0,0,1.66)
  a.char.lod(4)
  actorBadge(a)
@@ -439,7 +482,7 @@ function spawn(a){
  stanceHold.clear()
  prone=crouched=slideCrouch=keys.slide=false
  followSprint=false;sprintMemory=0
- slide=slideLock=slidePose=low=drop=damp=0;yaw=returning&&!sync?.guest?yaw:sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
+ slide=slideLock=slidePose=low=drop=damp=0;yaw=place||returning&&!sync?.guest?yaw:sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
 const maps=[]
@@ -467,39 +510,49 @@ function setMap(index){
  if(active>=0)scene.remove(maps[active].stage)
  blockers.length=0
  radius=index>=ESTATE?estateWidth:15;gridWidth=radius*2-1
+ solo=isSolo(index)
  if(!maps[index]){
    const stage=new T.Scene()
    stage.userData.timeOfDay={value:0}
-   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield,granary,pembury,regent,soho,regent,soho][index](stage,effects.lights,index)
+   ;[arcade,buildWorld,tube,chinatown,estate,square,hydePark,westfield,granary,pembury,regent,soho,regent,soho,tower,tower][index](stage,effects.lights,index)
    if(index===WESTFIELD){
      deckBarriers(blockers)
      stage.userData.debrisHeight=debrisHeight
    }
    if(index<2)atmosphere(stage,index)
-   counters(stage,index===2?tubeHeight(54):0)
-   const life=(index<ESTATE?districtLife:boroughLife)(stage,index)
-   const building=interior(stage,index)
+   if(!solo)counters(stage,index===2?tubeHeight(54):0)
+   const life=solo?null:(index<ESTATE?districtLife:boroughLife)(stage,index)
+   const building=solo?noHall():interior(stage,index)
    prepareLight(stage,site(index))
    bakeStage(stage)
-   if(index<2||index>=ESTATE)sunlight(renderer,stage,!index,index>=ESTATE)
+   if(!solo&&(index<2||index>=ESTATE))sunlight(renderer,stage,!index,index>=ESTATE)
    stage.userData.afterBake?.()
-   if(index!==2)districtLighting(stage,effects.lights,site(index),blockers)
+   if(solo)stage.userData.lightTower?.()
+    else if(index!==2)districtLighting(stage,effects.lights,site(index),blockers)
    const data=stage.userData,animate=data.animate
    if(index===WESTFIELD)data.parking=parkingEffects(stage)
    data.damage=surfaceDamage(stage)
    data.hall=building
    data.animate=(t,powerAt)=>{animate?.(t);life?.(t);building.animate(t,powerAt);data.damage.update(t)}
    const destructibles=breakables(stage)
-   maps[index]={stage,destructibles,building,walls:[...blockers]}
+   maps[index]={stage,destructibles,building,walls:[...blockers],tower:stage.userData.tower}
  }else blockers.push(...maps[index].walls)
  const stage=maps[index].stage
  scene.add(stage);scene.background=stage.background;scene.fog=stage.fog
- active=index
+ active=index;place=maps[index].tower?.place||null
  $('scene').dataset.venue=venueKeys[index]
  applyTimeOfDay()
  props=maps[index].destructibles;hall=maps[index].building
 }
 function navigation(){
+ if(place){
+   // The floors never change, so the routes are worked out once.
+   const {tower}=maps[active]
+   if(!tower.nodes){tower.nodes=place.build();for(const n of tower.nodes)n.upper=n.y}
+   grid=tower.nodes
+   coverWorld={spots:[],roof:null,actors,clearWalk,sight,eye:eyeHeight}
+   return
+ }
  grid=[]
  const layers=active===WESTFIELD?[false,true]:[false]
  for(const upper of layers)for(let z=-gridZ;z<=gridZ;z++)for(let x=1-radius;x<radius;x++){
@@ -539,7 +592,7 @@ const fooled=(a,b)=>support.masked(b)&&!(a.wise?.by===b&&a.wise.until>time)
 // Walls that come and go with a call. Anyone in the way is moved off first.
 function raiseWall(boxes){
  blockers.push(...boxes)
- for(const a of actors)if(!a.dead&&boxes.some(b=>Math.abs(a.x-b.x)<b.w*.5+.37&&Math.abs(a.z-b.z)<b.d*.5+.37&&(b.deck==null||b.deck===+!!a.upper)))moveClear(a)
+ for(const a of actors)if(!a.dead&&boxes.some(b=>Math.abs(a.x-b.x)<b.w*.5+.37&&Math.abs(a.z-b.z)<b.d*.5+.37&&(place?a.y<b.h&&a.y+1.7>b.y:b.deck==null||b.deck===+!!a.upper)))moveClear(a)
  navigation();for(const a of actors)a.route=null
  return boxes
 }
@@ -552,6 +605,7 @@ function dropWall(boxes){
 function moveClear(a){
  for(let r=.12;r<3;r+=.12)for(let k=0;k<16;k++){
    const x=a.x+r*Math.sin(k*pi/8),z=a.z+r*Math.cos(k*pi/8)
+   if(place){const y=place.under(x,z,a.y);if(y!==null&&Math.abs(y-a.y)<.5&&free(x,z,y)){Object.assign(a,{x,z,y,upper:y});return}continue}
    if(free(x,z,active===WESTFIELD&&!!a.upper)){a.x=x;a.z=z;return}
  }
 }
@@ -578,24 +632,32 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  ended=settled=false;closing=null
  $('hud').classList.remove('closing');$('closing').hidden=true
  fallen.clear();grade.reset()
- const flip=online?.seat>=teamSize
+ const alone=isSolo(map),own=online?.seat??0
+ const flip=!alone&&online?.seat>=teamSize
+ // Turns a shared side into a local one, and back.
+ const wire=alone?team=>soloTeam(team,own):team=>flip?1-team:team
  if(!continuing){
-   series=newSeries(rules);skill=profile(series.bots);loadout=validKit(gear)
+   series=newSeries(alone?{...rules,rounds:1,target:soloGoal,kills:false,solo:true}:rules);skill=profile(series.bots);loadout=validKit(gear)
  }
  // Bought grenades last one round. stockRound() adds the next round's.
  extra.fill(0);issued.fill(0)
  $('hud').dataset.bots=series.bots
  series.lighting=online?.time
- setMap(map);forgetReturns()
+ setMap(map);forgetReturns();forgetPlaces()
  parking=maps[active].stage.userData.parking
  parking?.reset()
  props.reset();hall.reset();navigation()
- effects.clear();blood.clear();gadgets.clear();bolt.clear();resetShots();support.reset(online&&!online.hosting,flip)
+ effects.clear();blood.clear();gadgets.clear();bolt.clear();resetShots();support.reset(online&&!online.hosting,wire,alone?teamSize*2:2)
  maps[active].stage.userData.damage?.reset()
  resetKeys()
  actors.forEach(a=>a.char.a.visible=false)
  actors=[]
- match.forEach((faction,side)=>{
+ if(alone)lineUp(online?.match||match).forEach((faction,seat)=>{
+   const a=loadOne(faction,personOf(seat)),f=factions[faction],team=wire(seat)
+   teamColor[team]=f.color;names[team]=f.names
+   Object.assign(a,{team,glare:false,shotSlot:-1,netId:seat,human:false,remote:null,life:0,air:0});actors.push(a)
+ })
+ else match.forEach((faction,side)=>{
    loadRoster(faction)
    const f=factions[faction]
    teamColor[side]=f.color
@@ -611,12 +673,16 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
    }
  })
  if(online){
-   const local=online.seat%teamSize
+   const local=alone?online.seat:online.seat%teamSize
    ;[actors[0],actors[local]]=[actors[local],actors[0]]
    sync=matchSync(online,actors,()=>loadout[THROW_ROW])
  }
  coverWorld.actors=actors
- player=actors[0];slot=loadout[0]
+ player=actors[0];slot=loadout[0];ensureHands(player.faction)
+ if(alone){
+   for(const side of [0,1]){const b=$('board').children[side*2];b.style.color=side?'#ffb36b':teamColor[0];b.querySelector('small').textContent=side?'BEST RIVAL':'YOU'}
+   openers=openingPlaces(maps[active].tower.pads)
+ }
  for(const a of actors){a.noCall=a===player&&!useCall;a.streakCall=a===player?pickedCall:undefined;a.wise=null}
  for(const a of actors)if(!online||a===player||!a.human)costume(a,a===player?currentLook(a.faction):null,scene)
  venueName=venueLabel
@@ -625,14 +691,14 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  $('roundStatus').hidden=!multi
  $('roundStatus').textContent=multi?status:''
  warnings=matchWarnings()
- const mode=isStash(active)?'STASH RUN   ·   3 DELIVERIES':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
- setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing)
+ const mode=alone?'DEATHMATCH   ·   FIRST TO '+series.target:isStash(active)?'STASH RUN   ·   3 DELIVERIES':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
+ setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing,alone)
  if(!online)roundPortraits(actors)
  for(const a of actors)a.priorKills=a.stats.kills
  lastKiller=null
  startAwards(player.stats.kills,continuing)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
- steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
+ steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;clock=240;scores=alone?Array(teamSize*2).fill(0):[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
  if(isStash(active)){
    stashView??=stashVisuals(scene)
@@ -647,7 +713,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  $('board').classList.toggle('seriesPlay',multi)
  $('matchWarning').hidden=true
  $('matchWarning').textContent=''
- $('rule').textContent=stash?'STASH 0/3':series.kills?series.target+' KILLS':'FIRST TO '+series.target
+ $('rule').textContent=stash?'STASH 0/3':alone?'GOAL':series.kills?series.target+' KILLS':'FIRST TO '+series.target
  if(continuing)film.nextRound()
  else film=highlights(actors,hall)
  recordFrame()
@@ -712,7 +778,7 @@ export function useHall(){
  message(hall.name+'   /   SHUTTER OPENING',1.35)
  return true
 }
-export function nearCounter(){return player&&!player.dead&&atShop(player)}
+export function nearCounter(){return player&&!place&&!player.dead&&atShop(player)}
 export function pickup(i){
  if(!nearCounter()||!owns(i))return
  // New purchases replace only their own category in the current match.
@@ -753,6 +819,7 @@ export function showControlsOnKit(gamepad){
 }
 function selectModel(){
  const look=slot!==MELEE&&player.alias||player,team=look.faction
+ ensureHands(team)
  if(gun)gun.root.visible=false
  if(slot===SW9)gun=models[team]
  else{
@@ -910,6 +977,8 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
    if(support.hurt(b,value)&&a===player){hit=.15;tone(550,320,.16,.16)}
    return
  }
+ // The winning KO is the last one, even inside the same blast.
+ if(solo&&!sync?.guest&&Math.max(...scores)>=series.target)return
  if(sync?.guest){
    if(confirmed===undefined||b.dead)return
    b.hp=confirmed
@@ -951,18 +1020,23 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
    if(!b.cover&&!b.riding&&!b.flank)b.startle=.42
  }
  if(b.hp)return
- if(b===player)capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a,stash)
+ if(b===player){
+   // Kill Cam looks through this person's eyes, so their hands must exist. In
+   // Deathmatch that can be any of ten crews. The grey hold hides the work.
+   ensureHands(a.faction)
+   capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a,stash)
+ }
  recordKill(a,b,assisted)
  support.kill(a,b,assisted)
  if(a.shotSlot===TASER&&!assisted&&time-a.shotAt<.8)shock(b)
  tagged(a)
  if(b!==player){
-   const clear=active===WESTFIELD?(x,z)=>free(x,z,b.upper):b.upper?null:free
+   const clear=place||active===WESTFIELD?(x,z)=>free(x,z,b.upper):b.upper?null:free
    startFall(b,a,clear)
  }
  recordFrame(a,b)
  if(b!==player)flights.get(b.netId)?.clear()
- b.dead=(b===player||b.human?playerRespawn:baseRespawn)+returnDelay(b);b.fellAt={x:b.x,z:b.z};b.marker.visible=false
+ b.dead=(b===player||b.human?playerRespawn:baseRespawn)+returnDelay(b);b.fellAt={x:b.x,z:b.z,y:b.y};b.fellTo=a;b.marker.visible=false
  if(b!==player&&b.team===player.team)fallen.add(b)
  scores[a.team]+=points
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
@@ -1025,12 +1099,12 @@ function bikeShot(b,victim,from,to,hit){
 }
 // Beside the caller, on the same floor and never inside a wall.
 function dogStart(a,side){
- const angle=a===player?yaw+pi:a.char.a.rotation.y,upper=active===WESTFIELD&&!!a.upper
+ const angle=a===player?yaw+pi:a.char.a.rotation.y,upper=place?a.y:active===WESTFIELD&&!!a.upper
  for(const [out,back] of [[side,.4],[side*.6,-.5],[side*.5,.9],[0,.7],[0,0]]){
    const x=a.x+Math.cos(angle)*out-Math.sin(angle)*back,z=a.z-Math.sin(angle)*out-Math.cos(angle)*back
-   if(free(x,z,upper)&&clearWalk({x:a.x,z:a.z,upper},{x,z,upper}))return {x,z,upper,y:active===WESTFIELD?(upper?deckHeight(x,z):0):ground(z)}
+   if(free(x,z,upper)&&clearWalk({x:a.x,z:a.z,upper},{x,z,upper}))return {x,z,upper,y:place?place.under(x,z,a.y)??a.y:active===WESTFIELD?(upper?deckHeight(x,z):0):ground(z)}
  }
- return {x:a.x,z:a.z,upper,y:active===WESTFIELD?a.y:ground(a.z)}
+ return {x:a.x,z:a.z,upper,y:place||active===WESTFIELD?a.y:ground(a.z)}
 }
 // The arcs run on into the fall. The knock-out itself is an ordinary one.
 function shock(a){
@@ -1041,6 +1115,7 @@ function shock(a){
 // Roofs that only matter from above: the covered sides of Crown Arcade and
 // everyone on the lower level at Westfield.
 function sheltered(a){
+ if(place)return place.surfaces(a.x,a.z).some(h=>h>a.y+1.9)
  return active===2||westEnd(active)&&underCanopy(active,a)||active===0&&Math.abs(a.x)>7.3||active===WESTFIELD&&!a.upper
 }
 function skyWall(from,dx,dz,dy,y,shot){
@@ -1276,15 +1351,17 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
 }
 function bot(a,dt){
  const stunned=a.stunUntil>time
- let target=null,d=100,visible=false
+ let target=null,d=100,visible=false,reachable=100
  for(let b of actors){
  if(b.dead||a.team===b.team||fooled(a,b))continue
  let r=Math.max(.01,dist(a,b)),line=!(a.flashUntil>time+.14)&&sight(a,b)
- if((line&&!visible)||(line===visible&&r<d)){target=b;d=r;visible=line}}
+ // A rival two floors up is further away than the map makes it look.
+ const far=r+(place?3.2*Math.max(0,Math.abs(a.y-b.y)-1):0)
+ if((line&&!visible)||(line===visible&&far<reachable)){target=b;d=r;reachable=far;visible=line}}
  if(!target){
    a.cover=null;target=a.waypoint;d=Math.max(.01,dist(a,target))
  }
- if(target!==a.waypoint&&(Math.abs(a.z)<10||d<12||a.flinch>0||dist(a,a.waypoint)<1.2))a.roaming=false
+ if(target!==a.waypoint&&((place?visible:Math.abs(a.z)<10)||d<(place?7:12)||a.flinch>0||dist(a,a.waypoint)<1.2))a.roaming=false
  const sign=a.team?-1:1
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
@@ -1311,7 +1388,7 @@ function bot(a,dt){
  }
  let x=(target.x-a.x)/d,z=(target.z-a.z)/d,dx=x,dz=z
  if(!stash&&!cover&&!visible&&!a.riding){
- if(!a.route||time>a.repath||dist(a,a.route)<.26){a.route=path(a,target);a.repath=time+.47*skill.repath}
+ if(!a.route||time>a.repath||dist(a,a.route)<.26){if(place&&a.roaming&&dist(a,a.waypoint)<1.4)wander(a);a.route=path(a,target);a.repath=time+.47*skill.repath}
  let r=Math.max(.1,dist(a,a.route));dx=(a.route.x-a.x)/r;dz=(a.route.z-a.z)/r
  if(a.roaming&&time>a.limit){a.roaming=false;a.route=null}
  }else{
@@ -1452,6 +1529,7 @@ function animateActor(a,dt,heading,watching,vertical){
 // Gradient at the actor, including the parking ramps and raised walkway.
 function footSlope(a){
  const z=a.z
+ if(place)return ((place.under(a.x,z+.25,a.y)??a.y)-(place.under(a.x,z-.25,a.y)??a.y))*2
  if(!a.upper)return (ground(z+.25)-ground(z-.25))*2
  if(active===WESTFIELD)return (deckHeight(a.x,z+.25)-deckHeight(a.x,z-.25))*2
  return (elevation(z+.25)-elevation(z-.25))*2
@@ -1575,7 +1653,7 @@ function human(dt){
  shift(player,moveX,moveZ,dt)
  if(ox===player.x)vx=0
  if(oz===player.z)vz=0
- const travel=Math.hypot(player.x-ox,player.z-oz,player.fort?player.y-oy:0)
+ const travel=Math.hypot(player.x-ox,player.z-oz-(player.ride||0),player.fort?player.y-oy:0)
  if(player.chute||sliding){
    vx=vz=0
    if(!sliding)tone(360,102,.68,.044,'triangle')
@@ -1889,12 +1967,13 @@ function updateHud(){
    for(const a of actors)display[a.team]+=a.stats.kills-(a.priorKills||0)
    number('rule','STASH '+stash.delivered+'/'+extractionTarget)
  }
+ if(solo)display=standing(scores)
  number('pScore',display[0]);number('rScore',display[1])
- const alert=warnings(time,clock,stash,scores,series,goalCue)
+ const alert=warnings(time,clock,stash,solo?standing(scores):scores,series,goalCue)
  number('matchWarning',alert)
  $('matchWarning').hidden=!alert
  $('time').classList.toggle('closing',clock<=10)
- const t=Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
+ const t=solo?Math.floor(time):Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',solo?series.target:Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
  const melee=slot===MELEE
  const scoped=slot===SNIPER&&aim>.73&&!player.dead
  $('scope').hidden=!scoped
@@ -1937,8 +2016,9 @@ function updateHud(){
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
- refreshScores(actors,stash?[0,1].map(side=>side===stash.raid?stash.delivered+' / '+extractionTarget:'DEF'):scores,$('time').textContent)
- shopHint(player,$('shopPrompt'),usingPad)
+ refreshScores(actors,stash?[0,1].map(side=>side===stash.raid?stash.delivered+' / '+extractionTarget:'DEF'):scores,solo?Math.max(0,series.target-Math.max(...scores))+' TO WIN':$('time').textContent)
+ if(place)$('shopPrompt').hidden=true
+ else shopHint(player,$('shopPrompt'),usingPad)
  hall.hint(player,$('shopPrompt'),usingPad)
  const hint=active===HYDE_PARK&&fortHint(player)
  $('fortHint').hidden=!hint
@@ -1994,7 +2074,7 @@ function updateContacts(){
  }
  cam.updateMatrixWorld()
  if(requested&&!scoresOpen()&&player.stunUntil<=time)placePing()
- contacts.scan(player,actors.filter(b=>b===player||!friendly(b)),time,Math.min(27.3,139/radarScale()),active===WESTFIELD,sight)
+ contacts.scan(player,actors.filter(b=>b===player||!friendly(b)),time,Math.min(27.3,139/radarScale()),!!place||active===WESTFIELD,sight)
  let i=0
  if(!scoresOpen()){
    for(const a of contacts.exposed){
@@ -2015,8 +2095,9 @@ function drawRadar(){
  if(support.jammed(player.team)){drawJam();return}
  map.clearRect(0,0,300,300);map.save();map.translate(150,150);map.scale(radarScale(),radarScale());map.rotate(yaw);map.translate(-player.x,-player.z)
  map.lineWidth=.16;map.strokeStyle='#f2e3cc';map.fillStyle='#ffffff0c'
- map.fillRect(-radius,-halfLength,2*radius,fullLength)
- if(player.upper)map.strokeRect(-radius,-halfLength,2*radius,fullLength)
+ if(place)maps[active].tower.radar(map,player.y)
+ else map.fillRect(-radius,-halfLength,2*radius,fullLength)
+ if(place);else if(player.upper)map.strokeRect(-radius,-halfLength,2*radius,fullLength)
  else{
    map.beginPath();map.moveTo(radius,-hall.half);map.lineTo(radius,-halfLength)
    map.lineTo(-radius,-halfLength);map.lineTo(-radius,halfLength)
@@ -2030,7 +2111,7 @@ function drawRadar(){
  }
  map.strokeStyle='#fff6edc4';map.fillStyle='#f6f0ff26'
  for(let b of blockers){
- if(b.gone||b.deck!=null&&b.deck!==+player.upper)continue
+ if(b.gone||(place?Math.abs(b.y-player.y)>1.6:b.deck!=null&&b.deck!==+player.upper))continue
  map.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);map.strokeRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d)}
  map.setLineDash([.4,.86]);map.strokeStyle='#fef4d54d'
  if(active===2){map.strokeStyle='#ffcd32';map.strokeRect(-14.3,-11,.1,22)}
@@ -2045,7 +2126,7 @@ function drawRadar(){
    map.fillStyle=map.shadowColor=ally?teamColor[player.team]:'#ff8918'
    map.shadowBlur=8;map.beginPath();map.arc(pos.x,pos.z,.83,0,pi*2);map.fill()
  }
- for(const b of support.hounds)if(b.bike&&b.team===player.team&&(active!==WESTFIELD||b.upper===!!player.upper))bikeMark(b,teamColor[b.team])
+ for(const b of support.hounds)if(b.bike&&b.team===player.team&&(place?Math.abs(b.y-player.y)<2:active!==WESTFIELD||b.upper===!!player.upper))bikeMark(b,teamColor[b.team])
  const seen=support.rivalBike(player)?.bike
  if(seen)bikeMark(seen,'#ff8918')
  if(contacts.pin){
@@ -2053,7 +2134,7 @@ function drawRadar(){
    map.strokeStyle=map.shadowColor=contacts.pin.actor?'#ff8d26':'#ffe064'
    map.lineWidth=.36;map.beginPath();map.arc(mark.x,mark.z,1.62,0,pi*2);map.stroke()
  }
- if(active!==WESTFIELD||!player.upper)markShops(map)
+ if(!place&&(active!==WESTFIELD||!player.upper))markShops(map)
  hall.radar(map,player)
  stash?.radar(map)
  fallen.radar(map,player,yaw,132/radarScale())
@@ -2066,7 +2147,7 @@ function drawRadar(){
    active===PEMBURY?(Math.abs(player.z)>30?'HACKNEY':Math.abs(player.x)<10?'BALL COURT':'ESTATE WALK'):
    site(active)===REGENT?(player.x<-15.3?'ROYAL ARCADE':Math.abs(player.z)>30?'MAYFAIR':player.x>14?'FINCH YARD':'REGENT ROW'):
    site(active)===SOHO?(Math.abs(player.z)>40?'CAR DECK':Math.abs(player.z)>18?'THE RAMPS':player.x<-14?'PERGOLA':'ROOF GARDENS'):null
- map.font='bold 17px B';map.fillText(hall.inside(player)?hall.name:localArea?localArea:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
+ map.font='bold 17px B';map.fillText(place?maps[active].tower.area(player):hall.inside(player)?hall.name:localArea?localArea:active===HYDE_PARK?park:active===WESTFIELD?floorLabel:active===SQUARE?(player.z>28?'WHITEHALL':player.z<-26?'NATIONAL GALLERY':Math.abs(player.x)>16?'THE STRAND':player.z<0?'FOUNTAINS':'NELSON’S COLUMN'):stash?(Math.abs(player.z)<10?'THE CONCOURSE':Math.abs(player.z)<22?'STAIRS':player.z>0?'SOUTH COURT':'NORTH COURT'):Math.abs(player.z)>39?endLabel[active]:active===3?westEnd:active===2?(Math.abs(player.z)>25?'TICKET HALL':Math.abs(player.z)>11?'STAIRS':'PLATFORM 1'):player.upper?'GALLERY':player.z>21?(active?'MARKET':'FOOD HALL'):player.z< -21?(active?'STATION':'TERMINUS'):active?'HIGH STREET':'CROWN ARCADE',16,281)
 }
 // Dead Signal takes the whole map away. World markers are not affected.
 function drawJam(){
@@ -2176,12 +2257,12 @@ export function tick(dt){
    parking?.reset();grade.reset();fallen.clear()
    $('hud').classList.remove('closing');$('closing').hidden=true
    if(!complete){
-     finish(scores,tags,deaths,stash,bestStreak,null,series)
+     finish(solo?standing(scores):scores,tags,deaths,stash,bestStreak,null,series)
      return
    }
    const multi=series.rounds>1
-   const result=multi?series.wins:scores
-   const show=finale(film.select(result,stash),{renderer,scene,actors,stage:maps[active].stage,
+   const result=multi?series.wins:solo?standing(scores):scores
+   const show=finale(film.select(result,stash,solo?leader(scores):undefined),{solo,renderer,scene,actors,stage:maps[active].stage,
      venue:active,wall,stashView:stash?stashView:null,settings,software,resolveScene,blood,fire:gunfire,venueLabel:venueName})
    const totals=player.stats
    finish(result,totals.kills,totals.deaths,stash,totals.best,show,multi?series:null)
@@ -2194,8 +2275,9 @@ function decide(){
  settled=true
  scores=[...scores]
  film.objective(stash)
- const complete=series.record(scores),reduced=!!reducedMotion?.matches
- const words=outcome(scores,series,stash,complete)
+ const final=solo?standing(scores):scores
+ const complete=series.record(final),reduced=!!reducedMotion?.matches
+ const words=outcome(final,series,stash,complete)
  resetReplay();contacts.reset();hideContacts();cancelReload()
  bolt.clear();for(const flight of flights.values())flight.clear()
  gadgets.halt();support.clear();fallen.clear()
@@ -2208,8 +2290,10 @@ function decide(){
  $('closing').hidden=false
  $('hud').classList.add('closing')
  const multi=series.rounds>1
- settle?.(multi&&complete?series.wins:scores,player.stats.best,complete)
+ settle?.(multi&&complete?series.wins:final,player.stats.best,complete)
 }
+// The ten contenders, for the results table.
+export const finalTable=()=>[actors,player]
 export function skipFinish(){return !!closing?.skip()}
 // Frame the third delivery from the clearest side of the runner.
 function carrierShot(a){
@@ -2253,7 +2337,7 @@ function simulate(dt){
  effects.advance(time+dt,dt)
  vitals.tick(dt,player.hp,walk,run,player.dead)
  time+=dt
- if(!sync?.guest)clock=Math.max(0,clock-dt)
+ if(!sync?.guest&&!solo)clock=Math.max(0,clock-dt)
  gadgets.advance(time,dt,actors)
  support.step(dt)
  if(player.flashUntil>flashSeen+.05){flashSeen=player.flashUntil;if(!player.glare)flashRinging()}
@@ -2294,7 +2378,7 @@ function simulate(dt){
    if(p){
      const blend=1-Math.exp(-dt*28)
      a.x+=(p[0]-a.x)*blend;a.y+=(p[1]-a.y)*blend;a.z+=(p[2]-a.z)*blend
-     a.duck+=(p[4]-a.duck)*blend;a.air=p[5];a.upper=!!p[6]
+     a.duck+=(p[4]-a.duck)*blend;a.air=p[5];a.upper=place?p[6]:!!p[6]
      a.prone+=(a.targetProne-a.prone)*blend
      if(a.prone<.001)a.prone=0
      animateActor(a,dt,p[3],true,p[7])
@@ -2303,6 +2387,8 @@ function simulate(dt){
    const r=a.remote
    animateActor(a,dt,r.heading??a.char.a.rotation.y,r.aim,r.pitch??0)
  }else bot(a,dt)
+ // Escalators carry bots too. Players ride in shift(), with their own steps.
+ if(place&&!sync?.guest&&a!==player&&!a.human){place.ride(a,dt,blockers);a.upper=a.y}
  if(Math.max(...scores)>=series.target)break
  }
  capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,null,stash)
@@ -2373,7 +2459,8 @@ export function onlineFrame(packet,final){
  }
  support.restore(packet.support,time)
  if(stash&&!stash.restore(bag))return false
- scores=sync.flip?[...packet.scores].reverse():[...packet.scores]
+ if(packet.scores.length!==scores.length)return false
+ scores=solo?scores.map((_,team)=>packet.scores[soloTeam(team,player.netId)]):sync.flip?[...packet.scores].reverse():[...packet.scores]
  ended=final
  return true
 }

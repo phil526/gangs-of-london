@@ -46,8 +46,9 @@ export function highlights(actors,hall){
    const carrier=stash.carrier
    extractions.set(carrier,{count:(extractions.get(carrier)?.count||0)+1,frames:recent.slice(),effects:shotsSince(recent[0].t)})
  }
- function select(scores,stash){
-   const winner=scores[0]===scores[1]?null:Number(scores[1]>scores[0])
+ // solo is the winning contender's own team in Deathmatch, or null for a tie.
+ function select(scores,stash,solo){
+   const winner=solo!==undefined?solo:scores[0]===scores[1]?null:Number(scores[1]>scores[0])
    const extracted=stash&&winner===stash.raid
    const side=actors.filter(a=>winner===null||a.team===winner)
    side.sort((a,b)=>(extractions.get(b)?.count||0)-(extractions.get(a)?.count||0)||

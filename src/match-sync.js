@@ -37,16 +37,18 @@ function validStock(stock){
  // The loadout has one free grenade type. All other types must be paid.
  return stock.filter(Boolean).length===1&&(stock[1]?stock[1]>=2:!stock.includes(2))
 }
-function validEffect(v){
+function validEffect(v,limit){
  if(v===undefined)return true
- return Array.isArray(v)&&v.length===10&&dense(v,t=>inRange(t,0,246))
+ return Array.isArray(v)&&v.length===10&&dense(v,t=>inRange(t,0,limit+5))
 }
 const validExtra=stockRow
 
 export function validSnapshot(s){
- if(!s||!inRange(s.time,0,241)||!inRange(s.clock,0,240)||!validRow(s.scores,2)||
+ // Deathmatch has no clock, so its matches can run for as long as they need.
+ const limit=s?.scores?.length===10?36000:241
+ if(!s||!inRange(s.time,0,limit)||!inRange(s.clock,0,240)||!(validRow(s.scores,2)||validRow(s.scores,10))||
    !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
-   !validParallel(s.prone,s.people.length)||!validEffect(s.gas)||!validEffect(s.flash)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
+   !validParallel(s.prone,s.people.length)||!validEffect(s.gas,limit)||!validEffect(s.flash,limit)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
       !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn+defenderDelay)||
@@ -70,7 +72,7 @@ export function validSnapshot(s){
    let at=0
    for(const [kind,killer,victim,hp] of s.events)if(kind===0&&hp===0){
      const bits=s.killHelpers[at++]
-     const side=killer<5?31:992
+     const side=s.scores.length===10?0:killer<5?31:992
      if(!index(bits,1024)||(bits&~side)||(bits&(1<<killer))||(bits&(1<<victim)))return false
    }
  }
@@ -285,5 +287,6 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
 }
 
 export function locate(a,p){
- a.x=p[0];a.y=p[1];a.z=p[2];a.upper=!!p[6];a.fort=!!p[14];a.chute=p[15]
+ // On a stage with several floors this field is the height in metres.
+ a.x=p[0];a.y=p[1];a.z=p[2];a.upper=p[6]===0||p[6]===1?!!p[6]:p[6];a.fort=!!p[14];a.chute=p[15]
 }

@@ -4,7 +4,7 @@ import {image} from './kit-photo.js'
 import {careerXP,progress,required,showXP} from './ranks.js'
 import {crewCall,crewOptions,calls} from './support.js'
 import {factions} from './factions.js'
-import {isStash,site} from './venues.js'
+import {isStash,isSolo,site} from './venues.js'
 import {count,family,groups,eligible,options,GUN_ROWS,THROW_ROW,STREAK_ROW} from './loadout.js'
 import {money,cash,supplied} from './progression.js'
 import {hint,physical,padGlyph,buttonNames} from './bindings.js'
@@ -35,7 +35,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  dialog.className='loadout'
  dialog.innerHTML=`<div class="fitting" data-crew="${pair[0]}">
   <header class="rackHead"><h2>LOADOUT</h2>
-    <div class="crewLine"><span style="--team:${own.color}">${own.name}</span><b>VS</b><span style="--team:${rival.color}">${rival.name}</span></div>
+    <div class="crewLine"><span style="--team:${own.color}">${own.name}</span><b>VS</b><span id="rackRival" style="--team:${rival.color}">${rival.name}</span></div>
     <button id="botLevel" ${guest?'disabled':''}>
      ${guest?'':glyph('H','RS')}<span><small>BOTS</small><strong></strong></span><i aria-hidden="true"></i></button>
     <button id="rackBack">${glyph('ESC','B')} ${guest?'LEAVE':draft.results?'RESULTS':'FACTION'}</button>
@@ -122,7 +122,9 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    const {map,defend}=draft
    const lighting=guest?guest.time:time.times[site(map)]
    $('rackVenue').textContent=names[map]
-   $('rackMode').textContent=isStash(map)?'STASH RUN   /   '+(defend?'DEFEND':'RAID'):'TEAM DEATHMATCH'
+   const alone=isSolo(map)
+   $('rackRival').textContent=alone?'EVERYONE':rival.name;$('rackRival').style.setProperty('--team',alone?'#ffb36b':rival.color)
+   $('rackMode').textContent=alone?'DEATHMATCH   /   10 PLAYERS':isStash(map)?'STASH RUN   /   '+(defend?'DEFEND':'RAID'):'TEAM DEATHMATCH'
    $('phase').querySelector(':scope > span').textContent=lighting
    $('phase').dataset.phase=lighting
    $('phase').title=lighting==='random'?'Roll daylight, evening or night once at the start':'Switch to a random time of day'

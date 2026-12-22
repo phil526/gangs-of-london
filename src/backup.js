@@ -26,7 +26,7 @@ export function facing(caller,heading,foes,see){
 }
 // game supplies free(x,z,upper), floor(p), clear(a,b) and people().
 export function placeLine(caller,heading,foes,see,game){
- const delta=facing(caller,heading,foes,see),floor=game.floor(caller),upper=!!caller.upper
+ const delta=facing(caller,heading,foes,see),floor=game.floor(caller),upper=typeof caller.upper==='number'?caller.upper:!!caller.upper
  const base={x:caller.x,z:caller.z,upper}
  for(const h of new Set([heading+delta,heading+delta*.5,heading])){
    const mid=at(base,h,0,lineReach)
@@ -98,7 +98,7 @@ function boxes(p,h,width,length,height,floor,upper,step){
  const list=[],nx=max(1,ceil(width/step)),nz=max(1,ceil(length/step))
  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
    const q=at(p,h,(i+.5)/nx*width-width/2,(j+.5)/nz*length-length/2)
-   list.push({x:q.x,z:q.z,w:step*1.12,d:step*1.12,h:floor+height,...(upper?{deck:1}:{}),police:true})
+   list.push({x:q.x,z:q.z,w:step*1.12,d:step*1.12,y:floor,h:floor+height,...(upper?{deck:1}:{}),police:true})
  }
  return list
 }
@@ -108,9 +108,9 @@ export const vanBoxes=line=>boxes(line.van,line.heading,vanWidth-.2,vanLength-.2
 const round=n=>Math.round(n*1000)/1000
 export const packLine=l=>[l.x,l.y,l.z,l.heading,+l.upper,l.van?l.van.x:0,l.van?l.van.z:0,l.van?l.van.side:0,l.van?l.van.run:0].map(round)
 export function unpackLine([x,y,z,heading,upper,vx,vz,side,run]){
- return {x,y,z,heading,upper:!!upper,van:side?{x:vx,z:vz,side,run}:null}
+ return {x,y,z,heading,upper:upper===0||upper===1?!!upper:upper,van:side?{x:vx,z:vz,side,run}:null}
 }
 export function validLine(row){
  return Array.isArray(row)&&row.length===9&&row.every(n=>Number.isFinite(n))&&abs(row[0])<=60&&abs(row[1])<=15&&abs(row[2])<=60&&abs(row[3])<=PI+.001&&
-   (row[4]===0||row[4]===1)&&abs(row[5])<=70&&abs(row[6])<=70&&[-1,0,1].includes(row[7])&&row[8]>=0&&row[8]<=8
+   row[4]>=0&&row[4]<=12&&abs(row[5])<=70&&abs(row[6])<=70&&[-1,0,1].includes(row[7])&&row[8]>=0&&row[8]<=8
 }

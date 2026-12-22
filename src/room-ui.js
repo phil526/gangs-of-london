@@ -1,6 +1,7 @@
 import {level,levels} from './difficulty.js'
 import {factions,teamSize} from './factions.js'
-import {isStash,site} from './venues.js'
+import {isStash,isSolo,soloGoal,site} from './venues.js'
+import {lineUp,personOf} from './solo.js'
 import {validCode,normalizeCode,alphabet} from './peers.js'
 
 const $=id=>document.getElementById(id)
@@ -101,13 +102,13 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
  }
  function lobby(info){
    const {code,hosting,seats,match,venue,venueName,defend,rules,time}=info
-   const stash=isStash(venue),count=seats.length
+   const stash=isStash(venue),alone=isSolo(venue),count=seats.length
    const focus=document.activeElement,scroll=$('dialog').scrollTop
    const update=$('dialog').classList.contains('lobby')
    show('MATCH ROOM <span id="roomCount"></span>',`
      <div class="roomArt">
        <img id="roomPhoto" alt="">
-       <small>${stash?'STASH RUN':'TEAM DEATHMATCH'}</small>
+       <small>${alone?'DEATHMATCH   ·   EVERY PLAYER FOR THEMSELVES':stash?'STASH RUN':'TEAM DEATHMATCH'}</small>
        <div id="roomMap"></div><small id="roomRules"></small>
      </div>
      <div class="roomInvite">
@@ -126,19 +127,21 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
    $('roomCount').textContent=count+' / '+(2*teamSize)+' PLAYERS'
    $('roomPhoto').src=$('stop'+site(venue)+(['evening','night'].includes(time)?'-'+time:'')).src
    $('roomMap').textContent=venueName
-   const rounds=rules.rounds===1?'1 ROUND':'BEST OF '+rules.rounds
-   $('roomRules').textContent=rounds+'  ·  4 MIN'+(stash?'  ·  3 DELIVERIES':'  ·  FIRST TO '+rules.target+(rules.kills?' KILLS':' POINTS'))+'  ·  '+levels[level(rules.bots)].toUpperCase()+' BOTS'
+   const rounds=alone||rules.rounds===1?'1 ROUND':'BEST OF '+rules.rounds
+   $('roomRules').textContent=rounds+(alone?'  ·  NO CLOCK':'  ·  4 MIN')+(stash?'  ·  3 DELIVERIES':'  ·  FIRST TO '+(alone?soloGoal+' KOs':rules.target+(rules.kills?' KILLS':' POINTS')))+'  ·  '+levels[level(rules.bots)].toUpperCase()+' BOTS'
    $('inviteCode').textContent=code
    $('copyCode').onclick=()=>share(code,'Room code')
    $('copyInvite').onclick=()=>share(invite(code),'Invite link')
    const teams=$('dialog').querySelector('.roomTeams')
+   // Two crews of five, or two columns of lone players from ten different crews.
+   const order=alone&&lineUp(match)
    match.forEach((id,side)=>{
      const crew=factions[id],column=document.createElement('section')
      const role=stash?(side===Number(defend)?'RAID':'DEFEND'):''
-     column.style.setProperty('--side',crew.color)
-     column.innerHTML='<header>'+crew.name+'<small>'+role+'</small></header>'
-     crew.names.forEach((name,n)=>{
-       const i=side*teamSize+n,mine=i===info.seat,human=seats.includes(i)
+     column.style.setProperty('--side',alone?'#ffb36b':crew.color)
+     column.innerHTML='<header>'+(alone?side?'ANY SEAT':'EVERY PLAYER FOR THEMSELVES':crew.name)+'<small>'+role+'</small></header>'
+     crew.names.forEach((_,n)=>{
+       const i=side*teamSize+n,mine=i===info.seat,human=seats.includes(i),own=alone?factions[order[i]]:crew,name=alone?own.names[personOf(i)]:own.names[n]
        const button=document.createElement('button')
        button.id='roomSeat'+i
        button.dataset.seat=i
@@ -146,9 +149,9 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
        button.setAttribute('aria-pressed',mine)
        button.disabled=hosting||human
        const label=mine?'YOU':!i?'HOST':human?'PLAYER':'AI'
-       button.innerHTML=name+'<small>'+label+'</small>'
+       button.innerHTML=name+(alone?' <em style="color:'+own.color+'">'+own.name+'</em>':'')+'<small>'+label+'</small>'
        if(!button.disabled){
-         button.setAttribute('aria-label','Play as '+name+' · '+crew.name)
+         button.setAttribute('aria-label','Play as '+name+' · '+own.name)
          button.onclick=()=>seat(i)
        }
        column.appendChild(button)

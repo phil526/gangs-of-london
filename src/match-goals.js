@@ -30,7 +30,7 @@ export function matchWarnings(){
      const left=Math.min(...remaining)
      if(left>0&&left<=closeTo(series.target)){
        const tied=remaining[0]===remaining[1],behind=remaining[0]>remaining[1]
-       const who=tied?'BOTH SIDES':behind?'RIVALS':'YOUR TEAM'
+       const who=series.solo?tied?'LEVEL AT THE TOP':behind?'A RIVAL':'YOU':tied?'BOTH SIDES':behind?'RIVALS':'YOUR TEAM'
        const next=who+'   ·   '+(left===1?(series.kills?'FINAL KILL':'MATCH POINT'):left+' TO WIN')
        if(next!==word){sideUntil=time+3.2;word=next}
        if(left===1&&!decided){

@@ -84,7 +84,7 @@ window.west={
    }
  },
  names(){
-   check(siteCount===12&&bothModes(10)&&bothModes(13)&&!bothModes(9),'sites');check(inMode(10,true)===12&&inMode(13,false)===11&&site(12)===10&&site(4)===4,'ids')
+   check(siteCount===14&&bothModes(10)&&bothModes(13)&&!bothModes(9),'sites');check(inMode(10,true)===12&&inMode(13,false)===11&&site(12)===10&&site(4)===4,'ids')
    check(isStash(12)&&isStash(13)&&!isStash(10)&&!isStash(11),'modes')
  }
 }

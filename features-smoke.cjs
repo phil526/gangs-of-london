@@ -48,7 +48,7 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
    assert.equal(await p.locator('.stop').count(),0)
    const teams=p.locator('.team')
    const crewNames=['POLICE','ROADMEN','OLD BOYS','TRIADS','TRAVELLERS','SPICE BOYS','E BLOCK','THE TURKS','TECH BROS','PUNKS']
-   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE','REGENT QUARTER','SOHO ROOF GARDENS']
+   const names=['CROWN ARCADE','BRIXTON HIGH STREET','CAMDEN VALE TUBE','CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE','REGENT QUARTER','SOHO ROOF GARDENS','ALDERWICK ESTATE','BRENT CROSS GALLERIA']
    assert.deepEqual(await teams.allTextContents(),crewNames)
    // The two leads share one poster. Their shoulders meet between 65.7%
    // and 67.5% of its width. Keep that whole strip outside both portraits.
@@ -157,17 +157,18 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      await p.getByRole('button',{name:names[i],exact:true}).tap()
      assert.equal(await p.textContent('#district'),names[i])
      assert.equal(await p.locator('.stop[aria-pressed=true]').count(),1)
-     const stash=[4,6,7].includes(i)
+     const stash=[4,6,7].includes(i),alone=i>11
      assert.equal(await p.isVisible('#roles'),stash)
-     assert.equal(await p.innerText('#mode'),'5V5 / '+(stash?'STASH RUN':'TEAM DEATHMATCH'))
+     assert.equal(await p.innerText('#mode'),alone?'10 PLAYERS / DEATHMATCH':'5V5 / '+(stash?'STASH RUN':'TEAM DEATHMATCH'))
      for(const id of ['lowerTarget','higherTarget','scoring']){
-       assert.equal(await p.isHidden('#'+id),stash)
-       assert.equal(await p.isDisabled('#'+id),stash)
+       assert.equal(await p.isHidden('#'+id),stash||alone&&id==='scoring')
+       assert.equal(await p.isDisabled('#'+id),stash||alone)
      }
      assert.equal(await time(),'night')
-     // The two newest places offer both modes on one card.
-     assert.equal(await p.isVisible('#modes'),i>=10)
-     if(i>=10){
+     if(alone)assert.deepEqual([await p.textContent('#pointCount'),await p.textContent('#roundCount'),await p.textContent('#length')],['30','1','NO CLOCK'])
+       // Two places offer both team modes on one card.
+     assert.equal(await p.isVisible('#modes'),i===10||i===11)
+     if(i===10||i===11){
        const plain=await p.textContent('#detail')
        await p.tap('#modes button:last-child')
        assert.equal(await p.innerText('#mode'),'5V5 / STASH RUN');assert.ok(await p.isVisible('#roles'))
@@ -182,9 +183,9 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
        assert.equal(await p.textContent('#rackMode'),'STASH RUN   /   DEFEND')
        await p.tap('#phase');assert.equal((await rack())[1],'random')
        await p.tap('#phase');assert.equal((await rack())[1],'night')
-       for(let step=1;step<=14;step++){
+       for(let step=1;step<=16;step++){
          await p.tap('#nextMap')
-         const map=(i+2+step)%14,place=map>11?map-2:map
+         const map=(i+2+step)%16,place=map>11?map-2:map
          assert.deepEqual([(await rack())[0],(await rack())[2].split('-')[0]],[names[place],'stop'+place])
        }
        await p.tap('#mapRules')

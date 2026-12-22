@@ -11,13 +11,14 @@ import {resolve,hint,padGlyph} from './bindings.js'
 import {roomUI} from './room-ui.js'
 import {createRoom} from './rooms.js'
 import {validCode,normalizeCode} from './peers.js'
-import {changeView,switchSide,thirdPerson,onlineInput,onlineFrame,onlineSeats,onlineLooks,endOnline} from './game.js'
+import {finalTable,changeView,switchSide,thirdPerson,onlineInput,onlineFrame,onlineSeats,onlineLooks,endOnline} from './game.js'
 import {openDrive} from './drive.js'
 import {fitting} from './rack.js'
 import {readGear,rememberGear,forgetGear,rival} from './loadout.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
 import {defaults,roundSummary} from './series.js'
-import {isStash,site,siteCount,bothModes,inMode} from './venues.js'
+import {isStash,isSolo,site,siteCount,teamSites,bothModes,inMode,firstVenue,ALDERWICK,BRENT} from './venues.js'
+import {lineUp,standingsTable} from './solo.js'
 import {pollController,padActive} from './controller.js'
 import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {currentLook,payMatch,cash,money,takeSupplies,resetProgress} from './progression.js'
@@ -33,7 +34,7 @@ loadTimes(settings.timeOfDay)
 function chooseTime(map,mode){
  settings.timeOfDay[map]=mode
  saveTimes(settings.timeOfDay)
- if(!room&&state==='settings'&&previous==='paused'&&currentMap()===map)applyTimeOfDay()
+ if(!room&&state==='settings'&&previous==='paused'&&site(currentMap())===map)applyTimeOfDay()
 }
 const flickerKey='gangs-of-london.flicker'
 settings.flicker=!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -48,7 +49,7 @@ let venue=3,defend=false
 const matchOptions={...defaults,bots:readLevel()}
 const venuesList=['CROWN ARCADE','BRIXTON HIGH STREET',tubeLabel,'CHINATOWN','GRAHAME RISE','TRAFALGAR SQUARE','HYDE PARK','WESTFIELD CAR PARK','GRANARY SQUARE','PEMBURY ESTATE','REGENT QUARTER','SOHO ROOF GARDENS']
 // Stash Run at the last two places has its own ID and the same name.
-venuesList.push(...venuesList.slice(-2))
+venuesList.push(...venuesList.slice(-2),'ALDERWICK ESTATE','BRENT CROSS GALLERIA')
 const lettering=document.fonts.load("48px Han").catch(()=>[])
 let state='home',previous='home',match=[0,1],initialised=false,touch=matchMedia('(pointer:coarse)').matches
 const home=$('home'),hud=$('hud'),scene=$('scene'),shade=$('shade'),dialog=$('dialog')
@@ -248,7 +249,7 @@ function options(returning){
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
    <label class="row">Light flicker<input type="checkbox" id="flicker" ${settings.flicker?'checked':''}></label>
    <div class="timeSettings">
-     <div>Time of day <select id="timeMap" aria-label="Map">${venuesList.slice(0,siteCount).map((name,i)=>`<option value="${i}">${name}</option>`).join('')}</select></div>
+     <div>Time of day <select id="timeMap" aria-label="Map">${Array.from({length:siteCount},(_,i)=>`<option value="${i}">${venuesList[firstVenue(i)]}</option>`).join('')}</select></div>
      <div id="timeOfDay"></div>
      <small>${room?'Host sets the current lighting · Changes apply next match':'Saved per map · Random picks once per match'}</small>
    </div>
@@ -261,7 +262,7 @@ function options(returning){
  bindSight($('sightPick'),beep)
  if($('resetAccount'))$('resetAccount').onclick=askReset
  const map=$('timeMap')
- map.selectedIndex=previous==='paused'?currentMap():venue
+ map.selectedIndex=site(previous==='paused'?currentMap():venue)
  const selectTime=bindTimeOfDay($('timeOfDay'),mode=>chooseTime(map.selectedIndex,mode))
  map.onchange=()=>selectTime(settings.timeOfDay[map.selectedIndex])
  map.onchange()
@@ -444,9 +445,10 @@ function connect(code,config){
      if(state==='finale')lastMatch.show.advance(true)
      roomInfo=info
      venue=info.venue
-     const flip=info.seat>=teamSize
+     const alone=isSolo(venue),flip=!alone&&info.seat>=teamSize
      defend=flip?!info.defend:info.defend
-     const pair=flip?[...info.match].reverse():info.match
+     // In Deathmatch every seat has a crew of its own.
+     const order=alone&&lineUp(info.match),pair=alone?[order[info.seat],order[info.seat?0:1]]:flip?[...info.match].reverse():info.match
      if(!info.hosting&&!continuing)prepare(pair,venue,defend,false,info)
      else begin(pair,continuing)
    },
@@ -515,7 +517,7 @@ function arrive(showBrief){
  home.hidden=true;hud.hidden=true;$('touch').hidden=true
  dismiss();state='flyover'
  const rules=roomInfo?.rules||matchOptions
- intro=approach(venue,venuesList[venue],factions[match[0]],objective(isStash(venue),defend,rules),
+ intro=approach(venue,venuesList[venue],factions[match[0]],objective(isStash(venue),defend,rules,isSolo(venue)),
    guest,flyThrough,enter,()=>padActive?padGlyph('A'):touch?'TAP':'SPACE')
 }
 function begin(i,continuing=false,showBrief=false){
@@ -623,30 +625,33 @@ function randomMatch(previousMap,random=Math.random){
  const pick=count=>Math.floor(random()*count)
  const other=(count,skip)=>(skip+1+pick(count-1))%count
  // Always travel somewhere new, not to the other mode in the same place.
- const place=other(siteCount,site(previousMap))
+ const alone=isSolo(previousMap)
+ const place=other(teamSites,alone?0:site(previousMap))
  const side=match[0]
  const crews=[side,rival(side,factions.length,random)]
  // Places with both modes draw one of three: Deathmatch, raid or defend.
  const both=bothModes(place),roll=both||isStash(place)?random():0
- const map=both?inMode(place,roll>=.5):place
+ // After a free-for-all, the other free-for-all is the natural next stop.
+ const map=alone?previousMap===BRENT?ALDERWICK:BRENT:both?inMode(place,roll>=.5):firstVenue(place)
  return {map,crews,defend:isStash(map)&&(both?roll>=.75:roll<.5)}
 }
+const soloResult=()=>'<div class="soloResult">'+standingsTable(...finalTable())+'</div>'
 function results(){
  clearAward()
- const {scores,tags,deaths,stash,bestStreak,payout,show,series}=lastMatch
+ const {scores,tags,deaths,stash,bestStreak,payout,show,series}=lastMatch,alone=isSolo(venue)
  const watch=show?'<button class="back" id="watchAgain">▶ &nbsp; WATCH AGAIN &nbsp; / &nbsp; MVP '+show.name+'</button>':''
  const actions=`<div class="matchActions">
    <button class="cta" id="again" aria-label="Rematch" aria-describedby="sameTeams">
      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
-     <span>REMATCH<small id="sameTeams">Same map &amp; crews</small></span>
+     <span>REMATCH<small id="sameTeams">${alone?'Same stage':'Same map &amp; crews'}</small></span>
    </button>
    <button class="cta" id="nextMatch" aria-label="Next Match" aria-describedby="newTeams">
      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c6 0 7-12 13-12h3m-3-3 3 3-3 3"/></svg>
-     <span>NEXT MATCH<small id="newTeams">New map &amp; random rival</small></span>
+     <span>NEXT MATCH<small id="newTeams">${alone?venuesList[venue===BRENT?ALDERWICK:BRENT]:'New map &amp; random rival'}</small></span>
    </button>
  </div>`
  const result=series?'<p class="gold">ROUND WINS   /   BEST OF '+series.rounds+'</p>':stash?'<p class="gold">'+(stash.winner===stash.raid?'STASH EXTRACTED':'TIME UP   /   STASH DEFENDED')+'   ·   '+stash.delivered+' / 3 DELIVERED</p>':''
- panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3><div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span><span>EXPERIENCE<strong id="matchXP">'+matchXP(tags)+'</strong></span></div>'+receipt(payout)+shopButton(true)+suppliesButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
+ panel('over',scores[0]===scores[1]?'DRAW':scores[0]>scores[1]?'VICTORY':'DEFEAT',result+(alone?soloResult():'<h3><span style="color:'+factions[match[0]].color+'">'+factions[match[0]].name+' '+scores[0]+'</span> &nbsp; <span style="color:'+factions[match[1]].color+'">'+scores[1]+' '+factions[match[1]].name+' </span></h3>')+'<div class="matchStats"><span>KILLS<b>'+tags+'</b></span><span>DEATHS<b>'+deaths+'</b></span><span>BEST STREAK<b id="matchBest">'+bestStreak+'</b></span><span>EXPERIENCE<strong id="matchXP">'+matchXP(tags)+'</strong></span></div>'+receipt(payout)+shopButton(true)+suppliesButton()+'<p class="saveInfo">'+saveNote()+'</p>'+actions+watch+'<button class="back" id="quit">MAIN MENU</button>',false)
  $('openShop').onclick=openShop
  $('supplies').onclick=openSupplies
  if(show)$('watchAgain').onclick=watchFinale

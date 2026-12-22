@@ -2,7 +2,7 @@ import {factions,teamSize} from './factions.js'
 import {spot,answer,label} from './crew-talk.js'
 import {SHOTGUN,SKORPION,SAWN_OFF,CROSSBOW,UZI,DUAL_UZI} from './kit.js'
 import {leverCues,pairCues} from './load-cues.js'
-import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,site} from './venues.js'
+import {HYDE_PARK,WESTFIELD,GRANARY,PEMBURY,REGENT,SOHO,ALDERWICK,BRENT,site} from './venues.js'
 import {venueBed,distantTraffic,birdsong,courtBounce,deckImpulse,deckSound} from './venue-audio.js'
 import {alarmClip,alarmMixer} from './car-alarm.js'
 import {renderCue} from './match-cues.js'
@@ -94,7 +94,9 @@ const ambience={
  [HYDE_PARK]:['hyde-park',.16,.046,1050],[WESTFIELD]:['westfield',0,.116,2450],
  [GRANARY]:['granary',.17,.078,2050],[PEMBURY]:['pembury',.135,.086,1850],
  // The rooftops hear the same streets from four floors up.
- [REGENT]:['street',.094,.13,5200],[SOHO]:['street',.05,.05,1500]
+ [REGENT]:['street',.094,.13,5200],[SOHO]:['street',.05,.05,1500],
+ // The estate at night, and a shopping centre after closing.
+ [site(ALDERWICK)]:['street',.072,.06,1500],[site(BRENT)]:['arcade',.05,.03,820]
 }
 const renderedBeds=new Set([HYDE_PARK,WESTFIELD,GRANARY,PEMBURY])
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -640,6 +642,14 @@ export function tagged(a){
  if(!ac||!playing||exchange||speaking||ac.currentTime<next-3)return
  lead=a.team
 }
+// Two crews take turns. Among ten lone players, somebody else always answers.
+function another(team){
+ const teams=[...new Set(actors.filter(a=>a!==listener&&!a.dead).map(a=>a.team))]
+ if(teams.length<3)return 1-team
+ const others=teams.filter(t=>t!==team)
+ return others[Math.floor(Math.random()*others.length)]
+}
+const voiceOf=team=>actors.find(a=>a.team===team&&a!==listener)||actors.find(a=>a!==listener)
 function shout(team,reply){
  const [speaker]=actors.filter(a=>a!==listener&&a.team===team&&!a.dead)
    .sort((a,b)=>dist(a,listener)-dist(b,listener))
@@ -662,7 +672,7 @@ function shout(team,reply){
  const node=sound(key,gain,1,bearing(speaker)*.55,voices)
  if(!node)return false
  speak(node,f,lines[f][index],null,()=>{
-   if(!reply){exchange={team:1-team};next=ac.currentTime+1.24+Math.random()*.6}
+   if(!reply){exchange={team:another(team)};next=ac.currentTime+1.24+Math.random()*.6}
    else endExchange(team)
  })
  return true
@@ -724,7 +734,7 @@ function callOut(a,key,text){
  speaking=exchange=null
  if(last)release(last,.05)
  const node=sound(key,level[f]*(own?.9:.7+.26/(1+dist(a,listener)*.06)),1,own?0:bearing(a)*.55,voices)
- speak(node,f,text,null,()=>{lead=1-a.team;next=Math.max(next,ac.currentTime+14)})
+ speak(node,f,text,null,()=>{lead=another(a.team);next=Math.max(next,ac.currentTime+14)})
  return true
 }
 function endExchange(team,local=false){
@@ -753,11 +763,11 @@ export function mixMatch(yaw,time,alarms,sight,night=false,shelter=false){
    if(crewLine(spot(actors,time,sight,reports),false)||ac.currentTime<next+10.5)return
  }
  const side=exchange?.team??lead
- if(!buffers.has('v'+actors[side*teamSize].faction+'0'))return
+ if(!buffers.has('v'+(actors[side*teamSize]?.team===side?actors[side*teamSize]:voiceOf(side)).faction+'0'))return
  if(!shout(side,!!exchange)){
    // If nobody can answer, don't give the first crew a second shout.
    if(exchange)endExchange(side)
-   else{lead=1-side;next=ac.currentTime+1.2}
+   else{lead=another(side);next=ac.currentTime+1.2}
  }
 }
 
