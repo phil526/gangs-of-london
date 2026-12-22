@@ -5,6 +5,7 @@ import {careerXP,progress,required,showXP} from './ranks.js'
 import {crewCall,crewOptions,calls} from './support.js'
 import {factions} from './factions.js'
 import {isStash,isSolo,site} from './venues.js'
+import {isTurf} from './turf.js'
 import {count,family,groups,eligible,options,GUN_ROWS,THROW_ROW,STREAK_ROW} from './loadout.js'
 import {money,cash,supplied} from './progression.js'
 import {parts,partsOf,partOpen,needed,knockouts,fittedBits,togglePart,cycleParts} from './attachments.js'
@@ -33,7 +34,7 @@ Object.assign(callIcon,{15:'M3 25v-7l8-2 6-7h12l5 7 4 2v7ZM11 16h23M22 9v7M8 25a
  23:'M5 7h30v20H5ZM2 32h36M12 13l5 4-5 4M20 21h8',24:'M4 7h13v20q-2 5-6.5 7Q6 32 4 27ZM23 7h13v20q-2 5-6.5 7-4.500-2-6.500-7ZM7 15h7M26 15h7',25:'M20 3a17 17 0 1 0 .1 0M26 12q-9-5-9 3v13M13 21h9M13 28h13'})
 const droneIcon='M14 14h12v8H14ZM14 14 7 9M26 14l7-5M14 22l-7 5M26 22l7 5M2 9h10M28 9h10M2 27h10M28 27h10'
 for(const k of [12,13,14])callIcon[k]=droneIcon+(k===12?'M20 25v8M17 30h6':k===13?'M20 25l-3 5h6l-3 5':'M15 30q5-5 10 0M15 35q5-5 10 0')
-export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,supplies){
+export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,supplies,practice=null){
  const {pair,prefs,guest}=draft
  const [own,rival]=pair.map(i=>factions[i])
  const itemName=id=>id===MELEE?signatures[pair[0]].name:id===GRENADE?'FRAG':kit[id].name.replace(' GRENADE','')
@@ -74,7 +75,8 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
     <div id="streakRow" role="group" aria-label="Killstreak"><button id="prevCall" aria-label="Previous killstreak">‹</button>
      <svg viewBox="0 0 40 38" aria-hidden="true"><path/></svg><div><small><b>05</b> KILLSTREAK<span>5 KOs IN ONE LIFE</span></small><strong></strong><p></p></div>
      <button id="nextCall" aria-label="Next killstreak">›</button></div>
-   <button id="supplies">${glyph('G','View')} <span>Grenade shop</span><strong>${money(cash())}</strong></button>
+   <div class="rackExtras"><button id="supplies">${glyph('G','View')} <span>Grenade shop</span><strong>${money(cash())}</strong></button>
+   <button id="practice" ${practice?'':'hidden'}>${glyph('P','LS')} <span>Practice range</span></button></div>
     <button id="deploy">${glyph('ENTER','A')} <span>${label}</span><b>›</b></button>
    </aside>
   </div>
@@ -159,7 +161,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    $('rackVenue').textContent=names[map]
    const alone=isSolo(map)
    $('rackRival').textContent=alone?'EVERYONE':rival.name;$('rackRival').style.setProperty('--team',alone?'#ffb36b':rival.color)
-   $('rackMode').textContent=alone?'DEATHMATCH   /   10 PLAYERS':isStash(map)?'STASH RUN   /   '+(defend?'DEFEND':'RAID'):'TEAM DEATHMATCH'
+   $('rackMode').textContent=alone?'DEATHMATCH   /   10 PLAYERS':isStash(map)?'STASH RUN   /   '+(defend?'DEFEND':'RAID'):isTurf(map,guest?guest.rules:draft.rules)?'TURF WAR':'TEAM DEATHMATCH'
    $('phase').querySelector(':scope > span').textContent=lighting
    $('phase').dataset.phase=lighting
    $('phase').title=lighting==='random'?'Roll daylight, evening or night once at the start':'Switch to a random time of day'
@@ -211,6 +213,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
  $('mapRules').onclick=advance
  $('deploy').onclick=depart
  $('supplies').onclick=supplies
+ $('practice').onclick=()=>practice?.()
  refresh();location()
  dialog.scrollTop=0
  return (dir,hit)=>{
@@ -218,6 +221,7 @@ export function fitting(dialog,draft,names,time,beep,back,advance,depart,label,s
    if(hit(0)||hit(9))return depart()
    if(hit(8))return supplies()
    if(hit(7))return changeParts()
+   if(hit(10))return practice?.()
    if(!guest){
      if(hit(11))return $('botLevel').click()
      if(hit(2))return advance()

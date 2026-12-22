@@ -1,6 +1,7 @@
 import {level,levels} from './difficulty.js'
 import {factions,teamSize} from './factions.js'
 import {isStash,isSolo,soloGoal,site} from './venues.js'
+import {isTurf,turfGoal} from './turf.js'
 import {lineUp,personOf} from './solo.js'
 import {validCode,normalizeCode,alphabet} from './peers.js'
 
@@ -108,7 +109,7 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
    show('MATCH ROOM <span id="roomCount"></span>',`
      <div class="roomArt">
        <img id="roomPhoto" alt="">
-       <small>${alone?'DEATHMATCH   ·   EVERY PLAYER FOR THEMSELVES':stash?'STASH RUN':'TEAM DEATHMATCH'}</small>
+       <small>${alone?'DEATHMATCH   ·   EVERY PLAYER FOR THEMSELVES':stash?'STASH RUN':isTurf(venue,rules)?'TURF WAR':'TEAM DEATHMATCH'}</small>
        <div id="roomMap"></div><small id="roomRules"></small>
      </div>
      <div class="roomInvite">
@@ -128,7 +129,7 @@ export function roomUI({panel,host,join,leave,seat,start,beep}){
    $('roomPhoto').src=$('stop'+site(venue)+(['evening','night'].includes(time)?'-'+time:'')).src
    $('roomMap').textContent=venueName
    const rounds=alone||rules.rounds===1?'1 ROUND':'BEST OF '+rules.rounds
-   $('roomRules').textContent=rounds+(alone?'  ·  NO CLOCK':'  ·  4 MIN')+(stash?'  ·  3 DELIVERIES':'  ·  FIRST TO '+(alone?soloGoal+' KOs':rules.target+(rules.kills?' KILLS':' POINTS')))+'  ·  '+levels[level(rules.bots)].toUpperCase()+' BOTS'
+   $('roomRules').textContent=rounds+(alone?'  ·  NO CLOCK':'  ·  4 MIN')+(stash?'  ·  3 DELIVERIES':'  ·  FIRST TO '+(alone?soloGoal+' KOs':isTurf(venue,rules)?turfGoal+' POINTS':rules.target+(rules.kills?' KILLS':' POINTS')))+'  ·  '+levels[level(rules.bots)].toUpperCase()+' BOTS'
    $('inviteCode').textContent=code
    $('copyCode').onclick=()=>share(code,'Room code')
    $('copyInvite').onclick=()=>share(invite(code),'Invite link')

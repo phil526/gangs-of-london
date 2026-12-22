@@ -1,3 +1,4 @@
+import {rangeStock,rangeTake,rangeVenue} from './game.js'
 import {challenges} from './challenges.js'
 import {approach,objective,briefing} from './approach.js'
 import {wardrobeRoom} from './closet.js'
@@ -186,6 +187,7 @@ function openSupplies(){
  supplyShop(dialog,{onPurchase:updateCash,done:back})
 }
 function menu(){
+ practising=null
  intro?.close();intro=null
  clearDraft();clearAward()
  editor=null;closeRoom()
@@ -213,6 +215,8 @@ function showControls(xbox){
    '<p>GUN PARTS · KOs with a gun unlock its sight, grip, suppressor and bigger magazine. Fit two at a time in your loadout: R on the keyboard, RT on Xbox, or tap them.</p>'+
    '<p>CREW PERKS · Every crew has one small bonus. It is shown when you choose a crew and at the top of the loadout.</p>'+
    '<p>CHALLENGES · Three new ones a day for extra XP. See them from the title screen.</p>'+
+   '<p>TURF WAR · Two crews fight over one zone that moves every minute. The crew with more people in it scores a point a second. First to 100 wins. Choose it under Map and rules.</p>'+
+   '<p>PRACTICE RANGE · Try every gun, grenade and killstreak on moving targets. It is on the loadout screen. Pause to change what you are holding.</p>'+
    '<p>Choose a faction, check your outfit and continue to your loadout. Finish KOs to earn XP. Every 5,000 XP is a level, and every five levels unlock a gun, most with a grenade. A KO pays 50 XP. A headshot or an assist adds 12.5. Your level, unlocks and next target show after each match. Night is the default. Random picks one time for the entire match.</p><p>In your loadout, use ↑ ↓ for a category and ← → for equipment. Q / E or LB / RB change map. T or Y selects a random time. F or X opens map and rules. Use H or click the right stick to choose Easy, Normal, Hard or Very Hard bots. The host picks for the whole room. Go up from Primary, or down from Throwable, for your killstreak call. G or View opens the grenade shop. Enter or A starts the match.</p><p>Carry any two guns, one melee item and one grenade type. Tap the weapon switch button to swap guns. Hold it for your melee slot, which takes your faction’s melee weapon, the stun gun or the Taser. Tap throw for a short lob, or hold and release to throw further. The Thames shotgun holds seven shells and fades past nine metres. The Dual Uzi fires from each hand in turn. Each life gives you two frags or one of the chosen tactical grenades. Collected upgrades give three of the selected type. Electric items recharge automatically.</p><p>GRENADE SHOP · Before a round, buy up to three extra of each type with match cash. A frag is £100, a stun or flash £75, smoke £50 and tear gas £125. A flash grenade blinds and deafens rivals in sight for two seconds. A stun grenade slows them and scrambles their controls for two. The Taser is a one-hit KO that takes five seconds to recharge. Tear gas clouds the view and deals light damage while inside. Extras last for that round and do not come back when you respawn. Press 4 or hold D-pad right to change grenade type.</p><p>Ping with D-pad up, middle click or Z. A small orange triangle marks an exposed rival detected by radar, hit by your crew or pinged by you. Gunfire alone gives nothing away. Aim at the ground to mark a spot. In team modes the two nearest bots on your side go to whatever you ping.</p><p>KILLSTREAK CALLS · Five KOs in one life earn your crew’s call. Press E, LB / L1 or tap the panel under the map. Police, Old Boys and Spice Boys call a helicopter searchlight. Roadmen and Travellers send two bulldogs. E Block send two riders on a motorcycle. Triads, The Turks, Tech Bros and Punks jam the rival map. Choose None in the loadout to play without one. An unused call survives a KO. Only one runs per side.</p><p>A white skull marks where a teammate went down until they return.</p><p>Follow the mint arrows on the radar to enter a building, then use Interact at the gold diamond to open the shutter. Find Bossman’s behind your starting point.</p><p>Use Jump to skip Kill Cam. After a match, A, Space or the on-screen button advances the celebration and replay. B or Escape goes straight to results.</p><p>After a round use G or LB for the shop and J or View for extra grenades. Back returns to the results without advancing. Finish matches to earn cash. Order at Bossman’s Off Licence or visit the £ counter behind your starting point. Interact at the counter to buy or collect.</p><p>Your killstreak resets on death. Finish the match to earn a bonus for your best streak. Three kills earn £50, five earn £100 and ten earn £200. Only the highest bonus pays.</p><p>Team Deathmatch starts at first to 30 points. On the map screen, choose the number of rounds and team target. Xbox LB and RB change rounds, LT and RT change the target and Y switches scoring. Each elimination counts once in both Points and Kills.</p><p>STASH RUN · Grahame Rise, Hyde Park and Westfield Car Park. Touch the gold bag and reach the green ring three times within the same four minutes. Your whole crew shares the total. After the first two extractions, the next bag appears at the starting point. The carrier drops the bag on death. Raiders can recover it and defenders can return it. In Hyde Park, walk into either playground ladder to climb. Cross the bridge, walk back down a ladder or take the red slide. At Westfield the stash starts upstairs. Follow the ramp arrows to change floors. After 12 seconds a dropped bag resets. The defence wins if time runs out.</p><button class="back" id="controlsBack">BACK</button></div>')
  dialog.className='controls'
  const guide=$('guideBody')
@@ -358,7 +362,7 @@ function draftTimes(times=draft.times){
 function dress(){
  panel('loadout','','',false)
  const label=draft.guest?'READY':creating?'CREATE ROOM':'START MATCH'
- controlDraft=fitting(dialog,draft,venuesList,draftTimes(),beep,back,chooseStop,deploy,label,openSupplies)
+ controlDraft=fitting(dialog,draft,venuesList,draftTimes(),beep,back,chooseStop,deploy,label,openSupplies,draft.guest||creating||room?null:practise)
  if(draft.guest){
    // Pick locally while the room is loading. An idle guest can't delay the
    // host until the connection timeout. Later rounds retain this same kit.
@@ -372,6 +376,37 @@ function dress(){
      else $('deploy').querySelector(':scope > span').textContent='READY  ·  '+left+' S'
    },250)
  }
+}
+// The practice range: this loadout, any gun, no clock and nothing at stake.
+let practising=null
+function practise(){
+ if(state!=='loadout'||!draft||room||creating)return
+ const {pair,map,times,defend:role,rules,prefs}=draft
+ selectedGear=rememberGear(prefs)
+ bringCall(true,prefs.calls?.[pair[0]])
+ Object.assign(matchOptions,rules);rememberLevel(rules.bots)
+ if(times.some((mode,i)=>mode!==settings.timeOfDay[i])){settings.timeOfDay=times;saveTimes(times)}
+ clearDraft()
+ practising={pair,map,role}
+ venue=rangeVenue
+ begin(pair)
+}
+function leavePractice(){
+ const {pair,map,role}=practising
+ menu()
+ venue=map;defend=role
+ prepare(pair,map,role)
+}
+function rangeMenu(){
+ const {guns,melee,throwables,streaks}=rangeStock()
+ const row=(title,list,kind)=>'<div class="rangeRow"><h3>'+title+'</h3><div>'+list.map(([id,name,on])=>'<button data-kind="'+kind+'" data-id="'+id+'" aria-pressed="'+!!on+'">'+name+'</button>').join('')+'</div></div>'
+ panel('paused','PRACTICE <span>RANGE</span>','<p>Pick anything to try it now. Nothing here counts towards XP, gun parts, challenges or cash.</p>'+
+   row('GUNS',guns,'item')+row('MELEE',melee,'item')+row('GRENADES',throwables,'item')+row('KILLSTREAKS',streaks,'streak')+
+   '<div class="rangeActions"><button class="cta" id="continue">RESUME</button><button class="back" id="opts">SETTINGS</button><button class="back" id="quit">BACK TO LOADOUT</button></div>',false)
+ dialog.className='range'
+ for(const b of dialog.querySelectorAll('[data-kind]'))b.onclick=()=>{rangeTake(b.dataset.kind,Number(b.dataset.id));resume()}
+ $('continue').onclick=resume;$('opts').onclick=options;$('quit').onclick=leavePractice
+ $('continue').focus({preventScroll:true})
 }
 function deploy(){
  if(state!=='loadout'&&state!=='supplies'||!draft)return
@@ -550,18 +585,20 @@ function begin(i,continuing=false,showBrief=false){
  if(venue===3)await lettering
  if(connection!==room||state!=='loading')return
  if(!initialised){init(finish,settle);initialised=true}
- start(i,venue,defend,venuesList[venue],roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null,selectedGear)
+ start(i,venue,defend,practising?'PRACTICE RANGE':venuesList[venue],practising?{...matchOptions,rounds:1,turf:false,range:true}:roomInfo?.rules||matchOptions,continuing,room?{...roomInfo,room}:null,selectedGear)
  if(room){
    dialog.querySelector('p').textContent='WAITING FOR PLAYERS…'
    room.ready(currentLook(i[0]))
    return
  }
- stockRound(takeSupplies())
+ // Bought grenades are kept for a real match.
+ stockRound(practising?[]:takeSupplies())
  arrive(showBrief)
  },60)
 }
 function pause(){
  stopAudio();playMusic(null);resetKeys();document.exitPointerLock?.()
+ if(practising){rangeMenu();return}
  panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="cameraMode"></button>'+sightRow+'<button class="back" id="quit">LEAVE MATCH</button>',false)
  bindSight($('sightPick'),beep)
  if(room){
@@ -767,7 +804,7 @@ document.onkeydown=e=>{
  }
  if(state==='resetDone'&&e.code==='Escape'){e.preventDefault();$('resetDone').click();return}
  if(state==='loadout'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyH:11,KeyR:7}
+   const hot={Enter:0,NumpadEnter:0,Escape:1,KeyF:2,KeyT:3,KeyQ:4,KeyE:5,KeyG:8,KeyH:11,KeyR:7,KeyP:10}
    const direction=e.code.startsWith('Arrow')?e.code:''
    if(direction||Object.hasOwn(hot,e.code)){
      e.preventDefault()

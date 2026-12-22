@@ -167,10 +167,16 @@ window.rematch=()=>{start([0,1],5,false,'TRAFALGAR SQUARE');step(0)}
      assert.equal(await time(),'night')
      if(alone)assert.deepEqual([await p.textContent('#pointCount'),await p.textContent('#roundCount'),await p.textContent('#length')],['30','1','NO CLOCK'])
        // Two places offer both team modes on one card.
-     assert.equal(await p.isVisible('#modes'),i===10||i===11)
+     assert.equal(await p.isVisible('#modes'),!stash&&!alone)
+     if(!stash&&!alone){
+       await p.tap('#modes button:nth-child(3)')
+       assert.equal(await p.innerText('#mode'),'5V5 / TURF WAR');assert.ok(await p.isHidden('#roles'))
+       await p.tap('#modes button:first-child')
+       assert.equal(await p.innerText('#mode'),'5V5 / TEAM DEATHMATCH')
+     }
      if(i===10||i===11){
        const plain=await p.textContent('#detail')
-       await p.tap('#modes button:last-child')
+       await p.tap('#modes button:nth-child(2)')
        assert.equal(await p.innerText('#mode'),'5V5 / STASH RUN');assert.ok(await p.isVisible('#roles'))
        assert.equal(await p.textContent('#district'),names[i]);assert.notEqual(await p.textContent('#detail'),plain)
        assert.equal(await p.getAttribute('.stop:nth-of-type('+(i+1)+')','aria-pressed'),'true')

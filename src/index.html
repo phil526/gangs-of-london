@@ -169,6 +169,11 @@ body[data-sight=lined_target] #reticle:after{--tick:max(7px,.98vh);inset:calc(2p
 #awardNote{pointer-events:none;position:absolute;top:17%;left:50%;transform:translateX(-50%);z-index:2;padding:.5em 1.2em;text-align:center;background:linear-gradient(90deg,#081d2a00,#0a1b2be6 18% 82%,#081d2a00);font:clamp(13px,min(1.15vw,2vh),22px)/1.25 B;color:#fff;white-space:nowrap}
 #awardNote small{display:block;font-size:.8em;letter-spacing:.09em;color:#ffdc6c}#awardNote b{font:1.25em/1.2 D}
 #hud:is([hidden],.replaying)~#awardNote{display:none}
+#dialog.range{width:min(94vw,900px)}.rangeRow{display:grid;grid-template-columns:8.5em 1fr;align-items:center;gap:.5em 1em;margin:.7em 0}.rangeRow h3{margin:0;font:1em/1 D;color:var(--y);transform:none}
+.rangeRow>div{display:flex;flex-wrap:wrap;gap:6px}.rangeRow button{padding:.55em .8em;min-height:38px;background:#1b3350;border:1px solid #9ccaff30;color:#fff;font-size:.86em}.rangeRow button[aria-pressed=true]{background:#155a5a;border-color:#60f3d2}
+.rangeActions{display:flex;gap:10px;align-items:center;margin-top:16px;position:sticky;bottom:calc(-1*clamp(22px,3vw,46px));padding:8px 0;background:#0c1424;z-index:2}.rangeActions .cta{flex:1.4}.rangeActions .back{flex:1;margin:0}
+@media(max-height:520px){.rangeRow{margin:.3em 0}.rangeRow button{min-height:30px;padding:.3em .6em;font-size:12px}.rangeActions{margin-top:8px;bottom:-16px;padding:4px 0}}
+@media(max-width:680px){.rangeRow{grid-template-columns:1fr}.rangeActions{flex-wrap:wrap}}
 .challengeList{display:grid;gap:12px;margin:18px 0}.challengeList>div{padding:12px 16px;background:#122a45c9;border:1px solid #9ccaff30}
 .challengeList p{display:flex;justify-content:space-between;gap:1em;margin:0 0 8px;color:#fff}.challengeList strong{color:var(--y);white-space:nowrap}
 .challengeList i{display:block;height:6px;background:#0008}.challengeList i span{display:block;height:100%;background:#60f3d2}.challengeList small{color:#b9cbdc}
@@ -1255,7 +1260,7 @@ body:has(.bindings.listening) #padHelp{display:none}
 <button id="openWorld"><svg viewBox="0 0 34 23"><path d="M4 10L8 3Q17 1 26 3L30 10 32 13V19H2V13ZM5 10H29M6 14H10M24 14H28M5 19V22M29 19V22"/></svg>OPEN WORLD<small>WEST END »</small></button>
 <div class="links"><button id="controls"><svg viewBox="0 0 28 24"><rect x="1" y="4" width="26" height="16" rx="2"/><path d="M6 9h.2m5 0h.2m5 0h.2m5 0h.2M6 12h.2m5 0h.2m5 0h.2m5 0h.2M9 16h10"/></svg>CONTROLS</button><i></i><button id="settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.6 2 .9 2.4-1.3 2.8 3.9-1.9 2 .2 2.5 2 1.7-2.2 4.1-2.7-.8-2 1.4-.3 2.8H9.6L9 19l-2-1.3-2.6.8-2.3-4.2 2-1.7.2-2.5-1.9-2 2.8-3.9 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg>SETTINGS</button><i></i><button id="challenges"><svg viewBox="0 0 24 24"><path d="M5 3h14v5a7 7 0 0 1-14 0ZM12 15v4M7 21h10M5 5H2q0 5 4 6M19 5h3q0 5-4 6"/></svg>CHALLENGES</button></div></div>
 <div id="toolbar"><button id="armoury"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7H20L22 22H2ZM8 9V6a4 4 0 0 1 8 0V9"/></svg>BOSSMAN’S <strong id="balance">£0</strong></button><button id="sound" class="square"></button><button id="screen" aria-label="Toggle fullscreen" class="square"><svg viewBox="0 0 24 24"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/></svg></button></div>
-<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.71.0</small></footer>
+<footer><span><svg viewBox="0 0 24 24"><path d="M20 10Q20 15 12 22Q4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>WEST END, LONDON</span><small>V1.72.0</small></footer>
 </section>
 <div class="full" id="hud" hidden>
 <div id="tacticalHaze" hidden aria-hidden="true"></div>

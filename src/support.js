@@ -32,7 +32,8 @@ const crewCalls=[0,1,0,8,1,0,6,8,8,8]
 const crewJob=[ARMED,17,15,18,19,20,21,22,23,16]
 export const crewOptions=faction=>[...faction===0?[0,UNDERCOVER,BACKUP]:faction===8?[8,12,13,14]:[crewCalls[faction]],crewJob[faction],BOUNTY]
 export const crewCall=(faction,choice)=>{const kind=crewOptions(faction).includes(choice)?choice:crewCalls[faction];return {...calls[kind],kind}}
-export const callOf=a=>crewCall(a.faction,a.streakCall).kind
+// The practice range hands out any call, whoever it belongs to.
+export const callOf=a=>a.freeCall??crewCall(a.faction,a.streakCall).kind
 // What E Block shout as the bike arrives, from their own recorded lines:
 // "Next time, bring the first team!"
 const sendOff=4
@@ -137,6 +138,8 @@ export function createSupport(scene,game){
    rec.progress++
    if(rec.progress===callKills)earned(a,rec)
  }
+ // Practice: ready at once, with no KOs needed.
+ function charge(a){if(eligible(a))Object.assign(record(a),{progress:callKills,wait:0})}
  function earned(a,rec){
    rec.wait=1.2+Math.random()*1.8
    if(a!==game.player())return
@@ -809,6 +812,6 @@ export function createSupport(scene,game){
      })
    })
  }
- return {reset,warm,clear,kill,call,refusal,masked,deny,step,update,spot,jammed,threat,hacked,fakes,decoy,dimmed,screen,status,rivalBike,phone,ready,eligible,hurt,hounds,
+ return {charge,reset,warm,clear,kill,call,refusal,masked,deny,step,update,spot,jammed,threat,hacked,fakes,decoy,dimmed,screen,status,rivalBike,phone,ready,eligible,hurt,hounds,
    snapshot:snapshotState,restore,get sides(){return sides},progress:a=>record(a).progress}
 }

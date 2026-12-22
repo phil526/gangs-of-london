@@ -130,7 +130,9 @@ window.net={
      if(kind===17){
        const had=await run(them,'bag',6);await run(me,'spend',6);assert.equal(await run(me,'bag',6),0)
        for(let i=0;i<60&&!(await job(caller))[0].took.some(t=>t[0]===rival);i++)await sync(1);await sync(3)
-       ;[h,g]=await job(caller);assert.ok(h.took.some(t=>t[0]===rival)&&g.took.length===h.took.length,'nobody robbed '+at+JSON.stringify([h,g]))
+       // A second robbery can land just now. The guest hears of it a moment later.
+       for(let i=0;i<10;i++){;[h,g]=await job(caller);if(g.took.length===h.took.length)break;await sync(1)}
+       assert.ok(h.took.some(t=>t[0]===rival)&&g.took.length===h.took.length,'nobody robbed '+at+JSON.stringify([h,g]))
        assert.equal(await run(them,'bag',6),had-1,'bag of the robbed '+at);assert.ok(await run(me,'bag',6)>=1,'nothing delivered '+at)
      }
      if(kind===18){assert.ok(await run(them,'dim')&&!await run(me,'dim'),'dark '+at)}

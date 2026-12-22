@@ -5,6 +5,7 @@ import {plan as vaultPlan,lift,climbable,topOf,highest,pace as vaultPace} from '
 import {SUPPRESSOR,parts as gunParts,fittedBits,fittedRows,recordGun} from './attachments.js'
 import {handling,sprintPace,healWait,markTime,radarShare,noticeDelay} from './perks.js'
 import {track} from './challenges.js'
+import {isTurf,turfGoal,turfRound,turfVisuals,zoneRadius,zoneSpots} from './turf.js'
 import {command,respond,order as standingOrder,interest,pacing,escorts} from './squad.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
@@ -176,7 +177,7 @@ export function onlineSeats(seats){
  }
 }
 let warnings
-let hall,radius=15,gridWidth=29,stash=null,stashView,parking
+let hall,radius=15,gridWidth=29,stash=null,stashView,parking,turf=null,turfView,range=false
 // place answers for stages with floors above floors. Elsewhere it is null, and
 // a.upper is only true or false. Here a.upper is the height being stood on.
 let place=null,solo=false,openers=[]
@@ -520,7 +521,7 @@ function spawn(a){
      if(d<nearest){nearest=d;a.waypoint={x:cell.x,z:cell.z}}
    }
  }
- if(!active&&a!==player&&!a.human&&a.n===1){
+ if(!active&&!turf&&a!==player&&!a.human&&a.n===1){
    a.flank=true
    a.waypoint={x:sign*stairX,z:sign*12.8}
  }
@@ -539,6 +540,8 @@ function spawn(a){
    }
    if(spot){a.x=spot.x;a.z=spot.z}
  }
+ if(turf)a.roaming=false
+ if(range)rangeSpot(a)
  a.y=ground(a.z)
  a.char.a.rotation.set(0,sign<0?0:pi,0)
  const returning=time>0&&returnDelay(a)>0
@@ -548,13 +551,14 @@ function spawn(a){
  actorBadge(a)
  a.marker.visible=friendly(a)
  if(returning&&!sync?.guest)defenderReturn(a,sign)
- a.char.a.visible=a!==player;a.char.a.position.set(a.x,a.y,a.z)
+ a.char.a.visible=a!==player&&!a.benched;a.char.a.position.set(a.x,a.y,a.z)
+ if(a.benched){a.dead=Infinity;a.marker.visible=false}
  if(a===player){
  resetPlayerAudio();resetReplay();vitals.reset();viewMotion.reset()
  stanceHold.clear()
  prone=crouched=slideCrouch=keys.slide=false
  followSprint=false;sprintMemory=0
- slide=slideLock=slidePose=low=drop=damp=0;yaw=place||returning&&!sync?.guest?yaw:sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
+ slide=slideLock=slidePose=low=drop=damp=0;yaw=range?rangeLine.yaw:place||returning&&!sync?.guest?yaw:sign<0?pi:0;pitch=0;vx=vz=pace=landing=rise=altitude=0;grounded=true;resetKit();drift=nod=run=walk=tilt=swing=velocitySwing=aim=bob=kick=hit=hurt=reload=streak=0
  }
 }
 const maps=[]
@@ -685,7 +689,7 @@ function moveClear(a){
 // The drone's grenade comes out of the caller's own bag.
 function payloadProblem(a,i){
  if(a===player){
-   if(!unlocked(i))return kit[i].name+' UNLOCKS AT LEVEL '+required(i)
+   if(!range&&!unlocked(i))return kit[i].name+' UNLOCKS AT LEVEL '+required(i)
    if(!stockOf(i))return 'NO '+(i===GRENADE?'FRAG':kit[i].name.replace(' GRENADE',''))+' IN YOUR BAG'
    return keys.charge||keys.toss||returnSlot>=0?'FINISH YOUR THROW FIRST':null
  }
@@ -740,7 +744,7 @@ let bounties=0
 export const bountyLimit=2
 function claimBounty(a,survived){
  if(a!==player)return
- if(bounties>=bountyLimit){message(survived?'BOUNTY SURVIVED':'BOUNTY TAKEN',1.6);return}
+ if(range||bounties>=bountyLimit){message(survived?'BOUNTY SURVIVED':'BOUNTY TAKEN',1.6);return}
  bounties++
  matchCue('cash',null,{level:.5})
  message((survived?'BOUNTY SURVIVED':'BOUNTY TAKEN')+'\n+'+money(bountyPay)+' AT THE END',2)
@@ -750,18 +754,19 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  ended=settled=false;closing=null
  $('hud').classList.remove('closing');$('closing').hidden=true
  fallen.clear();grade.reset()
- const alone=isSolo(map),own=online?.seat??0
+ const alone=isSolo(map),own=online?.seat??0,zoned=isTurf(map,rules)
+ range=!!rules?.range&&!online
  const flip=!alone&&online?.seat>=teamSize
  // Turns a shared side into a local one, and back.
  const wire=alone?team=>soloTeam(team,own):team=>flip?1-team:team
  if(!continuing){
-   series=newSeries(alone?{...rules,rounds:1,target:soloGoal,kills:false,solo:true}:rules);skill=profile(series.bots);loadout=validKit(gear)
+   series=newSeries(alone?{...rules,rounds:1,target:soloGoal,kills:false,solo:true}:zoned?{...rules,target:turfGoal,kills:false}:rules);skill=profile(series.bots);loadout=validKit(gear)
    fittedParts=Object.fromEntries(fittedRows())
  }
  // Bought grenades last one round. stockRound() adds the next round's.
  extra.fill(0);issued.fill(0)
  $('hud').dataset.bots=series.bots
- series.lighting=online?.time
+ series.lighting=range?'day':online?.time
  setMap(map);forgetReturns();forgetPlaces()
  parking=maps[active].stage.userData.parking
  parking?.reset()
@@ -813,13 +818,21 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  $('roundStatus').hidden=!multi
  $('roundStatus').textContent=multi?status:''
  warnings=matchWarnings()
- const mode=alone?'DEATHMATCH   ·   FIRST TO '+series.target:isStash(active)?'STASH RUN   ·   3 DELIVERIES':'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
+ const mode=alone?'DEATHMATCH   ·   FIRST TO '+series.target:isStash(active)?'STASH RUN   ·   3 DELIVERIES':range?'PRACTICE RANGE':zoned?'TURF WAR   ·   FIRST TO '+turfGoal:'TEAM DEATHMATCH   ·   '+series.target+(series.kills?' KILLS':' POINTS')
  setupScores(actors,venueLabel,mode+(multi?'   ·   '+status+'   ·   MATCH TOTALS':''),continuing,alone)
  if(!online)roundPortraits(actors)
  for(const a of actors)a.priorKills=a.stats.kills
  lastKiller=null
  startAwards(player.stats.kills,continuing)
  $('hud').style.setProperty('--accent',teamColor[0]);$('ribbon').textContent=''
+ turfView?.root&&(turfView.root.visible=false)
+ turf=null
+ if(zoned){
+   turfView??=turfVisuals(scene)
+   turf=turfRound({actors,view:turfView,spots:zoneSpots(groundCells()),height:(x,z)=>ground(z),colour:side=>teamColor[side],announce:turfNews,flip})
+ }
+ for(const a of actors){a.benched=range&&a!==player&&a.team===player.team;a.freeCall=undefined}
+ refillAt=0
  steps=time=tags=bestStreak=deaths=notice=ribbonTime=0;if(!continuing)bounties=0;clock=240;scores=alone?Array(teamSize*2).fill(0):[0,0];feed=[];$('feed').dataset.state='';$('feed').innerHTML='';$('msg').innerText=''
  for(let b of bursts)scene.remove(b.m);bursts=[];actors.forEach(spawn)
  if(isStash(active)){
@@ -830,12 +843,13 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
    },active,flip)
  }else stash=null
  if(stashView)stashView.root.visible=!!stash
- $('objective').hidden=!stash
+ $('objective').hidden=!stash&&!turf
+ if(range)support.charge(player)
  $('board').classList.toggle('raiding',!!stash)
  $('board').classList.toggle('seriesPlay',multi)
  $('matchWarning').hidden=true
  $('matchWarning').textContent=''
- $('rule').textContent=stash?'STASH 0/3':alone?'GOAL':series.kills?series.target+' KILLS':'FIRST TO '+series.target
+ $('rule').textContent=stash?'STASH 0/3':range?'PRACTICE':turf?'TURF · '+turfGoal:alone?'GOAL':series.kills?series.target+' KILLS':'FIRST TO '+series.target
  if(continuing)film.nextRound()
  else film=highlights(actors,hall)
  recordFrame()
@@ -879,6 +893,67 @@ function bagEvent(text,kind,at){
  else if(kind==='bank')matchCue(mine?'bank':'bankRival',null,{level:.5})
  else if(kind==='drop')matchCue('drop',at,{level:.85,radius:15})
  else if(kind==='return')matchCue('returned',null,{level:.3})
+}
+// The zone in Turf War has moved, or a crew has it to itself.
+function turfNews(kind,side){
+ if(kind==='move'){message('THE ZONE HAS MOVED',1.6);matchCue('returned',null,{level:.3});return}
+ const ours=side===player.team
+ message(ours?'YOUR CREW HAS THE ZONE':'RIVALS HAVE THE ZONE',1.3)
+ matchCue(ours?'bank':'bankRival',null,{level:.4})
+}
+// Every ground square that can be walked to from the start.
+function groundCells(){
+ const open=grid.map((c,i)=>i).filter(i=>grid[i].open&&!grid[i].upper&&Math.abs(grid[i].x)<radius)
+ const from=open.reduce((best,i)=>best<0||dist(grid[i],{x:0,z:openingZ})<dist(grid[best],{x:0,z:openingZ})?i:best,-1)
+ const seen=new Set([from]),queue=[from]
+ for(const i of queue)for(const j of grid[i].edges)if(!seen.has(j)){seen.add(j);queue.push(j)}
+ return open.filter(i=>seen.has(i)).map(i=>grid[i])
+}
+// ---- Practice range. Five rivals walk to and fro at set distances and never shoot.
+export const rangeVenue=SQUARE
+// The start line sees every lane from end to end. turf-smoke.cjs checks it.
+const rangeLine={x:-16,z:30,yaw:-.27},rangePosts=[[-13,22],[-14,16],[-10,9],[-8,0],[-3,-10]]
+let refillAt=0
+function rangeSpot(a){
+ if(a===player){a.x=rangeLine.x;a.z=rangeLine.z}
+ else if(!a.benched){const [x,z]=rangePosts[a.n];a.post={x,z};a.x=x;a.z=a.post.z;a.way=a.n%2?1:-1;a.roaming=a.flank=false}
+ if(!free(a.x,a.z)){const c=walkable(a.x,a.z,ground(a.z));if(c){a.x=c.x;a.z=c.z;if(a.post)Object.assign(a.post,{x:c.x,z:c.z})}}
+}
+function pacer(a,dt){
+ const pace=a.stunUntil>time?.4:1.7+a.n*.35,from=a.x
+ shift(a,a.way*pace*dt,(a.post.z-a.z)*Math.min(1,dt*2),dt)
+ if(Math.abs(a.x-a.post.x)>2.8&&Math.sign(a.x-a.post.x)===a.way||Math.abs(a.x-from)<pace*dt*.3)a.way*=-1
+ animateActor(a,dt,Math.atan2(player.x-a.x,player.z-a.z),false,0)
+}
+// Grenades come back a moment after one goes, and so do killstreaks.
+function restock(){
+ if(!support.ready(player)&&!support.sides[player.team])support.charge(player)
+ const empty=supplyTypes.filter(i=>carried().includes(i)&&stockOf(i)<Math.max(2,matchCapacity(i)))
+ if(!empty.length){refillAt=0;return}
+ refillAt||=time+1.2
+ if(time<refillAt)return
+ for(const i of empty)ammo[i]=Math.max(2,matchCapacity(i))
+ refillAt=0;refreshKit()
+}
+export function rangeStock(){
+ const list=ids=>ids.map(i=>[i,i===MELEE?signatures[player.faction].name:i===GRENADE?'FRAG':kit[i].name,loadout.includes(i)]),all=kit.map((_,i)=>i)
+ return {guns:list(all.filter(i=>!kit[i].gadget&&i!==MELEE)),melee:list([MELEE,STUN_GUN,TASER]),throwables:list(supplyTypes),
+   streaks:Object.keys(calls).map(Number).map(k=>[k,calls[k].name,callOf(player)===k])}
+}
+export function rangeTake(kind,id){
+ if(!range||!player)return
+ if(kind==='streak'){if(Object.hasOwn(calls,id)){player.freeCall=id;support.charge(player);if(calls[id].item!==undefined)rangeTake('item',calls[id].item)}return}
+ const row=category(id);if(row<0)return
+ cancelThrow();if(reload)cancelReload()
+ if(row<MELEE_ROW){
+   if(loadout[1]===id)loadout[1]=loadout[0]
+   loadout[0]=id;lastArm=id
+ }else loadout[row]=id
+ returnSlot=-1
+ ammo[id]=kit[id].throwable?Math.max(2,matchCapacity(id)):fullOf(id);readyAt[id]=0
+ if(kit[id].throwable){throwType=id;countStock()}
+ else{if(id===slot)rounds=ammo[id];drawItem(id)}
+ refreshKit()
 }
 const cached=new Map(),ammo=[],readyAt=[]
 // ammo[] holds the free grenades, which refill every life. Bought grenades sit
@@ -1138,6 +1213,8 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  }
  // The winning KO is the last one, even inside the same blast.
  if(solo&&!sync?.guest&&Math.max(...scores)>=series.target)return
+ // Nothing on the range can hurt you, your own grenades included.
+ if(range&&b===player)return
  const before=b.hp
  if(sync?.guest){
    if(confirmed===undefined||b.dead)return
@@ -1157,7 +1234,7 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  if(!b.hp||support.masked(b)&&b.team!==player.team)contacts.forget(b)
  else if(confirmed!==undefined||value>0)contacts.hit(player,a,b,time)
  if(support.masked(a)&&b.hp)b.wise={by:a,until:time+wiseSeconds}
- const points=stash||b.hp?0:confirmedPoints??Math.min(series.target-scores[a.team],1)
+ const points=stash||turf||range||b.hp?0:confirmedPoints??Math.min(series.target-scores[a.team],1)
  if(sync&&!sync.guest)sync.hit(a.netId,b.netId,b.hp,points,headshot,helpers,assisted)
  if(!b.hp&&a!==player&&a.team===player.team&&b.team!==player.team&&(helpers&(1<<player.netId))){
    awardAssist(time,player.stats.kills)
@@ -1216,7 +1293,7 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  if(a===player){
  if(!assisted)streak++
  tags++
- if(b.team!==player.team){
+ if(b.team!==player.team&&!range){
    awardKill(time,player.stats.kills,points,series.kills,stash?.carrier===b,lastKiller===b,headshot)
    if(lastKiller===b)lastKiller=null
    const used=slot??(assisted?support.sides[a.team]?.live?-1:a.thrown??GRENADE:a.shotSlot)
@@ -1548,7 +1625,8 @@ function bot(a,dt){
  }
  if(target!==a.waypoint&&((place?visible:Math.abs(a.z)<10)||d<(place?7:12)||a.flinch>0||dist(a,a.waypoint)<1.2))a.roaming=false
  // A hacked map sends them after people who are not there.
- const lead=!visible&&!stash&&support.decoy(a)
+ const mission=stash||turf
+ const lead=!visible&&!mission&&support.decoy(a)
  if(lead){
    if(!a.roaming)a.route=null
    a.waypoint={x:lead.x,z:lead.z,y:lead.y,upper:lead.upper};a.roaming=true;a.limit=time+.6
@@ -1556,7 +1634,7 @@ function bot(a,dt){
  }
  // Somebody on this side has marked a place or a rival. Go and look.
  if(task&&dist(a,task)<1.7)a.order=null
- else if(task&&!visible&&!stash&&!a.flank&&!a.riding){
+ else if(task&&!visible&&!mission&&!a.flank&&!a.riding){
    if(a.sent!==task){a.sent=task;a.route=null}
    a.waypoint=task;a.roaming=true;a.limit=time+.6
    target=task;d=Math.max(.01,dist(a,target))
@@ -1565,7 +1643,7 @@ function bot(a,dt){
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
- const committed=stash&&(active===ESTATE||westEnd(active)||a===stash.carrier||stash.drop||escorts(a,stash.carrier)||active===WESTFIELD&&isRamp(a.x,a.z))
+ const committed=stash&&(active===ESTATE||westEnd(active)||a===stash.carrier||stash.drop||escorts(a,stash.carrier)||active===WESTFIELD&&isRamp(a.x,a.z))||turf&&a.n!==4
  if(committed){a.cover=null;a.pressure=null;a.startle=0}
  // Only the sniper hangs back behind cover here. The rest keep coming.
  const bold=rush&&a.gun!==SNIPER
@@ -1590,7 +1668,7 @@ function bot(a,dt){
  }
  const gun=rush&&visible?rushWeapon(a,d,time):null,chasing=!!gun&&!cover&&runIn(a,gun,d,target)
  let x=(target.x-a.x)/d,z=(target.z-a.z)/d,dx=x,dz=z
- if(!stash&&!cover&&!visible&&!a.riding){
+ if(!mission&&!cover&&!visible&&!a.riding){
  if(!a.route||time>a.repath||dist(a,a.route)<.26){if(place&&a.roaming&&dist(a,a.waypoint)<1.4)wander(a);a.route=path(a,target);a.repath=time+.47*skill.repath}
  let r=Math.max(.1,dist(a,a.route));dx=(a.route.x-a.x)/r;dz=(a.route.z-a.z)/r
  if(a.roaming&&time>a.limit){a.roaming=false;a.route=null}
@@ -1640,8 +1718,9 @@ function bot(a,dt){
  a.shotSlot=arm?.slot??0
  if(good)damage(a,target,target===player||target.human?arm?.human??13:arm?.bot??21)
  }}
- if(stash&&!cover){
-   const goal=a.order&&!visible&&a!==stash.carrier?a.order:stash.goal(a)
+ // Once in the zone, a bot with somebody to shoot at moves about in it.
+ if(mission&&!cover&&!(turf&&visible&&turf.inside(a)&&dist(a,turf.zone)<zoneRadius*.66)){
+   const goal=a.order&&!visible&&a!==stash?.carrier?a.order:mission.goal(a)
    if(!a.route||a.repath<=time||dist(a,a.route)<.31&&dist(a,goal)>.5){
      a.route=path(a,goal);a.repath=time+.36*skill.repath
    }
@@ -1651,8 +1730,8 @@ function bot(a,dt){
  if(a.riding){
    dx=clamp((sign*stairX-a.x)*3,-1,1);dz=-sign
  }
- const easing=stash||solo||visible||cover||a.roaming||a.riding||a.order?1:pacing(a,target,actors,time,dt)
- const speed=easing*(stash?stash.carrier===a?4.35:4.05:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))*sprintPace(a.faction)
+ const easing=mission||solo||visible||cover||a.roaming||a.riding||a.order?1:pacing(a,target,actors,time,dt)
+ const speed=easing*(stash?stash.carrier===a?4.35:4.05:turf?4.3:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))*sprintPace(a.faction)
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=stunned?.67:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
@@ -2222,7 +2301,7 @@ function updateHud(){
  number('matchWarning',alert)
  $('matchWarning').hidden=!alert
  $('time').classList.toggle('closing',clock<=10)
- const t=solo?Math.floor(time):Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',solo?series.target:Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
+ const t=solo?Math.floor(time):Math.ceil(clock);gun.display(t,Math.ceil(player.hp));number('time',range?'∞':solo?series.target:Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
  const melee=slot===MELEE
  const scoped=slot===SNIPER&&aim>.73&&!player.dead
  $('scope').hidden=!scoped
@@ -2268,6 +2347,7 @@ function updateHud(){
  else if(notice<=0&&$('msg').textContent)$('msg').textContent=''
  if(feed.length){feed=feed.filter(f=>f.t>time);let html=feed.map(f=>f.html).join('');if($('feed').dataset.state!==html){$('feed').dataset.state=html;$('feed').innerHTML=html}}
  if(stash)stash.display(player,yaw,time,$('objective'))
+ if(turf)turf.display(player,yaw,$('objective'))
  refreshScores(actors,stash?[0,1].map(side=>side===stash.raid?stash.delivered+' / '+extractionTarget:'DEF'):scores,solo?Math.max(0,series.target-Math.max(...scores))+' TO WIN':$('time').textContent)
  if(place)$('shopPrompt').hidden=true
  else shopHint(player,$('shopPrompt'),usingPad)
@@ -2430,7 +2510,7 @@ function drawRadar(){
  }
  if(!place&&(active!==WESTFIELD||!player.upper))markShops(map)
  hall.radar(map,player)
- stash?.radar(map)
+ stash?.radar(map);turf?.radar(map)
  fallen.radar(map,player,yaw,132/radarScale())
  map.restore();map.fillStyle='#ffdb28';map.beginPath();map.moveTo(150,134);map.lineTo(161,161);map.lineTo(150,156);map.lineTo(139,161);map.fill()
  const westEnd=Math.abs(player.x)>11.6?'BACK LANE':Math.abs(player.x)>7&&Math.abs(player.z)<6?'TEA HOUSE':player.z>16?'WARDOUR ST':Math.abs(player.z)<4?'NIGHT MARKET':'GERRARD ST'
@@ -2513,7 +2593,7 @@ export function tick(dt){
      simulate(dt/count)
      if(matchOver())break
    }
-   if(sync)sync.send(dt,{time,clock,scores,yaw,pitch,altitude,stash,hall,props,support:sync.guest?null:support.snapshot(),quiet:sync.guest?0:actors.reduce((bits,a)=>bits|(silenced(a)?1<<a.netId:0),0)},matchOver())
+   if(sync)sync.send(dt,{time,clock,scores,yaw,pitch,altitude,stash,turf,hall,props,support:sync.guest?null:support.snapshot(),quiet:sync.guest?0:actors.reduce((bits,a)=>bits|(silenced(a)?1<<a.netId:0),0)},matchOver())
    localView(dt)
    if(matchOver())decide()
  }
@@ -2579,7 +2659,7 @@ function killSounds(){
  if(shot&&kit[slot]&&!kit[slot].gadget&&slot!==MELEE)fireSound(source,slot,false)
  if(impact)tone(119,40,.23,.12,'triangle')
 }
-function matchOver(){return sync?.guest?ended:stash?stash.winner!==null:clock<=0||Math.max(...scores)>=series.target}
+function matchOver(){return range?false:sync?.guest?ended:stash?stash.winner!==null:clock<=0||Math.max(...scores)>=series.target}
 // One moment decides the round. The score, the series and the payout are all
 // settled here, before the closing shot, so skipping it changes nothing.
 function decide(){
@@ -2665,7 +2745,8 @@ function simulate(dt){
  effects.advance(time+dt,dt)
  vitals.tick(dt,player.hp,walk,run,player.dead)
  time+=dt
- if(!sync?.guest&&!solo)clock=Math.max(0,clock-dt)
+ if(range)restock()
+ if(!sync?.guest&&!solo&&!range)clock=Math.max(0,clock-dt)
  gadgets.advance(time,dt,actors)
  support.step(dt)
  if(player.flashUntil>flashSeen+.05){flashSeen=player.flashUntil;if(!player.glare)flashRinging()}
@@ -2685,6 +2766,7 @@ function simulate(dt){
    a.stunned=a.stunUntil>time
    sync.advance(a,dt,shift,remoteAction,who=>hall.use(who,time),support.call,crewMark)
  }
+ if(a.benched)continue
  if(a.dead){
    a.dead-=dt
    if(a!==player)fall(a)
@@ -2714,7 +2796,8 @@ function simulate(dt){
  }else if(a.remote){
    const r=a.remote
    animateActor(a,dt,r.heading??a.char.a.rotation.y,r.aim,r.pitch??0)
- }else bot(a,dt)
+ }else if(range)pacer(a,dt)
+ else bot(a,dt)
  // Escalators carry bots too. Players ride in shift(), with their own steps.
  if(place&&!sync?.guest&&a!==player&&!a.human){place.ride(a,dt,blockers);a.upper=a.y}
  if(Math.max(...scores)>=series.target)break
@@ -2724,6 +2807,7 @@ function simulate(dt){
    stash.step(dt,clock)
    if(stash.winner!==null)scores[stash.winner]=1
  }
+ if(turf&&!sync?.guest&&clock>0&&!matchOver()){const side=turf.step(dt);if(side>=0)scores[side]++}
  if(film.due(time)||matchOver())recordFrame()
 }
 
@@ -2791,6 +2875,7 @@ export function onlineFrame(packet,final){
  }
  support.restore(packet.support,time)
  if(stash&&!stash.restore(bag))return false
+ if(turf&&(!packet.turf||!turf.restore(packet.turf)))return false
  if(packet.scores.length!==scores.length)return false
  scores=solo?scores.map((_,team)=>packet.scores[soloTeam(team,player.netId)]):sync.flip?[...packet.scores].reverse():[...packet.scores]
  ended=final

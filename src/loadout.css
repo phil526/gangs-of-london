@@ -81,7 +81,8 @@
 .rackRow:nth-child(-n+2) .kitPhoto{height:auto;width:min(100%,9em);align-self:center}
 .kitInspect{grid-template-rows:1fr auto auto auto}
 #supplies kbd{font-size:.8em}
-.kitInspect #supplies{background:#22324a;border:1px solid var(--line);border-radius:.18em;min-height:2.9em;padding-inline:1.1em;color:var(--ice)}
+.rackExtras{display:flex;gap:.5em}.rackExtras button{flex:1;min-width:0;white-space:nowrap}
+.kitInspect :is(#supplies,#practice){background:#22324a;border:1px solid var(--line);border-radius:.18em;min-height:2.9em;padding-inline:1.1em;color:var(--ice)}
 .kitInspect #supplies:hover{color:var(--gold);background:#344965}
 .kitInspect #supplies strong{margin-left:auto;font:1.4em/1 D;color:var(--gold)}
 .rackPoster{position:relative;display:grid;grid-template-rows:auto 1fr auto;border:1px solid var(--line);background:radial-gradient(ellipse at 55% 42%,#465e7644,#102135cc 77%),linear-gradient(90deg,#aecfef15 1px,transparent 1px),linear-gradient(#aecfef15 1px,transparent 1px),#1c314a;background-size:100% 100%,2em 2em,2em 2em,100% 100%;padding:.95em 1.32em;overflow:hidden;min-width:0;position:relative}

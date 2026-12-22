@@ -17,11 +17,11 @@ function configuration(value){
  if(!index(venue,venueKeys.length)||!Array.isArray(match)||match.length!==2||
     !match.every(n=>index(n,factions.length))||match[0]===match[1]||
     typeof defend!=='boolean'||!['day','evening','night'].includes(time)||!object(rules))return
- const {rounds,target,kills,bots}=rules
+ const {rounds,target,kills,bots,turf}=rules
  if(bots!==undefined&&!validLevel(bots))return
  if(![1,3,5,7,9].includes(rounds)||![5,10,15,20,25,30,40,50,75,100].includes(target)||
-    typeof kills!=='boolean')return
- return {match:[...match],venue,rules:{rounds,target,kills,...(bots==null?{}:{bots})},time,defend}
+    typeof kills!=='boolean'||turf!==undefined&&typeof turf!=='boolean')return
+ return {match:[...match],venue,rules:{rounds,target,kills,...(bots==null?{}:{bots}),...(turf?{turf}:{})},time,defend}
 }
 function validSeats(list,me){
  return Array.isArray(list)&&list.length<=capacity&&list.includes(0)&&list.includes(me)&&

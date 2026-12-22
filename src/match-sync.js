@@ -7,6 +7,7 @@ import {matchCapacity,supplyCap,supplyTypes} from './progression.js'
 import {teamSize} from './factions.js'
 import {validSupport,calls} from './support.js'
 import {validMark} from './squad.js'
+import {validTurf} from './turf.js'
 import {validRows} from './attachments.js'
 import {handling} from './perks.js'
 // Fastest a stunned guest may still stagger, in metres per second.
@@ -51,7 +52,7 @@ export function validSnapshot(s){
  const limit=s?.scores?.length===10?36000:241
  if(!s||!inRange(s.time,0,limit)||!inRange(s.clock,0,240)||!(validRow(s.scores,2)||validRow(s.scores,10))||
    !s.scores.every(n=>index(n,101))||!Array.isArray(s.people)||s.people.length!==10||
-   !validParallel(s.prone,s.people.length)||!validEffect(s.gas,limit)||!validEffect(s.flash,limit)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents||s.quiet!==undefined&&!index(s.quiet,1024))return false
+   !validParallel(s.prone,s.people.length)||!validEffect(s.gas,limit)||!validEffect(s.flash,limit)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents||s.quiet!==undefined&&!index(s.quiet,1024)||s.turf!==undefined&&!validTurf(s.turf))return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
       !inRange(p[4],0,1)||!inRange(p[5],0,1.2)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn+defenderDelay)||
@@ -303,6 +304,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    if(killSupport.some(Boolean))packet.killSupport=killSupport
    if(support)packet.support=support
    if(state.quiet)packet.quiet=state.quiet
+   if(state.turf)packet.turf=state.turf.snapshot()
    room.frame(packet,ended)
    events=[];killPoints=[];killHeads=[];killHelpers=[];killSupport=[];elapsed=0
  }

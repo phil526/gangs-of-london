@@ -1,6 +1,16 @@
-# The Dons of London 1.71.0
+# The Dons of London 1.72.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.71.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.72.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.72.0
+
+**Turf War is a new mode.** Two crews fight over one zone that moves every minute. The crew with more people in it scores a point a second, level numbers stop the count, and KOs score nothing. First to 100, or whoever leads after four minutes. It is on the nine levels that have Team Deathmatch, under Map and rules, with bots or in a private room. A ring on the ground, a line under the clock and the map show where the zone is and who has it.
+
+**There is a practice range.** It is on the loadout screen: P on the keyboard, the left stick button on Xbox, or a tap. Five rivals walk to and fro in Trafalgar Square, from 9 to 42 metres away, and never shoot. It is always daytime there. Pause to pick any gun, grenade, melee weapon or killstreak, including ones not unlocked yet. Grenades and killstreaks come back by themselves. Nothing there counts towards XP, gun parts, challenges or cash, and bought grenades are kept for a real match.
+
+The host owns the zone and the score. Everyone in a private room needs this version. It does not connect to 1.71.0 or earlier.
+
+src/turf.js holds the mode. The range is in src/game.js under Practice range. Run node turf-smoke.cjs to check both.
 
 ## In 1.71.0
 

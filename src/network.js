@@ -1,6 +1,7 @@
 import {factions,teamSize} from './factions.js'
 import {defaults} from './series.js'
 import {isStash,isSolo,soloGoal,site,bothModes,inMode,firstVenue} from './venues.js'
+import {isTurf,turfGoal} from './turf.js'
 import {bindTimeOfDay} from './time-menu.js'
 
 // The diagram and the real buttons share an 800 × 520 coordinate system.
@@ -82,7 +83,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
      <div id="view"><img alt=""><div id="eveningPreview" hidden></div><div id="nightPreview" hidden></div><h3 id="district" aria-live="polite"></h3></div>
      <div class="ticket">
        <div class="modeLine"><div id="mode" class="gold label"></div><span id="length"></span></div>
-       <div id="modes"><button>DEATHMATCH</button><button>STASH RUN</button></div>
+       <div id="modes"><button>DEATHMATCH</button><button>STASH RUN</button><button>TURF WAR</button></div>
       <div id="roles"><button>RAID</button><button>DEFEND</button></div>
        <p id="detail"></p>
        <div id="timeOfDay"></div>
@@ -117,10 +118,10 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  }
  const roundButtons=[$('fewerRounds'),$('moreRounds')],targetButtons=[$('lowerTarget'),$('higherTarget')]
  function rules(){
-   const stash=isStash(venue),alone=isSolo(venue)
+   const turf=isTurf(venue,options),stash=isStash(venue)||turf,alone=isSolo(venue)
    $('roundLabel').textContent=alone||options.rounds===1?'ROUNDS':'BEST OF'
    $('roundCount').textContent=alone?1:options.rounds
-   $('goalLabel').textContent=stash?(defend?'STOP 3 RUNS':'DELIVER 3 BAGS'):'FIRST TO '
+   $('goalLabel').textContent=turf?'HOLD THE ZONE TO '+turfGoal:stash?(defend?'STOP 3 RUNS':'DELIVER 3 BAGS'):'FIRST TO '
    $('length').textContent=alone?'NO CLOCK':'4 MIN'
    $('pointCount').textContent=stash?'':alone?soloGoal:options.target
    $('pointCount').parentElement.hidden=stash
@@ -157,19 +158,20 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
  $('scoring').onclick=()=>{options.kills=!options.kills;rules();beep()}
  function select(i){
    venue=i
-   const stash=isStash(i),alone=isSolo(i)
+   const stash=isStash(i),alone=isSolo(i),turf=isTurf(i,options)
    buttons.forEach((b,k)=>b.setAttribute('aria-pressed',site(i)===k))
-   $('modes').hidden=!bothModes(i)
-   kinds.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===stash))
+   $('modes').hidden=alone||stash&&!bothModes(i)
+   kinds[1].hidden=!bothModes(i)
+   kinds.forEach((b,k)=>b.setAttribute('aria-pressed',k===(stash?1:turf?2:0)))
    roles.forEach((b,k)=>b.setAttribute('aria-pressed',!!k===defend))
    $('roles').hidden=!stash
    preview()
    $('district').textContent=names[i]
-   $('mode').textContent=alone?'10 PLAYERS   /   DEATHMATCH':teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':'TEAM DEATHMATCH')
+   $('mode').textContent=alone?'10 PLAYERS   /   DEATHMATCH':teamSize+'V'+teamSize+'   /   '+(stash?'STASH RUN':turf?'TURF WAR':'TEAM DEATHMATCH')
    // Ten crews take part, so the header stops naming one rival.
    dialog.querySelector('.pair').innerHTML=alone?teams.split('<span>VS</span>')[0]+'<span>VS</span><strong>EVERYONE</strong>':teams
    const [,,,description,defence,raid=description]=stops[site(i)]
-   $('detail').textContent=stash?defend?defence:raid:description
+   $('detail').textContent=stash?defend?defence:raid:turf?'Two crews fight over one zone that moves every minute. The crew with more people in it scores a point a second. KOs score nothing.':description
    rules()
  }
  buttons.forEach((button,i)=>{
@@ -181,7 +183,7 @@ export function network(dialog,match,names,venue,defend,beep,goBack,launch,optio
      buttons[next].focus();buttons[next].click()
    }
  })
- kinds.forEach((b,i)=>b.onclick=()=>{select(inMode(venue,!!i));beep()})
+ kinds.forEach((b,i)=>b.onclick=()=>{options.turf=i===2;select(inMode(venue,i===1));beep()})
  roles.forEach((b,i)=>b.onclick=()=>{defend=!!i;select(venue);beep()})
  $('changeCrews').onclick=goBack
  $('depart').onclick=()=>launch(venue,defend)
