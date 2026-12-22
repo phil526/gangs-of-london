@@ -1,6 +1,16 @@
-# The Dons of London 1.60.0
+# The Dons of London 1.61.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.60.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.61.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.61.0
+
+**Alderwick Estate looks lived in.** The courtyard is cracked council paving with puddles, moss and weeds. Litter gathers along the walls and round the bins, with leaves under the tree, graffiti, posters, fly-tipping, and bikes, pots and washing outside the front doors. The stair tiles are chipped.
+
+**Each of the eight flats belongs to somebody.** They have their own wallpaper, carpets and curtains, bookshelves, a kitchen in use, a television, coats and shoes by the door, and things left on the floor. Three are bedsits. On the ground floor, the caretaker has a workshop and the youth club has its trophies and darts.
+
+**Brent Cross Galleria is stocked.** All eight shops sell something you can recognise, from trainers and records to lamps and toys. The food hall has real packets on the shelves and crates of fruit. The floor is chipped terrazzo, the walls and pillars are honed stone, and there are banners, trailing plants, posters, benches, a cash machine and dropped receipts.
+
+The walls, floors and cover are exactly where they were, and nothing new gets in the way of a player or a bullet. Shop windows still break. Both levels draw about as quickly as the others. This version plays with 1.59.0 and 1.60.0 in private rooms.
 
 ## In 1.60.0
 
@@ -909,7 +919,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/tube.js builds the station, handles the train and defines the height of the stairs.
 - src/match-goals.js decides the clock, score and Stash warnings. src/round-finish.js times the closing shot and picks the result. src/match-cues.js synthesises the warning, result and support cues.
 - src/downed.js tracks teammate skulls and the fade to grey. src/support.js runs the four killstreak calls and assigns one to each crew and src/support-fx.js draws the helicopter, searchlight and dogs. src/west-end.js builds Regent Quarter and Soho Roof Gardens from src/west-end-data.js, and src/west-end-ground.js holds their ramps and ceilings. src/two-up.js drives E Block’s motorcycle and src/two-up-fx.js draws it. src/call-phone.js draws the caller’s mobile. src/bot-kit.js handles Very Hard weapon choice and throws.
-- src/solo.js holds the Deathmatch line-up, table and return places. src/deathmatch-data.js has the measured walls, floors and stairs of both stages, and src/storeys.js uses it for walking, sight and routes on every floor. src/towers.js loads a stage, src/alderwick.js and src/brent-cross.js draw them with src/tower-kit.js, and src/tower-light.js lights each floor from the lamps in src/tower-lamps.js.
+- src/solo.js holds the Deathmatch line-up, table and return places. src/deathmatch-data.js has the measured walls, floors and stairs of both stages, and src/storeys.js uses it for walking, sight and routes on every floor. src/towers.js loads a stage, src/alderwick.js and src/brent-cross.js draw them with src/tower-kit.js, and src/tower-light.js lights each floor from the lamps in src/tower-lamps.js. src/estate-life.js and src/galleria-life.js add the clutter, with artwork from src/tower-print.js and surfaces from src/tower-textures.js.
 - src/feedback.js manages flashes, sparks, drifting smoke, directional feedback and the pulse monitor.
 - src/tube-art.js draws signs, posters and materials and manages station lighting and reflections.
 - src/arcade.js creates the shopping arcade, floor lighting and reflection geometry.

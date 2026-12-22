@@ -14,6 +14,8 @@ export function lampsOf(name,data){
    }
    for(const x of [-7,0,7])list.push([x,6.2,-18,4.6,'#d9f1ff',40],[x,9.8,18,4.6,'#ffd9a0',40])
    list.push([-8.6,4.6,-9.6,9,'#ffb65c',84],[8.9,4.6,2.6,9,'#ffb65c',84],[-8.6,4.6,16.6,8,'#ffb65c',70],[2.6,2.75,-7.4,5.2,'#e6fbff',74],[7,2.75,-10,5.2,'#e6fbff',74])
+   // Security lights along the back walls.
+   for(const x of [-8.4,1.6,8.9])list.push([x,2.95,-20.5,6.8,'#ffd08a',74]);for(const x of [-9.4,1.35,9.6])list.push([x,2.95,20.5,6.4,'#ffd08a',62])
  }else{
    for(const s of signs)for(let f=0;f<2;f++)for(const z of [-21.5,-16,-10.5,-5,.5,6,11.5,17,22.5])list.push([s*12.8,4.8*f+4.2,z,6.4,'#ffdfae',44])
    for(const x of [-9,-4.5,0,4.5,9])list.push([x,4.25,-22.2,6.5,'#fffaf0',70],[x,4.25,-28.6,6.2,'#fffaf0',62],[x,13.3,-20.4,6.4,'#ffc98a',52],[x,4.25,26.6,6.4,'#ffe6c2',48],[x,9.0,26.6,6.4,'#ffe6c2',46])

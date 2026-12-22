@@ -8,4 +8,5 @@ These [Poly Haven](https://polyhaven.com/license) scans are CC0. The game packag
 - [Red Brick 03](https://polyhaven.com/a/red_brick_03) by Rob Tuytel
 - [Marble 01](https://polyhaven.com/a/marble_01) by Rob Tuytel
 - [Brick Pavement 02](https://polyhaven.com/a/brick_pavement_02) by Charlotte Baglioni
+- Cracks and stains (`grime.webp`) and the two lamp maps were made for this game.
 - [Terrazzo Tiles](https://polyhaven.com/a/terrazzo_tiles) by Amal Kumar
