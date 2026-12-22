@@ -25,7 +25,7 @@ import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {currentLook,payMatch,cash,money,takeSupplies,resetProgress} from './progression.js'
 import {supplyShop,suppliesButton} from './supplies.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
-import {playMusic,syncAudio,stopAudio,resumeAudio,levelIntro,stopIntro} from './audio.js'
+import {playMusic,matchMusic,syncAudio,stopAudio,resumeAudio,levelIntro,stopIntro} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
@@ -152,7 +152,7 @@ function openShop(){
  previous=state
  const counter=state==='playing'||(state==='paused'&&nearCounter())
  if(state==='playing'){
-   stopAudio();resetKeys();document.exitPointerLock?.()
+   stopAudio();playMusic(null);resetKeys();document.exitPointerLock?.()
  }
  showStock(counter)
 }
@@ -506,7 +506,7 @@ function resume(){
  showControlsOnKit(padActive)
  $('skipReplay').textContent=padActive?hint('match',0)+'   SKIP':'SKIP'
  $('scoreShortcut').textContent=(hint('match',8)+' · '+hint('match','Tab')).toUpperCase()
- dismiss();state='playing';lock();beep();resumeAudio();last=performance.now()
+ dismiss();state='playing';lock();beep();resumeAudio();matchMusic(venue);last=performance.now()
 }
 let intro,roomTour=false
 function arrive(showBrief){
@@ -546,7 +546,7 @@ function begin(i,continuing=false,showBrief=false){
  },60)
 }
 function pause(){
- stopAudio();resetKeys();document.exitPointerLock?.()
+ stopAudio();playMusic(null);resetKeys();document.exitPointerLock?.()
  panel('paused',room?'MATCH LIVE':'PAUSED','<button class="cta" id="continue">RESUME</button>'+shopButton()+'<button class="back" id="keys">CONTROLS</button><button class="back" id="opts">SETTINGS</button><button class="back" id="cameraMode"></button>'+sightRow+'<button class="back" id="quit">LEAVE MATCH</button>',false)
  bindSight($('sightPick'),beep)
  if(room){
@@ -587,7 +587,7 @@ function settle(scores,bestStreak,complete){
  onlineLive=false
  dismiss();scoreboard(false);resetKeys();drag=null
  hud.hidden=false
- state='ending'
+ state='ending';playMusic(null)
  paid=complete?payMatch(scores,bestStreak):null
  updateCash()
  document.exitPointerLock?.()

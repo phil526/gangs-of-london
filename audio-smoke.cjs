@@ -208,7 +208,8 @@ async function offlineAudio(p){
  await p.waitForSelector('#continue')
  const state=await p.evaluate(()=>({captions:window.caps,hidden:document.querySelector('#banter').hidden,decoded:window.decoded,samples:Object.keys(JSON.parse(document.getElementById('samples').textContent)).length,ambient:window.sources.filter(a=>a.loop&&Math.abs(a.len-18)<.1).length,shots:window.sources.filter(a=>/^kit0[BC]?$/.test(a.cue)).length}))
  console.log(JSON.stringify(state))
- if(state.samples!==sampleCount||!state.hidden||state.decoded!==state.samples||!state.ambient||!state.shots)throw Error('Audio check failed')
+ // The two Deathmatch tracks stay packed until their level loads. match-music-smoke plays both.
+ if(state.samples!==sampleCount||!state.hidden||state.decoded!==state.samples-2||!state.ambient||!state.shots)throw Error('Audio check failed')
  checkOpening(state.captions,['OLD BOYS','ROADMEN'])
  await p.click('#opts');await p.locator('#voices').fill('0');await p.uncheck('#captions')
  if(await p.isChecked('#blood'))throw Error('Pause menu lost blood preference')

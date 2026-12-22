@@ -119,14 +119,23 @@ export function loadAudio(context,options){
  syncAudio()
  if(playing)prepareAmbience()
  const bank=JSON.parse(document.getElementById('samples').textContent)
- unlocked=Promise.all(Object.entries(bank).map(async ([key,source])=>{
-   try{
-     const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0))
-     buffers.set(key,await ac.decodeAudioData(bytes.buffer))
-     if(key===selection)startMusic()
-   }catch(e){console.warn('Audio unavailable',key,e.message)}
+ unlocked=Promise.all(Object.entries(bank).map(([key,source])=>{
+  // Match tracks stay packed until a stage asks for one, to save memory.
+  if(matchLevels[key]&&key!==selection){packed.set(key,source);return}
+  return decode(key,source)
  }))
  return unlocked
+}
+async function decode(key,source){
+ try{
+  const bytes=Uint8Array.from(atob(source),c=>c.charCodeAt(0))
+  buffers.set(key,await ac.decodeAudioData(bytes.buffer))
+  if(key===selection)startMusic()
+ }catch(e){console.warn('Audio unavailable',key,e.message)}
+}
+function unpack(key){
+ const source=packed.get(key)
+ if(source&&ac){packed.delete(key);decode(key,source)}
 }
 export function syncAudio(){
  if(!ac)return
@@ -169,8 +178,23 @@ function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset
 // through several screens before the first buffer is ready.
 let selection='night-service',track,music
 const levels={'night-service':.78,lobby:.72,victory:.94,defeat:.88}
+// The two Deathmatch stages have a track under the fighting, about half as loud
+// as the menus. Both recordings carry a tenth of a second of the loop on either
+// side, so the join is clean whatever padding a browser's decoder adds.
+const matchTracks={[site(ALDERWICK)]:'rear-view',[site(BRENT)]:'night-rate'}
+const matchLevels={'rear-view':.4,'night-rate':.365},LOOP=24*12/7,LEAD=.1
+const packed=new Map()
+let place=0
+// Start the stage's track, or carry on from where a pause left it.
+export function matchMusic(map){
+ const key=matchTracks[site(map)]
+ if(key)playMusic(key)
+}
 export function playMusic(key){
  if(key===selection)return
+ // Only a pause remembers its place. Any other music starts the next match afresh.
+ if(track&&matchLevels[selection])place=(track.place+ac.currentTime-track.began)%LOOP
+ if(key&&!matchLevels[key])place=0
  selection=key
  if(track){
    release(track,key?.32:.16)
@@ -179,15 +203,17 @@ export function playMusic(key){
  startMusic()
 }
 function startMusic(){
- const key=selection,buffer=buffers.get(key)
+ const key=selection,buffer=buffers.get(key),fight=matchLevels[key]
+ if(!buffer)unpack(key)
  if(!buffer||track)return
- const repeat=key==='night-service'||key==='lobby'||key==='defeat'
- const source=playBuffer(buffer,0,1,0,music,repeat)
+ const repeat=!!fight||key==='night-service'||key==='lobby'||key==='defeat'
+ const source=playBuffer(buffer,0,1,0,music,repeat,0,fight?LEAD+place:0)
+ if(fight){source.loopStart=LEAD;source.loopEnd=LEAD+LOOP;source.place=place;source.began=ac.currentTime}
  // stopAudio clears gameplay and replay effects at each cut. Keep the
  // music going through those cuts. Only the victory cue plays once.
  active.delete(source)
  track=source
- source.level.setTargetAtTime(levels[key],ac.currentTime,repeat?.115:.015)
+ source.level.setTargetAtTime(fight||levels[key],ac.currentTime,repeat?.115:.015)
  source.addEventListener('ended',()=>{if(track===source)track=null})
 }
 
@@ -613,6 +639,7 @@ export function beginAudio(team,map,continuing=false){
  counters.clear()
  nextRobin=4.5+Math.random()*4;nightCall=Math.floor(Math.random()*3)
  nextPass=map===2?8.5:6+Math.random()*5;panSide=1
+ unpack(matchTracks[venue])
  if(map===HYDE_PARK){nextCall=1.8+Math.random()*2;phrase=Math.floor(Math.random()*3)}
  if(map===PEMBURY){nextCall=2+Math.random()*1.5;phrase=Math.floor(Math.random()*2)}
  // Carry the cooldown and unused lines across rounds of the same match.

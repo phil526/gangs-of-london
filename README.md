@@ -1,6 +1,10 @@
-# The Dons of London 1.61.0
+# The Dons of London 1.62.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.61.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.62.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.62.0
+
+**Music under the fighting.** The two Deathmatch levels now have the desktop game's background tracks: [Rear View](audio/rear-view.mp3) at Alderwick Estate and [Night Rate](audio/night-rate.mp3) at Brent Cross Galleria. The track starts when the fighting does, stops for a pause and picks up from the same place, and makes way for the result. **Settings → Music** sets its volume, and it sits at about half the level of the menu music so footsteps and gunfire stay clear. The other levels keep their street sounds, as on the desktop. This version plays with 1.59.0 to 1.61.0 in private rooms.
 
 ## In 1.61.0
 
@@ -594,6 +598,8 @@ Click, tap or press a key to enable audio. **Settings → Music** adjusts these 
 | Character selection, pre-match outfit shop and loadout | [Blackfriars](audio/lobby.mp3) | 54.86-second loop |
 | Victory | [Top of the Table](audio/victory.mp3) | 18 seconds |
 | Defeat | [Last Bus](audio/defeat.mp3) | 41.14-second loop |
+| Deathmatch at Alderwick Estate | [Rear View](audio/rear-view.mp3) | 41.14-second loop |
+| Deathmatch at Brent Cross Galleria | [Night Rate](audio/night-rate.mp3) | 41.14-second loop |
 
 Blackfriars and Last Bus are instrumental UK grime at 140 BPM. Blackfriars keeps its place during setup and fades as the match loads. Last Bus starts after a loss, including a lost round before the end of a series. Other breaks between rounds use Blackfriars. The final result follows the series winner. A final draw stays quiet. Replays and visits to the shop keep the current track.
 
