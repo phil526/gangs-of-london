@@ -5,6 +5,7 @@ import {createSupport,calls,callOf,wiseSeconds} from './support.js'
 import {bikeHit,shotDamage} from './two-up.js'
 import {callPhone} from './call-phone.js'
 import {botWeapon,botThrow,rearm} from './bot-kit.js'
+import {rushes,dealGuns,rushWeapon,runIn,appeal} from './rush.js'
 import {profile,accuracy} from './difficulty.js'
 import {hint as controlHint} from './bindings.js'
 import {StanceHold} from './stance.js'
@@ -409,6 +410,7 @@ function spawn(a){
  fallen?.remove(a)
  if(a===player){keys.Space=false;flashSeen=stunSeen=0;grade?.reset()}
  if(skill.tactics&&!a.human&&a!==player)rearm(a,time)
+ if(rushes(active)){a.arm=a.gun;a.prey=null;a.rushing=false}
  a.contributors=new Map()
  if(a===player){follow.reset();contacts.reset();hideContacts();keys.ping=false}
  else contacts.forget(a)
@@ -452,7 +454,7 @@ function spawn(a){
    a.flank=true
    a.waypoint={x:sign*stairX,z:sign*12.8}
  }
- a.roaming=a!==player&&!a.human;a.limit=time+(time===0?9:6.5)
+ a.roaming=a!==player&&!a.human;a.limit=time+(rushes(active)?time===0?4:1.5:time===0?9:6.5)
  if(isStash(active)){
    a.roaming=false
    a.z=sign*(time>0?46:wing?45:47)
@@ -683,6 +685,7 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
    for(const side of [0,1]){const b=$('board').children[side*2];b.style.color=side?'#ffb36b':teamColor[0];b.querySelector('small').textContent=side?'BEST RIVAL':'YOU'}
    openers=openingPlaces(maps[active].tower.pads)
  }
+ if(rushes(active))dealGuns(actors.filter(a=>a!==player))
  for(const a of actors){a.noCall=a===player&&!useCall;a.streakCall=a===player?pickedCall:undefined;a.wise=null}
  for(const a of actors)if(!online||a===player||!a.human)costume(a,a===player?currentLook(a.faction):null,scene)
  venueName=venueLabel
@@ -1365,13 +1368,18 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
 }
 function bot(a,dt){
  const stunned=a.stunUntil>time
+ const rush=rushes(active)
  let target=null,d=100,visible=false,reachable=100
  for(let b of actors){
  if(b.dead||a.team===b.team||fooled(a,b))continue
  let r=Math.max(.01,dist(a,b)),line=!(a.flashUntil>time+.14)&&sight(a,b)
  // A rival two floors up is further away than the map makes it look.
  const far=r+(place?3.2*Math.max(0,Math.abs(a.y-b.y)-1):0)
- if((line&&!visible)||(line===visible&&far<reachable)){target=b;d=r;reachable=far;visible=line}}
+ if(rush){
+   const score=appeal(a,b,far,line,b===player||b.human)
+   if(score<reachable){target=b;d=r;reachable=score;visible=line}
+ }else if((line&&!visible)||(line===visible&&far<reachable)){target=b;d=r;reachable=far;visible=line}}
+ if(rush)a.prey=target
  if(!target){
    a.cover=null;target=a.waypoint;d=Math.max(.01,dist(a,target))
  }
@@ -1382,7 +1390,10 @@ function bot(a,dt){
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
  const committed=stash&&(active===ESTATE||westEnd(active)||a===stash.carrier||stash.drop||active===WESTFIELD&&isRamp(a.x,a.z))
  if(committed){a.cover=null;a.pressure=null;a.startle=0}
- const cover=committed||stunned?null:moveForCover(a,target,visible,d,dt,coverWorld)
+ // Only the sniper hangs back behind cover here. The rest keep coming.
+ const bold=rush&&a.gun!==SNIPER
+ if(bold)a.cover=a.pressure=null
+ const cover=committed||stunned||bold?null:moveForCover(a,target,visible,d,dt,coverWorld)
  if(cover){
    target=cover.enemy;d=Math.max(.01,dist(a,target))
    visible=cover.engage&&sight(a,target)
@@ -1400,6 +1411,7 @@ function bot(a,dt){
    a.spotted=target
    a.readyAim=time+skill.delay
  }
+ const gun=rush&&visible?rushWeapon(a,d,time):null,chasing=!!gun&&!cover&&runIn(a,gun,d,target)
  let x=(target.x-a.x)/d,z=(target.z-a.z)/d,dx=x,dz=z
  if(!stash&&!cover&&!visible&&!a.riding){
  if(!a.route||time>a.repath||dist(a,a.route)<.26){if(place&&a.roaming&&dist(a,a.waypoint)<1.4)wander(a);a.route=path(a,target);a.repath=time+.47*skill.repath}
@@ -1408,15 +1420,20 @@ function bot(a,dt){
  }else{
  let side=.74*Math.sin(time*1.41+a.n*3+a.team),fwd=d>10?1:d<4?-.49:.03
  dx=x*fwd+z*side;dz=z*fwd-x*side
- const arm=skill.tactics&&visible?botWeapon(a,d,time):null
- if(arm){
+ if(chasing){
+   // Take the stairs and doorways to them, and fire on the way in.
+   if(!a.route||time>a.repath||dist(a,a.route)<.26){a.route=path(a,target);a.repath=time+.47*skill.repath}
+   const r=Math.max(.1,dist(a,a.route));dx=(a.route.x-a.x)/r+z*side*.3;dz=(a.route.z-a.z)/r-x*side*.3
+ }
+ const arm=gun??(skill.tactics&&visible?botWeapon(a,d,time):null)
+ if(arm&&skill.tactics){
    const lob=botThrow(a,target,visible,d,time,actors)
    if(lob){remoteAction(a,GRENADE,lob.yaw,lob.pitch,false,lob.power);a.cd=Math.max(a.cd,.6)}
  }
  if(visible&&a.cd<=0&&d<(arm?.reach??32)&&time>=a.readyAim){
  a.pulse=1
  a.cd=(.47+rand()*.46)*skill.pace*(arm?.pace??1)
- let good=rand()<accuracy(skill,arm?arm.base(d):clamp(.89-d*.025,.18,.78))*(a.gasUntil>time?.57:1)
+ let good=rand()<accuracy(skill,arm?arm.base(d):clamp(.89-d*.025,.18,.78))*(a.gasUntil>time?.57:1)*(chasing?.86:1)
  let to=new T.Vector3(target.x,eyeHeight(target)-.075,target.z)
  if(!good){to.x+=rand()*2-1;to.y+=rand()*2-1;to.z+=rand()*2-1}
  const range=Math.max(.01,dist(a,to)),ax=(to.x-a.x)/range,az=(to.z-a.z)/range
@@ -1452,7 +1469,7 @@ function bot(a,dt){
  if(a.riding){
    dx=clamp((sign*stairX-a.x)*3,-1,1);dz=-sign
  }
- const speed=(stash?stash.carrier===a?4.35:4.05:visible?2.85:4.1)*(1+.0265*(a.n-2))
+ const speed=(stash?stash.carrier===a?4.35:4.05:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=stunned?.67:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
@@ -1470,6 +1487,8 @@ function bot(a,dt){
  animateActor(a,dt,heading,visible&&d<30,Math.atan2(eyeHeight(target)-eyeHeight(a)-.11,d))
 }
 function animateActor(a,dt,heading,watching,vertical){
+ // A guest learns a bot's gun from its first shot.
+ a.char.hold(rushes(active)&&!a.human&&a!==player?sync?.guest?a.shotSlot:a.arm:null)
  const stunned=a.stunUntil>time
  const {a:obj,p}=a.char
  let stepX=a.x-obj.position.x,stepZ=a.z-obj.position.z

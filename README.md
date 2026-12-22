@@ -1,9 +1,18 @@
-# The Dons of London 1.62.0
+# The Dons of London 1.63.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.62.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.63.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.63.0
+
+**Alderwick Estate is a close fight.** Each of the nine bots brings its own gun and keeps it for the match: two Thames shotguns, a sawn-off, one sniper, two Uzis, a Skorpion and two SW9s. Who gets which changes every match, and you can see the gun in their hands.
+
+**They come to you.** A bot that spots somebody runs in, up the stairs or through a flat if it has to, and fires on the way. Shotguns want to be within a few steps and nobody but the sniper fires from further than 16 metres. The sniper still takes the odd long shot, uses cover, and draws a pistol when you get close. In test matches the typical KO on Normal went from about 16 metres to 4.
+
+**Fewer grenades from Very Hard bots.** On every level, a bot has one frag a life instead of two, and after any bot throws one they all hold off for at least 14 seconds.
+
+All four difficulty levels fight up close at Alderwick. Apart from the grenades, the other levels play as before, Brent Cross included. This version plays with 1.59.0 to 1.62.0 in private rooms, and the host's version decides how the bots behave.
 
 ## In 1.62.0
-
 **Music under the fighting.** The two Deathmatch levels now have the desktop game's background tracks: [Rear View](audio/rear-view.mp3) at Alderwick Estate and [Night Rate](audio/night-rate.mp3) at Brent Cross Galleria. The track starts when the fighting does, stops for a pause and picks up from the same place, and makes way for the result. **Settings → Music** sets its volume, and it sits at about half the level of the menu music so footsteps and gunfire stay clear. The other levels keep their street sounds, as on the desktop. This version plays with 1.59.0 to 1.61.0 in private rooms.
 
 ## In 1.61.0
@@ -162,7 +171,7 @@ The Rush Hour phone and its double points are gone. Every elimination now scores
 
 **Taser, flash and stun.** The Taser is a one-hit KO. The stun gun and stun grenade never are. A flash grenade blinds rivals in sight within about 12 metres for two seconds, with ringing ears. A stun leaves you able to move, with scrambled controls, for two seconds.
 
-**Very Hard bots** swap between shotgun, SW9 and sniper by range, throw frags when no teammate is near the landing point and use their faction's call. Easy, Normal and Hard are unchanged.
+**Very Hard bots** swap between shotgun, SW9 and sniper by range, throw the odd frag when no teammate is near the landing point and use their faction's call. Easy, Normal and Hard are unchanged.
 
 Run `node round-flow-smoke.cjs`, `node match-ending-smoke.cjs` and `node support-online-smoke.cjs` with Playwright to check all of this in single player, through the real menus and controls, and between a host and a guest. Set `PART` to one name, such as `streaks`, to run part of the first.
 
@@ -936,6 +945,7 @@ Use Node.js 22 or newer. Install with `npm ci`, rebuild with `npm run build` and
 - src/streetscape.js builds the gallery details, storefronts and street furniture.
 - src/studio.html and src/studio.js provide the character viewer.
 - src/wardrobe.js creates faction badges and animated clothing details.
+- src/rush.js deals Alderwick's bots their guns and decides who they chase and how close they get. src/carried-guns.js draws the guns in their hands.
 - src/cover.js finds sheltered locations and manages the bots' movements between them.
 - src/motion.js handles fall direction, impact, settling and recovery on respawn.
 - src/landmarks.js builds the viaduct, train, station clocks, posters, café and street trees.
@@ -1009,7 +1019,7 @@ Run `node crew-talk-smoke.cjs` for all 90 ordered matchups, the five officer cou
 
 Run `node soundscape-smoke.cjs` to check title and lobby loops, match results, replays, rematches, mixer controls, sprint and recovery, hurt and death reactions, ambience across all ten maps, and dialogue spacing with frequent kills and a round change.
 
-Run `node new-calls-smoke.cjs` for Undercover, Call for Backup and the drone on every map. Run `node returns-smoke.cjs` for Stash defender returns and aim in every stance. Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 287 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
+Run `node new-calls-smoke.cjs` for Undercover, Call for Backup and the drone on every map. Run `node returns-smoke.cjs` for Stash defender returns and aim in every stance. Run `node close-quarters-smoke.cjs` for the guns, models and close fighting of the bots at Alderwick Estate. Run `node gear-pictures-smoke.cjs` for the grenade and melee pictures in every menu. Run `node progression-smoke.cjs` for XP, levels, unlocks, the match report, the reset, crosshairs and the new guns. It checks the rules against `progression-examples.json`, which comes from the desktop game. Run `node outfits-smoke.cjs` for crew outfits in the shop, a match and a private room. Run `node west-end-smoke.cjs` for the layout, ramps, ceilings, rooms, bots and Stash Run at Regent Quarter and Soho Roof Gardens. Run `node two-up-smoke.cjs` for E Block’s bike on every map, its health, shots, sounds and limits. Run `node dog-audio-smoke.cjs` to hear out Off the Lead: the whistle, release, barks, snarl, bite and gang lines with the real recordings. Run `node audio-smoke.cjs` with the same Playwright setup to check all 287 built-in recordings, the six synthesised action and reload cues, sleeve movement while crawling, stereo hedge rustles, opening dialogue in both directions for the Travellers against the Spice Boys, E Block against The Turks and Tech Bros against Punks, primary selection and attacks, the sprint heartbeat on four Team Deathmatch maps, ambience and role selection at all three Stash Run stops, Trafalgar Square, Granary Square and Pembury Estate ambience and scoreboards, sound controls and pause behaviour.
 
 Run `node kill-award-smoke.cjs` in Chromium to check single and rapid kills, capped points, Stash Run, revenge, compact layouts, reduced motion, the last kill and saved XP. The multiplayer test checks that only the confirmed scorer receives an award and that XP carries across rounds and resets on rematch.
 

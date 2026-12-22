@@ -12,6 +12,7 @@ import {box,round,cyl,sign,group,pi,shadow} from './world.js'
 import {stitchMeshes as batch,weave} from './textiles.js'
 import {factions} from './factions.js'
 import {gunPaint} from './steel.js'
+import {carrier} from './carried-guns.js'
 import {handset} from './cycle-kit.js'
 const ink=0x111721,black=0x060910,navy=0x212c3e,silver=0xb7c6ca,lemon=0xd9f228,gold=0xe5b459,cream=0xfff1d8
 const detailSphere=new T.SphereGeometry(.5,9,6)
@@ -827,6 +828,7 @@ export function character(t,n,appearance=null){
  hi.p.add(profile)
  const loose=hi.grip.clone(),smudge=shadow(a,0,0,.49,.88)
  a.add(loose)
+ const hold=carrier([hi.grip,lo.grip,loose])
  loose.visible=smudge.visible=false
  const trousers=cut?.legs??[navy,0x151a25,0x293d55,0x0a362c,0x354254,0x211b33,0x101c32,0x242326,0x315576,0x211e26][t]
  for(let s of [-1,1]){
@@ -910,5 +912,5 @@ export function character(t,n,appearance=null){
  }
  // The Roadmen's cross-body pouch props the torso slightly higher.
  const belly=t===1?.253:.196
- return {a,p,legs,knees,feet,lod,dress,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
+ return {a,p,legs,knees,feet,lod,hold,dress,shade,contact,loose,smudge,project,belly,height:(t===2?1.855:1.876)*a.scale.y}
 }

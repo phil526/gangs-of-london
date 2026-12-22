@@ -24,15 +24,18 @@ export function botWeapon(a,d,time){
 }
 export function rearm(a,time){
  a.arm=SW9;a.armedAt=0
- a.frags=2;a.tossAt=time+4+Math.random()*4
+ // One frag a life. Coming back never shortens the wait after someone else's.
+ a.frags=1;a.tossAt=Math.max(time?a.tossAt||0:0,time+6+Math.random()*6)
 }
 // A frag is thrown only at a visible rival, with a clear gap to both the
 // thrower and every teammate around the landing point.
-export const safeGap=7.2
+export const safeGap=7.2,throwGap=14
 export function botThrow(a,target,visible,d,time,actors){
  if(!visible||!a.frags||time<a.tossAt||target.dog||target.dead||target.guard>0||d<9||d>19.5)return null
  if(actors.some(b=>b.team===a.team&&!b.dead&&Math.hypot(b.x-target.x,b.z-target.z)<safeGap))return null
  a.frags--
- a.tossAt=time+8+Math.random()*5
+ // Then every bot on the level holds off, so there is never a shower of them.
+ const quiet=time+throwGap+Math.random()*6
+ for(const b of [a,...actors])b.tossAt=Math.max(b.tossAt||0,quiet)
  return {yaw:Math.atan2(a.x-target.x,a.z-target.z),pitch:0,power:clamp((d-8)/12,0,1)}
 }
