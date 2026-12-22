@@ -1,6 +1,18 @@
-# The Dons of London 1.59.0
+# The Dons of London 1.60.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.59.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.60.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.60.0
+
+**A new Kill Cam.** It now watches from over the attacker’s shoulder instead of through their eyes. A yellow marker shows which one is you until you hit the floor, and the bar at the top names the weapon that got you, including grenades and killstreaks. The camera changes shoulder to avoid a wall, and only looks through their eyes when there is no room behind them. You also hear their shots.
+
+**The moment before it** loses its colour almost at once, with dark red drops around the edges of the screen, heaviest on the side the shot came from. A few run down the glass. **Settings → Blood on screen** has Light, Moderate and Gore. Turning blood effects off, or asking your device for reduced motion, keeps the grey and hides the drops.
+
+**Spoken level intros.** The flight over each level now has the desktop game’s sound: a rush of air and a station chime, then a radio voice with the mode and the goal, such as [first team to 30 points](audio/brief5.mp3). Attackers and defenders in Stash Run hear [their](audio/brief20.mp3) [own](audio/brief21.mp3) orders. There is a line for every score target, for points and for kills. Deathmatch has [the flight sound](audio/flight-cut.mp3) on its own, because the lines speak to a team. **Settings → Team voices** sets the voice, and skipping the flight stops it. Run `node level-intro-smoke.cjs` to check them.
+
+**Final Kill.** If you are the last one knocked out in a round, you see that replay before the results.
+
+You still come back after the same time as before, and can skip with Space, Enter or A. A guest can play this version with a host on 1.59.0.
 
 ## In 1.59.0
 
@@ -344,7 +356,7 @@ In a match, a teammate who spots a rival can start a short conversation. Police 
 * Each report takes an existing dialogue slot. If nobody spots a rival during the opening window, the crews trade their usual shouts. Exchanges have 24–38 seconds of quiet between them. A gang names its rival at most once per round. Police can make a second report if the count changes, after an intervening exchange.
 * **Settings → Team voices** controls radio, acknowledgements and banter. **Dialogue captions** identifies the speaker and works with voices muted. **Effects** controls the new sounds alongside the original ones.
 
-The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 287 current recordings play offline.
+The 1.43 release introduced 42 voice clips and 14 effects from ElevenLabs. The weapon mix was revised in 1.52.1. All 310 current recordings play offline.
 
 ## Inside London in 1.42
 

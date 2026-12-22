@@ -16,7 +16,7 @@ import {surfaceDamage} from './impacts.js'
 import {newSeries} from './series.js'
 import {highlights} from './highlights.js'
 import {finale} from './finale.js'
-import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,baseRespawn,playerRespawn,extraReplay} from './replay.js'
+import {recordReplayHit,capture,drawReplay,resetReplay,replayHUD,hasReplay,replayCues,killSeconds,replayDelay,baseRespawn,playerRespawn,extraReplay} from './replay.js'
 import {Detection,target,radarPoint} from './detection.js'
 import {costume,jacket,disguise} from './match-dress.js'
 import {setupScores,roundPortraits,recordKill,refreshScores,scoresOpen} from './scores.js'
@@ -57,7 +57,7 @@ import {halfLength,fullLength,gridZ,openingZ} from './bounds.js'
 import {lineUp,personOf,soloTeam,standing,leader,openingPlaces,nextPlace,forgetPlaces} from './solo.js'
 import {tower,noHall} from './towers.js'
 import {matchCue,gangLine,dogLine,cueLoop,flashRinging,signalPing,contactSound,breathing,playerHurt,resetPlayerAudio,loadAudio,syncAudio,beginAudio,fireSound,swish,breakSound,footsteps,reloadSound,cancelReload,mixMatch,tagged} from './audio.js'
-import {bloodEffects} from './blood.js'
+import {bloodEffects,bloodLevels} from './blood.js'
 import {shotReplay,recordShot,resetShots} from './shot-replay.js'
 import {breakables} from './breakables.js'
 import {shelterPoints,resetCover,moveForCover} from './cover.js'
@@ -78,7 +78,7 @@ import {factions,teamSize} from './factions.js'
 import * as T from 'three'
 import {buildWorld,blockers,pi} from './world.js'
 import {character,viewModel} from './models.js'
-export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,sensitivity:60,quality:100,cinema:true,flicker:true,timeOfDay:[...defaults]},keys={}
+export const settings={volume:60,music:48,voices:100,effectsVolume:85,captions:true,blood:true,bloodLevel:'light',sensitivity:60,quality:100,cinema:true,flicker:true,timeOfDay:[...defaults]},keys={}
 const $=s=>document.getElementById(s),rand=Math.random,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 let steps=0,arc=0,ribbonTime=0,drift=0,nod=0,run=0,walk=0,swing=0,velocitySwing=0,tilt=0
 let lastKiller=null
@@ -972,7 +972,18 @@ function recordFrame(killer,victim){
 }
 // Only the authority decides a shared elimination. Send eligible seats with
 // that lethal event so a delayed guest never infers credit from local prediction.
-function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,assisted=false){
+// What did it: the grenade that went off, the crew's killstreak or the gun that
+// fired. Taken from the hit itself, never from whoever happened to shoot last.
+let lastKill=null
+function causeOf(a,assisted,slot){
+ if(slot===undefined&&assisted){
+   const side=support.sides[a.team]
+   return {name:side?.live&&calls[side.kind]?.name||kit[a.thrown??GRENADE].name,slot:-1}
+ }
+ slot??=a.shotSlot
+ return {name:slot===MELEE?signatures[a.faction].name:kit[slot]?.name||kit[SW9].name,slot:slot>=0?slot:SW9}
+}
+function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,assisted=false,slot=undefined){
  if(b.dog){
    if(support.hurt(b,value)&&a===player){hit=.15;tone(550,320,.16,.16)}
    return
@@ -1007,8 +1018,9 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  const impactY=eyeHeight(b)-.29+.2*b.prone
  if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
-   if(b===player)blood.splash(arc,time)
-   else blood.burst(a,b,impactY,time)
+   if(b!==player)blood.burst(a,b,impactY,time)
+   else if(b.hp)blood.splash(arc,time)
+   else if(!reducedMotion?.matches)blood.onLens(arc,time,replayDelay+returnDelay(b),bloodLevels.indexOf(settings.bloodLevel))
  }
  if(a===player){hit=.15;tone(b.hp?550:880,b.hp?320:1490,.16,.16)}
  if(b!==player){
@@ -1024,8 +1036,9 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
    // Kill Cam looks through this person's eyes, so their hands must exist. In
    // Deathmatch that can be any of ten crews. The grey hold hides the work.
    ensureHands(a.faction)
-   capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a,stash)
+   capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick,a,stash,causeOf(a,assisted,slot))
  }
+ lastKill={a,b,at:time}
  recordKill(a,b,assisted)
  support.kill(a,b,assisted)
  if(a.shotSlot===TASER&&!assisted&&time-a.shotAt<.8)shock(b)
@@ -1036,7 +1049,7 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  }
  recordFrame(a,b)
  if(b!==player)flights.get(b.netId)?.clear()
- b.dead=(b===player||b.human?playerRespawn:baseRespawn)+returnDelay(b);b.fellAt={x:b.x,z:b.z,y:b.y};b.fellTo=a;b.marker.visible=false
+ b.dead=(b===player||b.human?playerRespawn:baseRespawn)+returnDelay(b);b.fellAt={x:b.x,z:b.z,y:b.y};b.fellTo=a;b.fellBy=causeOf(a,assisted,slot);b.marker.visible=false
  if(b!==player&&b.team===player.team)fallen.add(b)
  scores[a.team]+=points
  const label=p=>'<span style="color:'+teamColor[p.team]+'">'+(p===player?'YOU':names[p.team][p.n])+'</span>'
@@ -1325,6 +1338,7 @@ function pelletShare(falloff,d){
 // The last field of an event is the aim, or the power for a throw.
 function remoteAction(a,i,angle,elevation,aiming,power=aiming){
  const {throwable}=kit[i]
+ if(throwable)a.thrown=i
  a.shotSlot=i;a.shotAt=time
  sync?.event(1,a.netId,i,angle,elevation,throwable?power:+aiming)
  a.pulse=1
@@ -2001,7 +2015,7 @@ function updateHud(){
  if($('reticle').dataset.aim!==close){$('reticle').dataset.aim=close;$('reticle').style.setProperty('--aim',close)}
  vitals.display(player.hp,player.dead)
  $('hud').classList.toggle('out',player.dead>0)
- const replaying=replayHUD(player.dead)
+ const replaying=replayHUD(player.dead,!!closing?.cut)
  grade.update(player.dead&&Math.max(.001,player.dead-returnDelay(player)),replaying,reducedMotion?.matches)
  const daze=player.dead||closing?0:clamp((player.stunUntil-time)/.3,0,1)
  $('stunNoise').hidden=!daze
@@ -2232,6 +2246,7 @@ export function tick(dt){
  gadgets.update(time)
  support.update(time)
  environment.openRoof?.(support.sides.some(s=>s?.kind===0&&s.live))
+ if(!$('killcam').hidden)blood.wipe()
  if(settings.blood)blood.update(time)
  for(const a of actors)if(a.char.a.visible)a.char.project(a.char,active===1||active>=ESTATE,a.dead,a.upper,environment.shadowTime)
  for(const o of environment.fine){
@@ -2245,11 +2260,16 @@ export function tick(dt){
    stashView.carry(player.char,{phase:pace,motion:walk},time,stash.age,stash.origin)
  }
  if(!$('killcam').hidden){
-   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null,gunfire)
+   drawReplay(renderer,scene,maps[active].stage,hands,eye,actors,models,cam.aspect,active===1||active>=ESTATE,settings.blood?blood:null,stash?stashView:null,gunfire,(p,dx,dz,dy,eye)=>wall(p,dx,dz,dy,eye,true))
+   killSounds()
  }else if(settings.cinema&&slow<(software?1:3))resolveScene(scene,cam)
  else{renderer.clear();renderer.render(scene,cam)}
  if(!player.dead&&$('scope').hidden&&!follow.visible&&!closing?.shot){renderer.clearDepth();renderer.render(hands,eye)}
- if(closing?.done){
+ if(closing?.done&&closing.finalKill&&!closing.cut){
+   closing.cut=true;player.dead=killSeconds;heardAt=0
+   $('closing').hidden=true;$('hud').classList.remove('closing')
+ }else if(closing?.done&&(!closing.cut||player.dead<=.03)){
+   if(closing.cut)resetReplay()
    const {at,complete}=closing
    closing=null
    finishAward(at)
@@ -2268,6 +2288,16 @@ export function tick(dt){
    finish(result,totals.kills,totals.deaths,stash,totals.best,show,multi?series:null)
  }
 }
+// The replay is heard as well as seen: each recorded shot once, then the hit.
+let heardAt=0
+function killSounds(){
+ const from=Math.max(player.dead,heardAt>player.dead?heardAt:killSeconds),source=player.fellTo
+ heardAt=player.dead
+ if(!source||from<=player.dead)return
+ const {shot,impact}=replayCues(from,player.dead,source),{slot}=player.fellBy||{}
+ if(shot&&kit[slot]&&!kit[slot].gadget&&slot!==MELEE)fireSound(source,slot,false)
+ if(impact)tone(119,40,.23,.12,'triangle')
+}
 function matchOver(){return sync?.guest?ended:stash?stash.winner!==null:clock<=0||Math.max(...scores)>=series.target}
 // One moment decides the round. The score, the series and the payout are all
 // settled here, before the closing shot, so skipping it changes nothing.
@@ -2278,12 +2308,15 @@ function decide(){
  const final=solo?standing(scores):scores
  const complete=series.record(final),reduced=!!reducedMotion?.matches
  const words=outcome(final,series,stash,complete)
- resetReplay();contacts.reset();hideContacts();cancelReload()
+ // Knocked out by the deciding hit: that replay still plays, before the MVP.
+ const finalKill=!!player.dead&&lastKill?.b===player&&time-lastKill.at<.12&&hasReplay()
+ if(!finalKill)resetReplay()
+ contacts.reset();hideContacts();cancelReload()
  bolt.clear();for(const flight of flights.values())flight.clear()
  gadgets.halt();support.clear();fallen.clear()
  notice=0;$('msg').textContent=''
  closing=closingShot(reduced,()=>matchCue(words.state,null,{level:.56}))
- Object.assign(closing,{at:time,complete,fov:cam.fov,shot:null})
+ Object.assign(closing,{at:time,complete,fov:cam.fov,shot:null,finalKill,cut:false})
  if(stash&&stash.winner===stash.raid&&stash.carrier)carrierShot(stash.carrier)
  $('closing').dataset.state=words.state
  $('closingTitle').textContent=words.title;$('closingScore').textContent=words.detail
@@ -2294,7 +2327,10 @@ function decide(){
 }
 // The ten contenders, for the results table.
 export const finalTable=()=>[actors,player]
-export function skipFinish(){return !!closing?.skip()}
+export function skipFinish(){
+ if(closing?.cut){player.dead=Number.EPSILON;return true}
+ return !!closing?.skip()
+}
 // Frame the third delivery from the clearest side of the runner.
 function carrierShot(a){
  const heading=a===player?yaw+pi:a.char.a.rotation.y,height=(a.y||0)+1.3
@@ -2310,6 +2346,8 @@ function carrierShot(a){
 }
 // Only the last fall, its effects and the camera move during the hold.
 function holdFinish(dt){
+ // The final kill runs on its own clock. The match and its score are over.
+ if(closing.cut){player.dead=Math.max(Number.EPSILON,player.dead-dt);return}
  const step=closing.step(dt)
  time+=step
  effects.advance(time,step)
@@ -2410,6 +2448,9 @@ export function onlineFrame(packet,final){
  hall.restore(packet.hall)
  props.restore(packet.props,hit=>{breakSound(hit);parking?.trigger(hit.vehicle,time)})
  let killIndex=0
+ // A bot's tracer carries its gun. Read those first, so a hit in the same
+ // packet knows what fired it.
+ for(const [kind,id,...data] of events)if(kind===2&&!sync.world[id].human)sync.world[id].shotSlot=Math.floor(data[6]/2)
  for(const [kind,id,...data] of events){
    const a=sync.world[id]
    if(kind===0){

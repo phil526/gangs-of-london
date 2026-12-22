@@ -93,8 +93,8 @@ window.lastDrawn=()=>{const d=drawn;drawn=null;return d}
    assert.deepEqual(await page.evaluate(()=>botKill()),{dead:true,killer:true})
    let {drawn,leaked,same}=await page.evaluate(()=>watch(700))
    assert.ok(drawn.frames>100&&drawn.bullets&&drawn.smoke&&drawn.lit>1,'Kill Cam gunfire '+JSON.stringify(drawn))
-   assert.ok(drawn.gun>=3,'the killer\'s gun must flash for several frames')
-   assert.equal(drawn.flash===0||drawn.sparks>0,true,'only impacts glow in first person')
+   // Seen from behind the shoulder, the flash is on the gun in the picture.
+   assert.ok(drawn.flash>0&&drawn.gun===0,'the attacker\'s gun must flash in the picture '+JSON.stringify(drawn))
    assert.equal(leaked,0);assert.ok(same)
 
    await page.evaluate(()=>knifeKill());({drawn,leaked}=await page.evaluate(()=>watch(700)))

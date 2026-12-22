@@ -14,6 +14,26 @@ function drop(c,x,y,r,angle,stretch){
  c.closePath();c.fill();c.restore()
 }
 
+// Drops on the lens for the grey moment after a knockout. The same hit always
+// leaves the same pattern, round the edges and heaviest on the side it came from.
+export const bloodLevels=['light','moderate','gore']
+const lensFade=.284,coverage=[1,1.75,2.9]
+function lensPattern(angle,seed,level){
+ const rand=()=>(seed=seed*16807%2147483647)/2147483647,drops=[]
+ const add=(x,y,r,turn,run)=>{
+   const p=new Path2D();for(let i=0;i<16;i++){const a=i*Math.PI/8,d=r*(.78+.34*rand());p.lineTo(d*Math.cos(a)*run,d*Math.sin(a))}
+   p.closePath();drops.push({x,y,r,turn,p,tone:Math.floor(rand()*4),slide:0})
+ }
+ for(let i=0;i<30*coverage[level];i++){
+   const a=rand()<.62?angle+(rand()-.5)*2.3:rand()*Math.PI*2,far=.74+.36*rand(),x=480+500*far*Math.sin(a),y=270-292*far*Math.cos(a)
+   const r=2.2+13*rand()**2.6;add(x,y,r,a-1.57,1+rand()*.7)
+   for(let j=0;j<4;j++)add(x+(rand()-.5)*70,y+(rand()-.5)*62,.7+rand()*2.4,a-1.57,1+rand())
+ }
+ // A few of the heavier drops run down the glass.
+ drops.filter(d=>d.r>6&&d.y<430).slice(0,4+3*level).forEach(d=>{d.slide=26+rand()*52})
+ return drops
+}
+const lensTones=['#4d050c','#650812','#7c0d19','#921422']
 export function bloodEffects(scene){
  const rim=document.getElementById('bloodRim'),ctx=rim.getContext('2d')
  let start=-Infinity,next=0
@@ -72,7 +92,32 @@ export function bloodEffects(scene){
      s.sprite.visible=true
    }
  }
+ let lens=null
+ function onLens(angle,now,hold,level=0){
+   lens={at:now,hold,drops:lensPattern(angle,Math.floor(now*997)%99991+17,level)}
+   rim.style.opacity=1;rim.hidden=false;drawLens(now)
+ }
+ function drawLens(now){
+   const age=now-lens.at
+   if(age<0||age>=lens.hold)return wipe()
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,rim.width,rim.height)
+   ctx.globalAlpha=.9*Math.min(1,(lens.hold-age)/lensFade)
+   for(const d of lens.drops){
+     const run=d.slide*Math.max(0,age-.16)**1.35
+     ctx.fillStyle=lensTones[d.tone]
+     if(run>1){ctx.beginPath();ctx.moveTo(d.x-d.r*.12,d.y);ctx.lineTo(d.x+d.r*.12,d.y);ctx.lineTo(d.x+d.r*.3,d.y+run);ctx.lineTo(d.x-d.r*.3,d.y+run);ctx.fill()
+     // Most of the drop stays where it landed.
+     ctx.setTransform(1,0,0,1,d.x,d.y);ctx.rotate(d.turn);ctx.scale(.8,.8);ctx.fill(d.p);ctx.setTransform(1,0,0,1,0,0)}
+     ctx.setTransform(1,0,0,1,d.x,d.y+run);if(run>1)ctx.scale(.46,.62);else ctx.rotate(d.turn);ctx.fill(d.p)
+     if(d.r>5){ctx.fillStyle='#ff8d8a';ctx.globalAlpha*=.22;ctx.beginPath();ctx.ellipse(-d.r*.3,-d.r*.34,d.r*.3,d.r*.13,-.5,0,7);ctx.fill();ctx.globalAlpha/=.22}
+     ctx.setTransform(1,0,0,1,0,0)
+   }
+   ctx.globalAlpha=1
+ }
+ // Leaves the glass clean at the cut to the replay, a skip or a respawn.
+ function wipe(){if(lens){lens=null;rim.hidden=true;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,rim.width,rim.height)}}
  function splash(angle,now){
+   wipe()
    start=now
    ctx.clearRect(0,0,rim.width,rim.height)
    ctx.save();ctx.translate(480,270);ctx.scale(1,.5625);ctx.rotate(angle)
@@ -88,7 +133,8 @@ export function bloodEffects(scene){
    rim.hidden=false;rim.style.opacity=1
  }
  function update(now){
-   if(!rim.hidden){
+   if(lens)drawLens(now)
+   else if(!rim.hidden){
      const age=now-start
      rim.style.opacity=1-T.MathUtils.smoothstep(age,.18,1.48)
      rim.hidden=age>=1.48
@@ -100,9 +146,9 @@ export function bloodEffects(scene){
    }
  }
  function clear(){
-   clearReplay()
+   clearReplay();wipe()
    rim.hidden=true
    for(const s of sprays)s.sprite.visible=false
  }
- return {burst,splash,update,clear,replay,clearReplay,get visible(){return sprays.some(s=>s.sprite.visible)}}
+ return {burst,splash,onLens,wipe,update,clear,replay,clearReplay,get visible(){return sprays.some(s=>s.sprite.visible)}}
 }

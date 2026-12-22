@@ -112,7 +112,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      const bottom=floor(p)+.13
      if(p.y>bottom)continue
      p.y=bottom;recycle(f);falling.splice(i,1)
-     burst(f.slot,p.clone(),now,actors,f.owner,f.visual,(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true))
+     burst(f.slot,p.clone(),now,actors,f.owner,f.visual,(a,b,value)=>damage(a,b,value,undefined,undefined,false,0,true,f.slot))
    }
    for(let i=airborne.length-1;i>=0;i--){
      const orb=airborne[i],{mesh,dx,dz,speed}=orb

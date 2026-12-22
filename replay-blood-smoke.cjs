@@ -33,7 +33,7 @@ window.recordLife=(short=false)=>{
  // Use a real assist and a real non-lethal hit before the terminal event.
  for(let i=0;i<(short?4:420);i++){
    time+=.01
-   if(i===119)damage(actors[8],player,13)
+   if(i===219)damage(actors[8],player,13)
    if(i===249)damage(shooter,player,13)
    capture(actors,time,eyeHeight,yaw,pitch,walk,run,pace,low,altitude,kick)
  }
@@ -69,22 +69,22 @@ window.recordLife=(short=false)=>{
      const state=await page.evaluate(args=>playReplay(...args),[steps,enabled])
      assert.deepEqual(state,{shown,leaked:false,replaying,hp:replaying?0:100,kills:life,deaths:life})
    }
-   await check(320,0) // The assisting rival's hit must not be attributed to the killer.
+   await check(300,0) // The assisting rival's hit must not be attributed to the killer.
    assert.equal(await page.textContent('#killerName'),'Marlo')
-   await check(138,2) // First hit from Marlo.
+   await check(28,2) // First hit from Marlo.
    await check(0,0,false)
    await check(0,2)
-   await check(56,0) // Faded.
-   await check(102,0) // No early burst before the lethal frame.
-   await check(21,2)
+   await check(46,0) // Faded.
+   await check(118,0) // No early burst before the lethal frame.
+   await check(10,2)
    if(process.env.SNAPSHOTS)await page.screenshot({path:process.env.SNAPSHOTS+'/killcam.jpg',quality:95})
    await check(0,0,false)
-   await check(30,0,true,false)
+   await check(162,0,true,false)
    console.log('Confirmed killer hits, lethal timing, toggle, score integrity and normal respawn passed')
    life++
    await page.evaluate(()=>recordLife(true))
    await check(458,0) // No retained hit from the previous life.
-   await check(179,2)
+   await check(41,2)
    await page.click('#skipReplay')
    await check(1,0,true,false)
    assert.deepEqual(errors,[])

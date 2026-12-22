@@ -30,16 +30,21 @@ export const objective=(stash,defend,rules,solo=false)=>solo?
  [defend?'Stash Run   /   Defend':'Stash Run   /   Attack',defend?
  'Stop 3 deliveries. Protect the stash until time runs out.':'Steal the stash and bring it home 3 times.']:
  ['Team Deathmatch'+(rules.kills?'   /   Kills only':''),'First team to '+rules.target+(rules.kills?' kills':' points')+' wins.']
+// Which recording introduces this match. The lines speak to a team, so a
+// Deathmatch has the flight sound alone.
+const goals=[5,10,15,20,25,30,40,50,75,100]
+export const briefing=(stash,defend,rules,solo=false)=>solo?-1:stash?defend?21:20:goals.includes(rules.target)?goals.indexOf(rules.target)+(rules.kills?10:0):-1
 const $=id=>document.getElementById(id)
 const duration=4650
-export function approach(stage,area,crew,brief,guest,show,next,prompt){
+export function approach(stage,area,crew,brief,guest,show,next,prompt,sound=null){
  const el=$('approach'),skip=$('flySkip')
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  const [call,task]=brief
- let start,frame,closed=false,cue=false
+ let start,frame,closed=false,cue=!!sound?.start()
  function close(){
    if(closed)return
    closed=true
+   sound?.stop()
    cancelAnimationFrame(frame)
    el.hidden=true
    el.onclick=null

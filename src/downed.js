@@ -90,8 +90,9 @@ export function deathGrade(scene,flash){
    if(!dead)return reset()
    if(replaying)cut=true
    if(cut)return set(0,0)
-   const age=playerRespawn-dead,t=Math.min(1,Math.max(0,(age-.04)/.24))
-   set(t,(1-t)*(reduced?.18:.5))
+   const age=playerRespawn-dead,t=Math.min(1,Math.max(0,age/.142))
+   // More than half the colour goes at once, and the rest in a blink.
+   set(.56+.44*t,(1-t)*(reduced?.12:.34))
  }
  return {update,reset}
 }

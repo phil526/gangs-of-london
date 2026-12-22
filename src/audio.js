@@ -141,7 +141,7 @@ function sound(key,...args){
  if(!playing||!buffer)return
  return playBuffer(buffer,...args)
 }
-function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0){
+function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset=0,wait=0){
  const source=ac.createBufferSource(),gain=ac.createGain()
  source.buffer=buffer;source.playbackRate.value=rate;source.loop=loop
  source.level=gain.gain
@@ -161,7 +161,7 @@ function playBuffer(buffer,volume,rate=1,pan=0,bus=fx,loop=false,cutoff=0,offset
  }
  end.connect(bus)
  source.onended=()=>{active.delete(source);end.disconnect()}
- active.add(source);source.start(0,offset)
+ active.add(source);source.start(wait&&ac.currentTime+wait,offset)
  return source
 }
 // Music changes with the screen, independently of the match effects.
@@ -840,6 +840,21 @@ export function flashRinging(){
 }
 
 // Keep the replay sweep and impact on the effects bus.
+// The flight over a level: an air wash and station chime, then the radio says
+// which match it is and how to win. It belongs to the flight, so it stops with it.
+let arrival=[]
+export function levelIntro(line){
+ stopIntro()
+ if(!ac||!settings.volume)return false
+ const flight=buffers.get('flight-cut'),brief=buffers.get('brief'+line)
+ if(flight&&settings.effectsVolume)arrival.push(playBuffer(flight,.68))
+ if(brief&&settings.voices)arrival.push(playBuffer(brief,.91,1,0,voices,false,0,0,.265))
+ return !!flight
+}
+export function stopIntro(){
+ for(const node of arrival)if(active.has(node))release(node,.12)
+ arrival=[]
+}
 export function finaleCue(event){
  if(!ac||!settings.volume||!settings.effectsVolume)return
  if(!buffers.has(event))buffers.set(event,scoreCue(event))

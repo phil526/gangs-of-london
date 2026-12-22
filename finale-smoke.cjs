@@ -53,7 +53,8 @@ window.round=(mode)=>{
    }else scores[star.team]=series.target
  }
  tick(0.01)
- for(let i=0;closing&&i<90;i++)tick(.02)
+ // The player's own deciding fall is replayed first, so allow for both.
+ for(let i=0;closing&&i<400;i++)tick(.02)
  return scores
 }
 window.snapshot=()=>({clock,time,scores,tags,deaths,hp:actors.map(a=>a.hp),stats:actors.map(a=>a.stats),funds:cash()})

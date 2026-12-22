@@ -1,4 +1,4 @@
-import {approach,objective} from './approach.js'
+import {approach,objective,briefing} from './approach.js'
 import {wardrobeRoom} from './closet.js'
 import {readLevel,rememberLevel} from './difficulty.js'
 import {touchSizes} from './touch-size.js'
@@ -16,6 +16,7 @@ import {openDrive} from './drive.js'
 import {fitting} from './rack.js'
 import {readGear,rememberGear,forgetGear,rival} from './loadout.js'
 import {bindTimeOfDay,loadTimes,saveTimes} from './time-menu.js'
+import {bloodLevels} from './blood.js'
 import {defaults,roundSummary} from './series.js'
 import {isStash,isSolo,site,siteCount,teamSites,bothModes,inMode,firstVenue,ALDERWICK,BRENT} from './venues.js'
 import {lineUp,standingsTable} from './solo.js'
@@ -24,7 +25,7 @@ import {toggleScores,scoreboard,scoresOpen} from './scores.js'
 import {currentLook,payMatch,cash,money,takeSupplies,resetProgress} from './progression.js'
 import {supplyShop,suppliesButton} from './supplies.js'
 import {shop,shopButton,receipt,saveNote} from './armoury.js'
-import {playMusic,syncAudio,stopAudio,resumeAudio} from './audio.js'
+import {playMusic,syncAudio,stopAudio,resumeAudio,levelIntro,stopIntro} from './audio.js'
 import {network} from './network.js'
 import {stationName} from './tube-art.js'
 import {factions,teamSize} from './factions.js'
@@ -44,6 +45,8 @@ try{
 }catch{}
 const bloodKey='gangs-of-london.blood'
 try{setBlood(localStorage.getItem(bloodKey)!=='off')}catch{}
+const bloodLevelKey='gangs-of-london.blood-level'
+try{const level=localStorage.getItem(bloodLevelKey);if(bloodLevels.includes(level))settings.bloodLevel=level}catch{}
 const tubeLabel=stationName.toUpperCase()+' TUBE'
 let venue=3,defend=false
 const matchOptions={...defaults,bots:readLevel()}
@@ -247,6 +250,7 @@ function options(returning){
    ${sightRow}
    <label class="row">Dialogue captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
+   <label class="row">Blood on screen<select id="bloodLevel">${bloodLevels.map(v=>'<option value="'+v+'"'+(v===settings.bloodLevel?' selected':'')+'>'+v[0].toUpperCase()+v.slice(1)+'</option>').join('')}</select></label>
    <label class="row">Light flicker<input type="checkbox" id="flicker" ${settings.flicker?'checked':''}></label>
    <div class="timeSettings">
      <div>Time of day <select id="timeMap" aria-label="Map">${Array.from({length:siteCount},(_,i)=>`<option value="${i}">${venuesList[firstVenue(i)]}</option>`).join('')}</select></div>
@@ -277,6 +281,7 @@ function options(returning){
    setBlood(e.target.checked)
    try{localStorage.setItem(bloodKey,settings.blood?'on':'off')}catch{}
  }
+ $('bloodLevel').onchange=e=>{settings.bloodLevel=e.target.value;try{localStorage.setItem(bloodLevelKey,settings.bloodLevel)}catch{}}
  $('captions').onchange=e=>{settings.captions=e.target.checked;syncAudio()}
  touchSizes($('touchSizes'))
  dialog.scrollTop=0
@@ -518,7 +523,8 @@ function arrive(showBrief){
  dismiss();state='flyover'
  const rules=roomInfo?.rules||matchOptions
  intro=approach(venue,venuesList[venue],factions[match[0]],objective(isStash(venue),defend,rules,isSolo(venue)),
-   guest,flyThrough,enter,()=>padActive?padGlyph('A'):touch?'TAP':'SPACE')
+   guest,flyThrough,enter,()=>padActive?padGlyph('A'):touch?'TAP':'SPACE',
+   {start:()=>levelIntro(briefing(isStash(venue),defend,rules,isSolo(venue))),stop:stopIntro})
 }
 function begin(i,continuing=false,showBrief=false){
  editor=null
