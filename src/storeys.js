@@ -28,25 +28,34 @@ export function storeys({slabs,ramps,solids,width,depth}){
    return best
  }
  // Is there room for a body standing here? extra holds walls that come and go.
- function free(x,z,y,extra){
+ // climb lets a body pass over anything whose top is no more than that far up.
+ function free(x,z,y,extra,climb=0){
    if(abs(x)>half.x-.4||abs(z)>half.z-.4)return false
-   const low=y+.46,high=y+bodyHeight,hit=(s)=>s[2]<high&&s[2]+s[5]>low&&abs(x-s[0])<s[3]/2+bodyRadius&&abs(z-s[1])<s[4]/2+bodyRadius
+   const low=y+.46,high=y+bodyHeight,hit=(s)=>s[2]<high&&s[2]+s[5]>low&&!(climb&&s[2]+s[5]<=y+climb)&&abs(x-s[0])<s[3]/2+bodyRadius&&abs(z-s[1])<s[4]/2+bodyRadius
    for(const i of buckets.get(key(x,z))||[])if(hit(solids[i]))return false
-   if(extra)for(const b of extra)if(!b.gone&&b.y<high&&b.h>low&&abs(x-b.x)<b.w/2+bodyRadius&&abs(z-b.z)<b.d/2+bodyRadius)return false
+   if(extra)for(const b of extra)if(!b.gone&&b.y<high&&b.h>low&&!(climb&&b.h<=y+climb)&&abs(x-b.x)<b.w/2+bodyRadius&&abs(z-b.z)<b.d/2+bodyRadius)return false
    // Low ceilings: the underside of a floor or a flight of stairs.
    for(const s of slabs)if(s[4]>y+stepUp&&s[4]-s[5]<high&&x>s[0]-.2&&x<s[1]+.2&&z>s[2]-.2&&z<s[3]+.2)return false
    for(const r of ramps)if(onRamp(r,x,z,.1)){const h=rampHeight(r,z);if(h>y+stepUp&&h-.2<high)return false}
    return true
  }
+ // Top of the highest thing in the way of a body here that is under this limit.
+ function crest(x,z,y,extra,climb){
+   let top=y
+   const see=(cx,cz,w,d,base,h)=>{if(h>y+.46&&h<=y+climb&&base<y+bodyHeight&&h>top&&abs(x-cx)<w/2+bodyRadius&&abs(z-cz)<d/2+bodyRadius)top=h}
+   for(const i of buckets.get(key(x,z))||[]){const s=solids[i];see(s[0],s[1],s[3],s[4],s[2],s[2]+s[5])}
+   for(const b of extra||[])if(!b.gone)see(b.x,b.z,b.w,b.d,b.y,b.h)
+   return top
+ }
  // Slides along whatever is in the way. Never steps off an edge.
- function move(a,dx,dz,extra){
+ function move(a,dx,dz,extra,climb=0){
    const parts=max(1,ceil(max(abs(dx),abs(dz))/.18))
    for(let i=0;i<parts;i++){
      for(const side of [0,1]){
        const x=side?a.x:a.x+dx/parts,z=side?a.z+dz/parts:a.z
        if(x===a.x&&z===a.z)continue
        const y=under(x,z,a.y)
-       if(y===null||y<a.y-drop||!free(x,z,y,extra))continue
+       if(y===null||y<a.y-drop||!free(x,z,y,extra,climb))continue
        a.x=x;a.z=z;a.y=y
      }
    }
@@ -174,5 +183,5 @@ export function storeys({slabs,ramps,solids,width,depth}){
    while(list.length)for(const j of nodes[list.pop()].edges)if(!seen.has(j)){seen.add(j);list.push(j)}
    return seen
  }
- return {surfaces,under,free,move,ride,ray,build,path,step,near,reach,get nodes(){return nodes}}
+ return {surfaces,under,free,crest,move,ride,ray,build,path,step,near,reach,get nodes(){return nodes}}
 }

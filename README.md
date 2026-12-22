@@ -1,6 +1,18 @@
-# The Dons of London 1.69.0
+# The Dons of London 1.70.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.69.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.70.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.70.0
+
+**You can climb over low things.** Run at a counter, a barrier, a planter or a car bonnet and jump to go over it. It works on all sixteen levels with keyboard, Xbox and touch. The top has to be within 1.32 metres of your feet, and there has to be open ground behind it that could be walked to anyway. You cannot shoot until you land. Bots still walk round.
+
+**Bots on your side answer your markers.** Ping a rival or a spot on the ground and the two nearest bots go there, with their names on screen. In a private room this works for guests too: the host checks the marker and sends bots from the guest's own crew.
+
+**Bots work together.** They help a teammate who is already in a fight, and one who gets too far ahead slows for up to four seconds so the others can catch up. In Stash Run two of them stay with whoever has the bag. What bots can see, and how well they shoot, has not changed. Deathmatch has no teams, so none of this applies there.
+
+Everyone in a private room needs this version. It does not connect to 1.69.0 or earlier.
+
+src/vault.js holds the climbing and src/squad.js the teamwork. Run node climb-smoke.cjs and node squad-smoke.cjs to check them.
 
 ## In 1.69.0
 

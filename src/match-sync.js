@@ -6,6 +6,7 @@ import {kit,MELEE,GRENADE} from './kit.js'
 import {matchCapacity,supplyCap,supplyTypes} from './progression.js'
 import {teamSize} from './factions.js'
 import {validSupport,calls} from './support.js'
+import {validMark} from './squad.js'
 // Fastest a stunned guest may still stagger, in metres per second.
 const stunnedPace=4.1
 const round=n=>Math.round(n*1000)/1000
@@ -18,7 +19,7 @@ function dense(row,test){
 }
 const validRow=(r,length)=>Array.isArray(r)&&r.length===length&&dense(r,n=>inRange(n,-1e6,1e6))
 const validMove=m=>(validRow(m,10)||(validRow(m,11)&&kit[m[8]]?.throwable&&inRange(m[10],0,1)))&&inRange(m[0],0,.01001)&&Math.hypot(m[1],m[2])<=11*m[0]+.00001&&
-  inRange(m[3],0,1)&&inRange(m[4],0,.8)&&Math.abs(m[6])<=1.28&&index(m[7],2)&&index(m[8]+1,kit.length+1)&&index(m[9]+1,kit.length+1)
+  inRange(m[3],0,1)&&inRange(m[4],0,1.2)&&Math.abs(m[6])<=1.28&&index(m[7],2)&&index(m[8]+1,kit.length+1)&&index(m[9]+1,kit.length+1)
 // Parallel arrays preserve the movement and actor rows for older peers.
 function validParallel(values,count){
  if(values===undefined)return true
@@ -51,7 +52,7 @@ export function validSnapshot(s){
    !validParallel(s.prone,s.people.length)||!validEffect(s.gas,limit)||!validEffect(s.flash,limit)||s.support!==undefined&&!validSupport(s.support)||!Array.isArray(s.events)||s.events.length>maxEvents)return false
  for(const p of s.people){
    if(!validRow(p,20)||!inRange(p[0],-60,60)||!inRange(p[1],-10,15)||!inRange(p[2],-60,60)||
-      !inRange(p[4],0,1)||!inRange(p[5],0,1)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn+defenderDelay)||
+      !inRange(p[4],0,1)||!inRange(p[5],0,1.2)||!inRange(p[8],0,100)||!inRange(p[9],0,playerRespawn+defenderDelay)||
       !index(p[12],1e5)||!index(p[13],1e6)||!p.slice(16).every(n=>index(n,1e5)))return false
  }
  let kills=0
@@ -94,7 +95,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
  for(const a of actors)world[a.netId]=a
  const self=world[seat]
  const guest=!hosting
- let sequence=0,pending=[],moves=[],prone=[],power=[],extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],killSupport=[],buttons=0,chosenCall
+ let sequence=0,pending=[],moves=[],prone=[],power=[],over=[],marked=null,extra=null,elapsed=0,events=[],killPoints=[],killHeads=[],killHelpers=[],killSupport=[],buttons=0,chosenCall
  function seats(ids){
    for(const a of actors){
      a.human=ids.includes(a.netId)
@@ -114,7 +115,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    a.prone=a.targetProne=0
    a.targetPose=null
    if(a===self){
-     pending=[];moves=[];prone=[];power=[];buttons=0
+     pending=[];moves=[];prone=[];power=[];over=[];marked=null;buttons=0
    }
    if(hosting&&a.human&&a!==self){
      // Bought grenades last for the round. Only the free kit refills.
@@ -126,13 +127,16 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
  }
  // The guest predicts its own movement immediately. Retain only unacknowledged
  // steps for reconciliation against host collision and respawn decisions.
- function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill,flat=0,force=0){
+ function move(dt,dx,dz,low,height,yaw,pitch,aim,shot,refill,flat=0,force=0,climb=false){
    moves.push([dt,dx,dz,low,height,yaw,pitch,+!!aim,shot,refill])
    prone.push(round(flat))
    power.push(round(force))
+   over.push(+!!climb)
  }
  function supply(counts){extra=counts.some(Boolean)?[...counts]:null}
  function button(bit,call){buttons|=bit;if(call!==undefined)chosenCall=call}
+ // A marker for the bots on this side: a place, and the rival there if any.
+ function mark(row){marked=row.map(round);buttons|=8}
  // What the host believes a guest still has of one grenade type.
  function stockLeft(a,slot){
    const r=a.remote,i=throwables.indexOf(slot)
@@ -156,14 +160,14 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
  function receive(seat,packet){
    const a=world[seat],r=a?.remote
    if(!r||!packet||packet.life!==a.life||!index(packet.id,1e6)||packet.id<=r.queued||
-     !index(packet.buttons,8)||packet.call!==undefined&&!Object.hasOwn(calls,packet.call)||!Array.isArray(packet.moves)||packet.moves.length>32||
+     !index(packet.buttons,16)||(packet.buttons&8)&&!validMark(packet.mark)||!validParallel(packet.over,packet.moves.length)||packet.call!==undefined&&!Object.hasOwn(calls,packet.call)||!Array.isArray(packet.moves)||packet.moves.length>32||
      !validParallel(packet.prone,packet.moves.length)||!validParallel(packet.power,packet.moves.length)||
      packet.extra!==undefined&&!validExtra(packet.extra)||packet.stock!==undefined&&!validStock(packet.stock)||
      !dense(packet.moves,validMove)||r.queue.length>=24)return
    r.queued=packet.id
    r.queue.push(packet)
  }
- function advance(a,dt,shift,action,use,summon){
+ function advance(a,dt,shift,action,use,summon,order){
    const r=a.remote
    r.budget=Math.min(.5,r.budget+dt)
    // Limit catch-up after a stall. Positions, hits, pickups, and scores
@@ -205,11 +209,11 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
        if(a.stunned){
          // A stunned guest can still stagger, but not run or attack.
          const far=Math.hypot(x,z),cap=far>stunnedPace*step?stunnedPace*step/far:1
-         shift(a,x*cap,z*cap,step)
+         shift(a,x*cap,z*cap,step,!!p.over?.[i])
          a.duck=duck;a.air=air;a.prone=p.prone?.[i]??0
          continue
        }
-       shift(a,x,z,step)
+       shift(a,x,z,step,!!p.over?.[i])
        a.duck=duck;a.air=air;a.prone=p.prone?.[i]??0
        if(shot<0||r.ready[shot]>r.elapsed+.0001||r.swap>r.elapsed+.0001)continue
        const item=kit[shot]
@@ -228,6 +232,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
      }
      if(p.buttons&2)use(a)
      if(p.buttons&4)summon?.(a,p.call)
+     if(p.buttons&8)order?.(a,p.mark)
    }
  }
  function correct(p,shift){
@@ -237,8 +242,8 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    pending=pending.filter(rec=>rec.id>ack)
    const old={x:self.x,y:self.y,z:self.z,upper:self.upper,fort:self.fort,chute:self.chute}
    locate(self,p)
-   for(const batch of [...pending.map(rec=>rec.moves),moves]){
-     for(const [dt,x,z] of batch)shift(self,x,z,dt)
+   for(const [batch,climbs] of [...pending.map(rec=>[rec.moves,rec.over]),[moves,over]]){
+     for(const [i,[dt,x,z]] of batch.entries())shift(self,x,z,dt,!!climbs?.[i])
    }
    if(self.upper===old.upper&&self.fort===old.fort&&Math.hypot(self.x-old.x,self.z-old.z,self.y-old.y)<.045)
      Object.assign(self,old)
@@ -260,12 +265,14 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
      const rec={id:++sequence,life:self.life,moves,buttons,stock:throwables.map(i=>i===chosen()?matchCapacity(i):0)}
      if(prone.some(Boolean))rec.prone=prone
      if(power.some(Boolean))rec.power=power
+     if(over.some(Boolean))rec.over=over
+     if(buttons&8)rec.mark=marked
      if(extra)rec.extra=extra
      if(buttons&4&&chosenCall!==undefined)rec.call=chosenCall
      room.input(rec)
      pending.push(rec)
      if(pending.length>60)pending.shift()
-     moves=[];prone=[];power=[];buttons=elapsed=0
+     moves=[];prone=[];power=[];over=[];marked=null;buttons=elapsed=0
      return
    }
    if(elapsed<.05&&!ended&&!events.length)return
@@ -290,7 +297,7 @@ export function matchSync(info,actors,chosen=()=>GRENADE){
    room.frame(packet,ended)
    events=[];killPoints=[];killHeads=[];killHelpers=[];killSupport=[];elapsed=0
  }
- return {world,guest,flip:seat>=teamSize,stockLeft,takeStock,giveStock,life,seats,move,supply,button,receive,advance,correct,event,hit,send}
+ return {world,guest,flip:seat>=teamSize,stockLeft,takeStock,giveStock,life,seats,move,supply,button,mark,receive,advance,correct,event,hit,send}
 }
 
 export function locate(a,p){

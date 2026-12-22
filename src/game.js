@@ -1,6 +1,8 @@
 import {followView} from './shoulder.js'
-import {closeness,slowdown,shotShake,hitShake,blastShake,stopShake} from './pad-feel.js'
+import {shake,closeness,slowdown,shotShake,hitShake,blastShake,stopShake} from './pad-feel.js'
 import {hitArcs} from './hit-arcs.js'
+import {plan as vaultPlan,lift,climbable,topOf,highest,pace as vaultPace} from './vault.js'
+import {command,respond,order as standingOrder,interest,pacing,escorts} from './squad.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
 import {createSupport,calls,callOf,wiseSeconds} from './support.js'
@@ -92,6 +94,7 @@ const stanceHold=new StanceHold()
 const slideTime=.85,pushTime=.095
 let followSprint=false,sprintMemory=0
 let crouched=false,prone=false,slideCrouch=false,low=0,slide=0,slideLock=0,slidePose=0,sx=0,sz=0,drop=0,damp=0
+let vault=null,vaultWish=0
 let vx=0,vz=0,pace=0,landing=0,grounded=true,rise=0,altitude=0
 let slow=0,frameCost=0,frameCount=0,autoScale=1,software=false,renderer,scene,cam,hands,eye,models=[],actors=[],player,gun,finish,clock,time,scores,streak,bestStreak,tags,deaths,feed=[],bursts=[],yaw,pitch,aim,bob,kick,hurt,hit,reload,rounds,notice,ac,noise,grid=[]
 const rosters=[],teamColor=[],names=[]
@@ -175,24 +178,76 @@ let hall,radius=15,gridWidth=29,stash=null,stashView,parking
 // a.upper is only true or false. Here a.upper is the height being stood on.
 let place=null,solo=false,openers=[]
 const heightOf=p=>p.y??(typeof p.upper==='number'?p.upper:0)
-function free(x,z,upper=false){
- if(place)return place.free(x,z,+upper||0,blockers)
+// feet is given only while somebody is climbing. Low things then let them by.
+function free(x,z,upper=false,feet=null){
+ if(place)return place.free(x,z,+upper||0,blockers,feet===null?0:highest)
  if(active===WESTFIELD&&(upper?Math.abs(z)>=40:isRamp(x,z)))return false
  const inBounds=Math.abs(x)<radius-.25||!upper&&x>=radius-.25&&x<hall.x+hall.depth-.36&&Math.abs(z)<hall.half-.36
- return inBounds&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36)
+ return inBounds&&Math.abs(z)<halfLength-.65&&!blockers.some(b=>!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36&&!(feet!==null&&climbable(b,x,z,feet)))
+}
+// Open ground that somebody could have walked to, so a climb never leads into
+// a closed-off corner. Worked out again whenever the walls change.
+let walked=null
+function onFoot(p){
+ if(place){
+   const {tower}=maps[active],[x,z,y]=tower.pads[0]
+   tower.walked??=place.reach({x,z,y})
+   for(const i of tower.walked){const n=grid[i];if(Math.abs(n.y-p.y)<.6&&Math.abs(n.x-p.x)<1.2&&Math.abs(n.z-p.z)<1.2&&place.step(p,n,blockers))return true}
+   return false
+ }
+ if(!walked){
+   walked=new Set()
+   for(const s of [1,-1]){
+     let from=null,near=Infinity
+     for(const c of grid)if(c.open&&!c.upper){const d=Math.hypot(c.x,c.z-s*openingZ);if(d<near){near=d;from=c}}
+     if(!from||walked.has(from))continue
+     walked.add(from)
+     const list=[from]
+     while(list.length)for(const j of list.pop().edges)if(!walked.has(grid[j])){walked.add(grid[j]);list.push(grid[j])}
+   }
+ }
+ for(const c of walked)if(Math.abs(c.x-p.x)<1.2&&Math.abs(c.z-p.z)<1.2&&!!c.upper===!!p.upper&&clearWalk(p,c))return true
+ return false
+}
+// What the player would go over by jumping this way, if anything.
+function climbAhead(a,dx,dz){
+ if(a.fort||a.chute||a.upper&&!place&&active!==WESTFIELD)return null
+ const y=a.y??0,upper=place?y:active===WESTFIELD&&!!a.upper
+ const floor=(x,z)=>place?place.under(x,z,y):active===WESTFIELD?upper?deckHeight(x,z):0:ground(z)
+ const level=(x,z)=>{const h=floor(x,z);return h!==null&&Math.abs(h-y)<.6}
+ return vaultPlan(a,dx,dz,{
+   at:(x,z,climb)=>level(x,z)&&free(x,z,place?floor(x,z):upper,climb?y:null),
+   top(x,z){
+     if(place)return place.crest(x,z,y,blockers,highest)-y
+     let top=0
+     for(const b of blockers)if(!b.gone&&(b.deck==null||b.deck===+upper)&&Math.abs(x-b.x)<b.w*.5+.36&&Math.abs(z-b.z)<b.d*.5+.36&&climbable(b,x,z,y))top=Math.max(top,topOf(b,x,z)-y)
+     return top
+   },
+   land:(x,z)=>onFoot({x,z,y:floor(x,z),upper})
+ })
 }
 function ground(z){return active===2?tubeHeight(z):active===ESTATE?estateHeight(z):isRoof(active)?roofHeight(z):0}
-function shift(a,dx,dz,dt=0){
- if(place){place.move(a,dx,dz,blockers);a.ride=dt&&!(a===player?altitude:a.air)?place.ride(a,dt,blockers):0;a.upper=a.y;return}
- if(active===HYDE_PARK&&(a===player||a.human)&&fortMove(a,dx,dz,dt))return
- if(!active&&(a===player||a.human||a.riding)&&deckMove(a,dx,dz,dt))return
+function shift(a,dx,dz,dt=0,climb=false){
+ // Once over something low, keep going until clear of it. Nobody gets stuck.
+ if(climb)a.over=true
+ // A guest put back part of the way over by the host gets out the same way.
+ else if(a.over||a.human||a===player){
+   if(free(a.x,a.z,place?a.y:a.upper))a.over=false
+   else climb=a.over||free(a.x,a.z,place?a.y:a.upper,a.y??0)
+ }
+ if(climb&&(a.fort||a.upper===true&&!active))climb=false
+ const feet=climb?a.y??0:null
+ if(place){place.move(a,dx,dz,blockers,climb?highest:0);a.ride=dt&&!(a===player?altitude:a.air)?place.ride(a,dt,blockers):0;a.upper=a.y;return}
+ if(!climb&&active===HYDE_PARK&&(a===player||a.human)&&fortMove(a,dx,dz,dt))return
+ if(!climb&&!active&&(a===player||a.human||a.riding)&&deckMove(a,dx,dz,dt))return
  if(active===WESTFIELD){
-   if(dx)deckStep(a,a.x+dx,a.z,free)
-   if(dz)deckStep(a,a.x,a.z+dz,free)
+   const open=climb?(x,z,upper)=>free(x,z,upper,feet):free
+   if(dx)deckStep(a,a.x+dx,a.z,open)
+   if(dz)deckStep(a,a.x,a.z+dz,open)
    return
  }
- if(free(a.x+dx,a.z))a.x+=dx
- if(free(a.x,a.z+dz))a.z+=dz
+ if(free(a.x+dx,a.z,false,feet))a.x+=dx
+ if(free(a.x,a.z+dz,false,feet))a.z+=dz
  if(active===2||active===ESTATE||isRoof(active))a.y=ground(a.z)
 }
 function eyeHeight(a){
@@ -427,6 +482,8 @@ function spawn(a){
  sync?.life(a)
  a.lastAck=0
  resetCover(a);resetPose(a);a.spotted=null;a.readyAim=0
+ a.over=false;a.order=null;a.waited=a.rested=a.markAt=0
+ if(a===player){vault=null;vaultWish=0}
  clearEffects(a)
  a.stunUntil=a.shakeUntil=0;a.fort=false;a.chute=0;a.carry=a.slope=a.prone=a.targetProne=0
  const sign=(a.team?-1:1)*(sync?.flip?-1:1)
@@ -557,6 +614,7 @@ function setMap(index){
  props=maps[index].destructibles;hall=maps[index].building
 }
 function navigation(){
+ walked=null
  if(place){
    // The floors never change, so the routes are worked out once.
    const {tower}=maps[active]
@@ -1450,13 +1508,13 @@ function remoteAction(a,i,angle,elevation,aiming,power=aiming){
 }
 function bot(a,dt){
  const stunned=a.stunUntil>time
- const rush=rushes(active),dimmed=support.dimmed(a.team)
+ const rush=rushes(active),dimmed=support.dimmed(a.team),task=standingOrder(a,time)
  let target=null,d=100,visible=false,reachable=100
  for(let b of actors){
  if(b.dead||a.team===b.team||fooled(a,b))continue
  let r=Math.max(.01,dist(a,b)),line=!(a.flashUntil>time+.14)&&!(dimmed&&r>dimReach)&&sight(a,b)
  // A rival two floors up is further away than the map makes it look.
- const far=r+(place?3.2*Math.max(0,Math.abs(a.y-b.y)-1):0)
+ const far=r+(place?3.2*Math.max(0,Math.abs(a.y-b.y)-1):0)-(solo?0:interest(a,b,line,actors,stash?.carrier))
  if(rush){
    const score=appeal(a,b,far,line,b===player||b.human)
    if(score<reachable){target=b;d=r;reachable=score;visible=line}
@@ -1473,11 +1531,18 @@ function bot(a,dt){
    a.waypoint={x:lead.x,z:lead.z,y:lead.y,upper:lead.upper};a.roaming=true;a.limit=time+.6
    target=a.waypoint;d=Math.max(.01,dist(a,target))
  }
+ // Somebody on this side has marked a place or a rival. Go and look.
+ if(task&&dist(a,task)<1.7)a.order=null
+ else if(task&&!visible&&!stash&&!a.flank&&!a.riding){
+   if(a.sent!==task){a.sent=task;a.route=null}
+   a.waypoint=task;a.roaming=true;a.limit=time+.6
+   target=task;d=Math.max(.01,dist(a,target))
+ }
  const sign=a.team?-1:1
  if(a.flank&&dist(a,a.waypoint)<.44){a.riding=true;a.flank=false;a.roaming=false}
  if(a.riding&&sign*a.z< -12.18){a.riding=false;a.route=null}
  if(a.flank&&a.flinch<=0&&time<a.limit+2)a.roaming=true
- const committed=stash&&(active===ESTATE||westEnd(active)||a===stash.carrier||stash.drop||active===WESTFIELD&&isRamp(a.x,a.z))
+ const committed=stash&&(active===ESTATE||westEnd(active)||a===stash.carrier||stash.drop||escorts(a,stash.carrier)||active===WESTFIELD&&isRamp(a.x,a.z))
  if(committed){a.cover=null;a.pressure=null;a.startle=0}
  // Only the sniper hangs back behind cover here. The rest keep coming.
  const bold=rush&&a.gun!==SNIPER
@@ -1553,7 +1618,7 @@ function bot(a,dt){
  if(good)damage(a,target,target===player||target.human?arm?.human??13:arm?.bot??21)
  }}
  if(stash&&!cover){
-   const goal=stash.goal(a)
+   const goal=a.order&&!visible&&a!==stash.carrier?a.order:stash.goal(a)
    if(!a.route||a.repath<=time||dist(a,a.route)<.31&&dist(a,goal)>.5){
      a.route=path(a,goal);a.repath=time+.36*skill.repath
    }
@@ -1563,7 +1628,8 @@ function bot(a,dt){
  if(a.riding){
    dx=clamp((sign*stairX-a.x)*3,-1,1);dz=-sign
  }
- const speed=(stash?stash.carrier===a?4.35:4.05:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))
+ const easing=stash||solo||visible||cover||a.roaming||a.riding||a.order?1:pacing(a,target,actors,time,dt)
+ const speed=easing*(stash?stash.carrier===a?4.35:4.05:chasing?4.55:visible?2.85:rush?4.55:4.1)*(1+.0265*(a.n-2))
  const steering=1-Math.exp(-(cover?21:15)*dt)
  const duck=stunned?.67:cover?cover.crouch:a.startle>0?.74:0
  a.duck+=(duck-a.duck)*(1-Math.exp(-dt*(duck>a.duck?12:9)))
@@ -1702,9 +1768,9 @@ function human(dt){
      if(i===slot){rounds=1;gadgetSound(i,'ready',tone)}
    }
  }
- const firing=!keys.charge&&!keys.toss&&!item.throwable&&!stunned&&!releaseRequired&&(keys.fire||pad?.fire||keys.fireTap>0)
+ const firing=!vault&&!keys.charge&&!keys.toss&&!item.throwable&&!stunned&&!releaseRequired&&(keys.fire||pad?.fire||keys.fireTap>0)
  if(keys.fireTap)keys.fireTap=Math.max(0,keys.fireTap-dt)
- const aiming=!stunned&&!item.gadget&&slot!==MELEE&&(keys.aim||pad?.aim)
+ const aiming=!vault&&!stunned&&!item.gadget&&slot!==MELEE&&(keys.aim||pad?.aim)
  draw=Math.max(0,draw-dt)
  if(contactAt&&time>=contactAt)strike()
  if(reload>0){
@@ -1726,7 +1792,7 @@ function human(dt){
    ;[x,z]=[x*Math.cos(turn)-z*Math.sin(turn),z*Math.cos(turn)+x*Math.sin(turn)]
  }
  slideLock=Math.max(0,slideLock-dt)
- const canDuck=grounded&&!keys.Space&&!player.chute&&!ladderPose(player)
+ const canDuck=grounded&&!vault&&!keys.Space&&!player.chute&&!ladderPose(player)
  const chain=canDuck&&z<-.22&&!firing&&!aiming&&aim<.06&&!stunned
  followSprint=followSprint&&chain&&!crouched
  let wantsSprint=heldSprint||followSprint
@@ -1764,7 +1830,7 @@ function human(dt){
    crouched=slideCrouch=false
    followSprint=chain;wantsSprint=heldSprint||chain
  }
- low+=(+crouched-low)*(1-Math.exp(-dt*(crouched?21:wantsSprint?23:15)))
+ low+=(Math.max(+crouched,vault?.62:0)-low)*(1-Math.exp(-dt*(crouched?21:wantsSprint?23:15)))
  player.duck=low
  player.prone+=(+prone-player.prone)*(1-Math.exp(-dt*13))
  if(player.prone<.001)player.prone=0
@@ -1782,8 +1848,22 @@ function human(dt){
    vz+=((sz*drift+.12*dz)*(1-blend)+7.85*sz*blend-vz)*gain
  }else{vx+=(dx-vx)*accel;vz+=(dz-vz)*accel}
  const ox=player.x,oz=player.z,oy=player.y,sliding=player.chute
- const moveX=vx*dt,moveZ=vz*dt
- shift(player,moveX,moveZ,dt)
+ let moveX=vx*dt,moveZ=vz*dt
+ // Jumping at something waist high goes over it. A little early is fine too.
+ if(keys.Space)vaultWish=time+.36
+ if(!vault&&vaultWish>time&&r>.2&&!stunned&&!prone&&!player.chute){
+   vault=climbAhead(player,dx,dz)
+   if(vault){
+     vaultWish=0;keys.Space=false;vault.from=altitude;slide=0;crouched=slideCrouch=false
+     tone(128,58,.17,.11,'triangle');shake(.3,.25,110)
+   }
+ }
+ const over=!!vault
+ if(vault){
+   const step=Math.min(vaultPace*dt,vault.left)
+   vx=vault.dx*vaultPace;vz=vault.dz*vaultPace;moveX=vault.dx*step;moveZ=vault.dz*step
+ }
+ shift(player,moveX,moveZ,dt,over)
  if(ox===player.x)vx=0
  if(oz===player.z)vz=0
  const travel=Math.hypot(player.x-ox,player.z-oz-(player.ride||0),player.fort?player.y-oy:0)
@@ -1793,9 +1873,15 @@ function human(dt){
    if(!player.chute){damp+=14;landing=.73;tone(91,33,.13,.11,'triangle')}
  }
  const headroom=active===HYDE_PARK?fortClearance(player):Infinity
- if(keys.Space&&grounded&&headroom>.15&&!stunned){rise=4.8;grounded=false}
+ if(vault){
+   vault.left-=vaultPace*dt
+   vault.stuck=travel<vaultPace*dt*.2?(vault.stuck||0)+dt:0
+   altitude=Math.max(lift(vault),vault.from*(vault.left/vault.length));rise=0
+   // A wall that came up on the way over ends it. shift() still lets them out.
+   if(vault.left<=1e-4||vault.stuck>.12){vault=null;altitude=0;grounded=true;damp+=13;landing=.7;tone(94,32,.12,.13,'triangle')}
+ }else if(keys.Space&&grounded&&headroom>.15&&!stunned){rise=4.8;grounded=false}
  keys.Space=false
- if(!grounded){
+ if(!grounded&&!vault){
    rise-=dt*15.8;altitude+=dt*rise
    if(altitude>headroom){altitude=headroom;rise=0}
    if(altitude<=0){altitude=rise=0;grounded=true;damp+=24;landing=1;tone(90,28,.14,.16,'triangle')}
@@ -1812,7 +1898,7 @@ function human(dt){
    keys.fireTap=0
    shoot(facingShot,pitchShot)
  }
- if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,facingShot,pitchShot,aiming,shot,refill,player.prone,shotPower)
+ if(sync?.guest)sync.move(dt,moveX,moveZ,low,altitude,facingShot,pitchShot,aiming,shot,refill,player.prone,shotPower,over)
  const ease=1-Math.exp(-12*dt)
  // Record local direction for the third-person camera, including strafes.
  const facing=yaw+pi,sin=Math.sin(facing),cos=Math.cos(facing)
@@ -1982,6 +2068,13 @@ function human(dt){
    gun.root.position.y-=.17*reach
    gun.root.rotation.x-=.31*reach
    gun.root.rotation.z+=.084*reach*Math.cos(7*pi*player.y/fortHeight)
+ }
+ // One hand goes down for a climb, so the gun swings aside until landing.
+ if(vault){
+   const t=Math.sin(pi*clamp(1-vault.left/vault.length,0,1))
+   gun.root.position.y-=.15*t;gun.root.position.x+=.05*t
+   gun.root.rotation.z-=.62*t;gun.root.rotation.x+=.2*t
+   if(!reducedMotion?.matches)cam.rotation.z+=.045*t
  }
  // The weapon drops aside for the phone. Aiming or firing brings it back.
  const dialling=mobile.update(support.phone(player),player.faction,cam.aspect,reducedMotion?.matches)*(1-aim)*(1-Math.min(1,kick*2))
@@ -2200,7 +2293,38 @@ function placePing(){
    t=Math.max(.02,t-.08)
    point={x:p.x+dx*t,y:p.y+dy*t,z:p.z+dz*t}
  }
- if(contacts.ping(time,a,point)&&!signalPing(!!a))tone(a?840:648,a?1220:966,.157,.124)
+ if(!contacts.ping(time,a,point))return
+ if(!signalPing(!!a))tone(a?840:648,a?1220:966,.157,.124)
+ tellCrew(a,point)
+}
+// Snap a marked spot to ground that can be walked on, or give up on it.
+function walkable(x,z,y){
+ let best=null,near=4
+ for(const c of grid)if(c.open&&Math.abs(c.x-x)<4&&Math.abs(c.z-z)<4){
+   const h=heightOf(c)
+   if(place?Math.abs(h-y)>2:active===WESTFIELD&&!!c.upper!==y>2.3)continue
+   const d=Math.hypot(c.x-x,c.z-z);if(d<near){near=d;best=c}
+ }
+ return best&&{x:best.x,z:best.z,y:heightOf(best),upper:best.upper}
+}
+function markFor(by,b,x,z,y){return b?{x:b.x,z:b.z,y:b.y,upper:b.upper,actor:b}:walkable(x,z,y)}
+// The two nearest bots on this side answer. A guest asks the host to send them.
+function tellCrew(a,point){
+ if(solo||support.jammed?.(player.team)&&!a)return
+ const mark=markFor(player,a,point?.x,point?.z,point?.y)
+ if(!mark)return
+ const team=sync?.guest?respond(player,mark,actors,stash?.carrier):command(player,mark,actors,stash?.carrier,time,player)
+ if(sync?.guest)sync.mark([mark.x,mark.z,mark.y||0,a?a.netId:-1])
+ if(team.length)message(team.map(m=>names[m.team][m.n].toUpperCase()).join(' & ')+(team.length>1?' ARE ON IT':' IS ON IT'),1.2)
+}
+// From a guest. The host checks the rival is one they could really have seen.
+function crewMark(by,[x,z,y,id]){
+ if(solo||by.dead||time<(by.markAt||0))return
+ by.markAt=time+.3
+ const b=id<0?null:sync.world[id]
+ if(b&&(b.dead||b.team===by.team||support.masked(b)||!sight(by,b)))return
+ const mark=markFor(by,b,x,z,y)
+ if(mark)command(by,mark,actors,stash?.carrier,time,player)
 }
 function updateContacts(){
  const requested=keys.ping
@@ -2532,7 +2656,7 @@ function simulate(dt){
  for(let a of actors){
  if(a.remote){
    a.stunned=a.stunUntil>time
-   sync.advance(a,dt,shift,remoteAction,who=>hall.use(who,time),support.call)
+   sync.advance(a,dt,shift,remoteAction,who=>hall.use(who,time),support.call,crewMark)
  }
  if(a.dead){
    a.dead-=dt
