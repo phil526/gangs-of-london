@@ -1,6 +1,18 @@
-# The Dons of London 1.68.0
+# The Dons of London 1.69.0
 
-[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.68.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+[Play on Trocadero Arcade](https://www.trocaderoarcade.com/gangs-of-london/?v=1.69.0) or open index.html in a WebGL 2 browser. All assets are embedded. A desktop with hardware acceleration is recommended.
+
+## In 1.69.0
+
+**The controller helps you aim.** The right stick slows down over a rival in plain view, up to 45 metres away. It never moves the aim or fires for you, and it ignores teammates, anyone behind a wall or smoke, and an undercover officer. Choose Off, Light, Normal or Strong under Settings. Mouse, keyboard and touch are unchanged.
+
+**The controller shakes.** Each gun has its own kick, and you feel hits, knock-outs and grenades going off nearby. Choose Off, Light or Full under Settings. The browser and the pad both have to support it.
+
+**You can see who is shooting you.** A red arc around the crosshair marks where each shot came from for 1.7 seconds and holds its place as you turn. Up to four rivals show at once. It replaces a marker that was gone in under half a second.
+
+All three work for the host and for guests in a private room. Private rooms on this version still connect to 1.67.0 and 1.68.0.
+
+src/pad-feel.js holds the aim help and rumble, and src/hit-arcs.js the arcs. Run node pad-feel-smoke.cjs to check them.
 
 ## In 1.68.0
 

@@ -5,6 +5,7 @@ import {touchSizes} from './touch-size.js'
 import {matchXP,matchReward,clearAward} from './kill-award.js'
 import {levelReport} from './level-report.js'
 import {bindSight,sightRow} from './sight.js'
+import {bindFeel,feelRows} from './pad-feel.js'
 import {careerXP,progress,resetHold,showXP} from './ranks.js'
 import {bindingPanel,controlGuide} from './bindings-ui.js'
 import {resolve,hint,padGlyph} from './bindings.js'
@@ -248,6 +249,7 @@ function options(returning){
    <div class="mixSliders">${sliders}</div>
    <div>
    ${sightRow}
+   ${feelRows()}
    <label class="row">Dialogue captions<input type="checkbox" id="captions" ${settings.captions?'checked':''}></label>
    <label class="row">Blood effects<input type="checkbox" id="blood" ${settings.blood?'checked':''}></label>
    <label class="row">Blood on screen<select id="bloodLevel">${bloodLevels.map(v=>'<option value="'+v+'"'+(v===settings.bloodLevel?' selected':'')+'>'+v[0].toUpperCase()+v.slice(1)+'</option>').join('')}</select></label>
@@ -264,6 +266,7 @@ function options(returning){
    <button id="effects" class="back"></button><button class="back">DONE</button>`)
  $('remap').onclick=()=>remap()
  bindSight($('sightPick'),beep)
+ bindFeel($)
  if($('resetAccount'))$('resetAccount').onclick=askReset
  const map=$('timeMap')
  map.selectedIndex=site(previous==='paused'?currentMap():venue)

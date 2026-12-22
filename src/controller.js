@@ -4,6 +4,7 @@ import {changeView,switchSide,thirdPerson,keys,supportReady,nearCounter,useHall,
 import {toggleScores,scoresOpen,scoreboard} from './scores.js'
 import {neighbour} from './network.js'
 import {swapGesture,throwGesture} from './loadout.js'
+import {padMotor,stopShake} from './pad-feel.js'
 const swap=swapGesture(),side=throwGesture()
 // A throw charged on the pad is released by the pad.
 let winding=false
@@ -42,6 +43,7 @@ function mode(active){
  $('skipReplay').textContent=active?hint('match',0)+'   SKIP':'SKIP'
  $('padHelp').hidden=true
  if(!active){
+   stopShake();padMotor(null)
    focus(null);lastScreen='';sprinting=centreMenu=false
    delete keys.pad
  }
@@ -219,7 +221,7 @@ function buttonMask(pad){
 function play(hit,down,actions,t){
  delete keys.pad
  if(hit(9)||hit(8)||scoresOpen()||$('hud').classList.contains('out')||hit(2)&&nearCounter())cancelHolds()
- if(hit(9)){actions.pause();return}
+ if(hit(9)){stopShake();actions.pause();return}
  if(hit(8)){cancelThrow();toggleScores();return}
  if(scoresOpen()){
    if(hit(1))scoreboard(false)
@@ -288,6 +290,7 @@ export function pollController(state,t,actions){
  if(document.hidden||!document.hasFocus()){cancelHolds();return}
  if(edges||x||y||rx||ry)mode(true)
  if(!padActive)return
+ padMotor(pad)
  if(state==='bindings'&&actions.capture?.(edges))return
  // A room can change from code entry to the lobby, or receive a new
  // roster, without changing the menu state.

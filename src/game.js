@@ -1,4 +1,6 @@
 import {followView} from './shoulder.js'
+import {closeness,slowdown,shotShake,hitShake,blastShake,stopShake} from './pad-feel.js'
+import {hitArcs} from './hit-arcs.js'
 import {closingShot,outcome} from './round-finish.js'
 import {fallenCrew,deathGrade} from './downed.js'
 import {createSupport,calls,callOf,wiseSeconds} from './support.js'
@@ -310,6 +312,7 @@ export function init(end,decided){
  gadgets=createGadgets(scene,settings,{wall,eyeHeight,tone,damage,message,ended:matchOver,crowd,
    // On the stages with several floors a grenade goes through a window, not past it.
    through:(p,dx,dy,dz,reach)=>{if(place)propHit(p,p.y,dx,dy,dz,reach)},
+   felt:(slot,at)=>{if(slot===GRENADE&&player&&!player.dead)blastShake(Math.hypot(at.x-player.x,at.z-player.z,at.y-(player.y||0)))},
    shatter:at=>{if(place&&!sync?.guest)props.blast(at,3.6,(a,b)=>{const r=Math.max(.01,Math.hypot(b.x-a.x,b.z-a.z));return wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(b.y-a.y)/r,a.y)>r-.35}).slice(0,3).forEach(breakSound)},
    heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
@@ -419,7 +422,7 @@ function spawn(a){
  if(skill.tactics&&!a.human&&a!==player)rearm(a,time)
  if(rushes(active)){a.arm=a.gun;a.prey=null;a.rushing=false}
  a.contributors=new Map()
- if(a===player){follow.reset();contacts.reset();hideContacts();keys.ping=false}
+ if(a===player){arcs.clear();stopShake();follow.reset();contacts.reset();hideContacts();keys.ping=false}
  else contacts.forget(a)
  sync?.life(a)
  a.lastAck=0
@@ -776,6 +779,20 @@ export function start(match,map=0,defend=false,venueLabel='',rules,continuing=fa
  if(!software){cam.updateMatrixWorld();support.warm(active,cam,()=>settings.cinema?resolveScene(scene,cam,smoothEdges()?4:0):renderer.render(scene,cam))}
  updateHud()
 }
+// Aim help for the right stick. It slows over a rival in plain view and does
+// nothing else. Someone in disguise gets no slowdown, which would give them away.
+function aimHelp(){
+ if(item.gadget||slot===MELEE||player.stunUntil>time||player.flashUntil>time)return 1
+ const eyeY=eyeHeight(player),from={x:player.x,z:player.z,eye:eyeY}
+ let best=0
+ for(const a of crowd()){
+   if(a.dead||a.team===player.team||support.masked(a))continue
+   const top=eyeHeight(a)+.16,near=closeness(from,{x:a.x,z:a.z,top,bottom:(a.y??0)+(a.air||0),half:a.bike||a.tough?.8:.36},yaw,pitch)
+   if(near>best&&sight(player,a,eyeY))best=near
+ }
+ return slowdown(best)
+}
+const arcs=hitArcs($('direction'))
 export function look(dx,dy){
  if(!player||player.dead)return
  if(player.stunUntil>time){
@@ -1046,6 +1063,7 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
  }
  // The winning KO is the last one, even inside the same blast.
  if(solo&&!sync?.guest&&Math.max(...scores)>=series.target)return
+ const before=b.hp
  if(sync?.guest){
    if(confirmed===undefined||b.dead)return
    b.hp=confirmed
@@ -1071,8 +1089,9 @@ function damage(a,b,value,confirmed,confirmedPoints,headshot=false,helpers=0,ass
    tone(523,882,.105,.09,'triangle')
  }
  b.recover=4;b.flinch=.19
+ const lost=Math.max(0,before-b.hp)
  const impactY=eyeHeight(b)-.29+.2*b.prone
- if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;tone(119,40,.23,.17,'triangle')}
+ if(b===player){recordReplayHit(a,b,impactY,time);playerHurt(!b.hp,time);arc=Math.atan2(a.x-b.x,b.z-a.z)+yaw;vitals.hit(arc);hurt=.38;if(a!==b)arcs.add(a,a.x,a.z,lost,time);hitShake(lost,!b.hp);tone(119,40,.23,.17,'triangle')}
  if(settings.blood){
    if(b!==player)blood.burst(a,b,impactY,time)
    else if(b.hp)blood.splash(arc,time)
@@ -1321,6 +1340,7 @@ function strike(){
  shot=MELEE
  sync?.event(1,player.netId,slot,yaw,pitch,0)
  const {victim,contact}=trace(yaw,pitch,true,true)
+ if(contact)shotShake(MELEE)
  if(victim)damage(player,victim,item.points)
  if(contact&&!contactSound(victim||player)){tone(159,41,.13,.24,'triangle');tone(73,26,.1,.23)}
 }
@@ -1355,7 +1375,7 @@ function shoot(facing=yaw,elevation=pitch){
  }
  // The right Uzi has the first round of a full pair. Then they take turns.
  if(slot===DUAL_UZI)player.hand=rounds%2?-1:1
- rounds--;kick=1;actionStart=time
+ rounds--;kick=1;actionStart=time;shotShake(slot)
  viewMotion.kick(time,slot,item.lift)
  if(!fireSound(player,slot)&&slot!==CROSSBOW)pop(.53)
  if(slot===CROSSBOW){
@@ -1667,7 +1687,7 @@ function human(dt){
  let refill=-1
  const stunned=player.stunUntil>time
  const pad=keys.pad
- if(pad&&(pad.rx||pad.ry))look(pad.rx*1580*dt,pad.ry*1130*dt)
+ if(pad&&(pad.rx||pad.ry)){const help=aimHelp();look(pad.rx*1580*dt*help,pad.ry*1130*dt*help)}
  if(player.shakeUntil>time){
    // Bass in the hands. The aim swims for as long as it lasts, less so with
    // Reduced Motion, and comes to rest where it was pointing.
@@ -2072,8 +2092,7 @@ function updateHud(){
    toggle.textContent=action
    toggle.setAttribute('aria-label',action==='STAND'?'Stand or hold to go prone':'Crouch or hold to go prone')
  }
- $('direction').hidden=hurt<=0||player.dead>0
- $('direction').style.transform='rotate('+arc+'rad)'
+ arcs.draw(player,yaw,time,player.dead>0||!!closing)
  let display=scores
  if(stash){
    // The small top counters show this round's KOs. The bag has its own tally.

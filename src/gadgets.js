@@ -9,7 +9,7 @@ import {recordBurst} from './shot-replay.js'
 
 // These effects live on the match clock. Pausing, skipping a replay and
 // changing districts cannot leave a timer running on the next level.
-export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended,crowd=null,heading=null,through=null,shatter=null}){
+export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended,crowd=null,heading=null,through=null,shatter=null,felt=null}){
  const fx=gadgetFX(scene,settings)
  const airborne=[],falling=[],clouds=[],pool=new Map()
  // Only return a model to the pool once its own animation is finished.
@@ -71,6 +71,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
  function burst(slot,at,now,actors,player,visual,harm=damage){
    fx.burst(slot,at,now);recordBurst(slot,null,at,now)
    gadgetSound(slot,'burst',tone,at)
+   felt?.(slot,at)
    if(slot===SMOKE_GRENADE||slot===TEAR_GAS){
      clouds.push({at,radius:0,start:now,gas:slot===TEAR_GAS,owner:player,visual})
      return
