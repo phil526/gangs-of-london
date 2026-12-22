@@ -4,7 +4,9 @@
 import * as T from 'three'
 import {surface} from './tower-textures.js'
 import {signs,iron,steel,cream,white,lit,up,maker,at,rail,sign,hex,box,cyl,pi} from './tower-kit.js'
-import {glazing} from './breakables.js'
+import {pane} from './estate-glass.js'
+import {mannequin} from './mannequins.js'
+import {bayHeader,corridor,doorway,feature} from './mall-fittings.js'
 import {cable} from './dressing.js'
 import {orb,can,bottle,mug,books,plant as potted} from './estate-life.js'
 
@@ -42,28 +44,36 @@ export function shelving(w,S,kind,len,rows,seed,first=.62,gap=.78){
    else if(kind==='records')for(let u=-len/2+.18;u<len/2-.12;u+=.35){for(let i=0;i<4;i++)box(w,u,y+.16,.05+i*.016,.31,.31,.006,[0x23344a,0xc9553a,0xe1b04a,0x2c6c79][(i+j)%4]);S.put(w,'sleeve'+Math.floor(r()*6),u,y+.165,.135,.31,.31,{tilt:-.12})}
    else if(kind==='phones')for(let u=-len/2+.16;u<len/2-.1;u+=.3){box(w,u,y+.03,.15,.12,.06,.1,0xe9ecee);const o=box(w,u,y+.13,.14,.082,.165,.012,0x14181c);o.rotation.x=-.24;const g=box(w,u,y+.131,.148,.07,.145,.004,lit([0x8fd3ff,0xffc98a,0xb7a4ff][Math.floor(r()*3)]));g.rotation.x=-.24}
    else goods(w,S,kind,y,len,r)
+   // Prices, slipped into the edge of the shelf.
+   if(len>3)for(let i=0;i<6;i++)S.put(w,'price'+(i+j)%4,-len/2+.35+i*.7+r()*.12,y-.012,.279,.13,.07)
  }
 }
+// Who stands in each window. The gaps are for goods.
+const dressed={clothes:[0,1,2],shoes:[3,4,3,5],records:[6,undefined,5],phones:[5,undefined,1],toys:[undefined,5,undefined,3],jars:[7,undefined],home:[undefined,7,undefined],books:[undefined,2]}
 // ---- A shop ----------------------------------------------------------------
-export function shop(p,S,s,k,f,n,[name,line,c,kind]){
+export function shop(stage,p,S,s,k,f,n,trade){
+ const [name,line,c,kind]=trade
  const y=4.8*f,q=at(p,0,0,0,y),turn=-s*pi/2,seed=1700+n*331,r=maker(seed)
- box(q,s*20.955,2.05,k*9.6,.012,4,18.6,up(c,2.1))
- for(let i=0;i<3;i++){const z=k*(4.4+i*4.5),w=at(q,s*20.945,z,turn);box(w,0,1.95,.01,4.24,3.3,.02,0xe8dcc6);for(const u of signs)box(w,u*2.16,1.95,.14,.07,3.34,.28,dark);box(w,0,3.6,.14,4.38,.08,.3,dark);shelving(w,S,kind,4.2,4,seed+i*17);S.put(w,'sale'+(n+i)%5,(i-1)*.9,3.98,.03,.44,.6)}
+ // The shop's colour stops where the wall does, at the ways to the corridor.
+ box(q,s*20.955,2.05,k*9.65,.012,4,13.48,up(c,2.1));doorway(q,S,s,k,trade);if(k>0)corridor(q,S,s,f);feature(stage,q,S,s,k,n,trade)
+ for(let i=0;i<3;i++){const z=k*(5.18+i*4.47),w=at(q,s*20.945,z,turn);box(w,0,1.95,.01,4.24,3.3,.02,0xe8dcc6);for(const u of signs)box(w,u*2.16,1.95,.14,.07,3.34,.28,dark);box(w,0,3.6,.14,4.38,.08,.3,dark);shelving(w,S,kind,4.2,4,seed+i*17);bayHeader(w,kind,i,c);if(kind!=='toys')S.put(w,'sale'+(n+i)%5,(i-1)*.9,3.98,.03,.44,.6)}
  // The end walls: the brand, a mirror, changing room or staff door.
- {const w=at(q,s*18.2,k*18.88,k>0?pi:0);S.put(w,'sale'+(n+2)%5,-1.7,2.1,.02,1.3,1.82);sign(w,1.1,3.3,.02,2.6,.5,name,hex(c),'#ffe4b0');box(w,1.1,1.25,.03,1.3,2.4,.05,kind==='clothes'?0x7a3a45:0x8a6a48);if(kind==='clothes')for(let i=0;i<9;i++)box(w,.5+i*.15,1.25,.06+.02*(i%2),.13,2.35,.03,up(0x7a3a45,i%2?.86:1.1));else{box(w,1.1,1.25,.06,1.1,2.2,.02,up(c,1.6));can(w,1.5,1.15,.09,.05,.05,brass);sign(w,1.1,1.9,.075,.7,.16,'STAFF ONLY','#e9e2d2','#23282a')}}
- {const w=at(q,s*18.2,k*.25,k>0?0:pi);box(w,0,1.75,.02,2.4,2.5,.03,brass);box(w,0,1.75,.03,2.28,2.38,.03,0xc6d6da);shelving(at(w,-2.1,.0),S,kind==='clothes'?'home':kind,1.3,3,seed+91);shelving(at(w,2.1,.0),S,kind==='clothes'?'shoes':kind,1.3,3,seed+92)}
+ {const w=at(q,s*18.2,k*18.88,k>0?pi:0);if(kind==='books')S.put(w,'sale'+(n+2)%5,-1.7,2.1,.02,1.3,1.82);sign(w,1.1,3.3,.02,2.6,.5,name,hex(c),'#ffe4b0');box(w,1.1,1.25,.03,1.3,2.4,.05,kind==='clothes'?0x7a3a45:0x8a6a48);if(kind==='clothes')for(let i=0;i<9;i++)box(w,.5+i*.15,1.25,.06+.02*(i%2),.13,2.35,.03,up(0x7a3a45,i%2?.86:1.1));else{box(w,1.1,1.25,.06,1.1,2.2,.02,up(c,1.6));can(w,1.5,1.15,.09,.05,.05,brass);sign(w,1.1,1.9,.075,.7,.16,'STAFF ONLY','#e9e2d2','#23282a')}}
+ {const w=at(q,s*18.2,k*.25,k>0?0:pi);if(kind!=='records')box(w,0,1.75,.02,2.4,2.5,.03,brass);if(kind!=='records')S.put(w,'mirror',0,1.75,.041,2.28,2.38);shelving(at(w,-1.88,.0),S,kind==='clothes'?'home':kind,1.1,3,seed+91);shelving(at(w,1.88,.0),S,kind==='clothes'?'shoes':kind,1.1,3,seed+92)}
  // Fascia, floor and a track of spotlights.
  sign(q,s*14.72,3.98,k*9.5,8.4,.72,name,hex(c),'#ffe4b0',turn);sign(q,s*14.725,3.5,k*9.5,3.2,.24,line,hex(c),'#e9d8b6',turn);box(q,s*14.7,3.32,k*9.5,.08,.05,18.6,warm)
  box(q,s*18,.012,k*9.6,5.9,.02,18.5,n%2?surface('worn boards',0xe8d2b0):surface('carpet',up(c,3.1)));box(q,s*18,4.36,k*9.55,6,.02,18.8,surface('ceiling tiles',0xe6e2d8))
  for(const x of [16.4,19.6]){box(q,s*x,4.2,k*9.5,.05,.05,17,dark);for(let i=0;i<8;i++){const o=can(q,s*x+(x>18?s*.08:0),4.07,k*(1.8+i*2.2),.1,.18,dark);o.rotation.z=(x>18?-s:s)*.6;const g=can(q,s*x+(x>18?s*.13:-s*.05),3.995,k*(1.8+i*2.2),.075,.02,warm);g.rotation.z=(x>18?-s:s)*.6}}
  // Window displays behind breakable glass, with stickers on the inside.
- for(const [z,w] of [[1.21,2.3],[9.61,7.1],[17.94,2.0]]){glazing(q,s*14.9,2.18,k*z,w,2.26,turn);box(q,s*14.9,1.04,k*z,.34,.06,w+.1,brass)
-   const m=Math.max(1,Math.round(w/1.75));for(let i=0;i<m;i++){const v=k*z+(i-(m-1)/2)*1.72,o=at(q,s*15.18,v,turn);box(o,0,.5,-.02,.62,1.0,.3,[0xe6dcc8,0xcdbfa6][i%2]);box(o,0,1.01,-.02,.66,.03,.34,brass)
-     if(kind==='clothes'||kind==='toys'&&i%2){const t=tones.clothes[(i+n)%6];orb(o,0,2.36,0,.2,.26,.22,0xe4d6c2);can(o,0,2.2,0,.09,.12,0xe4d6c2);box(o,0,1.9,0,.4,.56,.22,t);box(o,0,1.9,.115,.1,.5,.01,up(t,1.5));box(o,0,1.36,0,.32,.56,.2,0x262d33);for(const u of signs)box(o,u*.25,1.88,0,.1,.58,.13,t).rotation.z=u*.1}
-     else{const g=at(o,0,0,0,0);shelving(g,S,kind==='clothes'?'home':kind,.58,1,seed+200+i,1.03);S.put(o,'sale'+(i+n)%5,0,1.95,-.05,.5,.7);rail(o,[0,2.3,-.05],[0,3.3,-.05],.008,steel)}}
+ for(const [z,w] of [[1.21,2.3],[9.61,7.1],[17.94,2.0]]){pane(at(q,s*14.9,k*z,turn),0,2.18,0,w,2.26);box(q,s*14.9,1.04,k*z,.34,.06,w+.1,brass)
+   const m=Math.max(1,Math.round(w/1.75));for(let i=0;i<m;i++){const v=k*z+(i-(m-1)/2)*1.72,o=at(q,s*15.2,v,turn),who=dressed[kind]?.[(i+Math.round(z))%dressed[kind].length];box(o,0,1.03,-.02,1.2,.04,.5,brass);box(o,0,1.045,-.02,1.14,.03,.45,up(c,2.6))
+     if(who!==undefined)mannequin(o,(i%2?.05:-.05),1.06,0,(i%3-1)*.22,who,kind==='toys'?.72:1)
+     else{shelving(at(o,0,-.12),S,kind==='clothes'?'home':kind,.62,1,seed+200+i,1.09);S.put(o,'sale'+(i+n)%5,0,2.2,-.05,.6,.84);for(const u of signs)rail(o,[u*.26,2.62,-.05],[u*.26,3.3,-.05],.008,steel)}
+     // A spotlight for each, on the underside of the fascia.
+     const l=can(o,.34,3.2,-.12,.1,.16,dark);l.rotation.x=.5;can(o,.34,3.12,-.075,.075,.02,warm).rotation.x=.5}
    if(w<3)S.put(q,'notice',s*14.885,1.5,k*z+.6,.34,.23,{yaw:turn})}
  // Security gates and a mat at each doorway.
- for(const z of [4.2,14.8]){const o=at(q,s*14.6,k*z);box(o,0,.014,0,1.5,.02,2.1,0x3f3632);for(let i=0;i<7;i++)box(o,0,.026,(i-3)*.28,1.44,.006,.05,0x574b44);for(const u of signs){const g=at(q,s*15.12,k*z+u*1.42);box(g,0,.72,0,.42,1.42,.05,0xd3dadb);box(g,0,.72,0,.3,1.26,.06,0x9fb4ba);box(g,0,1.36,.0,.1,.03,.07,lit(0xff5a48))}}
+ for(const z of [4.2,14.8]){const o=at(q,s*14.6,k*z);box(o,0,.02,0,1.5,.02,2.1,0x3f3632);for(let i=0;i<7;i++)box(o,0,.034,(i-3)*.28,1.44,.006,.05,0x574b44);for(const u of signs){const g=at(q,s*15.12,k*z+u*1.42);box(g,0,.72,0,.42,1.42,.05,0xd3dadb);box(g,0,.72,0,.3,1.26,.06,0x9fb4ba);box(g,0,1.36,.0,.1,.03,.07,lit(0xff5a48))}}
  // Tags, bags and a box somebody meant to unpack.
  for(let i=0;i<5;i++)S.put(q,['receipt','leaflet0','leaflet1','leaflet2'][i%4],s*(15.6+r()*4.6),.032,k*(1+r()*17.4),.12,.17,{flat:true,turn:r()*6})
  for(let i=0;i<2;i++)box(q,s*(20.5),.17,k*(.55+i*.0)+i*k*17.9,.34,.3,.34,0xb68a58)
@@ -81,7 +91,7 @@ export function shopPiece(p,S,[x,z,y,w,d,h],n,[,,c,kind]){
 // ---- Food hall ---------------------------------------------------------------
 const packs=[0xd9433a,0xefb92f,0x3f8d4d,0x2f6fae,0xf3efe2,0xe07b2f,0x8a4a9a,0xc9d64a]
 export function aisle(p,S,[x,z,y,w,d,h],n){
- const r=maker(4100+n*71);box(p,x,y+h/2,z,w-.24,h,d,0xdcd9cf);box(p,x,y+.07,z,w,.14,d,0x7d2f27);box(p,x,y+h-.02,z,w-.04,.04,d,0xb9b5a8)
+ const r=maker(4100+n*71);box(p,x,y+h/2,z,w-.24,h,d,0xdcd9cf);box(p,x,y+.07,z,w,.14,d+.016,0x7d2f27);box(p,x,y+h-.012,z,w-.04,.04,d+.016,0xb9b5a8)
  for(const s of signs){S.put(p,'grocery'+(n+(s>0?1:0))%4,x+s*(w/2-.105),y+.86,z,d-.06,h-.22,{yaw:s*pi/2})
    // Real packets stand proud of the printed rows behind them.
    for(let j=0;j<4;j++){const by=y+.13+j*.358;box(p,x+s*(w/2-.05),by-.012,z,.11,.02,d-.06,0xe9e4d6);for(let u=-d/2+.12;u<d/2-.14;){const kind=Math.floor(r()*3),c=packs[Math.floor(r()*8)],m=1+Math.floor(r()*3);if(r()<.42){u+=.2+r()*.3;continue}for(let i=0;i<m&&u<d/2-.12;i++){const px=x+s*(w/2-.055);if(kind===0){can(p,px,by+.06,z+u,.075,.11,c);can(p,px,by+.06,z+u,.077,.05,cream);u+=.085}else if(kind===1){box(p,px,by+.1,z+u,.07,.2,.13,c);box(p,px+s*.036,by+.11,z+u,.004,.08,.1,0xfff8e4);u+=.14}else{can(p,px,by+.08,z+u,.07,.16,c);can(p,px,by+.18,z+u,.03,.05,white);u+=.08}}u+=.03}}
@@ -117,7 +127,7 @@ export function dressGalleria(p,S,data){
  const wall=(x,z,yaw,y=0)=>at(p,x,z,yaw,y)
  for(const s of signs){let w=wall(s*11,31.84,pi);S.put(w,s>0?'atm':'vending',0,s>0?1.35:1.05,.24,s>0?.95:1.05,s>0?1.55:2.0);box(w,0,s>0?1.35:1.05,.115,s>0?1.05:1.12,s>0?1.65:2.08,.22,s>0?0x173a60:0x7d2022);w=wall(s*3.4,31.84,pi);S.put(w,'directory',0,1.7,.05,1.1,1.95);box(w,0,1.7,.02,1.2,2.05,.05,brass)
    for(const y of [0,4.8]){w=wall(s*23.72,0,-s*pi/2,y);for(let i=0;i<3;i++)S.put(w,['notice','directory','leaflet1'][i],-.8+i*.8,1.6,.02,[.6,.5,.3][i],[.4,.9,.42][i])}
-   w=wall(s*12.9,-23.9,0,4.8);S.put(w,'directory',0,1.7,.05,1,1.78);box(w,0,1.7,.02,1.1,1.88,.05,brass)}
+   w=wall(s*13,-23.9,0,4.8);box(w,0,1.3,0,1.06,2.6,.14,dark);box(w,0,.06,0,1.1,.12,.18,brass);box(w,0,2.52,0,1.08,.08,.16,brass);for(const a of [0,pi])S.put(at(w,0,0,a),'directory',0,1.4,.076,.94,1.76)}
  {const w=wall(8.4,31.84,pi);box(w,0,1.4,.1,.44,.56,.18,0x2f8a4a);sign(w,0,1.4,.2,.36,.2,'DEFIB','#2f8a4a','#fff');const v=wall(-8.2,31.84,pi);can(v,0,.75,.16,.18,.62,0xc42b26);can(v,0,1.1,.16,.06,.1,iron);sign(v,0,1.5,.02,.5,.24,'FIRE POINT','#c42b26','#fff')}
  // Bins and a cleaner's sign, tight against the pillars and planters.
  const solid=data.solids.filter(o=>o[8]==='pillar'),beds=data.solids.filter(o=>o[8]==='potted')
@@ -132,7 +142,7 @@ export function dressGalleria(p,S,data){
  // Upstairs at the south end, where people wait for a lift home.
  for(const s of signs){let w=wall(s*11.6,31.84,pi,4.8);S.put(w,'vending',0,1.05,.24,1.05,2.0);box(w,0,1.05,.115,1.12,2.08,.22,0x7d2022);w=wall(s*3.2,31.84,pi,4.8);S.put(w,'sale'+(s>0?1:4),0,1.75,.05,1.5,2.1);box(w,0,1.75,.02,1.62,2.22,.05,brass)
    for(const x of [6.2,9]){const q=at(p,s*x,31.66,pi,4.8);box(q,0,.44,0,1.9,.07,.34,oak);for(const u of signs)box(q,u*.8,.2,0,.08,.4,.3,iron)}potted(at(p,s*13.2,31.6,0,4.8),0,0,0,S,1.5,3);potted(at(p,s*4.7,31.6,0,4.8),0,0,0,S,1.3,5)
-   for(const y of [0,4.8]){const v=wall(s*15.4,27+s,-s*pi/2,y);S.put(v,'sale'+(y?2:3),0,1.75,.03,1.2,1.68);box(v,0,1.75,.01,1.3,1.78,.04,brass);S.put(v,'notice',1.4,1.7,.02,.6,.4)}}
+   for(const y of [0,4.8]){const v=wall(s*15.4,27+s,-s*pi/2,y);S.put(v,'sale'+(y?2:3),0,1.75,.04,1.2,1.68);box(v,0,1.75,.01,1.3,1.78,.04,brass);S.put(v,'notice',1.4,1.7,.02,.6,.4)}}
  {const w=wall(0,31.84,pi,4.8);S.put(w,'menu',0,1.8,.05,1.9,1.27);box(w,0,1.8,.02,2.0,1.37,.05,brass)}
  // The south hall counters and the terrace boards.
  S.put(p,'menu',-8.5,13.5,-23.62,2.6,1.75);S.put(p,'menu',8.5,13.5,-23.62,2.6,1.75)

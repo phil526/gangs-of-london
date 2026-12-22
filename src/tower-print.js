@@ -30,6 +30,8 @@ const spray=(S,key,word,fill,edge,w=720,h=300)=>S.art(key,w,h,(c,W,H,r)=>{c.save
 const tag=(S,key,ink)=>S.art(key,320,180,(c,W,H,r)=>{c.strokeStyle=ink;c.lineCap='round';c.lineJoin='round';c.lineWidth=9;c.beginPath();c.moveTo(24,120);for(let i=1;i<9;i++)c.quadraticCurveTo(24+i*32-10+r()*20,r()*150+10,24+i*33,50+r()*90);c.stroke();c.lineWidth=5;c.beginPath();c.moveTo(20,152);c.quadraticCurveTo(160,132,300,156);c.stroke()})
 
 export function estateArt(S){
+ // The back of a washing machine drum: pressed steel, full of holes.
+ S.art('drum',256,256,(c,W,H)=>{const g=c.createRadialGradient(118,112,10,128,128,150);g.addColorStop(0,'#c9d2d4');g.addColorStop(1,'#59666b');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='#1c262a';for(let j=1;j<7;j++)for(let i=0;i<j*7;i++){const a=i/(j*7)*2*pi+j;c.beginPath();c.arc(128+j*19*Math.cos(a),128+j*19*Math.sin(a),3.6,0,7);c.fill()}c.strokeStyle='#7d8b90';c.lineWidth=9;for(let i=0;i<3;i++){const a=i*2*pi/3;c.beginPath();c.moveTo(128+20*Math.cos(a),128+20*Math.sin(a));c.lineTo(128+124*Math.cos(a),128+124*Math.sin(a));c.stroke()}})
  leaves(S);rubbish(S)
  spray(S,'spray0','ALDO',['#f7d046','#e2583a'],'#16202b');spray(S,'spray1','SE15',['#7be0d2','#2367a0'],'#111a2a');spray(S,'spray2','REEKO',['#ff9ecb','#8a3aa0'],'#1a1030');spray(S,'spray3','KEEP IT REAL',['#e9efe9','#9bb0a6'],'#1c3a34',900,240)
  ;['#1b1d22','#c2382f','#d9dde0','#2a56a8'].forEach((k,i)=>tag(S,'tag'+i,k))
@@ -62,6 +64,11 @@ export function estateArt(S){
 }
 
 export function galleriaArt(S){
+ // A mirror: the shop behind you, out of focus, with a sheen across it.
+ S.art('mirror',360,376,(c,W,H,r)=>{const g=c.createLinearGradient(0,0,0,H);for(const [a,k] of [[0,'#d8d6cc'],[.22,'#b9b6aa'],[.24,'#8f8d86'],[.7,'#76756f'],[.72,'#8a735a'],[1,'#5f4f40']])g.addColorStop(a,k);c.fillStyle=g;c.fillRect(0,0,W,H);c.filter='blur(7px)';for(let i=0;i<5;i++){c.fillStyle='#fff3cf';c.fillRect(30+i*72,26+i%2*18,30,12)}for(let j=0;j<4;j++)for(let i=0;i<16;i++){c.fillStyle=['#a5675a','#5d7a86','#c2a670','#4c5a4c','#d8cfc0'][Math.floor(r()*5)];c.fillRect(10+i*22,108+j*38,15,24+r()*8)}c.fillStyle='#3c342c';c.fillRect(110,226,150,62);c.filter='none';c.fillStyle='#ffffff26';for(const [x,w] of [[40,46],[108,14],[236,70]]){c.beginPath();c.moveTo(x+90,0);c.lineTo(x+w+90,0);c.lineTo(x+w-40,H);c.lineTo(x-40,H);c.fill()}c.strokeStyle='#ffffff90';c.lineWidth=5;c.strokeRect(4,4,W-8,H-8)})
+ // Worn yellow floor paint, and tickets for the shelf edge.
+ S.art('arrow',256,256,(c,W,H,r)=>{c.fillStyle='#f0bf3a';c.beginPath();for(const [x,y] of [[128,8],[240,124],[172,124],[172,248],[84,248],[84,124],[16,124]])c.lineTo(x,y);c.fill();c.globalCompositeOperation='destination-out';for(let i=0;i<130;i++){const k=2+r()*7;c.globalAlpha=.7;c.fillRect(r()*W,r()*H,k,k*.6)}c.globalAlpha=1;c.globalCompositeOperation='source-over'})
+ ;['4.99','12.50','29.00','8.75'].forEach((t,i)=>S.art('price'+i,130,70,(c,W,H)=>{c.fillStyle=i===2?'#d8362c':'#fbf8ee';c.fillRect(0,0,W,H);c.fillStyle=i===2?'#fff':'#1b2024';c.textAlign='center';c.font='46px D';c.fillText(t,W/2,52,W-12)}))
  leaves(S)
  const brand=['#d9433a','#efb92f','#3f8d4d','#2f6fae','#f3efe2','#e07b2f','#8a4a9a','#1f3d4d','#c9d64a','#b5272d']
  // Supermarket runs: tins, packets, bottles and boxes with real-looking labels.

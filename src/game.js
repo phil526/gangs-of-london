@@ -307,6 +307,9 @@ export function init(end,decided){
  gunfire=shotReplay(scene,effects.textures,effects.lights,settings)
  bolt=boltFlight(scene,sampleHit,(target,head)=>{boltShot(player,target);damage(player,target,kit[CROSSBOW].points,undefined,undefined,head)})
  gadgets=createGadgets(scene,settings,{wall,eyeHeight,tone,damage,message,ended:matchOver,crowd,
+   // On the stages with several floors a grenade goes through a window, not past it.
+   through:(p,dx,dy,dz,reach)=>{if(place)propHit(p,p.y,dx,dy,dz,reach)},
+   shatter:at=>{if(place&&!sync?.guest)props.blast(at,3.6,(a,b)=>{const r=Math.max(.01,Math.hypot(b.x-a.x,b.z-a.z));return wall(a,(b.x-a.x)/r,(b.z-a.z)/r,(b.y-a.y)/r,a.y)>r-.35}).slice(0,3).forEach(breakSound)},
    heading:a=>a===player?yaw+pi:a.remote?.heading??a.char.a.rotation.y,
    floor:p=>maps[active].stage.userData.debrisHeight?.(p,p.y)??ground(p.z)})
  support=createSupport(scene,{actors:()=>actors,player:()=>player,time:()=>time,
@@ -2263,6 +2266,7 @@ export function tick(dt){
  const environment=maps[active].stage.userData
  environment.flicker=settings.flicker
  environment.animate?.(time)
+ hearStage(environment.hum)
  effects.update(time)
  gadgets.update(time)
  support.update(time)
@@ -2391,6 +2395,14 @@ function holdFinish(dt){
    if(shot===player)poseSelf()
  }
  cam.fov=closing.fov*(1-.075*push);cam.updateProjectionMatrix()
+}
+// Something on the stage that can be heard from nearby, such as machines running.
+let humming
+function hearStage(hum){
+ if(!hum||matchOver()){humming?.stop();humming=null;return}
+ const near=dist(player,hum.at)<hum.radius*5&&(player.y||0)<hum.top
+ if(near&&!humming?.active)humming=cueLoop(hum.name)
+ humming?.move(hum.at,near?hum.level:0,hum.radius)
 }
 function simulate(dt){
  effects.advance(time+dt,dt)

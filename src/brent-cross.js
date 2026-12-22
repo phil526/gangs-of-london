@@ -8,6 +8,8 @@ import {daylight} from './sky.js'
 import {finish} from './new-districts.js'
 import {sheet,surface} from './tower-textures.js'
 import {galleriaArt} from './tower-print.js'
+import {runTrains,trains} from './mall-fittings.js'
+import {runScreens} from './estate-glass.js'
 import {aisle,checkout,counterTop,dressGalleria,foliage,freezer,shop,shopPiece,stallGoods,tableTop} from './galleria-life.js'
 let S
 import {tiled,terrazzo,towerLighting} from './tower-light.js'
@@ -58,7 +60,7 @@ function clock(p,[x,z,y,w,d,h]){
    for(let i=0;i<4;i++)foliage(q,S,-1.2+i*.8,3.1,d/2-.2,.85,i);S.put(q,'menu',w/2-.62,2.1,d/2-.12,.62,.42);box(q,-.9,1.35,d/2-.32,.6,.34,.4,0xb9c0c2);cyl(q,-.9,1.6,d/2-.32,.12,.2,.12,brass);for(let i=0;i<5;i++)cyl(q,.2+i*.16,1.28,d/2-.3,.09,.18,.09,white)}
 }
 function pot(p,[x,z,y,w,d,h]){
- if(w<2&&d<2){cyl(p,x,y+h*.32,z,w,h*.64,d,0xc4933f);for(let i=0;i<22;i++){const a=i*pi/11;box(p,x+Math.cos(a)*w/2,y+h*.32,z+Math.sin(a)*d/2,.06,h*.6,.06,0xe0b25a)}cyl(p,x,y+h*.65,z,w+.05,.05,d+.05,brass);cyl(p,x,y+h*.66,z,w-.16,.04,d-.16,0x2e241c);foliage(p,S,x,y+h*.6,z,1.35);for(let i=0;i<3;i++)foliage(p,S,x+.45*Math.cos(i*2.1),y+h*.58,z+.45*Math.sin(i*2.1),.85,i)}
+ if(w<2&&d<2){cyl(p,x,y+h*.32,z,w,h*.64,d,0xc4933f);for(let i=0;i<22;i++){const a=i*pi/11;box(p,x+Math.cos(a)*w/2,y+h*.32,z+Math.sin(a)*d/2,.06,h*.6,.06,0xe0b25a)}cyl(p,x,y+h*.65,z,w+.05,.05,d+.05,brass);cyl(p,x,y+h*.66+.006,z,w-.16,.04,d-.16,0x2e241c);foliage(p,S,x,y+h*.6,z,1.35);for(let i=0;i<3;i++)foliage(p,S,x+.45*Math.cos(i*2.1),y+h*.58,z+.45*Math.sin(i*2.1),.85,i)}
  else{box(p,x,y+h*.3,z,w,h*.6,d,0xc4933f);const n=Math.round(w/.16);for(let i=0;i<n;i++)for(const s of signs)box(p,x+(i/(n-1)-.5)*(w-.06),y+h*.3,z+s*d/2,.06,h*.56,.04,0xe0b25a);box(p,x,y+h*.61,z,w+.05,.05,d+.05,brass);for(let i=0;i<Math.round(w);i++)foliage(p,S,x+(i-(Math.round(w)-1)/2)*.95,y+h*.56,z,1.15,i)}
 }
 function stall(p,[x,z,y,w,d,h],n){
@@ -88,7 +90,7 @@ function ring(p,x,y,z,r){
 }
 export function buildBrent(stage,data,lights){
  daylight(stage);stage.fog=new T.FogExp2(0xb9b0a2,.0046)
- lanes.length=0;S=sheet();galleriaArt(S)
+ lanes.length=trains.length=0;S=sheet();galleriaArt(S)
  const root=new T.Group();stage.add(root);horizon(root,[[-52,-40,15,14,40],[56,-22,14,14,46],[48,58,15,13,36],[-60,36,16,15,44]])
  for(const [a,b,c,d,y,,t] of data.slabs){
    const w=b-a,l=d-c,x=(a+b)/2,z=(c+d)/2;box(root,x,y-t/2,z,w,t,l,surface('chips',y?0xb8b1a5:0xb2aca0));if(y)box(root,x,y-t-.012,z,w,.02,l,surface('ceiling tiles',0xe4dfd3))
@@ -103,10 +105,10 @@ export function buildBrent(stage,data,lights){
  let stalls=0,aisles=0
  for(const o of data.solids){
    const [x,z,y,w,d,h,type,c,kind]=o,s=Math.sign(x)||1
-   if(kind==='slope')continue
+   if(kind==='slope'||kind==='gate'||kind==='board')continue
    if(kind==='glass'||kind==='steel')balustrade(root,o)
    else if(kind==='spine')box(root,x,y+h/2,z,w,h,d,tiled(0x5f9a86))
-   else if(kind==='core')box(root,x,y+h/2,z,w,h,d,surface('travertine',0xe6dece))
+   else if(kind==='core')box(root,x,y+h/2,z,w+.012,h,d+.012,surface('travertine',0xe6dece))
    else if(kind==='display'){box(root,x,y+h/2,z,w,h,d,surface('travertine',0xe2d8c6));box(root,x,y+.06,z,w+.04,.12,d,brass)}
    else if(kind==='pillar'){round(root,x,y+h/2,z,w,h,d,surface('travertine',0xe9e0cf),.14);for(const u of [0,4.8])for(const v of [.16,2.6])if(u+v<h)box(root,x,u+v,z,w+.05,v<1?.3:.07,d+.05,v<1?0xb59d7c:brass)
      for(const u of [0,4.8]){const q=at(root,x-s*(w/2+.06),z,-s*pi/2,u+2.75);box(q,0,0,0,.2,.6,.14,brass);box(q,0,0,.05,.13,.48,.1,warm)}}
@@ -126,11 +128,11 @@ export function buildBrent(stage,data,lights){
      else if(type==='Paint')box(root,x,y+h/2,z,w,h,d,trades[(x>0?1:0)+(z>0?2:0)+(y>6?4:0)][2])
      else if(type==='Steel'){freezer(root,S,o)}
      else{const n=(x>0?1:0)+(z>0?2:0)+(y>3?4:0);shopPiece(root,S,o,n,trades[n])}
-   }else if(type==='Steel')box(root,x,y+h/2,z,w,h,d,dark)
+   }else if(type==='Steel')box(root,x,y+h/2,z,w+.024,h,d+.024,dark)
    else if(Math.abs(x)>23||Math.abs(z)>31){box(root,x,y+h/2,z,w,h,d,surface('travertine',0xe4dac8));for(const v of [4.55,9.4])box(root,x,v,z,w+.06,.12,d+.06,brass)}
    else box(root,x,y+h/2,z,w,h,d,surface('paper3',up(c,1.18)))
  }
- for(const s of signs)for(const k of signs)for(const f of [0,1]){const n=(s>0?1:0)+(k>0?2:0)+f*4;shop(root,S,s,k,f,n,trades[n])}
+ for(const s of signs)for(const k of signs)for(const f of [0,1]){const n=(s>0?1:0)+(k>0?2:0)+f*4;shop(stage,root,S,s,k,f,n,trades[n])}
  vault(root);ring(root,0,10.4,3.3,3.1);ring(root,0,9.3,3.3,2.1);ring(root,0,8.4,3.3,1.25);ring(root,0,10.2,16.9,2.1);ring(root,0,9.4,16.9,1.3);ring(root,0,10.4,-11.4,2.1);ring(root,0,9.6,-11.4,1.3)
  fittings(stage,root,'brent',data,[[-23.8,-10.9,-16,24,9.49],[10.9,23.8,-16,24,9.49],[-23.8,23.8,24,32,9.49]],([x,h,z],shine)=>{
    const under=data.slabs.some(q=>q[4]>h-.05&&x>q[0]&&x<q[1]&&z>q[2]&&z<q[3])||h<9.49&&(z>24||Math.abs(x)>10.9&&z>-16)
@@ -146,6 +148,7 @@ export function buildBrent(stage,data,lights){
  dressGalleria(root,S,data)
  const belts=[...lanes];for(const l of belts)batch(l.belt)
  finish(stage,root,t=>{
+   runTrains(t);runScreens(t)
    for(const {belt,up,rise,run} of belts){
      const u=t*escalatorPace/Math.abs(run)%1,k=up?u-1:-u
      belt.position.set(0,rise*k,run*k);belt.updateMatrix();belt.updateMatrixWorld(true)

@@ -5,7 +5,7 @@ import * as T from 'three'
 import {surface} from './tower-textures.js'
 import {tiled} from './tower-light.js'
 import {faces,rooms,doorways,pieces,doorTop,leaves} from './flat-plan.js'
-import {signs,iron,steel,brass,white,cream,lit,up,at,rail,picture,maker,windowPane,box,cyl,pi} from './tower-kit.js'
+import {signs,iron,steel,brass,white,cream,lit,up,at,rail,picture,maker,box,cyl,pi} from './tower-kit.js'
 import {orb,can,bottle,mug,books} from './estate-life.js'
 
 const ceiling=3.328
@@ -19,11 +19,11 @@ function panel(q,s,k,axis,at,dir,from,to,low,high,out,deep,m){
 export function lineWalls(q,s,k,look){
  for(const [room,axis,at,dir,from,to] of faces){
    const l=look[room],deep=at>23.6?.09:.022
-   for(const [a,b,low] of pieces(axis,at,from,to)){
-     if(low<l.split){panel(q,s,k,axis,at,dir,a,b,low,l.split,.012,deep,l.low);panel(q,s,k,axis,at,dir,a,b,l.split,3.334,.012,deep,l.high)}
-     else panel(q,s,k,axis,at,dir,a,b,low,3.334,.012,deep,l.high)
+   for(const [a,b,low,high=3.334] of pieces(axis,at,from,to)){
+     if(low<l.split)panel(q,s,k,axis,at,dir,a,b,low,Math.min(high,l.split),.012,deep,l.low)
+     if(high>l.split)panel(q,s,k,axis,at,dir,a,b,Math.max(low,l.split),high,.012,deep,l.high)
      if(!low&&l.skirt)panel(q,s,k,axis,at,dir,a,b,.012,.17,.03,.03,l.skirt),panel(q,s,k,axis,at,dir,a,b,.17,.185,.022,.02,l.skirt)
-     if(l.band&&low<l.split)panel(q,s,k,axis,at,dir,a,b,l.split-.02,l.split+.02,.026,.024,l.band)
+     if(l.band&&low<l.split&&high>l.split)panel(q,s,k,axis,at,dir,a,b,l.split-.02,l.split+.02,.026,.024,l.band)
    }
    if(l.coving)for(const [h,out] of [[.045,.07],[.085,.036]])panel(q,s,k,axis,at,dir,from,to,ceiling-h,ceiling+.004,out,out,l.coving)
  }
@@ -106,7 +106,7 @@ export function bathroom(q,S,s,k,n,view){
    mug(w,-.21,.93,.2,[0x3d6e8a,0xb5432f][n%2]);for(let i=0;i<2;i++)rail(w,[-.21+i*.02,.96,.2],[-.24+i*.06,1.13,.2],.012,[0xe0642f,0x4fae5a][i])}
  {const w=back(21.9);can(w,.33,.74,.07,.11,.1,0xf6f3ea).rotation.z=pi/2;box(w,.33,.8,.05,.16,.02,.08,steel);box(w,0,1.32,.1,.5,.025,.17,0xf0ece0);for(let i=0;i<3;i++)can(w,-.14+i*.13,1.39,.1,.11,.1,0xf6f3ea)}
  {const w=near(21.55);rail(w,[-.45,1.32,.08],[.45,1.32,.08],.022,steel);for(const u of signs)box(w,u*.45,1.32,.04,.03,.03,.08,steel);S.put(w,'towel'+n%4,-.14,1.0,.1,.42,.66);S.put(w,'towel'+(n+2)%4,.26,1.08,.106,.3,.5)}
- {const w=outer(5.43);windowPane(w,0,1.95,.9,.66,picture('frosted',96,72,(c,W,H)=>{c.fillStyle='#8fa9b4';c.fillRect(0,0,W,H);const r=maker(311);for(let i=0;i<900;i++){c.fillStyle=['#ffffff24','#40566626','#ffe2a81c'][i%3];const a=2+r()*7;c.beginPath();c.arc(r()*W,r()*H,a,0,7);c.fill()}}),{bars:0});for(let i=0;i<2;i++)bottle(w,-.25+i*.12,1.545,.1,[0x7a5a8a,0x4fae5a][i],.16)}
+ {const w=outer(5.43);for(let i=0;i<2;i++)bottle(w,-.25+i*.12,1.64,.02,[0x7a5a8a,0x4fae5a][i],.16)}
  box(q,X(22.35),.034,k*5.3,.62,.024,.92,up([0x4f8790,0xb87f6a,0x8ea28d,0xc49a55][n%4],1));can(q,X(20.05),.15,k*6.13,.26,.26,0xd9d2c0);can(q,X(20.05),.285,k*6.13,.27,.02,0xb9b3a2)
 }
 // ---- Bedroom ----------------------------------------------------------------

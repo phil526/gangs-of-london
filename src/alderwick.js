@@ -2,7 +2,7 @@
 // bridge on the first floor and a drying deck on the second. The yellow tiled
 // stairs are on the west side and the blue ones on the east.
 import * as T from 'three'
-import {orb,round} from './world.js'
+import {orb,round,batch} from './world.js'
 import {masonry,slab,brick,flags,asphalt} from './materials.js'
 import {daylight} from './sky.js'
 import {finish} from './new-districts.js'
@@ -11,33 +11,23 @@ import {flowerBox} from './streetscape.js'
 import {cable,downpipe} from './dressing.js'
 import {tiled,towerLighting} from './tower-light.js'
 import {sheet,surface} from './tower-textures.js'
-import {entrances,frontLeaf} from './flat-plan.js'
+import {entrances,frontLeaf,windows} from './flat-plan.js'
 import {ceilingLight,stairLight,bathtub,toilet,doubleBed,door} from './home-fittings.js'
 import {estateArt} from './tower-print.js'
+import {casement,pane,washer,drums,finishDials,turnDrums,runScreens} from './estate-glass.js'
+import {phoneBox,moped,skip,climber,slide,backStreet,pigeons,puddles,facades} from './estate-yard.js'
 import {dressEstate,flat,groundRoom,homeAt,bed,sofaLife,tableLife} from './estate-life.js'
 let S
-import {signs,iron,steel,brass,cream,white,picture,lit,hex,up,maker,stairs,handrail,railing,windowPane,fittings,horizon,at,rail,print,sign,box,cyl,pi} from './tower-kit.js'
+import {signs,iron,steel,brass,cream,white,picture,lit,hex,up,maker,stairs,handrail,railing,fittings,horizon,at,rail,print,sign,box,cyl,pi} from './tower-kit.js'
 
 const doors=[0x1f4f4b,0x8c2630,0x24466f,0x2f5a35,0x7c4a20,0x57305e],yellow=0xf2b93a,teal=0x43a7a6
 const tileOf=s=>s<0?yellow:teal
-// Curtains, a lampshade and someone's shelves behind each window.
-const room=n=>picture('room'+n,192,192,(c,W,H)=>{
- const rand=maker(811+n*977),warm=['#ffd894','#ffc879','#ffe6b8','#f6c27c'][n%4],g=c.createRadialGradient(W*.55,H*.3,6,W*.5,H*.5,W*.8)
- g.addColorStop(0,'#fff6dc');g.addColorStop(.3,warm);g.addColorStop(1,'#a8622f');c.fillStyle=g;c.fillRect(0,0,W,H)
- c.fillStyle='#6b3f26';c.fillRect(W*.1,H*.68,W*.8,5);for(let i=0;i<9;i++){c.fillStyle=['#8a3a31','#33586b','#d8a74d','#557048','#e8d9b4'][Math.floor(rand()*5)];const h=10+rand()*22;c.fillRect(W*.14+i*15,H*.68-h,11,h)}
- c.fillStyle='#fff4cf';c.beginPath();c.moveTo(W*.44,H*.2);c.lineTo(W*.64,H*.2);c.lineTo(W*.7,H*.36);c.lineTo(W*.38,H*.36);c.fill()
- const cloth=['#c9a27a','#8c4a4a','#6f8b8d','#d9c7a0'][(n+1)%4]
- for(const s of [0,1])for(let i=0;i<5;i++){c.fillStyle=cloth;c.globalAlpha=.78+.2*(i%2);c.fillRect(s?W-(i+1)*9:i*9,0,9,H)}
- c.globalAlpha=1
-})
+// Ribbed glass in the front doors.
+const frosting=()=>picture('door glass',96,72,(c,W,H)=>{const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#d6dfd8');g.addColorStop(1,'#a3b3ae');c.fillStyle=g;c.fillRect(0,0,W,H);const r=maker(911);for(let i=0;i<700;i++){c.fillStyle=['#ffffff3c','#60787a30','#ffe6b42c'][i%3];const a=2+r()*5;c.beginPath();c.arc(r()*W,r()*H,a,0,7);c.fill()}})
 const night=()=>picture('estate-night',192,192,(c,W,H)=>{
  const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#16294a');g.addColorStop(1,'#5a5468');c.fillStyle=g;c.fillRect(0,0,W,H)
  const rand=maker(77);for(let i=0;i<7;i++){const x=i*29,h=40+rand()*70;c.fillStyle='#1d2938';c.fillRect(x,H-h,26,h);for(let k=0;k<10;k++)if(rand()<.6){c.fillStyle='#ffce84';c.fillRect(x+4+(k%3)*7,H-h+8+Math.floor(k/3)*13,4,6)}}
  c.fillStyle='#ffffff18';for(let i=0;i<60;i++)c.fillRect(rand()*W,rand()*H,1,5+rand()*10)
-})
-const washers=()=>picture('washers',512,256,(c,W,H)=>{
- const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#eafcff');g.addColorStop(1,'#a9c8cc');c.fillStyle=g;c.fillRect(0,0,W,H)
- for(let j=0;j<2;j++)for(let i=0;i<6;i++){const x=8+i*84,y=24+j*112;c.fillStyle='#f6f8f5';c.fillRect(x,y,78,104);c.fillStyle='#33464d';c.fillRect(x+6,y+6,66,12);c.fillStyle='#7ae0ff';c.fillRect(x+48,y+8,18,7);c.fillStyle='#8fa1a6';c.beginPath();c.arc(x+39,y+60,29,0,7);c.fill();c.fillStyle='#22333d';c.beginPath();c.arc(x+39,y+60,22,0,7);c.fill();c.fillStyle=['#c25b4a','#4d7ea8','#d8c27a'][(i+j)%3];c.beginPath();c.arc(x+36,y+66,14,0,7);c.fill()}
 })
 const courtArt=()=>picture('ball-court',1024,820,(c,W,H)=>{
  const rand=maker(909);c.fillStyle='#8c3b36';c.fillRect(0,0,W,H);c.fillStyle='#2e6274';c.fillRect(W*.34,H*.52,W*.32,H*.48)
@@ -65,17 +55,20 @@ function frontage(p,s,f){
      box(q,0,2.3,0,2*half+.2,.1,.44,frame);box(q,0,.025,0,2*half-.06,.05,.34,0x8d8678)
      // The leaf stands open into the flat.
      const leaf=at(q,hand*off,-set,pi/2);door(leaf,wide,2.16,surface('gloss',up(colour,1.2)),up(colour,1.24),{glass:true})
-     for(const u of signs){box(leaf,wide/2,1.66,u*.026,.86,.7,.02,surface('gloss',up(colour,.95)));print(leaf,wide/2,1.66,u*.043,.76,.6,room(n%4),u>0?0:pi)}
+     for(const u of signs){box(leaf,wide/2,1.66,u*.026,.86,.7,.02,surface('gloss',up(colour,.95)));print(leaf,wide/2,1.66,u*.043,.76,.6,frosting(),u>0?0:pi)}
      box(leaf,wide/2,1.1,0,.36,.08,.075,brass)
      f?sign(q,-hand*(half+.3),1.72,.172,.3,.22,String(home),hex(colour),'#f7ecd2'):sign(q,-hand*(half+.48),1.72,.172,.66,.2,k<0?'CARETAKER':'YOUTH CLUB',hex(colour),'#f7ecd2')
      box(q,0,.022,.56,1.02,.04,.62,0x2e261e)
    }
+   for(const o of windows)if(o.x===13.57){
+     const w=o.to-o.from,m=at(p,s*13.57,k*(o.from+o.to)/2,out,y);casement(m,0,(o.low+o.top)/2,w,o.top-o.low,{parts:w>1?2:1})
+     // A course of bricks on end over each opening.
+     for(let i=0,n=Math.round((w+.3)/.085);i<n;i++)box(m,(i-(n-1)/2)*.085,o.top+.115,.15,.074,.21,.03,masonry(brick,i%3?0xe9a987:0xd18f70))
+   }
    const q=at(p,s*13.43,k*6,out,y)
-   for(const u of signs)windowPane(q,u*1.42,1.58,1.5,1.28,room((f*3+(u>0?1:0)+(k>0?2:0)+(s>0?1:0))%4))
    box(q,0,1.5,.07,.34,.5,.17,0xaab0ab);box(q,0,1.18,.05,.05,.7,.05,steel);cable(q,[[0,1.75,.06],[.03,2.6,.05],[.4,3.12,.05],[2.6,3.14,.05]],.022,0x8b9291)
-   const n=at(p,s*13.43,k*11.22,out,y);windowPane(n,0,1.72,.74,.92,room((f+1)%4),{bars:0})
    downpipe(p,s*13.36,y,k*.28,3.34)
-   if(f)flowerBox(p,s*13.18,y+.98,k*6+1.42,1.4,out)
+   if(f)flowerBox(p,s*13.2,y+.66,k*6+1.42,1.3,out)
  }
  // One conduit run links every bulkhead under the slab.
  box(p,s*13.38,y+3.2,0,.05,.05,27.4,steel);box(p,s*13.38,y+3.08,0,.035,.035,27.4,iron)
@@ -130,18 +123,25 @@ function launderette(p){
  // Rear lining, machines behind the glass, the shop sign and a lit fascia.
  box(p,4.7,1.56,-11.83,8.1,3.05,.03,0xd3e3de);for(const [x,z,l] of [[.67,-10.385,2.85],[.67,-6.33,1.86],[8.68,-8.6,6.4]])box(p,x,1.56,z,.03,3.05,l,0xd3e3de)
  const floor=box(p,4.7,.012,-8.65,8,.02,6.4,tiled(0xb9d3cf));floor.name='tiles'
- sign(p,4.7,3.34,-5.14,6.2,.52,'BRIGHT WASH','#0f5a60','#fff1c4');box(p,4.7,3.05,-5.16,8.78,.07,.1,lit(cool));sign(p,7.6,3.34,-5.126,1.3,.26,'7 TIL LATE','#0f5a60','#ffb562')
+ sign(p,3.6,2.5,-5.283,.8,.26,'OPEN','#0c2a30','#7dffd8');sign(p,4.7,3.34,-5.14,6.2,.52,'BRIGHT WASH','#0f5a60','#fff1c4');box(p,4.7,3.05,-5.16,8.78,.07,.1,lit(cool));sign(p,7.6,3.34,-5.126,1.3,.26,'7 TIL LATE','#0f5a60','#ffb562')
  for(let i=0;i<7;i++)box(p,1.7+i,3.24,-8.7,.1,.12,6.6,0x596266)
  box(p,7.3,3.66,-9.4,1.2,.56,.8,0xbfb8aa);cyl(p,7.3,3.96,-9.4,.6,.05,.6,iron);cyl(p,2.2,3.5,-10.3,.5,.7,.5,steel)
 }
 function shopfront(p,[x,z,y,w,d,h]){
- box(p,x,y+.24,z,w,.48,d,0x2b5a60);box(p,x,y+h-.14,z,w,.28,d,0x2b5a60);for(let i=0;i<=3;i++)box(p,x+(i/3-.5)*(w-.1),y+h/2,z,.1,h,d+.02,0x2b5a60)
- for(const k of signs)print(p,x,y+1.62,z+k*(d/2-.03),w-.1,2.3,washers(),k>0?0:pi)
- sign(p,x-.8,y+1.1,z+d/2+.004,.7,.3,'OPEN','#0c2a30','#7dffd8')
+ box(p,x,y+h/2,z,w,h,d,y<.1?tiled(0x4f9298):0x2b5a60)
+ if(y)return
+ box(p,x,h+.02,z,w,.04,d+.12,0xe9dcc2)
+ for(const u of [-1,0,1]){pane(p,x+u*(w-.1)/3,1.76,z,(w-.1)/3-.1,1.9);for(const v of signs)box(p,x+u*(w-.1)/3,1.76+v*.945,z,(w-.1)/3-.1,.03,.08,0xb9c0c2)}
 }
-function machines(p,[x,z,y,w,d,h]){
- for(let i=0;i<8;i++){const u=x+(i-3.5)*w/8;round(p,u,y+h/2,z,w/8-.03,h,d,0xe6e9e4,.03);box(p,u,y+h-.12,z+d/2+.006,w/8-.1,.14,.02,0x2f4249);box(p,u+.18,y+h-.12,z+d/2+.018,.16,.07,.01,lit(i%3?0x79e4ff:0xffb562))
-   const ring=cyl(p,u,y+.6,z+d/2+.02,.54,.05,.54,0x98a5a8);ring.rotation.x=pi/2;const drum=cyl(p,u,y+.6,z+d/2+.04,.42,.04,.42,[0x32454f,0x5b4650,0x3b5667][i%3]);drum.rotation.x=pi/2}
+// Eight washers along the back wall, all of them at it, and four dryers.
+function machines(stage,p,[x,z,y,w,d,h]){
+ for(let i=0;i<8;i++)washer(stage,p,S,x+(i-3.5)*w/8,y,z,0,w/8-.02,h,d,{cy:-.06,r:.245,seed:i})
+ box(p,x,y+h+.012,z,w,.025,d,0xd2d6d1)
+}
+function dryers(stage,p,[x,z,y,w,d,h]){
+ const yaw=-pi/2
+ for(let i=0;i<2;i++)for(let j=0;j<2;j++)washer(stage,p,S,x,y+j*h/2,z+(i-.5)*d/2,yaw,d/2-.02,h/2-.01,w,{cy:-.05,r:.29,dry:true,seed:8+i*2+j,shell:0xd6dcda})
+ const q=at(p,x,z,yaw,y);sign(q,0,h+.2,w/2-.1,1.7,.3,'DRYERS   20P','#0f5a60','#fff1c4');box(q,0,h+.02,0,d,.04,w,0xb9c0c2)
 }
 function bins(p,[x,z,y,w,d,h]){
  for(let i=0;i<3;i++){const u=x+(i-1)*w/3,c=[0x2d5a43,0x3a464d,0x24526e][i];round(p,u,y+h*.45,z,w/3-.1,h*.78,d-.1,c,.06);round(p,u,y+h-.12,z,w/3-.05,.2,d,up(c,1.25),.06);for(const a of signs)cyl(p,u+a*.45,y+.09,z+.6,.18,.1,.18,iron).rotation.z=pi/2;box(p,u,y+h*.55,z+d/2-.04,.4,.3,.02,0xd8d4c4)}
@@ -169,7 +169,7 @@ function laundry(p){
 }
 export function buildAlderwick(stage,data,lights){
  daylight(stage);stage.fog=new T.FogExp2(0x9aa6b5,.0074)
- const root=new T.Group();stage.add(root);S=sheet();estateArt(S)
+ const root=new T.Group();stage.add(root);S=sheet();estateArt(S);drums.length=0
  // Walls outside the courtyard are the back of the next block, so the skyline
  // sits clear above them.
  horizon(root,[[-34,-62,15,13,46],[12,-82,17,14,62],[44,-54,13,13,38],[-58,8,14,16,52],[62,22,15,14,44],[-24,74,15,14,40],[30,80,16,13,56]])
@@ -198,7 +198,13 @@ export function buildAlderwick(stage,data,lights){
    else if(kind==='tree'){cyl(root,x,y+h/2,z,w,h,d,0x5b4633);tree(root,x,z,1.12)}
    else if(kind==='bins')bins(root,o)
    else if(kind==='shop')shopfront(root,o)
-   else if(kind==='furniture')x>0&&x<9&&Math.abs(z)>8&&type==='Steel'?machines(root,o):x>0&&x<9?(box(root,x,y+h-.04,z,w,.08,d,0xd9b77e),box(root,x,y+h/2-.05,z,w-.2,h-.1,d-.2,0x4b7377),box(root,x-.4,y+h+.12,z,.7,.24,.46,0x6fa6b8),box(root,x+.5,y+h+.06,z,.5,.12,.4,0xf0e6d0)):furniture(root,o)
+   else if(kind==='dryer')dryers(stage,root,o)
+   else if(type==='Phone')phoneBox(root,o)
+   else if(kind==='moped')moped(root,o)
+   else if(kind==='skip')skip(root,o)
+   else if(kind==='play')climber(root,o)
+   else if(kind==='slide')slide(root,o)
+   else if(kind==='furniture')x>0&&x<9&&Math.abs(z)>8&&type==='Steel'?machines(stage,root,o):x>0&&x<9?(box(root,x,y+h-.04,z,w,.08,d,0xd9b77e),box(root,x,y+h/2-.05,z,w-.2,h-.1,d-.2,0x4b7377),box(root,x-.4,y+h+.12,z,.7,.24,.46,0x6fa6b8),box(root,x+.5,y+h+.06,z,.5,.12,.4,0xf0e6d0)):furniture(root,o)
    else if(type==='Tar')box(root,x,y+h/2,z,w,h,d,masonry(asphalt,0x9aa0a6)),box(root,x,y+h/2,z,w+.1,h*.5,d+.1,0x2a3337)
    else if(type==='Metal'){
      if(h<.7||w<.3)cyl(root,x,y+h/2,z,w,h,d,0x1f5a48)
@@ -234,7 +240,10 @@ export function buildAlderwick(stage,data,lights){
  // Garage doors and a mural close the south wall under the deck.
  for(let i=0;i<3;i++){const x=-7+i*3.1;box(root,x,1.2,20.72,2.6,2.4,.05,[0x35606a,0x7a3b34,0x4c5a45][i]);for(let j=0;j<11;j++)box(root,x,.16+j*.21,20.69,2.5,.03,.03,0x1f2a2e);sign(root,x,2.6,20.7,.5,.24,'0'+(i+4),'#efe4c8','#26343a',pi)}
  print(root,5.4,1.75,20.74,6.6,2.7,picture('mural',768,320,(c,W,H)=>{const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,'#f2a93a');g.addColorStop(.5,'#c84a3c');g.addColorStop(1,'#24606e');c.fillStyle=g;c.fillRect(0,0,W,H);for(let i=0;i<9;i++){c.strokeStyle=i%2?'#fff0c833':'#10303a55';c.lineWidth=16;c.beginPath();c.arc(W*.78,H*1.05,60+i*52,pi,pi*2);c.stroke()}c.fillStyle='#fff3cf';c.font='132px D';c.fillText('ALL OF US',34,190,W*.8);c.font='38px B';c.fillText('ALDERWICK YOUTH CLUB',40,248)}),pi)
- dressEstate(root,S,data)
- finish(stage,root,()=>{});S.cut(root)
+ dressEstate(root,S,data);backStreet(root);pigeons(root);puddles(root);facades(root,S)
+ for(const o of drums)for(const g of o.parts)batch(g)
+ finishDials(stage)
+ stage.userData.hum={at:{x:4.4,z:-10.6},name:'laundry',level:.3,radius:3.4,top:3}
+ finish(stage,root,t=>{turnDrums(t);runScreens(t)});S.cut(root)
  stage.userData.lightTower=()=>towerLighting(stage,lights,data,'alderwick',false)
 }

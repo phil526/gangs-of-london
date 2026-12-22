@@ -118,10 +118,43 @@ export function storeys({slabs,ramps,solids,width,depth}){
    }
    return best
  }
+ // The cell to join the grid at, and the way there. The closest one can be on
+ // the far side of a wall, so it has to be one that can be walked to.
+ function join(p,extra){
+   const here={x:p.x,z:p.z,y:p.y||0},open=q=>{
+     const cx=round(q.x),cz=round(q.z);let best=-1,score=Infinity
+     for(let x=cx-1;x<=cx+1;x++)for(let z=cz-1;z<=cz+1;z++)for(const i of at.get(cell(x,z))||[]){
+       const n=nodes[i],s=hypot(n.x-q.x,n.z-q.z)+3*abs(n.y-q.y);if(s<score&&step(q,n,extra)){score=s;best=i}
+     }
+     return best
+   }
+   let node=open(here);if(node>=0)return {node,way:[]}
+   // Behind an open door or a sofa: feel the way out in short steps.
+   const list=[{...here,back:-1}],seen=new Set(['0 0'])
+   list[0].i=list[0].j=0
+   for(let n=0;n<list.length&&n<500;n++)for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+     const c=list[n],i=c.i+di,j=c.j+dj,k=i+' '+j
+     if(abs(i)>20||abs(j)>20||seen.has(k))continue
+     seen.add(k)
+     const x=here.x+i*.14,z=here.z+j*.14,y=under(x,z,c.y,.5)
+     if(y===null||y<c.y-.5||!free(x,z,y,extra))continue
+     const q={x,z,y,upper:y,i,j,back:n};list.push(q);node=open(q)
+     if(node>=0){const way=[];for(let t=q;t.back>=0;t=list[t.back])way.unshift(t);return {node,way}}
+   }
+   return {node:near(p),way:[]}
+ }
+ // The furthest of these points, taken in order, that can be walked to directly.
+ function furthest(a,points,extra){
+   let pick=points[0]
+   for(const p of points){if(!step({x:a.x,z:a.z,y:a.y||0},p,extra))break;pick=p}
+   return pick
+ }
  function path(a,b,extra){
    if(abs((a.y||0)-(b.y||0))<.6&&step({...a,y:a.y||0},{...b,y:b.y||0},extra))return b
-   const s=near(a),e=near(b)
+   const {node:s,way:out}=join(a,extra),{node:e,way:into}=join(b,extra)
    if(s<0||e<0)return b
+   if(out.length)return furthest(a,[...out,nodes[s]],extra)
+   if(s===e)return into.length?furthest(a,[nodes[e],...into.toReversed()],extra):hypot(nodes[e].x-a.x,nodes[e].z-a.z)>.26?nodes[e]:b
    from.fill(-1);from[s]=s;queue[0]=s
    for(let n=0,last=1;n<last;n++){
      const i=queue[n]

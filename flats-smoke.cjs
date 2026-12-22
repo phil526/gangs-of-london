@@ -3,19 +3,19 @@
 const esbuild=require('esbuild')
 const entry=`
 export {alderwick} from './deathmatch-data.js';export {storeys} from './storeys.js';export {lampsOf} from './tower-lamps.js'
-export {rooms,doorways,entrances} from './flat-plan.js'`
+export {rooms,doorways,entrances,windows} from './flat-plan.js'`
 const check=(ok,text)=>{if(!ok)throw Error(text)}
 ;(async()=>{
  const built=await esbuild.build({stdin:{contents:entry,resolveDir:__dirname+'/src'},bundle:true,write:false,format:'cjs'}),m={exports:{}}
  new Function('module','exports',built.outputFiles[0].text)(m,m.exports)
- const {alderwick:d,storeys,lampsOf,rooms,doorways,entrances}=m.exports,signs=[-1,1]
+ const {alderwick:d,storeys,lampsOf,rooms,doorways,entrances,windows}=m.exports,signs=[-1,1]
  const homes=signs.flatMap(s=>signs.flatMap(k=>[0,3.6,7.2].map(y=>({s,k,y}))))
  const inside=(list,x,z,by=0)=>list.some(([a,b,c,e])=>x>a-by&&x<b+by&&z>c-by&&z<e+by)
 
  // Pour water into each room at chest height with its doors shut. None may leave.
- const step=.08,shut=[...doorways,...entrances]
+ const step=.08,shut=[...doorways,...entrances,...windows]
  for(const {s,k,y} of homes){
-   const walls=d.solids.filter(w=>w[0]*s>11&&w[1]*k>-1&&w[1]*k<13&&w[2]<y+1.3&&w[2]+w[5]>y+1.3).map(w=>[w[0]*s,w[1]*k,w[3]/2,w[4]/2])
+   const walls=d.solids.filter(w=>w[0]*s>11&&w[1]*k+w[4]/2>-1&&w[1]*k-w[4]/2<13&&w[2]<y+1.3&&w[2]+w[5]>y+1.3).map(w=>[w[0]*s,w[1]*k,w[3]/2,w[4]/2])
    const solid=(x,z)=>walls.some(w=>Math.abs(x-w[0])<w[2]&&Math.abs(z-w[1])<w[3])
      ||shut.some(o=>o.x!==undefined?Math.abs(x-o.x)<.17&&z>o.from-.02&&z<o.to+.02:Math.abs(z-o.z)<.12&&x>o.from-.02&&x<o.to+.02)
    for(const [name,list] of Object.entries(rooms)){

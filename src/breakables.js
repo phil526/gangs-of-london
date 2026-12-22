@@ -4,10 +4,12 @@ import {box,paint,batch,blockers,shadow} from './world.js'
 
 // Tag props while constructing the district. Remove them before static
 // batching, baking shadows and making the mirror image of the shopping floor.
-export function fragile(o,kind='glass',size=null,support=null){
- o.userData.breakable={kind,size,support}
+// hold: seconds until it is whole again. rest: draws what is left behind.
+export function fragile(o,kind='glass',size=null,support=null,{hold=0,rest=null}={}){
+ o.userData.breakable={kind,size,support,hold,rest}
  return o
 }
+const holds={glass:13,cup:10}
 let reflection
 export function glazing(parent,x,y,z,w,h,angle=0){
  if(!reflection){
@@ -295,13 +297,15 @@ export function breakables(stage){
      p.fringe=windowFringe(p.obj)
      stage.add(p.fringe)
    }
+   const {rest}=p.obj.userData.breakable
+   if(rest&&!p.fringe&&!show){p.fringe=rest(p.obj);stage.add(p.fringe)}
    if(p.fringe)p.fringe.visible=!show
    if(p.block)p.block.gone=!show
  }
  function smash(p,hit,direction){
    if(p.cool)return
    toggle(p,false)
-   p.cool=p.kind==='glass'?13:p.kind==='cup'?10:18
+   p.cool=p.obj.userData.breakable.hold||holds[p.kind]||18
    broken.add(p)
    fx.burst(p,hit,direction)
    for(const child of p.children)smash(child,child.bounds.getCenter(new T.Vector3()),direction)
@@ -338,6 +342,18 @@ export function breakables(stage){
    const hit=ray.at(nearest,new T.Vector3())
    if(!look)smash(target,hit,ray.direction)
    return {distance:nearest/ratio,kind:target.kind,hit,vehicle:target.obj.userData.vehicle}
+ }
+ // A blast takes out everything fragile near it that it can see.
+ function blast(at,radius,sees,limit=16){
+   const hit=[]
+   for(const p of pieces){
+     if(hit.length>=limit)break
+     if(p.cool||p.kind==='hedge'||p.bounds.distanceToPoint(at)>radius)continue
+     const middle=p.bounds.getCenter(new T.Vector3())
+     if(!sees(at,middle))continue
+     smash(p,middle,middle.clone().sub(at).normalize());hit.push({kind:p.kind,hit:middle})
+   }
+   return hit
  }
  function tick(dt,actors,drop){
    let changed=false
@@ -381,7 +397,7 @@ export function breakables(stage){
    for(let i=0;i<data.length;i+=2){
      const index=data[i],ms=data[i+1]
      if(!Number.isInteger(index)||index<0||index>=pieces.length||gone.has(index)||
-        !Number.isInteger(ms)||ms<1||ms>18000)return false
+        !Number.isInteger(ms)||ms<1||ms>1000*Math.max(18,pieces[index].obj.userData.breakable.hold))return false
      gone.add(index)
    }
    for(const p of broken)if(!gone.has(p.index)){
@@ -404,5 +420,5 @@ export function breakables(stage){
    }
    return true
  }
- return {pieces,strike,tick,reset,fx,snapshot,restore}
+ return {pieces,strike,blast,tick,reset,fx,snapshot,restore}
 }

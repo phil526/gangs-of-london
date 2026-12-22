@@ -1,6 +1,7 @@
 // Alderwick Estate and Brent Cross Galleria, measured in metres from the desktop
 // levels. x runs east, z runs south. Every solid starts at its own base.
 import {furnish} from './flat-plan.js'
+import {fitOut} from './mall-plan.js'
 export const alderwick={
  width:24,depth:21,level:3.6,
  // left, right, north, south, walkable top, finish, thickness
@@ -909,3 +910,4 @@ export const brent={
   [12.9,-28.84,9.6]
  ]
 }
+brent.solids=fitOut(brent.solids)

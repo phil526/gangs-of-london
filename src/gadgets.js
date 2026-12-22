@@ -8,7 +8,7 @@ import {recordBurst} from './shot-replay.js'
 
 // These effects live on the match clock. Pausing, skipping a replay and
 // changing districts cannot leave a timer running on the next level.
-export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended,crowd=null,heading=null}){
+export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,message,ended,crowd=null,heading=null,through=null,shatter=null}){
  const fx=gadgetFX(scene,settings)
  const airborne=[],falling=[],clouds=[],pool=new Map()
  // Only return a model to the pool once its own animation is finished.
@@ -75,6 +75,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      return
    }
    if(visual)return
+   if(slot===GRENADE)shatter?.(at)
    let caught=0
    for(const a of crowd?.()??actors){
      if(a.team===player.team||a.dead||a.guard>0||ended())continue
@@ -120,6 +121,7 @@ export function createGadgets(scene,settings,{wall,floor,eyeHeight,tone,damage,m
      const p=mesh.position,step=speed*dt,dy=orb.rise/speed
      const reach=wall(p,dx,dz,dy,p.y)
      const move=Math.min(step,Math.max(0,reach-.12))
+     if(!orb.visual)through?.(p,dx,dy,dz,move+.1)
      p.x+=dx*move;p.z+=dz*move;p.y+=dy*move
      orb.rise-=19*dt
      mesh.rotation.x+=8*dt;mesh.rotation.z+=3.5*dt

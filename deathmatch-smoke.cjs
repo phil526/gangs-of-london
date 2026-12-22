@@ -18,6 +18,17 @@ const at=(a,[x,z,y])=>Object.assign(a,{x,z,y,upper:y,route:null,avx:0,avz:0,dead
 const pads=()=>maps[active].tower.pads
 const down=(a,b)=>{b.guard=0;b.hp=100;damage(a,b,300)}
 window.dm={
+ corners(){
+   // The gap between an open door, the wall and a sofa. Routes used to go through the wall there.
+   begin(14);let longest=0
+   for(const s of [-1,1])for(const y of [3.6,7.2])for(const [from,to] of [[[s*14.07,s*7.86,y],[s*13,s*2,y]],[[s*13,s*2,y],[s*14.07,s*7.86,y]],[[s*14.07,s*7.86,y],[s*19.15,s*3.15,y]]]){
+     const a={x:from[0],z:from[1],y:from[2],upper:from[2]},b={x:to[0],z:to[1],y:to[2],upper:to[2]};let steps=0
+     check(place.free(a.x,a.z,a.y),'the gap has gone '+from)
+     while(Math.hypot(a.x-b.x,a.z-b.z)>.3&&steps++<600){const r=place.path(a,b),d=Math.max(.05,Math.hypot(r.x-a.x,r.z-a.z));place.move(a,(r.x-a.x)/d*Math.min(d,.1),(r.z-a.z)/d*Math.min(d,.1))}
+     check(steps<600,'cannot walk from '+from+' to '+to+', left at '+[a.x,a.z,a.y].map(n=>n.toFixed(2)));longest=Math.max(longest,steps*.1)
+   }
+   return 'longest walk '+longest.toFixed(0)+' m'
+ },
  lineup(){
    for(const map of [14,15]){
      seeded(3);begin(map);check(actors.length===10&&actors[0]===player&&scores.length===10,'seats')
@@ -154,7 +165,7 @@ if(require.main!==module)return
  let failed=false
  try{
    const wanted=process.env.PART?.split(',')
-   await Promise.all([['matches'],['lineup','returns','floors'],['calls','ending']].map(l=>l.filter(p=>!wanted||wanted.includes(p))).filter(l=>l.length).map(async parts=>{
+   await Promise.all([['matches'],['lineup','returns','floors'],['calls','ending','corners']].map(l=>l.filter(p=>!wanted||wanted.includes(p))).filter(l=>l.length).map(async parts=>{
      const page=await browser.newPage({viewport:{width:640,height:360}}),errors=[]
      page.setDefaultTimeout(240000);page.on('pageerror',e=>errors.push(e.stack.slice(0,400)))
      await page.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>{};window.cues=[];localStorage.setItem('gangs-of-london.xp.v1','210000')})

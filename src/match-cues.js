@@ -6,7 +6,7 @@ const rate=24000
 const lengths={returned:.4,
  minute:.52,final:.62,approach:.42,approachRival:.46,point:.94,pointRival:.98,
  win:1.3,lose:1.4,draw:1.1,ready:.6,denied:.3,radio:1,phone:1.06,jam:.86,sweep:.34,
- rotor:1,yelp:.38,static:2}
+ rotor:1,yelp:.38,static:2,laundry:4}
 export const cueNames=Object.keys(lengths)
 export function renderCue(ac,name){
  const seconds=lengths[name]
@@ -64,6 +64,11 @@ export function renderCue(ac,name){
    case 'rotor':
      // Twelve even chops, so the end meets the start when it loops.
      for(let i=0;i<12;i++){layer(i/12,.082,460,130,.95,true,.017);layer(i/12,.078,72,50,.44,false,.013)}
+     break
+   case 'laundry':
+     // A motor under a wash that slaps round once a second. It loops cleanly.
+     for(let i=0;i<wave.length;i++){const t=i/rate;wave[i]+=.2*Math.sin(2*Math.PI*50*t)*(1+.3*Math.sin(2*Math.PI*t))+.09*Math.sin(2*Math.PI*100*t+.6)+.04*Math.sin(2*Math.PI*151*t)}
+     for(let i=0;i<4;i++){layer(i+.08,.72,520,260,1.1,true,.26,1);layer(i+.52,.3,190,90,.9,true,.05,2);layer(i+.3,.5,1500,700,.34,true,.2,1)}
      break
    case 'yelp':layer(0,.17,880,1390,.46,false,.012,1);layer(.17,.19,1180,560,.36,false,.006);break
    case 'static':for(let i=0;i<46;i++)layer(i*.0425,.05,1300+Math.random()*4700,700,.25+.5*Math.random(),true,.002);break

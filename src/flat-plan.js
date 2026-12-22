@@ -23,6 +23,12 @@ export const doorways=[
 ]
 // The two doors onto the balcony, as measured in the brickwork.
 export const entrances=[{x:13.57,from:1.54,to:3.25,top:2.34},{x:13.57,from:8.75,to:10.49,top:2.34}]
+// Real openings in the outside walls: where the glass is, its sill and its top.
+export const windows=[
+ {x:13.57,from:3.83,to:5.33,low:.94,top:2.22,room:'front'},{x:13.57,from:6.67,to:8.17,low:.94,top:2.22,room:'front'},
+ {x:13.57,from:10.85,to:11.59,low:1.26,top:2.18,room:'hall'},
+ {x:23.83,from:7.67,to:9.53,low:1.02,top:2.46,room:'living'},{x:23.83,from:4.98,to:5.88,low:1.62,top:2.28,room:'bath'}
+]
 // Doors stand open against a wall: [x, z of the hinge, which way it lies, width].
 export const leaves=[[17.42,10.14,0,1,1.42],[17.42,2.74,0,1,1.42],[15.56,8.26,-1,0,1.42],[19.24,4.6,1,0,1.38]]
 // A front door opens into the flat, off from the middle of its doorway.
@@ -41,16 +47,32 @@ export const faces=Object.entries({
  bath:[['x',19.18,1,4.55,6.32],['z',4.55,1,19.18,23.65],['x',23.656,-1,4.55,6.32],['z',6.32,-1,19.18,23.65]],
  living:[['x',17.35,1,6.5,11.85],['z',6.5,1,17.35,23.65],['x',23.656,-1,6.5,11.85],['z',11.855,-1,17.35,23.65]]
 }).flatMap(([room,list])=>list.map(f=>[room,...f]))
-const holes=(axis,at,from,to,slack)=>[...doorways,...entrances].filter(d=>d[axis]!==undefined&&Math.abs(d[axis]-at)<slack&&d.to>from+.01&&d.from<to-.01).sort((a,b)=>a.from-b.from)
-// Splits a stretch of wall into the pieces beside and above its doorways, each
-// as [from, to, bottom].
+const holes=(axis,at,from,to,slack)=>[...doorways,...entrances,...windows].filter(d=>d[axis]!==undefined&&Math.abs(d[axis]-at)<slack&&d.to>from+.01&&d.from<to-.01).sort((a,b)=>a.from-b.from)
+// Splits a stretch of wall into the pieces beside and above its doorways, and
+// below its windows, each as [from, to, bottom, top]. No top means the ceiling.
 export function pieces(axis,at,from,to,slack=.2){
  const out=[];let u=from
- for(const d of holes(axis,at,from,to,slack)){if(d.from-u>.005)out.push([u,d.from,0]);out.push([Math.max(u,d.from),Math.min(to,d.to),d.top||top]);u=Math.min(to,d.to)}
+ for(const d of holes(axis,at,from,to,slack)){if(d.from-u>.005)out.push([u,d.from,0]);if(d.low)out.push([Math.max(u,d.from),Math.min(to,d.to),0,d.low]);out.push([Math.max(u,d.from),Math.min(to,d.to),d.top||top]);u=Math.min(to,d.to)}
  if(to-u>.005)out.push([u,to,0])
  return out
 }
 export const doorTop=top
+// Cuts holes, as [from, to, bottom, top], out of a wall that runs along z.
+function cut([x,z,y,w,d,h,...rest],list){
+ const out=[],add=(a,b,lo,hi)=>{if(b-a>.004&&hi-lo>.004)out.push([x,(a+b)/2,lo,w,b-a,hi-lo,...rest])}
+ let u=z-d/2
+ for(const from of [...new Set(list.map(l=>l[0]))].sort((a,b)=>a-b)){
+   const column=list.filter(l=>l[0]===from).sort((a,b)=>a[2]-b[2]),to=column[0][1];let v=y
+   add(u,from,y,y+h);for(const l of column){add(from,to,v,l[2]);v=l[3]}add(from,to,v,y+h);u=to
+ }
+ add(u,z+d/2,y,y+h);return out
+}
+// What stands in the courtyard besides the raised beds and the bins.
+const courtyard=[
+ [9.35,-3,0,.94,.94,2.42,'Phone',11806251,'glass'],[-9.2,-10,0,.6,1.76,1,'Paint',3042143,'moped'],[.4,18.9,0,2.7,1.5,1.12,'Paint',15120957,'skip'],
+ [-5.3,-11.9,0,1.5,1.5,1.22,'Paint',3108729,'play'],[-3.95,-11.9,0,1.2,.62,.86,'Paint',3108729,'slide'],[-2.85,-11.9,0,1,.62,.5,'Paint',3108729,'slide'],
+ [8.36,-10.1,0,.62,1.9,1.96,'Steel',15132132,'dryer']
+]
 // Swaps the few walls that stood on their own for whole rooms, and moves the
 // furniture to where each room needs it.
 export function furnish(solids){
@@ -64,8 +86,13 @@ export function furnish(solids){
    else if(near(x,22.61)&&near(z,3.1))out.push([x,b*2.7,y,w,d,h,...rest])
    // A little more of the porch door, so it can be walked through at a run.
    else if(near(x,13.57)&&near(z,.87))out.push([x,b*.77,y,w,1.54,h,...rest])
+   else if(near(x,13.57)&&h>3)out.push(...cut(s,windows.filter(q=>q.x===13.57).map(q=>[...b>0?[q.from,q.to]:[-q.to,-q.from],y+q.low,y+q.top]).filter(q=>q[0]>z-d/2&&q[1]<z+d/2)))
+   else if(near(x,23.83)&&d>40)out.push(...cut(s,windows.filter(q=>q.x===23.83).flatMap(q=>signs.flatMap(k=>[0,3.6,7.2].map(v=>[...k>0?[q.from,q.to]:[-q.to,-q.from],v+q.low,v+q.top])))))
+   // The launderette's front: a tiled wall to the waist and glass above it.
+   else if(s[8]==='shop'){out.push([x,z,0,w,d,.8,...rest],[x,z,2.72,w,d,h-2.72,...rest]);for(const u of [-1,-1/3,1/3,1])out.push([x+u*(w/2-.05),z,.8,.1,d,1.92,...rest])}
    else out.push(s)
  }
+ out.push(...courtyard)
  for(const a of signs)for(const b of signs)for(let f=0;f<3;f++){
    const y=3.6*f
    for(const r of runs){
