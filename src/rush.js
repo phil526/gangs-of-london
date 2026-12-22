@@ -1,10 +1,10 @@
-// Bots at Alderwick Estate. Each has its own gun for the match and runs in to
+// Bots on the two Deathmatch levels. Each has its own gun for the match and runs in to
 // use it. The other levels keep their single weapon and their distances.
 import {SW9,PISTOL,SHOTGUN,SNIPER,SKORPION,SAWN_OFF,UZI} from './kit.js'
-import {ALDERWICK} from './venues.js'
+import {isSolo} from './venues.js'
 import {switchSeconds} from './bot-kit.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-export const rushes=venue=>venue===ALDERWICK
+export const rushes=isSolo
 // Damage per hit against a person and against another bot. want is the range
 // a bot runs to, and reach is the furthest it will fire from.
 const smg={human:9,bot:15,pace:.62,want:4.5,reach:13,base:d=>clamp(.87-d*.038,.15,.75)}
